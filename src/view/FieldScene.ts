@@ -109,12 +109,13 @@ export class FieldScene extends Phaser.Scene {
   }
 
   hold(dir: Dir | null): void {
-    this.held = dir;
-    if (dir) {
-      this.queue = [];
+    // 새로 누른 방향은 한 걸음만 기억해 둔다. 그림이 한 장 그려지기 전에 떼거나 걷는 도중에 쳐도 사라지지 않는다
+    if (dir && dir !== this.held) {
+      this.queue = [dir];
       this.chase = null;
       this.marker.setVisible(false);
     }
+    this.held = dir;
   }
 
   /** 전투나 창이 끝난 뒤 바뀐 상태를 그림에 맞춘다 */
@@ -370,6 +371,7 @@ export class FieldScene extends Phaser.Scene {
       if (this.frozen) return;
     }
     if (this.chase) this.queue = this.run.field.groups.includes(this.chase) ? pathTo(this.run.field, this.run.pos, this.chase) : [];
+    if (this.held) this.queue = [];
     const dir = this.held ?? this.queue.shift();
     if (!dir) {
       this.faceAll();
