@@ -1,27 +1,31 @@
 import { Sound } from '../audio/Sound';
 import { carve } from '../core/deeds';
-import { floorOf, leader, newRun, regionOf, type Run } from '../core/run';
+import { flagged, floorOf, leader, lowerFlag, newRun, regionOf, resettle, type Run } from '../core/run';
 import { clockOf, goalOf, onlineOf } from '../core/story';
 import type { Dir } from '../core/types';
 import { FEATS } from '../data/feats';
 import { FLOORS } from '../data/floors';
+import { fontsFor } from '../fonts';
 import type { Switches } from '../ui/BattlePanel';
 import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { heroWindow } from '../ui/heroWindow';
 import { journalWindow } from '../ui/journalWindow';
-import { characterWindow, connecting, nameWindow, slotWindow, type NewHero } from '../ui/loginWindows';
+import { characterWindow, connecting, nameWindow, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
 import { helpWindow, menuWindow } from '../ui/menuWindow';
 import { noticeWindow } from '../ui/oldWindows';
 import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
 import { TitleScreen, type TitlePick } from '../ui/titleScreen';
+import { receiveWindow, sendWindow } from '../ui/transferWindows';
+import { haltWindow } from '../ui/window';
 import { Stage } from '../view/Stage';
 import { Ending } from './Ending';
 import { Fight } from './Fight';
 import type { Host } from './host';
 import { isCalm, loadSettings, onStill, saveSettings } from './settings';
-import { clearRun, loadRuns, markRecent, recentSlot, saveRun } from './storage';
+import { canSave, claim, clearRun, hasShelved, loadRuns, markRecent, recentSlot, saveRun, taken } from './storage';
 import { Story } from './Story';
+import { packRun, unpackRun } from './transfer';
 import { Walk } from './Walk';
 
 const KEY_DIR: Record<string, Dir> = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
@@ -44,7 +48,11 @@ export class Game implements Host {
   private keys: Dir[] = [];
   /** 저장할 수 없다는 것을 이미 알렸는지 */
   private warned = false;
-  private loaded = 0;
+  private loaded: Loading = { share: 0, cut: false };
+  /** 이 창의 표 */
+  private readonly tab = Math.random().toString(36).slice(2);
+  /** 다른 창에 자리를 내주었거나 화면을 잃어 더 이어 갈 수 없다 */
+  private halted = false;
   private title: TitleScreen | null = null;
 
   constructor(app: HTMLElement, fonts: Promise<unknown>) {
@@ -52,7 +60,7 @@ export class Game implements Host {
     this.story = new Story(this);
     this.shell = new Shell({
       onHold: (dir) => !this.busy && this.stage.field.hold(dir),
-      onHero: (uid) => this.during(() => heroWindow(this.run, uid, () => this.refresh())),
+      onHero: (uid) => this.people(uid),
       onJournal: () => this.during(() => journalWindow(this.run)),
       onMenu: () => this.menu(),
       onAct: () => this.walk.act(),
@@ -61,7 +69,7 @@ export class Game implements Host {
       talk: this.story,
     });
     app.replaceChildren(this.shell.root);
-    this.stage = new Stage(this.shell.stageBox, { sfx: (name, rate, volume) => this.sound.play(name, { rate, volume }), onProgress: (share) => (this.loaded = share), fonts });
+    this.stage = new Stage(this.shell.stageBox, { sfx: (name, o) => this.sound.play(name, o), onProgress: (share, cut) => (this.loaded = { share, cut }), onLost: () => this.blackout(), fonts });
     this.shell.connect(this.stage.battle, this.switches);
     this.stage.battle.plate = () => this.shell.plateCorner();
     this.fight = new Fight(this, this.switches);
@@ -74,6 +82,8 @@ export class Game implements Host {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && !this.fight.live) this.save();
     });
+    // 다른 창이 같은 칸을 이어서 하는 순간 알아챈다
+    window.addEventListener('storage', () => this.yields());
     window.setInterval(() => this.second(), 1000);
     onStill(() => this.settle());
     this.settle();
@@ -89,16 +99,20 @@ export class Game implements Host {
     this.sound.music('title');
     this.title?.close();
     this.title = new TitleScreen(isCalm(this.settings), (p) => void this.choose(p));
-    this.title.open(this.shell.root, loadRuns(), recentSlot());
+    const saves = loadRuns();
+    const warn = !canSave() ? '이 창에서는 저장이 되지 않는다. 이어서 하려면 보통 창으로 연다.' : hasShelved() ? '전에 하던 캐릭터는 지금 판과 맞지 않아 열 수 없다. 따로 보관해 두었다.' : '';
+    this.title.open(this.shell.root, saves, recentSlot(), warn);
   }
 
   private async choose(p: TitlePick): Promise<void> {
     switch (p.kind) {
       case 'resume':
         return this.enter(p.slot, null);
-      case 'settings':
-        await menuWindow(this.settings, null, true, () => this.settle());
+      case 'settings': {
+        const free = loadRuns().indexOf(null);
+        if ((await menuWindow(this.settings, null, free >= 0, () => this.settle())) === 'receive') return this.receive(free);
         return;
+      }
       case 'help':
         return helpWindow();
       case 'new':
@@ -108,11 +122,24 @@ export class Game implements Host {
         if (!pick) return;
         if (pick.kind === 'resume') return this.enter(pick.slot, null);
         if (pick.kind === 'new') return this.create(pick.slot);
+        if (pick.kind === 'send') {
+          const run = loadRuns()[pick.slot]!;
+          await sendWindow(run, await packRun(run));
+          return this.choose(p);
+        }
+        if (pick.kind === 'receive') return this.receive(pick.slot);
         clearRun(pick.slot);
         this.open();
         return;
       }
     }
+  }
+
+  /** 다른 기기에서 하던 판을 빈 칸에 데려온다 */
+  private async receive(slot: number): Promise<void> {
+    if (!(await receiveWindow(unpackRun, (run) => saveRun(slot, run)))) return;
+    markRecent(slot);
+    this.open();
   }
 
   /** 안내 창에서 직업, 별명까지. 도중에 돌아가면 앞 창으로 간다 */
@@ -134,22 +161,30 @@ export class Game implements Host {
     const saved = hero ? null : (loadRuns()[slot] ?? null);
     if (!hero && !saved) throw new Error(`이어서 할 캐릭터가 없습니다: ${slot + 1}번 칸`);
     const run = saved ?? newRun(hero!.cls, (Math.random() * 0xffffffff) >>> 0, hero!.name, hero!.difficulty);
+    // 그림을 받다가 다시 열어도 별명부터 다시 짓지 않게 한다
+    if (hero) saveRun(slot, run);
+    claim(slot, this.tab);
+    markRecent(slot);
     this.sound.music(null);
-    const lift = await connecting(this.shell.root, { name: leader(run).name, long: hero !== null, ready: this.stage.ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
+    const { name } = leader(run);
+    const ready = Promise.all([this.stage.ready, fontsFor(name)]).then(() => undefined);
+    const lift = await connecting(this.shell.root, { name, long: hero !== null, ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
     this.title.close();
     this.title = null;
     this.slot = slot;
+    // 저장한 뒤에 마을 배치가 바뀌었을 수 있다
+    if (run.place === 'town') resettle(run);
     this.now = run;
-    markRecent(slot);
+    this.switches.auto = false;
     this.shell.log.clear();
     this.shell.toasts.clear();
     this.warned = false;
     this.busy = false;
-    // 첫 대화 도중에 닫아도 별명부터 다시 짓지 않게 한다
     this.save();
-    this.sound.preload('battle');
     this.during(async () => {
       this.walk.show();
+      // 지금 들을 곡을 먼저 받는다
+      this.sound.preload('battle');
       await lift();
       await this.walk.resume();
       if (hero) this.shell.log.add(`지도를 누르거나 ${hasMouse() ? '방향키로' : '방향판으로'} 걷는다`, 'good');
@@ -167,8 +202,8 @@ export class Game implements Host {
     this.walk.show();
   }
 
-  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다 */
-  during(work: () => Promise<void>): void {
+  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 방향판을 누르고 있던 쪽으로 이어 걷는다 */
+  during(work: () => Promise<void>, onward = false): void {
     if (this.busy || !this.now) return;
     const run = this.now;
     this.busy = true;
@@ -183,6 +218,7 @@ export class Game implements Host {
       this.honor();
       this.save();
       this.stage.field.freeze(false);
+      if (onward) this.stage.field.hold(this.shell.leaning);
     });
   }
 
@@ -194,7 +230,17 @@ export class Game implements Host {
     shell.setClock(clockOf(run), onlineOf(run));
     shell.setGoal(goalOf(run));
     shell.setPurse(run.coins, run.bag.acorn);
+    shell.setNews(flagged(run, 'skill-later'));
     shell.map.draw(run);
+  }
+
+  /** 인물 창. 미뤄 둔 새 기술이 있으면 주인공의 기술부터 보여 준다 */
+  private people(uid: string): void {
+    this.during(() => {
+      const news = uid === 'me' && flagged(this.run, 'skill-later');
+      if (news) lowerFlag(this.run, 'skill-later');
+      return heroWindow(this.run, uid, () => this.refresh(), news ? 'skills' : 'body');
+    });
   }
 
   /** 새로 이룬 기록을 비석에 새기고 알린다 */
@@ -208,10 +254,32 @@ export class Game implements Host {
   }
 
   save(): boolean {
-    if (!this.now || saveRun(this.slot, this.now)) return true;
+    if (this.halted || !this.now || this.yields()) return true;
+    if (saveRun(this.slot, this.now)) return true;
     if (!this.warned) this.shell.log.add('이 브라우저가 저장을 막고 있어 창을 닫으면 처음부터 해야 한다', 'bad');
     this.warned = true;
     return false;
+  }
+
+  /** 다른 창이 같은 칸을 이어서 하면 물러난다. 뒤처진 쪽이 앞선 진행을 덮어쓰지 않게 한다 */
+  private yields(): boolean {
+    if (!this.now || !taken(this.slot, this.tab)) return false;
+    this.halt('다른 창에서 하는 중', '이 캐릭터는 다른 창에서 이어서 하고 있다. 여기서 하려면 다시 연다.');
+    return true;
+  }
+
+  /** 여기서는 더 이어 갈 수 없다. 저장도 하지 않는다 */
+  private halt(title: string, text: string): void {
+    if (this.halted) return;
+    this.halted = true;
+    this.sound.music(null);
+    void haltWindow(title, text);
+  }
+
+  /** 기기가 화면 자료를 거둬 가고 돌려주지 않았다. 싸움 중의 판은 저장할 수 없다 */
+  private blackout(): void {
+    if (this.now && !this.fight.live) this.save();
+    this.halt('화면이 꺼졌다', this.fight.live ? '기기가 그림을 거둬 갔다. 다시 열면 이 싸움을 시작하기 전으로 돌아간다.' : '기기가 그림을 거둬 갔다. 하던 곳은 저장해 두었다.');
   }
 
   private second(): void {
@@ -245,7 +313,7 @@ export class Game implements Host {
     this.sound.setVolume(s);
     const calm = isCalm(s);
     this.stage.calm = calm;
-    this.stage.battle.speed = s.fast ? 2 : 1;
+    this.stage.battle.fx.speed = s.fast ? 2 : 1;
     this.shell.cutin.calm = calm;
     document.documentElement.classList.toggle('calm', calm);
     saveSettings(s);
@@ -277,7 +345,7 @@ export class Game implements Host {
       return;
     }
     if (e.repeat || (on && (k === 'enter' || k === ' '))) return;
-    if (k === 'i') this.during(() => heroWindow(this.run, 'me', () => this.refresh()));
+    if (k === 'i') this.people('me');
     else if (k === 'j') this.during(() => journalWindow(this.run));
     else if (k === 'escape') this.menu();
     else if (k === 'enter' || k === ' ' || k === 'z') this.walk.act();

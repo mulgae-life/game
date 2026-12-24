@@ -1,4 +1,4 @@
-import { AFFIX, ARMORS, RARITY, WEAPONS, type AffixId } from '../data/gear';
+import { AFFIX, ARMORS, DAYS, RARITY, WEAPONS, type AffixId } from '../data/gear';
 import { REGION_IDS } from '../data/floors';
 import { int, next, shuffle, weighted, type Rng } from './rng';
 import { derive } from './party';
@@ -55,7 +55,8 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
   }
   const base = (slot === 'weapon' ? WEAPONS : ARMORS)[cls][o.tier];
   if (!base) throw new Error(`장비 이름이 없는 사냥터입니다: ${o.tier}`);
-  g.name = chosen.length > 0 ? `${AFFIX[chosen[0]!].prefix} ${base}` : base;
+  const day = DAYS[o.loop] ?? `${o.loop + 1}일째의`;
+  g.name = [day, chosen.length > 0 && AFFIX[chosen[0]!].prefix, base].filter(Boolean).join(' ');
   g.price = priceOf(step, rarity);
   return g;
 }

@@ -28,7 +28,7 @@ export function derive(g: Growth, level: number): Derived {
     spd: Math.round(c.base.spd + c.grow.spd * up),
     crit: 6 + sum('crit'),
     leech: sum('leech'),
-    power: sum('power') + (g.charm === 'foxbead' ? 15 : 0),
+    power: sum('power') + (g.charm === 'foxbead' ? 25 : 0),
   };
 }
 

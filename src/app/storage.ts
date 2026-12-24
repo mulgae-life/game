@@ -4,7 +4,7 @@ import { DIFFICULTY_IDS } from '../data/difficulty';
 import { FLOORS } from '../data/floors';
 import { CHARMS } from '../data/gear';
 import { ITEM_IDS } from '../data/items';
-import { BOSS_IDS } from '../data/mobs';
+import { BOSS_IDS, MOBS } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { NOTES } from '../data/story/notes';
 import { read, write } from './store';
@@ -21,6 +21,7 @@ const spot = (p: unknown, f: { w: number; h: number }): boolean => obj(p) && num
 const texts = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
 const within = (x: unknown, list: readonly string[]): boolean => typeof x === 'string' && list.includes(x);
 const allNums = (x: unknown): boolean => obj(x) && Object.values(x).every(num);
+const KNOWN_NOTES = NOTES.map((n) => n.id);
 const gear = (x: unknown): boolean => obj(x) && num(x.price) && num(x.atk) && within(x.cls, CLASS_IDS) && within(x.slot, ['weapon', 'armor']) && typeof x.name === 'string';
 
 function hero(h: unknown): boolean {
@@ -31,12 +32,20 @@ function hero(h: unknown): boolean {
   return [h.weapon, h.armor].every((g) => g === null || (gear(g) && (g as { cls: unknown }).cls === h.cls));
 }
 
+// 지도에 놓인 것들. 이름이 지금 판에 없으면 그리다가 멈춘다
+const group = (g: unknown): boolean => obj(g) && typeof g.boss === 'boolean' && texts(g.mobs) && g.mobs.length > 0 && g.mobs.every((m) => within(m, Object.keys(MOBS)));
+const chest = (c: unknown): boolean => obj(c) && typeof c.open === 'boolean' && typeof c.mimic === 'boolean';
+const stop = (s: unknown): boolean => obj(s) && within(s.kind, ['note', 'spring', 'cairn', 'peddler']) && (s.kind !== 'note' || within(s.note, KNOWN_NOTES));
+const prop = (p: unknown): boolean => obj(p) && typeof p.kind === 'string' && num(p.x) && num(p.y);
+
 function field(f: unknown, pos: unknown): boolean {
   if (!obj(f) || !num(f.w) || !num(f.h)) return false;
   const cells = f.w * f.h;
   const size = { w: f.w, h: f.h };
   if (![f.wall, f.block, f.water].every((a) => Array.isArray(a) && a.length === cells)) return false;
-  if (![f.groups, f.chests, f.props, f.spots].every(Array.isArray)) return false;
+  const every = (list: unknown, test: (x: unknown) => boolean): boolean => Array.isArray(list) && list.every(test);
+  const placed = (x: unknown): boolean => spot(x, size);
+  if (!every(f.groups, (g) => placed(g) && group(g)) || !every(f.chests, (c) => placed(c) && chest(c)) || !every(f.spots, (s) => placed(s) && stop(s)) || !every(f.props, prop)) return false;
   if (f.exit !== null && !spot(f.exit, size)) return false;
   if (f.mate !== null && !(spot(f.mate, size) && obj(f.mate) && within(f.mate.cls, CLASS_IDS))) return false;
   return spot(f.start, size) && spot(pos, size);
@@ -54,8 +63,7 @@ export function isRun(x: unknown): x is Run {
   // 쓸 사람이 없는 장비가 남아 있으면 이어할 때마다 전리품 창에서 멈춘다
   if (!Array.isArray(loot) || !loot.every((g) => gear(g) && party.some((h: { cls: string }) => h.cls === g.cls))) return false;
   if (!texts(x.beaten) || !x.beaten.every((b) => within(b, BOSS_IDS)) || !texts(x.charms) || !x.charms.every((c) => within(c, Object.keys(CHARMS)))) return false;
-  const known = NOTES.map((n) => n.id);
-  if (!texts(x.notes) || !texts(x.replied) || ![...x.notes, ...x.replied].every((n) => known.includes(n))) return false;
+  if (!texts(x.notes) || !texts(x.replied) || ![...x.notes, ...x.replied].every((n) => KNOWN_NOTES.includes(n))) return false;
   if (!texts(x.feats) || !texts(x.flags) || !obj(x.quests) || !allNums(x.tally)) return false;
   if (x.wish !== null && !(obj(x.wish) && within(x.wish.kind, ['atk', 'def', 'exp']) && num(x.wish.left))) return false;
   return field(x.field, x.pos);
@@ -64,12 +72,34 @@ export function isRun(x: unknown): x is Run {
 export const saveRun = (slot: number, run: Run): boolean => write(SLOT_KEY + slot, run);
 export const clearRun = (slot: number): boolean => write(SLOT_KEY + slot, null);
 
+const SHELF_KEY = 'last-night:old:';
+/** 이번에 열면서 치워 둔 저장본이 있는지 */
+let shelved = false;
+export const hasShelved = (): boolean => shelved;
+
 export function loadRun(slot: number): Run | null {
   const data = read(SLOT_KEY + slot);
   if (data === null) return null;
   if (isRun(data)) return data;
-  console.warn(`${slot + 1}번 칸의 저장본이 지금 판과 맞지 않아 쓰지 않습니다`);
+  // 새 캐릭터가 이 칸을 덮어써도 잃지 않게 옮겨 둔다
+  console.warn(`${slot + 1}번 칸의 저장본이 지금 판과 맞지 않아 따로 치워 둡니다`);
+  if (write(SHELF_KEY + slot, data)) write(SLOT_KEY + slot, null);
+  shelved = true;
   return null;
+}
+
+/** 이 브라우저에 저장할 수 있는지. 사생활 보호 창이나 앱 안의 창은 막아 두기도 한다 */
+export const canSave = (): boolean => write('last-night:probe', 1);
+
+const OWNER_KEY = 'last-night:owner:';
+
+/** 이 칸을 지금 이 창에서 하고 있다고 적는다. 창마다 다른 표를 쓴다 */
+export const claim = (slot: number, tab: string): boolean => write(OWNER_KEY + slot, tab);
+
+/** 그 뒤에 다른 창이 이 칸을 이어서 하는지. 표를 읽을 수 없으면 아니라고 본다 */
+export function taken(slot: number, tab: string): boolean {
+  const owner = read(OWNER_KEY + slot);
+  return owner !== null && owner !== tab;
 }
 
 const RECENT_KEY = 'last-night:recent';

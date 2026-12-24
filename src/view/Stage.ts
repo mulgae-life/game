@@ -4,10 +4,22 @@ import { BattleScene } from './BattleScene';
 import { BootScene } from './BootScene';
 import { FieldScene } from './FieldScene';
 
+/** 효과음을 내는 법 */
+export interface Cue {
+  rate?: number;
+  volume?: number;
+  /** 지금부터 이만큼(초) 뒤에 가장 크게 울려야 한다 */
+  hit?: number;
+  /** 빠르게 넘기는 중이라 꼬리를 줄인다 */
+  brief?: boolean;
+}
+
 export interface StageOptions {
-  sfx(name: string, rate?: number, volume?: number): void;
-  /** 그림을 받는 정도. 0~1 */
-  onProgress(share: number): void;
+  sfx(name: string, o?: Cue): void;
+  /** 그림을 받는 정도(0~1). cut이면 연결이 끊겨 이어지기를 기다리는 중이다 */
+  onProgress(share: number, cut: boolean): void;
+  /** 기기가 그리던 것을 잃고 되찾지 못했다 */
+  onLost(): void;
   /** 캔버스에 쓸 글꼴. 글자를 만든 뒤에 오면 다른 글꼴로 굳는다 */
   fonts: Promise<unknown>;
 }
@@ -35,6 +47,8 @@ export class Stage {
       backgroundColor: '#181010',
       banner: false,
       audio: { noAudio: true },
+      // 한꺼번에 부탁해 두어야 뒤이어 받는 소리가 앞을 막지 않는다
+      loader: { maxParallelDownloads: 100, timeout: 60_000 },
       input: { keyboard: false, gamepad: false },
       scale: { parent: box, mode: Phaser.Scale.NONE, ...this.measure() },
       scene: [boot],
@@ -44,12 +58,24 @@ export class Stage {
       .then(() => {
         this.show('none');
         new ResizeObserver(() => this.resize()).observe(box);
+        this.watchLoss(o.onLost);
       });
+  }
+
+  /** 다른 앱을 쓰다 오면 기기가 그림 자료를 거둬 갈 때가 있다. 대개 곧 돌려주지만 그러지 않으면 지도가 검게 남는다 */
+  private watchLoss(lost: () => void): void {
+    let timer = 0;
+    const { canvas } = this.game;
+    canvas.addEventListener('webglcontextlost', () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(lost, 4000);
+    });
+    canvas.addEventListener('webglcontextrestored', () => clearTimeout(timer));
   }
 
   set calm(on: boolean) {
     this.field.calm = on;
-    this.battle.calm = on;
+    this.battle.fx.calm = on;
   }
 
   show(which: 'field' | 'battle' | 'none'): void {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSettings, saveSettings } from '../src/app/settings';
-import { clearRun, isRun, loadRun, loadRuns, saveRun } from '../src/app/storage';
+import { claim, clearRun, hasShelved, isRun, loadRun, loadRuns, saveRun, taken } from '../src/app/storage';
 import { enter, goTown, newRun, nextLoop, openChest, pickNote, replyNote, stackCairn, type Run } from '../src/core/run';
 import { accept } from '../src/core/deeds';
 import { FLOORS } from '../src/data/floors';
@@ -104,10 +104,21 @@ describe('저장과 이어하기', () => {
     expect(loadRun(0)).toBeNull();
   });
 
-  it('지난 판의 저장본은 읽지 않되 지우지도 않는다', () => {
-    shelf.set(KEY, JSON.stringify({ ...newRun('mage', 1), version: 1 }));
+  it('지난 판의 저장본은 읽지 않되, 새 캐릭터가 덮어쓰지 않게 치워 둔다', () => {
+    const old = JSON.stringify({ ...newRun('mage', 1), version: 1 });
+    shelf.set(KEY, old);
     expect(loadRun(0)).toBeNull();
-    expect(shelf.has(KEY)).toBe(true);
+    expect(saveRun(0, newRun('rogue', 1))).toBe(true);
+    expect(shelf.get('last-night:old:0')).toBe(old);
+    expect(hasShelved()).toBe(true);
+  });
+
+  it('다른 창이 같은 칸을 이어서 하면 알아챈다', () => {
+    expect(taken(0, 'a')).toBe(false);
+    claim(0, 'a');
+    expect(taken(0, 'a')).toBe(false);
+    claim(0, 'b');
+    expect([taken(0, 'a'), taken(0, 'b'), taken(1, 'a')]).toEqual([true, false, false]);
   });
 
   it.each([
@@ -152,6 +163,12 @@ const BROKEN: Record<string, (r: Loose) => void> = {
   '벽이 모자란 지도': (r) => (r.field.wall = [1, 0]),
   '물을 적지 않은 옛 지도': (r) => delete r.field.water,
   '무리가 없는 지도': (r) => delete r.field.groups,
+  '빈 무리': (r) => (r.field.groups = [null]),
+  '모르는 몹': (r) => (r.field.groups = [{ x: 1, y: 1, mobs: ['ghost9'], boss: false }]),
+  '모르는 들를 곳': (r) => (r.field.spots = [{ x: 1, y: 1, kind: 'tavern', used: false }]),
+  '번호가 없는 쪽지': (r) => (r.field.spots = [{ x: 1, y: 1, kind: 'note', used: false }]),
+  '지도 밖의 상자': (r) => (r.field.chests = [{ x: 999, y: 1, open: false, mimic: false }]),
+  '자리가 없는 소품': (r) => (r.field.props = [{ kind: 'tree0' }]),
 };
 
 describe('저장본 검사', () => {

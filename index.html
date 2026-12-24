@@ -14,6 +14,23 @@
     <meta property="og:url" content="https://mulgae-life.github.io/game/" />
     <meta property="og:locale" content="ko_KR" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // 새 판을 올린 직후 옛 주소를 들고 있거나 브라우저가 너무 오래되면 본문이 실행되지도 않는다. 그때 멈춘 채로 두지 않는다
+      (function () {
+        var again = '<a href="?' + Date.now() + '" style="color: inherit">다시 연다</a>';
+        window.addEventListener('error', function (e) {
+          var box = document.querySelector('.loading'), t = e.target;
+          if (!box || (t !== window && t.tagName !== 'SCRIPT' && t.rel !== 'stylesheet')) return;
+          // 모양을 받지 못한 채 열리면 단추를 누를 수 없다
+          document.documentElement.dataset.broken = '1';
+          box.innerHTML = '게임을 열지 못했다. ' + again + '<br />그래도 열리지 않으면 브라우저를 새 판으로 올려야 한다.';
+        }, true);
+        setTimeout(function () {
+          var box = document.querySelector('.loading');
+          if (box && !document.documentElement.dataset.broken) box.innerHTML += '<br />오래 걸린다. 연결을 확인하고 ' + again;
+        }, 25000);
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/assets/favicon2.png" />
     <link rel="apple-touch-icon" href="/assets/icon2-180.png" />
   </head>

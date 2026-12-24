@@ -21,8 +21,8 @@ function threaten(u: Unit, skill: MobSkillId, target?: string): void {
 }
 
 describe('새 기술을 배우는 때', () => {
-  it('직업마다 12·15·18·22레벨에 하나씩 배운다', () => {
-    for (const c of CLASS_IDS) expect(CLASSES[c].skills.map((id) => SKILLS[id].learn).slice(4), c).toEqual([12, 15, 18, 22]);
+  it('직업마다 12·15·19·23레벨에 하나씩 배운다', () => {
+    for (const c of CLASS_IDS) expect(CLASSES[c].skills.map((id) => SKILLS[id].learn).slice(4), c).toEqual([12, 15, 19, 23]);
   });
 });
 

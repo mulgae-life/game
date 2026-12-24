@@ -6,7 +6,8 @@ interface Track {
   end: number;
 }
 
-type Clip = [at: number, length: number];
+/** 파일 안의 자리, 길이, 가장 크게 울리는 순간(초) */
+type Clip = [at: number, length: number, peak: number];
 
 export interface Volume {
   music: number;
@@ -32,7 +33,7 @@ export class Sound {
   private sfxOut!: GainNode;
   private duck!: GainNode;
   private tracks: Record<string, Track> = {};
-  /** 효과음마다 파일 안의 자리와 길이(초). 자주 나는 소리는 조금씩 다른 것이 여럿이다 */
+  /** 자주 나는 소리는 조금씩 다른 것이 여럿이다 */
   private readonly takes = new Map<string, Clip[]>();
   /** 여럿 가운데 다음에 낼 차례 */
   private readonly turns = new Map<string, number>();
@@ -56,6 +57,7 @@ export class Sound {
     const wake = (): void => this.unlock();
     for (const type of ['pointerup', 'keydown', 'touchend'] as const) window.addEventListener(type, wake, { capture: true });
     document.addEventListener('visibilitychange', () => this.power(!document.hidden));
+    window.addEventListener('online', () => this.begin());
   }
 
   /** 소리 길을 켜고 끈다. 통화 중처럼 기기가 거절할 때가 있는데, 다음에 누를 때 다시 켜 본다 */
@@ -89,6 +91,8 @@ export class Sound {
     if (this.ctx) {
       // 전화가 오거나 다른 앱이 소리를 가져가면 멈춰 있다
       if (this.ctx.state !== 'running' && !document.hidden) this.power(true);
+      // 받다가 끊긴 것이 있으면 다시 받는다
+      if (!this.now || !this.sheet) this.begin();
       return;
     }
     let ctx: AudioContext;
@@ -139,7 +143,8 @@ export class Sound {
   private file(name: string): Promise<ArrayBuffer> {
     let p = this.files.get(name);
     if (!p) {
-      p = fetch(assetUrl(`audio/${name}.mp3`), { signal: AbortSignal.timeout(60_000) }).then((res) => {
+      // 그림보다 먼저 받아 시작을 늦추지 않게 한다
+      p = fetch(assetUrl(`audio/${name}.mp3`), { signal: AbortSignal.timeout(60_000), priority: 'low' }).then((res) => {
         if (!res.ok) throw new Error(`소리를 받지 못했습니다: ${name} (${res.status})`);
         return res.arrayBuffer();
       });
@@ -175,11 +180,16 @@ export class Sound {
     for (const n of names) if (this.tracks[n]) this.file(n).catch((e: unknown) => console.warn('음악을 받지 못했습니다', e));
   }
 
-  /** 배경 음악을 바꾼다. null이면 조용히 끝낸다 */
-  music(name: string | null): void {
+  /** 바로 이어 틀 곡을 미리 풀어 둔다. 휴대폰에서는 푸는 데도 시간이 걸린다 */
+  ready(name: string): void {
+    if (this.ctx && this.heard('music') && this.tracks[name]) this.song(name).catch((e: unknown) => console.warn('음악을 받지 못했습니다', e));
+  }
+
+  /** 배경 음악을 바꾼다. null이면 fade(초) 동안 잦아들며 끝난다 */
+  music(name: string | null, fade = FADE): void {
     if (this.want === name) return;
     this.want = name;
-    this.stop();
+    this.stop(fade);
     this.begin();
   }
 
@@ -210,7 +220,7 @@ export class Sound {
     );
   }
 
-  private stop(): void {
+  private stop(fade: number): void {
     if (!this.now || !this.ctx) return;
     const { src, gain, name, from } = this.now;
     this.now = null;
@@ -220,8 +230,8 @@ export class Sound {
     this.marks.set(name, end > start && at > end ? start + ((at - start) % (end - start)) : at);
     gain.gain.cancelScheduledValues(t);
     gain.gain.setValueAtTime(gain.gain.value, t);
-    gain.gain.linearRampToValueAtTime(0.0001, t + FADE);
-    src.stop(t + FADE + 0.05);
+    gain.gain.linearRampToValueAtTime(0.0001, t + fade);
+    src.stop(t + fade + 0.05);
   }
 
   private short(name: string): Promise<AudioBuffer> {
@@ -253,8 +263,11 @@ export class Sound {
     );
   }
 
-  /** 효과음. rate로 높이를 조금씩 바꾸면 되풀이해도 덜 물린다 */
-  play(name: string, o: { rate?: number; volume?: number } = {}): void {
+  /**
+   * 효과음. rate로 높이를 조금씩 바꾸면 되풀이해도 덜 물린다.
+   * hit(초)를 주면 가장 크게 울리는 순간이 그때 오도록 기다렸다 틀거나 앞의 뜸을 건너뛴다. brief면 꼬리를 줄인다
+   */
+  play(name: string, o: { rate?: number; volume?: number; hit?: number; brief?: boolean } = {}): void {
     if (!this.ctx || !this.clips || !this.heard('sfx') || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     if (t - (this.last.get(name) ?? -1) < 0.035) return;
@@ -266,13 +279,25 @@ export class Sound {
     this.last.set(name, t);
     const turn = this.turns.get(name) ?? 0;
     this.turns.set(name, turn + 1);
-    const [at, length] = takes[turn % takes.length]!;
+    const [at, length, peak] = takes[turn % takes.length]!;
+    const rate = o.rate ?? 1;
+    const volume = o.volume ?? 1;
+    const wait = o.hit === undefined ? 0 : o.hit - peak / rate;
+    const start = t + Math.max(0, wait);
+    const skip = Math.max(0, -wait) * rate;
     const src = this.ctx.createBufferSource();
     src.buffer = this.clips;
-    src.playbackRate.value = o.rate ?? 1;
+    src.playbackRate.value = rate;
     const gain = this.ctx.createGain();
-    gain.gain.value = o.volume ?? 1;
+    // 중간부터 틀면 딱 소리가 나므로 아주 짧게 키운다
+    gain.gain.setValueAtTime(skip > 0 ? 0 : volume, start);
+    if (skip > 0) gain.gain.linearRampToValueAtTime(volume, start + 0.006);
+    if (o.brief) {
+      const cut = start + ((length - skip) / rate) * 0.6;
+      gain.gain.setValueAtTime(volume, cut);
+      gain.gain.linearRampToValueAtTime(0, cut + 0.12);
+    }
     src.connect(gain).connect(this.sfxOut);
-    src.start(t, at, length);
+    src.start(start, at + skip, length - skip);
   }
 }

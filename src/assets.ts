@@ -54,7 +54,12 @@ export interface Atlas {
 
 export const ATLAS = raw as unknown as Atlas;
 export const TILE = 24;
-export const assetUrl = (name: string): string => `${import.meta.env.BASE_URL}assets/${name}`;
+/** 파일마다 내용에서 뽑은 표. 빌드할 때 vite.config.ts가 끼운다. 개발할 때는 비어 있다 */
+declare const __STAMPS__: Record<string, string>;
+export function assetUrl(name: string): string {
+  const v = __STAMPS__[name];
+  return `${import.meta.env.BASE_URL}assets/${name}${v ? `?v=${v}` : ''}`;
+}
 
 export const HERO_ROW: Record<ClassId, number> = { warrior: 0, rogue: 1, mage: 2, taoist: 3 };
 export const POSE = { idle: 0, breathe: 1, ready: 2, strike: 3, cast: 4, hurt: 5, down: 6, win: 7 } as const;

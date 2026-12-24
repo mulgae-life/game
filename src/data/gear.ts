@@ -15,6 +15,9 @@ export const ARMORS: Record<ClassId, string[]> = {
   taoist: ['베 도포', '무명 도포', '비단 도포', '학창의', '가사', '용포', '구름옷'],
 };
 
+/** 다음 바퀴부터 이름 앞에 붙는 날. 여기에 없는 날은 숫자로 센다 */
+export const DAYS = ['', '이튿날의', '사흗날의', '나흗날의', '닷샛날의', '엿샛날의', '이렛날의'];
+
 export const RARITY: Record<Rarity, { name: string; color: string; affixes: number; mult: number }> = {
   0: { name: '흔한', color: '#f0e8d8', affixes: 0, mult: 1 },
   1: { name: '쓸 만한', color: '#90b4e8', affixes: 1, mult: 1.12 },
@@ -42,9 +45,9 @@ export interface CharmDef {
 
 /** 사냥터의 주인이 하나씩 주는 노리개. 누구나 하나 달 수 있다 */
 export const CHARMS: Record<CharmId, CharmDef> = {
-  tusk: { id: 'tusk', name: '부러진 엄니', icon: 'ch_tusk', desc: '수비 자세로 맞으면 받은 피해의 절반을 되돌려 준다' },
+  tusk: { id: 'tusk', name: '부러진 엄니', icon: 'ch_tusk', desc: '수비나 반격 자세로 맞으면 받은 피해의 80%를 되돌려 준다' },
   gat: { id: 'gat', name: '서생원의 갓', icon: 'ch_gat', desc: '전투마다 한 번, 쓰러질 공격을 피한다' },
-  foxbead: { id: 'foxbead', name: '여우구슬', icon: 'ch_foxbead', desc: '기술이 15% 세지고, 홀리지 않는다' },
+  foxbead: { id: 'foxbead', name: '여우구슬', icon: 'ch_foxbead', desc: '기술이 25% 세지고, 홀리지 않는다' },
   gamtu: { id: 'gamtu', name: '도깨비감투', icon: 'ch_gamtu', desc: '투명한 채로 전투를 시작한다' },
   deathcoin: { id: 'deathcoin', name: '저승 노잣돈', icon: 'ch_deathcoin', desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 일어난다' },
   pearl: { id: 'pearl', name: '여의주 조각', icon: 'ch_pearl', desc: '기세가 훨씬 빨리 찬다' },

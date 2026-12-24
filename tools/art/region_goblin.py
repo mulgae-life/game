@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from pix import INK, OUT, PAL, SHEETS, Cv, atlas, preview, save
-from world import (BH, BW, HORIZON, T, alpha, check, clean, clipped, fbm, foliage, ground_uv, ink, lay, mesh,
+from world import (BH, BW, HORIZON, T, alpha, check, clean, clipped, fbm, flat_top, foliage, ground_uv, ink, lay, mesh,
                    paste_in, pebble, rim, rng, rock_field, rock_levels, spots, stone, tile_noise, tube, vnoise)
 
 NIGHT, LEAF, TEAL, STEEL, HAIR = PAL["night"], PAL["leaf"], PAL["teal"], PAL["steel"], PAL["hair"]
@@ -526,13 +526,15 @@ def sky(cv: Cv) -> None:
     mx, my, mr = MOON
     d = np.hypot((x - mx) * 0.8, y - my)
     lay(cv, x * 0, [NIGHT[1]])
-    # 달무리와 산 위의 뿌연 빛. 가로로 흩어진 가장자리
-    lay(cv, x * 0, [NIGHT[2]], clean(((d + (n - 0.5) * 44 < 66) | (y + (n - 0.5) * 26 > 50)).astype(float), 3) > 0)
-    lay(cv, x * 0, [NIGHT[3]], clean((np.hypot(x - mx, y - my) + (n - 0.5) * 12 < mr + 11).astype(float), 3) > 0)
+    # 달무리와 산 위의 뿌연 빛. 가로로 흩어진 가장자리. 위쪽은 눌러 그림 끝에 닿기 전에 끝낸다
+    up = np.clip(my - y, 0, None)
+    halo = np.hypot((x - mx) * 0.8, y - my - up) + (n - 0.5) * (44 - up * 0.9)
+    lay(cv, x * 0, [NIGHT[2]], clean(((halo < 66) | (y + (n - 0.5) * 26 > 50)).astype(float), 3) > 0)
+    lay(cv, x * 0, [NIGHT[3]], clean((np.hypot(x - mx, y - my - up * 0.3) + (n - 0.5) * 12 < mr + 11).astype(float), 3) > 0)
     r = rng(1501)
     for _ in range(90):
         sx, sy = int(r.integers(0, BW)), int(r.integers(0, 56))
-        if d[sy, sx] > 84 - sy * 0.2:
+        if sy > 2 and d[sy, sx] > 84 - sy * 0.2:
             cv.px(sx, sy, [NIGHT[4], NIGHT[4], STEEL[3], STEEL[4]][int(r.integers(4))])
     for sx, sy in ((40, 14), (122, 26), (158, 8), (372, 12), (438, 30), (404, 44)):
         cv.dots([(sx - 1, sy), (sx + 1, sy), (sx, sy - 1), (sx, sy + 1)], NIGHT[4]).px(sx, sy, IVORY[3])
@@ -722,7 +724,7 @@ def demo(ts: dict[str, Cv], ps: dict[str, Cv], edges: bool) -> Cv:
         return old.crop((p["x"], p["y"], p["x"] + p["w"], p["y"] + p["h"]))
     put = [(ps["jangseung0"].im, 7, 3), (ps["jangseung1"].im, 10, 3), (ps["pinenight0"].im, 4, 5), (ps["pinenight1"].im, 14, 6), (ps["reed0"].im, 11, 4), (ps["reed1"].im, 12, 4),
            (ps["reed1"].im, 2, 6), (ps["reed0"].im, 3, 6), (ps["reed0"].im, 1, 8), (ps["stonetower0"].im, 12, 6), (ps["mooncart0"].im, 9, 9), (ps["dokfire0"].im, 3, 9), (ps["dokfire1"].im, 11, 9), (ps["dokfire2"].im, 15, 8),
-           (ps["reed1"].im, 14, 10), (ps["reed0"].im, 2, 10), (world("shrine0"), 14, 9), (world("chest0"), 12, 5), (world("rock0"), 8, 10)]
+           (ps["reed1"].im, 14, 10), (ps["reed0"].im, 2, 10), (world("shrinenight0"), 14, 9), (world("chest0"), 12, 5), (world("rock0"), 8, 10)]
     put += [(cell("heroes_field.png", 0, 0, 48, 48), 8, 6 - 1), (cell("heroes_field.png", 0, 3, 48, 48), 6, 7), (cell("heroes_field.png", 0, 6, 48, 48), 4, 8), (cell("heroes_field.png", 0, 9, 48, 48), 10, 8), (cell("heroes_field.png", 0, 3, 48, 48), 9, 4)]
     for im, i, j in sorted(put, key=lambda q: q[2]):
         px, py = i * T + 12, j * T + 21
@@ -757,6 +759,7 @@ def main() -> None:
             raise ValueError(f"소품 {n}: 캔버스 끝에서 잘림")
     if not alpha(bg).all() or (bg.w, bg.h) != (BW, BH):
         raise ValueError("bg_goblin: 빈 픽셀 또는 크기 오류")
+    flat_top(bg, "bg_goblin")
     tim, tpos = atlas(ts, width=264, pad=1)
     pim, ppos = atlas(ps, width=256, pad=1)
     for n, im in (("tiles_goblin", tim), ("props_goblin", pim), ("bg_goblin", bg.im)):

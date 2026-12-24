@@ -1524,6 +1524,55 @@ SMALL: dict[str, tuple[list[str], dict[str, str]]] = {
         "43i###ii32",
         "3222222222",
     ], ramp_legend(P["blue"], w=P["steel"][3], s=P["steel"][0], i=P["ivory"][3])),
+    # 적의 자세 예고. 풍경 위에서 한순간에 읽히도록 색과 윤곽을 서로 멀리 둔다
+    "tell_assault": ([
+        "...e...w32",
+        "...ee.w322",
+        "e.eoew322.",
+        "eeoow322..",
+        "eoow322...",
+        "how322....",
+        ".h322.....",
+        ".ghh......",
+        "gg.hh.....",
+        "g...h.....",
+    ], {"w": "#ffffff", "3": P["red"][3], "2": P["red"][2], "e": P["fire"][1], "o": P["fire"][2], "h": P["brass"][3], "g": P["lacquer"][3]}),
+    "tell_guard": ([
+        "3333333332",
+        "3eeddddcc2",
+        "3eed33ccb2",
+        "3ed3322cb2",
+        "3dd3221cb2",
+        "3ddc21cbb1",
+        ".3dcccbb1.",
+        ".2dccbbb1.",
+        "..2dcb1...",
+        "...221....",
+    ], ramp_legend(P["brass"], e=P["blue"][4], d=P["blue"][3], c=P["blue"][2], b=P["blue"][1])),
+    "tell_first": ([
+        "...w44433.",
+        "..w44433..",
+        "..w4433...",
+        ".w44433...",
+        ".w44444433",
+        "....44433.",
+        "...44332..",
+        "..4433....",
+        ".443......",
+        "43........",
+    ], ramp_legend(P["fire"], w="#ffffff")),
+    "tell_counter": ([
+        "...4......",
+        "..44......",
+        ".44444333.",
+        "4444433333",
+        ".4443..333",
+        "..43....32",
+        "...3....32",
+        ".......332",
+        ".33333332.",
+        ".3332222..",
+    ], ramp_legend(P["purple"])),
 }
 
 
@@ -1539,6 +1588,8 @@ NAMES12 = (
     [f"s_{n}" for n in "frost taunt dodge vamp venom echo might fear dragged eaten ward broken named1 named2".split()]
     + [f"ui_{n}" for n in "sound mute gear user star lock check save".split()]
 )
+# 앞의 그림이 자리를 옮기지 않게 마지막 줄 끝에 이어 붙인다
+TELLS = tuple(f"tell_{n}" for n in "assault guard first counter".split())
 
 
 def check(name: str, c: Cv) -> None:
@@ -1557,7 +1608,8 @@ def check(name: str, c: Cv) -> None:
 
 def main() -> None:
     items = {n: fn() for n, fn in ICONS.items()} | {n: small(rows, lg) for n, (rows, lg) in SMALL.items()}
-    assert set(items) == set(NAMES24 + NAMES12), f"이름이 어긋난다: {set(items) ^ set(NAMES24 + NAMES12)}"
+    names = {*NAMES24, *NAMES12, *TELLS}
+    assert set(items) == names, f"이름이 어긋난다: {set(items) ^ names}"
     old = json.loads((SHEETS / "icons.json").read_text(encoding="utf-8"))
     assert not (dup := set(items) & set(old)), f"icons.json에 이미 있다: {dup}"
     if "--preview" in sys.argv:
@@ -1565,6 +1617,11 @@ def main() -> None:
     for n, c in items.items():
         check(n, c)
     im, pos = atlas({n: items[n] for n in NAMES24 + NAMES12}, SHEET_W)
+    last = max(pos.values(), key=lambda p: (p["y"], p["x"]))
+    for i, n in enumerate(TELLS, 1):
+        pos[n] = last | {"x": last["x"] + 13 * i}
+        assert pos[n]["x"] + 12 <= SHEET_W, f"마지막 줄에 자리가 없다: {n}"
+        im.alpha_composite(items[n].im, (pos[n]["x"], pos[n]["y"]))
     save(im, "icons2.png", pos)
 
 
@@ -1576,7 +1633,7 @@ def show(items: dict[str, Cv], out: Path) -> None:
             im.alpha_composite(items[n].im, (i % cols * cell + 1, i // cols * cell + 1))
         return im
 
-    big, tiny = lay(NAMES24, 8, 26), lay(NAMES12, 11, 14)
+    big, tiny = lay(NAMES24, 8, 26), lay([*NAMES12, *TELLS], 11, 14)
     for i in range(0, len(NAMES24), 20):
         preview(lay(NAMES24[i:i + 20], 5, 26), out / f"big{i // 20}.png", 10)
     preview(tiny, out / "tiny.png", 11)

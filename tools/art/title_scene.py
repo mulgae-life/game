@@ -27,7 +27,7 @@ NIGHT, BLUE, PURPLE, VOID = P["night"], P["blue"], P["purple"], P["void"]
 LEAF, TEAL, WATER, GRASS = P["leaf"], P["teal"], P["water"], P["grass"]
 HAIR, ROCK, DIRT, STEEL = P["hair"], P["rock"], P["dirt"], P["steel"]
 PAPER, IVORY, BRASS, FIRE = P["paper"], P["ivory"], P["brass"], P["fire"]
-RED, LACQ = P["red"], P["lacquer"]
+RED, LACQ, SKIN = P["red"], P["lacquer"], P["skin"]
 WHITE, GLOW = "#ffffff", P["glow"][0]
 Pt = tuple[float, float]
 
@@ -1272,18 +1272,31 @@ def spot_town(a: Art) -> None:
 
 
 def spot_meadow(a: Art) -> None:
-    """성 밖 풀밭: 둥근 언덕과 나무, 토끼"""
+    """성 밖 풀밭: 둥근 언덕과 나무, 갈기를 세운 멧돼지"""
     a.ell(31, 39, 15, 12, GRASS[1:6], clip=a.yy < 43)
     a.limb([(33, 29), (33, 20)], [1.7, 1.4], DIRT[:3], sep=INK)
     for q in ((37, 15, 6, 5), (29, 16, 6, 5), (33, 11, 7, 6)):
         a.ell(*q, LEAF, sep=LEAF[0])
-    a.ell(15, 42, 14, 9, GRASS[1:6], sep=GRASS[0], clip=a.yy < 43)
+    a.ell(15, 43, 14, 12, GRASS[1:6], sep=GRASS[0], clip=a.yy < 43)
     for x, y, c in ((7, 38, RED[2]), (20, 38, BRASS[3]), (38, 37, RED[2]), (30, 40, IVORY[3]), (42, 40, BRASS[3])):
         a.px([(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], c)
         a.px([(x, y)], DIRT[1])
-    a.cv.grid(3, 21, ["...k..k.........", "..kwkkwk........", "..kwpkwpk.......", "..kwpkwpk.......", "..kwwkwwk.......", "..kwwwwwk.......", ".kwwwwwwwk......",
-                      "kwwkwwwwwkkkk...", "kpwwwwwwgwwwwk..", ".kwwwwwgwwwwwwk.", "..kkwwwwwwwwwwkk", "...kwwwwwwgwwwwk", "...kwwkwwgwwwgwk", "...kwwkwwgwwwwk.", "..kwwkkgwwwwwk..", "..kkkk.kkkkkk..."],
-              {"k": INK, "w": IVORY[3], "g": IVORY[2], "p": P["rose"][2]})
+    F = DIRT[1:5]
+    for x in (13, 25):
+        a.limb([(x, 25), (x, 31)], [2, 1.5], DIRT[:2], sep=INK, full=True)
+    for x, y in ((9, 16), (12, 14), (15, 13), (18, 13), (21, 14), (24, 16)):  # 곤두선 갈기
+        a.poly([(x - 2, y + 5), (x + 2, y - 5), (x + 3, y + 5)], HAIR[2], sep=HAIR[0])
+    a.ell(19, 22.6, 9.8, 7, F, sep=INK, full=True)
+    a.limb([(21.6, 27), (21, 32)], [2.4, 1.8], F[:3])
+    a.limb([(10.6, 27), (10, 32)], [2.4, 1.8], F[:3], sep=INK, full=True)
+    a.limb([(12, 21), (7, 23.4), (3, 25)], [6, 4.4, 2.7], F, sep=INK, full=True, bias=0.1)
+    a.poly([(12, 18), (17, 12), (17, 20)], DIRT[2], sep=INK, full=True)
+    a.poly([(1, 24), (2, 24), (2, 27), (1, 27)], SKIN[2], sep=INK)
+    a.line([(7, 18), (11, 20)], IVORY[2])
+    a.px([(9, 21), (10, 21)], BRASS[3])
+    a.px([(8, 20), (8, 21), (9, 20)], INK)
+    a.line([(14, 23), (13, 26)], IVORY[1])
+    a.poly([(10, 27), (6, 28), (4, 25), (5, 20), (6, 24), (8, 26)], IVORY[3], sep=DIRT[0], full=True)
 
 
 def cave(a: Art, ramp: Sequence[str], seed: int, dark: str) -> None:
@@ -1301,44 +1314,50 @@ def cave(a: Art, ramp: Sequence[str], seed: int, dark: str) -> None:
 
 
 def spot_ratden(a: Art) -> None:
-    """쥐굴: 어둠 속 붉은 눈과 큰 쥐"""
+    """쥐굴: 갓 쓰고 흰 옷 입은 쥐대감과 어둠 속 붉은 눈"""
     cave(a, ROCK[1:], 1310, INK)
-    for x, y in ((18, 28), (28, 26), (31, 31)):
+    a.ell(22, 25, 14, 9, [INK])  # 갈색 얼굴이 바위에 묻히지 않게 어둠을 넓힌다
+    for x, y in ((14, 32), (31, 32)):
         a.px([(x, y), (x + 3, y)], RED[2])
         a.px([(x, y - 1), (x + 3, y - 1)], RED[3])
-    F = [HAIR[2], IVORY[0], IVORY[1], IVORY[2], IVORY[3]]
-    R = P["rose"]
-    a.limb([(32, 41), (39, 42), (43, 38), (40, 34), (44, 31)], [1.4, 1.2, 1, 0.8, 0.5], R, sep=INK, full=True)
-    a.ell(26, 36, 9, 6.6, F, sep=INK, full=True)
-    a.ell(29, 39, 4.4, 3.4, F[:4], sep=F[0], full=True)
-    a.limb([(17, 36), (12, 38.4), (8, 39.6)], [4.8, 3.4, 1.4], F, sep=INK, full=True)
-    a.ell(20.5, 30.6, 3.4, 3.4, F[2:], sep=INK, full=True)
-    a.ell(20.8, 31, 1.9, 2, [R[0], R[1]])
-    a.px([(15, 34), (16, 34), (15, 35), (16, 35), (15, 36), (16, 36)], INK)
-    a.px([(15, 34)], WHITE)
-    a.px([(6, 39), (7, 39), (6, 40)], R[1])
-    a.px([(10, 42), (11, 42), (10, 43)], WHITE)
-    a.line([(9, 37), (5, 35)], IVORY[2])
-    a.line([(10, 41), (5, 43)], IVORY[2])
-    a.line([(18, 43), (22, 43)], R[1])
-    a.line([(27, 43), (32, 43)], R[1])
+    F = [HAIR[1], HAIR[2], HAIR[3], ROCK[4]]
+    a.limb([(33, 41), (39, 42), (43, 38), (40, 34), (44, 31)], [1.4, 1.2, 1, 0.8, 0.5], SKIN[:3], sep=INK, full=True)
+    a.ell(25, 40, 10.4, 10.6, IVORY, sep=INK, clip=a.yy < 43, full=True)
+    a.line([(21, 30), (25, 36), (30, 30)], IVORY[1])
+    a.poly([(16, 38), (34, 38), (35, 40), (15, 40)], RED[2])
+    a.line([(15, 40), (35, 40)], RED[1])
+    a.ell(32, 20, 3.6, 3.8, SKIN[:3], sep=INK, full=True)
+    a.limb([(25, 23), (19, 24.6), (13, 25.4)], [6.6, 4.8, 2.2], F, sep=INK, full=True, bias=0.12)
+    a.ell(11.6, 24.4, 1.6, 1.5, SKIN[1:])
+    a.px([(17, 21), (18, 21), (19, 21), (18, 22), (19, 22)], IVORY[3])
+    a.px([(17, 22), (17, 20), (18, 20), (19, 20), (20, 20)], INK)
+    a.px([(14, 28), (15, 28), (14, 29), (15, 29)], WHITE)
+    a.line([(15, 26), (11, 28), (9, 31)], IVORY[2])
+    a.ell(25, 15, 12, 2.5, [HAIR[0], HAIR[1], HAIR[2]], sep=INK, full=True)
+    a.poly([(21, 14), (22, 6), (29, 6), (30, 14)], HAIR[1], sep=INK, full=True)
+    a.line([(23, 7), (22, 12)], HAIR[3])
+    a.line([(21, 13), (30, 13)], INK)
 
 
 def spot_foxden(a: Art) -> None:
-    """여우굴: 보랏빛 굴에서 내민 여우 얼굴과 여우불"""
+    """여우굴: 보랏빛 굴에서 내민 흰 구미호 얼굴과 여우불"""
     cave(a, [PURPLE[0], PURPLE[1], STEEL[1], PURPLE[2], IVORY[1]], 1320, VOID[1])
-    F = P["fox"]
+    F = IVORY[1:]
+    a.ell(24, 41, 8, 9, IVORY[:3], sep=INK, clip=a.yy < 43, full=True)
     for s in (-1, 1):
-        a.poly([(24 + s * 2, 27), (24 + s * 9, 17), (24 + s * 10, 30)], F[1 if s > 0 else 2], sep=INK, full=True)
-        a.poly([(24 + s * 5, 26), (24 + s * 8, 21), (24 + s * 8, 28)], P["rose"][0])
-    a.ell(24, 31.5, 9.6, 7.4, F, sep=INK, full=True)
-    a.poly([(15, 33), (22, 34), (24, 42), (17, 38)], IVORY[3])
-    a.poly([(33, 33), (26, 34), (24, 42), (31, 38)], IVORY[2])
-    a.poly([(22, 28), (26, 28), (25, 39), (23, 39)], F[2])
-    a.line([(18, 30), (20, 32), (21, 32)], INK)
-    a.line([(30, 30), (28, 32), (27, 32)], INK)
-    a.px([(19, 32), (29, 32)], BRASS[3])
-    a.poly([(23, 38), (25, 38), (24, 40)], INK)
+        a.poly([(24 + s * 2, 19), (24 + s * 9, 7), (24 + s * 10, 21)], F[2 if s < 0 else 1], sep=INK, full=True)
+        a.poly([(24 + s * 5, 17), (24 + s * 8, 11), (24 + s * 8, 19)], RED[2])
+    jaw = [(15, 25), (33, 25), (29, 31), (25, 34), (23, 34), (19, 31)]
+    a.poly(jaw, INK, sep=INK, full=True)
+    a.ell(24, 23.5, 9.8, 7.4, F, sep=INK, full=True)
+    a.poly(jaw, IVORY[3])
+    a.poly([(33, 25), (27, 27), (25, 34), (29, 31)], IVORY[2])
+    a.line([(17, 21), (20, 23), (21, 23)], INK)
+    a.line([(31, 21), (28, 23), (27, 23)], INK)
+    a.px([(18, 23), (19, 23), (29, 23), (30, 23)], BRASS[2])
+    a.px([(17, 23), (31, 23), (24, 18), (24, 19)], RED[2])
+    a.poly([(23, 30), (25, 30), (24, 31)], INK)
+    a.line([(20, 35), (24, 39), (28, 35)], RED[2])
     B = P["foxfire"]
     for x, y in ((6, 18), (42, 16)):
         a.limb([(x, y), (x + 0.6, y - 4), (x - 0.6, y - 8)], [2.7, 1.8, 0.6], B[:3])
@@ -1408,18 +1427,22 @@ def spot_lake(a: Art) -> None:
     """이무기 늪: 물에서 솟은 긴 몸"""
     a.ell(24, 36, 21, 8.4, WATER[1:4])
     a.ell(24, 35.4, 18, 6.2, [WATER[2], WATER[3]])
-    S = [WATER[0], TEAL[0], TEAL[1], TEAL[2]]
+    S = BLUE[:4]
     for x, h in ((37, 8), (28, 12)):
-        a.limb([(x - 5, 37), (x - 3, 37 - h * 0.8), (x + 1, 37 - h), (x + 4, 37 - h * 0.6), (x + 5, 37)], [2.6, 2.9, 3, 2.7, 2.2], S, sep=INK, full=True)
-    a.limb([(16, 38), (19, 30), (17, 22), (12, 16)], [3.6, 3.9, 3.6, 3.4], S, sep=INK, full=True)
-    a.limb([(18, 36), (20.5, 30), (18.5, 23)], [1.0, 1.2, 1.0], [PAPER[2], PAPER[3]])
-    a.limb([(14, 12), (9, 14), (4, 15.4)], [4.6, 3.6, 2], S, sep=INK, full=True)
-    a.line([(3, 17), (10, 16.6)], INK)
-    a.limb([(15, 8), (19, 4)], [1.2, 0.6], BRASS[1:3], sep=INK, full=True)
-    a.px([(10, 11), (11, 11)], BRASS[3])
-    a.px([(10, 12), (11, 12)], RED[2])
-    a.line([(5, 13), (1, 9)], IVORY[2])
-    a.line([(7, 18), (4, 23)], IVORY[2])
+        a.limb([(x - 5, 37), (x - 3, 37 - h * 0.8), (x + 1, 37 - h), (x + 4, 37 - h * 0.6), (x + 5, 37)], [2.6, 2.9, 3, 2.7, 2.2], S, sep=INK, full=True, bias=0.12)
+    for q in ([(17, 9), (25, 7), (20, 14)], [(19, 13), (27, 14), (20, 19)], [(20, 18), (26, 21), (21, 25)]):  # 목 뒤 지느러미
+        a.poly(q, TEAL[2], sep=INK, full=True)
+        a.line([q[0], q[1]], TEAL[3])
+    a.limb([(16, 38), (19, 30), (17, 22), (12, 16)], [3.6, 3.9, 3.6, 3.4], S, sep=INK, full=True, bias=0.12)
+    a.limb([(14.4, 37), (16.6, 30), (14.6, 22.6)], [1.4, 1.6, 1.4], TEAL[2:])
+    a.limb([(13, 16), (8, 18.4), (4.6, 18.6)], [2.8, 1.8, 1.2], TEAL[2:], sep=INK, full=True)
+    a.limb([(14, 11), (9, 12.6), (4, 14)], [4.8, 3.6, 2.1], S, sep=INK, full=True, bias=0.2)
+    a.px([(4, 17), (6, 17), (8, 17)], WHITE)
+    a.limb([(15, 7), (19, 3)], [1.2, 0.6], BRASS[1:3], sep=INK, full=True)
+    a.line([(8, 9), (12, 11)], INK)
+    a.px([(9, 10), (9, 11), (10, 11), (11, 11)], BRASS[3])
+    a.line([(4, 13), (1, 8)], IVORY[2])
+    a.line([(6, 19), (3, 25)], IVORY[2])
     for x, y in ((17, 39), (24, 38), (33, 38), (41, 37)):
         a.line([(x - 3, y), (x + 3, y)], WATER[4])
     for x, y in ((9, 38), (31, 42)):

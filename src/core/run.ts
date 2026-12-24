@@ -1,18 +1,19 @@
-import { CLASSES } from '../data/classes';
+import { CLASSES, START_LEVEL } from '../data/classes';
 import { FLOORS, REGIONS, REGION_IDS, firstFloor, type FloorDef, type RegionDef } from '../data/floors';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { BOSS_IDS, MOBS, isBoss } from '../data/mobs';
+import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
 import type { QuestId } from '../data/quests';
 import type { FeatId } from '../data/feats';
 import { startBattle } from './battle';
-import { makeField, type Field, type MobGroup } from './field';
+import { makeField, walkable, type Field, type MobGroup } from './field';
 import { gearStep, rollGear, stepOf } from './loot';
-import { equip, keepShare, makeHero, statsOf, suggest, writeBack } from './party';
+import { equip, keepShare, knownSkills, makeHero, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
-import type { Bag, Battle, BossId, CharmId, ClassId, Difficulty, Dir, Gear, Hero, ItemId, MobId, Pt, RegionId, WishKind } from './types';
+import type { Bag, Battle, BossId, CharmId, ClassId, Difficulty, Dir, Gear, Hero, ItemId, MobId, Pt, RegionId, SkillId, WishKind } from './types';
 
 export const SAVE_VERSION = 2;
 
@@ -23,8 +24,6 @@ export interface Wish {
 }
 
 export interface QuestState {
-  /** 맡을 때까지 이미 세어 둔 수 */
-  from: number;
   done: boolean;
 }
 
@@ -75,6 +74,9 @@ export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
 
 export function raiseFlag(run: Run, flag: string): void {
   if (!run.flags.includes(flag)) run.flags.push(flag);
+}
+export function lowerFlag(run: Run, flag: string): void {
+  run.flags = run.flags.filter((f) => f !== flag);
 }
 
 export function tally(run: Run, key: string, n = 1): void {
@@ -132,9 +134,10 @@ function crowdOf(run: Run): Crowd {
 /** 지금 마을에 서 있는 사람과 자리 */
 export const folkOf = (run: Run): Folk[] => townFolk(crowdOf(run));
 
-/** 선 자리는 그대로 두고 마을에 돌아온 사람만 새로 세운다 */
+/** 마을을 지금의 배치와 모인 사람에 맞춰 새로 세운다. 선 자리는 그대로 두되, 막혔으면 들머리로 옮긴다 */
 export function resettle(run: Run): void {
   run.field = townField(crowdOf(run));
+  if (!walkable(run.field, run.pos.x, run.pos.y)) run.pos = { ...TOWN_START };
 }
 
 export function goTown(run: Run): Run {
@@ -170,6 +173,8 @@ export function joinMate(run: Run): Hero | null {
   const h = makeHero(m.cls, `mate-${m.cls}`, leader(run).level);
   run.party.push(h);
   run.field.mate = null;
+  // 첫 동료와의 합격기는 소개한 김에 곧 써 보게 한다
+  if (run.party.length === 2) run.momentum = Math.max(run.momentum, 80);
   return h;
 }
 
@@ -233,7 +238,7 @@ export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   const boss = g.boss ? (g.mobs.find(isBoss) ?? null) : null;
   const b = startBattle({
     rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: run.bag, boss, ambush, loop: run.loop, difficulty: run.difficulty,
-    momentum: run.momentum, helpers: helpers(run), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, mended: run.loop > 0 || flagged(run, 'void-fixed'),
+    momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, mended: run.loop > 0 || flagged(run, 'void-fixed'),
   });
   if (run.wish && --run.wish.left <= 0) run.wish = null;
   return b;
@@ -305,6 +310,9 @@ function beatBoss(run: Run, b: Battle, got: Spoils): void {
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   const charm = CHARM_OF[b.boss];
   if (!run.charms.includes(charm)) run.charms.push(charm);
+  // 한 번 훑어서는 두 장까지만 줍는다. 다 끝낸 사냥터에 숙제로 남지 않게 주인 자리에서 한 장을 더 준다
+  const note = b.boss === 'bulgasari' ? null : looseNote(run, regionOf(run).id);
+  if (note) run.notes.push(note);
   run.reached = Math.max(run.reached, Math.min(run.depth + 1, FLOORS.length - 1));
 }
 
@@ -326,6 +334,12 @@ function roll(run: Run, boss: boolean): Gear {
       return worn ? 1 + Math.min(3, Math.max(0, here - stepOf(worn))) : 5;
     },
   });
+}
+
+/** 싸우며 배웠지만 아직 알리지 않은 주인공의 기술. 빈 자리가 있으면 이미 끼워져 있다 */
+export function freshSkills(run: Run): SkillId[] {
+  const h = leader(run);
+  return knownSkills(h.cls, h.level).filter((id) => SKILLS[id].learn > START_LEVEL && !flagged(run, `skill:${id}`));
 }
 
 // ───────── 줍기와 들르기 ─────────

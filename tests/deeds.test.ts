@@ -89,20 +89,14 @@ describe('의뢰', () => {
     expect(accept(run, 'bat')).toBe(false);
   });
 
-  it('맡기 전에 한 일은 세지 않는다', () => {
+  it('맡기 전에 한 일도 쳐준다', () => {
     const run = squad('warrior', 9);
-    tally(run, 'kill:bat', 30);
+    tally(run, 'kill:bat', 2);
+    expect(progress(run, 'bat')).toBe(2);
     accept(run, 'bat');
-    expect(progress(run, 'bat')).toBe(0);
-    tally(run, 'kill:bat', 3);
-    expect(progress(run, 'bat')).toBe(3);
-  });
-
-  it('극의는 기술마다 한 번뿐이라 맡기 전에 이룬 것도 쳐준다', () => {
-    const run = squad('warrior', 9);
-    tally(run, 'mastery4', 2);
-    accept(run, 'mastery');
-    expect(progress(run, 'mastery')).toBe(2);
+    expect(progress(run, 'bat')).toBe(2);
+    tally(run, 'kill:bat', 30);
+    expect(progress(run, 'bat')).toBe(questOf('bat').need.n);
   });
 
   it('도토리는 이미 가진 것도 쳐주고, 끝내면 건네준다', () => {

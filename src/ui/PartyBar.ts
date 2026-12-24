@@ -53,7 +53,7 @@ export class PartyBar {
   constructor(private readonly onTap: (uid: string) => void) {}
 
   set(list: Vital[]): void {
-    const same = list.length === this.cells.size && list.every((v) => this.cells.get(v.uid)?.v.rank === v.rank);
+    const same = list.length === this.cells.size && list.every((v) => (['rank', 'cls', 'name'] as const).every((k) => this.cells.get(v.uid)?.v[k] === v[k]));
     if (!same) {
       this.cells.clear();
       this.root.replaceChildren(...list.map((v) => this.build(v)));

@@ -20,14 +20,14 @@ type Tab = 'body' | 'skills' | 'charm';
 const TABS: [Tab, string][] = [['body', '능력'], ['skills', '기술'], ['charm', '노리개']];
 
 /** 인물 창. 능력과 장비를 보고, 전투에 들고 갈 기술과 노리개를 고르고, 고기와 동동주를 먹인다 */
-export function heroWindow(run: Run, first: string, onChange: () => void): Promise<void> {
+export function heroWindow(run: Run, first: string, onChange: () => void, page: Tab = 'body'): Promise<void> {
   return openWindow<void>({
     title: '인물',
     cls: 'hero-window',
     escape: { value: undefined },
     fill: (close) => {
       let uid = first;
-      let tab: Tab = 'body';
+      let tab: Tab = page;
       /** 갈아 끼우려고 고른 기술 자리 */
       let at: number | null = null;
       const people = el('div', { class: 'tabs', attrs: { role: 'tablist', 'aria-label': '일행' } });

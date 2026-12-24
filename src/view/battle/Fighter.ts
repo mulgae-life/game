@@ -1,14 +1,23 @@
 import Phaser from 'phaser';
 import { bossSheet, costume, HERO_ROW, MOB_POSE, mobSheet, POSE } from '../../assets';
-import type { Rank, StatusId, Unit } from '../../core/types';
+import type { Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { isBoss } from '../../data/mobs';
+import { stack } from '../../fonts';
 import { STATUS_ICON } from '../../ui/PartyBar';
 import { bossTexture } from '../BootScene';
 
 export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat';
 
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+/** 몸집이 커서 다가가지 않고 제자리에서 몸을 내미는 주인 */
+export const HUGE: (string | undefined)[] = ['imugi', 'bulgasari'];
+
 /** 몸 그림 한 벌. 서생원이 얼굴을 훔치거나 구미호가 본모습이 되면 바뀐다 */
-interface Body {
+export interface Body {
   sheet: string;
   /** 자세 이름을 칸 번호로 */
   frame(p: Pose): number;
@@ -20,7 +29,7 @@ interface Body {
   tint: number | null;
 }
 
-const FONT = 'Galmuri11, sans-serif';
+const FONT = stack('Galmuri11');
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
 const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', cast: 'ready' };
 
@@ -72,10 +81,12 @@ export class Fighter {
   row: 0 | 1;
   lane: number;
   form: number;
+  /** 훔쳐 쓴 얼굴 */
+  look: Unit['look'];
   body: Body;
   readonly sprite: Phaser.GameObjects.Sprite;
   readonly shadow: Phaser.GameObjects.Ellipse;
-  home = { x: 0, y: 0 };
+  home: Spot = { x: 0, y: 0 };
   hp: number;
   maxHp: number;
   readonly maxMp: number;
@@ -100,6 +111,9 @@ export class Fighter {
   lift = 0;
   /** 때리러 나가 제자리를 비운 동안. 빈자리에 체력 막대가 남지 않게 한다 */
   away = false;
+  private lit = false;
+  private hot = false;
+  private dye: number | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -116,6 +130,7 @@ export class Fighter {
     this.row = u.row;
     this.lane = u.lane;
     this.form = u.form;
+    this.look = u.look;
     this.hp = u.hp;
     this.maxHp = u.maxHp;
     this.maxMp = u.maxMp;
@@ -123,7 +138,7 @@ export class Fighter {
     this.shadow = scene.add.ellipse(0, 0, 10, 4, 0x181010, 0.4);
     this.sprite = scene.add.sprite(0, 0, body.sheet, body.frame('idle'));
     this.tag = scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#fff', stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9000);
-    this.tagIcon = scene.add.image(0, 0, 'icons', 'st_normal').setDepth(9000).setScale(0.5).setVisible(false);
+    this.tagIcon = scene.add.image(0, 0, 'icons2', 'tell_assault').setDepth(9000).setVisible(false);
     // 주인의 체력은 화면 위쪽의 큰 막대에 나온다
     this.bar = u.side === 'enemy' && !this.boss ? scene.add.graphics().setDepth(8000) : null;
     this.wear(body);
@@ -137,9 +152,28 @@ export class Fighter {
   wear(body: Body): void {
     this.body = body;
     this.sprite.setTexture(body.sheet, body.frame(this.rest)).setOrigin(body.ox, body.oy).setFlipX(body.flip);
-    if (body.tint === null) this.sprite.clearTint();
-    else this.sprite.setTint(body.tint);
+    this.paint();
     this.shadow.setSize(Math.max(1, body.shadow), Math.max(1, Math.round(body.shadow * 0.28))).setVisible(body.shadow > 0 && !this.hidden && !this.down);
+  }
+
+  /** 맞는 순간 하얗게 번쩍인다 */
+  light(on: boolean): void {
+    this.lit = on;
+    this.paint();
+  }
+
+  /** 잠깐 한 빛깔로 밝아진다. null이면 걷힌다 */
+  wash(color: number | null): void {
+    this.dye = color;
+    this.paint();
+  }
+
+  private paint(): void {
+    const { sprite } = this;
+    sprite.setTintMode(this.lit ? Phaser.TintModes.FILL : this.dye !== null ? Phaser.TintModes.SCREEN : Phaser.TintModes.MULTIPLY);
+    const tint = this.lit ? 0xffffff : (this.dye ?? (this.hot ? 0xffb098 : this.body.tint));
+    if (tint === null) sprite.clearTint();
+    else sprite.setTint(tint);
   }
 
   pose(p: Pose): void {
@@ -147,6 +181,12 @@ export class Fighter {
   }
 
   breathe(): void {
+    // 무너진 동안에는 붉게 달아올랐다 식기를 되풀이한다
+    const hot = !this.down && !this.hot && this.status.includes('broken');
+    if (hot !== this.hot) {
+      this.hot = hot;
+      this.paint();
+    }
     if (this.busy || this.down || this.rest !== 'idle') return;
     this.pose(Number(this.sprite.frame.name) === this.body.frame('idle') ? 'breathe' : 'idle');
   }
@@ -176,11 +216,11 @@ export class Fighter {
     return new Phaser.Geom.Rectangle(this.tag.x + this.tag.width / 2 - w, this.tag.y - 15, w, 14);
   }
 
-  /** 머리 위에 예고를 띄운다. icon은 자세 그림의 이름 */
-  tell(text: string, color = '#ccc4b4', icon: string | null = null): void {
+  /** 머리 위에 예고를 띄운다. stance를 주면 그 자세의 작은 그림을 앞에 붙인다 */
+  tell(text: string, color = '#ccc4b4', stance: Exclude<StanceId, 'normal'> | null = null): void {
     this.tag.setText(text).setColor(color);
-    this.tagIcon.setVisible(icon !== null);
-    if (icon) this.tagIcon.setFrame(icon);
+    this.tagIcon.setVisible(stance !== null);
+    if (stance) this.tagIcon.setFrame(`tell_${stance}`);
     this.placeTag();
   }
 

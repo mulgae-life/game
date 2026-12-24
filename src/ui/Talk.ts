@@ -1,8 +1,8 @@
 import { CLASSES } from '../data/classes';
 import { MOBS } from '../data/mobs';
 import { NPCS } from '../data/town';
-import type { Emote, Speaker, Step } from '../data/story/step';
-import type { ClassId } from '../core/types';
+import type { Emote, Show, Speaker, Step } from '../data/story/step';
+import type { ClassId, Rank } from '../core/types';
 import { button, el, keyOf } from './dom';
 import { bust } from './sprite';
 
@@ -10,16 +10,26 @@ import { bust } from './sprite';
 export interface TalkStage {
   sfx(name: string, rate?: number): void;
   music(name: string | null): void;
+  jingle(name: string): void;
   emote(who: Speaker, kind: Emote): void;
   shake(): void;
   flash(): void;
-  online(n: number): void;
+  /** 접속자 수가 여기까지 오른다. quick이면 숫자만 바꾼다 */
+  online(n: number, quick: boolean): Promise<void>;
   dark(on: boolean): void;
-  show(what: string): Promise<void>;
+  show(what: Show, quick: boolean): Promise<void>;
+  /** 싸움터 뒤쪽에 누가 와서 선다 */
+  arrive(who: string, quick: boolean): Promise<void>;
+  /** 여럿이 잇달아 외친다 */
+  cheer(lines: { name: string; text: string }[], quick: boolean): Promise<void>;
   /** 말하는 사람을 알려 준다. 지도에서 그 사람을 돋보이게 한다 */
   speaker(who: Speaker | null): void;
   /** 대화 상자가 나타나거나 사라졌다 */
   talking(on: boolean): void;
+  /** 연출을 보여 주려고 대화 상자를 잠깐 비웠거나 다시 채웠다 */
+  bare(on: boolean): void;
+  /** 그 사람이 입은 옷. 승급하지 않는 사람이면 0 */
+  rankOf(who: Speaker): Rank;
 }
 
 interface Hero {
@@ -91,6 +101,10 @@ export class Talk {
     }
   }
 
+  private bust(who: Exclude<Speaker, 'me'>, mood?: string): HTMLElement {
+    return bust(who, mood, this.stage.rankOf(who));
+  }
+
   /** 상자는 할 말이 있을 때 나타난다. 기다림으로 시작하는 장면에서 앞 장면의 글이 보이지 않게 한다 */
   private show(on: boolean): void {
     if (on === this.open) return;
@@ -101,12 +115,24 @@ export class Talk {
     this.advance = null;
   }
 
+  /** 연출이 나오는 동안 상자를 비운다. 지도를 덮는 가로 화면에서는 상자째 감춘다 */
+  private async clear(work: () => Promise<void>): Promise<void> {
+    this.root.classList.add('bare');
+    if (this.open) this.stage.bare(true);
+    try {
+      await work();
+    } finally {
+      this.root.classList.remove('bare');
+      if (this.open) this.stage.bare(false);
+    }
+  }
+
   /** 마을 사람이 건네는 짧은 말. 얼굴 그림이 없는 사람은 이름만 나온다 */
   async chat(name: string, lines: readonly string[], face: Exclude<Speaker, 'me'> | null, mood?: string): Promise<void> {
     this.skipping = false;
     this.skip.hidden = lines.length < 2;
     if (face) this.stage.speaker(face);
-    for (const text of lines) await this.line('say', name, text, face ? bust(face, mood) : null, (face && VOICE[face]) ?? ['type_mid', 1]);
+    for (const text of lines) await this.line('say', name, text, face ? this.bust(face, mood) : null, (face && VOICE[face]) ?? ['type_mid', 1]);
     this.show(false);
   }
 
@@ -147,7 +173,7 @@ export class Talk {
       switch (s.t) {
         case 'say':
           this.stage.speaker(s.who);
-          await this.line(s.whisper ? 'whisper' : 'say', s.whisper ? `${speakerName(s.who, me)}의 귓속말` : speakerName(s.who, me), s.text, s.who === 'me' ? bust(me.cls, s.mood) : bust(s.who, s.mood), VOICE[s.who]);
+          await this.line(s.whisper ? 'whisper' : 'say', s.whisper ? `${speakerName(s.who, me)}의 귓속말` : speakerName(s.who, me), s.text, this.bust(s.who === 'me' ? me.cls : s.who, s.mood), VOICE[s.who]);
           break;
         case 'tell':
           await this.line('tell', '', s.text, null);
@@ -161,7 +187,10 @@ export class Talk {
           await this.line('shout', `${s.name}의 외치기`, s.text, null, ['type_mid', 1]);
           break;
         case 'ask': {
+          const was = this.skipping;
           const picked = await this.choose(s.options.map((o) => o.text));
+          // 건너뛰던 사람은 고른 뒤에도 이어서 건너뛴다
+          this.skipping = was;
           const o = s.options[picked]!;
           if (o.flag) flag(o.flag);
           if (o.then) await this.run(o.then, me, flag);
@@ -187,14 +216,23 @@ export class Talk {
         case 'flash':
           if (!this.skipping) this.stage.flash();
           break;
+        case 'jingle':
+          if (!this.skipping) this.stage.jingle(s.name);
+          break;
         case 'online':
-          this.stage.online(s.n);
+          await this.clear(() => this.stage.online(s.n, this.skipping));
+          break;
+        case 'arrive':
+          await this.stage.arrive(s.who, this.skipping);
+          break;
+        case 'cheer':
+          await this.clear(() => this.stage.cheer(s.lines, this.skipping));
           break;
         case 'dark':
           this.stage.dark(s.on);
           break;
         case 'show':
-          await this.stage.show(s.what);
+          await this.clear(() => this.stage.show(s.what, this.skipping));
           break;
       }
     }

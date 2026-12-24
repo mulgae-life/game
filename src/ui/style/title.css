@@ -30,7 +30,16 @@
 .title-note b {
   color: var(--brass-light);
 }
-.title.corner .title-note {
+.title-warn {
+  margin-top: 6px;
+  color: #ffb89c;
+  text-align: center;
+  text-shadow: 0 var(--u) 0 #0c1020;
+}
+.title-warn:empty {
+  display: none;
+}
+.title.corner :is(.title-note, .title-warn) {
   text-align: left;
 }
 .title-menu {
@@ -208,13 +217,42 @@ input[type='text'] {
   display: grid;
   gap: 2px;
 }
-.erase {
-  color: var(--warn);
+.save-more {
+  display: grid;
+  grid-auto-flow: column;
+}
+.minor {
+  padding: 6px 4px;
+  color: var(--ink-soft);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
-.erase::before {
+.minor::before {
   content: none;
+}
+.erase {
+  color: var(--warn);
+}
+
+/* 다른 기기로 옮기는 글 */
+.code {
+  width: 100%;
+  padding: 8px 10px;
+  border: var(--u) solid var(--ink);
+  border-radius: 0;
+  background: #f4e8c8;
+  color: var(--ink);
+  font-family: monospace;
+  /* 16px보다 작으면 아이폰이 화면을 확대한다 */
+  font-size: 16px;
+  line-height: 1.3;
+  word-break: break-all;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.transfer .save {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 /* ───────── 옛 PC의 회색 창 ───────── */
@@ -310,6 +348,9 @@ input[type='text'] {
   background: #000;
   color: #b8c8b0;
 }
+.connect .btn {
+  justify-self: start;
+}
 .connect-lines {
   display: grid;
   gap: 8px;
@@ -350,10 +391,22 @@ input[type='text'] {
   background: rgb(8 10 24 / 66%);
 }
 .credits-view {
+  container-type: size;
+  mask-image: linear-gradient(transparent, #000 7% 93%, transparent);
   position: absolute;
   inset: 0 0 84px;
   overflow: hidden;
   touch-action: none;
+}
+/* 뒤의 풍경과 섞이지 않게 글이 지나가는 자리를 한 번 더 누른다 */
+.credits.long .credits-view::before {
+  content: '';
+  position: absolute;
+  inset: 0 max(0px, calc(50% - max(230px, 150 * var(--u))));
+  background: linear-gradient(90deg, transparent, rgb(8 10 24 / 62%) 12% 88%, transparent);
+}
+.credits.long .credits-roll {
+  position: relative;
 }
 .credits-view.still {
   overflow-y: auto;
@@ -390,9 +443,92 @@ input[type='text'] {
 .credits .stats li {
   border-color: #38549c;
 }
+/* 마지막 두 줄은 화면 한가운데에 홀로 멈춘다 */
 .credits-last {
+  align-content: center;
+  min-height: 100cqh;
+  color: var(--hanji-light);
+  line-height: 1.7;
+}
+.still .credits-last {
+  min-height: 0;
   padding: 30px 0;
+}
+.cast {
+  display: grid;
+  gap: 18px 10px;
+  justify-content: center;
+  align-items: end;
+}
+.cast li {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.cast.four {
+  grid-template-columns: repeat(2, minmax(0, 150px));
+}
+.cast.four li:last-child {
+  grid-column: 1 / -1;
+  color: var(--brass-light);
+}
+/* 줄이 다 차지 않아도 가운데로 모이게 한다 */
+.cast.many,
+.cast.lords {
+  display: flex;
+  flex-wrap: wrap;
+}
+/* 여섯 자 별명이 꺾이지 않는 칸으로 한 줄에 넷 */
+.cast.many {
+  width: min(96vw, calc(4 * 6.4 * var(--fs-s) + 32px));
+}
+.cast.many li {
+  flex: 0 0 6.4em;
+}
+.cast.lords {
+  width: min(92vw, max(420px, 260 * var(--u)));
+}
+.cast.lords li {
+  flex: 0 0 calc(50% - 5px);
+}
+/* 몸이 긴 용은 한 줄을 혼자 쓴다 */
+.cast.lords li:nth-child(6) {
+  flex-basis: 100%;
+}
+.cast .figure {
+  max-width: 100%;
+}
+.credits-feats {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.credits-feats li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.credits-feats b {
+  display: block;
+  color: var(--brass-light);
+  font-family: var(--ff);
+  font-size: var(--fs);
+}
+.credits-skip {
+  position: absolute;
+  right: 12px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  background: rgb(24 16 16 / 72%);
   color: var(--hanji);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
 }
 .credits > .btn {
   position: absolute;

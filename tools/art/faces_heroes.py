@@ -1,7 +1,8 @@
 """네 주인공의 대화창 얼굴.
 
 실행: python3 tools/art/faces_heroes.py [--preview 폴더]
-결과: public/assets/face_{warrior,rogue,mage,taoist}.png (72x72 여섯 칸), faces_heroes.json
+결과: public/assets/face_{warrior,rogue,mage,taoist}{,2,3}.png (72x72 여섯 칸), faces_heroes.json
+- 2와 3은 승급한 옷이다. 얼굴은 그대로 두고 쓰개와 옷만 갈아입힌다. 색과 장식은 costumes.py를 따른다
 - 몸과 머리는 곡선 도형으로 쌓고, 눈과 입은 글자 지도로 한 점씩 찍는다
 - 빛은 왼쪽 위. 모두 오른쪽을 살짝 본다
 """
@@ -22,6 +23,7 @@ from pix import INK, PAL, SHEETS, Cv, off_palette, preview, rgba, save, sheet
 N = 72
 SS = 8  # 도형 가장자리를 고르게 하려고 크게 그려 절반 넘게 덮인 칸만 칠한다
 MOODS = ["normal", "smile", "laugh", "surprise", "sad", "angry"]
+TIERS = {1: "", 2: "2", 3: "3"}  # 승급 단계와 파일 이름 끝
 
 Pts = Sequence[Sequence[float]]
 Mask = np.ndarray
@@ -29,6 +31,7 @@ Mask = np.ndarray
 SKIN, HAIR, STEEL, LACQ = PAL["skin"], PAL["hair"], PAL["steel"], PAL["lacquer"]
 BRASS, RED, BLUE, TEAL = PAL["brass"], PAL["red"], PAL["blue"], PAL["teal"]
 IVORY, PURPLE, FOX, ROSE = PAL["ivory"], PAL["purple"], PAL["fox"], PAL["rose"]
+NIGHT, VOID, FIRE, DIRT = PAL["night"], PAL["void"], PAL["fire"], PAL["dirt"]
 GLOW, WHITE = PAL["glow"][0], "#ffffff"
 
 YY, XX = np.mgrid[0:N, 0:N].astype(float)
@@ -250,8 +253,26 @@ def drop(art: Lay, x: int, y: int) -> None:
             {"k": INK, "L": BLUE[4], "l": BLUE[3], "w": WHITE})
 
 
+def scatter(lay: Lay, clip: Mask, rows: Rows, lg: dict[str, str], o: tuple[int, int], gap: tuple[int, int]) -> None:
+    """옷감 무늬를 엇갈려 놓는다"""
+    for r in range(-1, N // gap[1] + 1):
+        for c in range(-1, N // gap[0] + 1):
+            lay.map(o[0] + c * gap[0] + (r % 2) * gap[0] // 2, o[1] + r * gap[1], rows, lg, clip)
+
+
 # ---------------------------------------------------------------- 주술사
 
+# robe는 깊은 그늘·그늘·바탕·밝음, collar는 깃 바탕과 양쪽 테두리
+MAGE_WEAR = {
+    1: dict(robe=[PURPLE[0], PURPLE[1], PURPLE[2], PURPLE[2]], collar=[PURPLE[0], IVORY[2], IVORY[3]], ribbon=RED),
+    2: dict(robe=[BLUE[0], BLUE[0], BLUE[1], BLUE[2]], collar=[BRASS[2], BRASS[1], BRASS[3]], ribbon=RED,
+            cape=[BLUE[1], BLUE[2], BLUE[3], BLUE[4]]),
+    3: dict(robe=[RED[0], RED[0], RED[1], RED[2]], collar=[BRASS[2], BRASS[1], BRASS[3]], ribbon=BRASS,
+            cape=[RED[0], RED[1], RED[2], RED[3]]),
+}
+STAR = ([".s.", "sWs", ".s."], {"s": BRASS[2], "W": BRASS[3]})
+SPECK = (["s"], {"s": BLUE[4]})
+THREAD = (["z.z", ".Z.", "z.z"], {"z": BRASS[2], "Z": BRASS[3]})
 MAGE_LG = {**FACE, "i": FOX[0], "I": FOX[1], "j": FOX[2], "J": FOX[3], "L": BLUE[4], "l": BLUE[3]}
 # 가까운 눈(12칸)과 먼 눈(10칸)
 MAGE_EYES: dict[str, tuple[Rows, Rows]] = {
@@ -427,49 +448,124 @@ def mage_back() -> Lay:
     return back.rim()
 
 
-def mage_body() -> Lay:
+def mage_body(tier: int) -> Lay:
+    st = MAGE_WEAR[tier]
+    deep, dark, base, lit = st["robe"]
     body = Lay()
-    body.blob([(12, 78), (13, 67), (17, 61), (26, 57), (36, 55), (47, 57), (57, 60), (64, 65), (67, 78)], PURPLE[2])
-    body.inn([(52, 58), (66, 64), (70, 78), (52, 78), (56, 68)], PURPLE[1])
-    body.band([(24, 74), (25, 68), (27, 64)], [1, 0.8, 0.4], PURPLE[1])
-    body.band([(60, 73), (58, 68), (54, 63)], [1, 0.8, 0.4], PURPLE[0])
+    if tier == 3:  # 목 뒤로 선 깃
+        body.blob([(46, 66), (50, 57), (57, 51), (64.5, 45.5, 1), (67, 53), (64, 66)], RED[1])
+        for x, y in ((59, 51), (63, 53)):
+            body.band([(54, 64), (x, y)], [1, 0.8], RED[0], body.on)
+        body.band([(50, 56), (57, 50.6), (65, 45)], [1.3, 1.3, 1.3], BRASS[2], body.on)
+        body.band([(50, 55.4), (57, 50), (64, 45)], [0.6, 0.6, 0.6], BRASS[3], body.on)
+        body.band([(65, 45), (67, 53), (64, 66)], [1.2, 1.2, 1.2], BRASS[1], body.on)
+        body.rim()
+    robe = Lay()
+    robe.blob([(12, 78), (13, 67), (17, 61), (26, 57), (36, 55), (47, 57), (57, 60), (64, 65), (67, 78)], base)
+    robe.inn([(52, 58), (66, 64), (70, 78), (52, 78), (56, 68)], dark)
+    robe.band([(24, 74), (25, 68), (27, 64)], [1, 0.8, 0.4], dark if tier == 1 else lit)
+    robe.band([(60, 73), (58, 68), (54, 63)], [1, 0.8, 0.4], deep)
+    if tier == 2:
+        scatter(robe, robe.on, *SPECK, (2, 1), (6, 5))
+        scatter(robe, robe.on, *STAR, (1, 3), (13, 8))
+    elif tier == 3:
+        scatter(robe, robe.on, *THREAD, (2, 2), (7, 5))
+    body.put(robe)
+    if tier > 1:
+        body.put(mage_cape(tier))
     nk = Lay()
     nk.blob([(31, 44), (47, 44), (46, 55), (50, 59), (41, 69), (35, 65), (28, 59), (32, 54)], SKIN[2])
     nk.inn([(31, 44), (48, 44), (46, 56), (40, 58), (33, 54)], SKIN[1])
     body.put(nk)
-    body.band([(28, 57), (33, 65), (42, 74)], [2.4, 2.8, 3], PURPLE[0])
-    body.band([(50, 57), (45, 65), (34, 76)], [2.4, 3, 3.4], PURPLE[0])
-    body.band([(47.5, 58), (43, 65), (32.5, 75)], [0.6, 0.6, 0.6], IVORY[3])
-    body.band([(30, 57), (34, 63), (39, 68)], [0.6, 0.6, 0.6], IVORY[2])
+    band, near, far = st["collar"]
+    if tier > 1:  # 밝은 깃은 옷과 목 사이에 선을 둔다
+        body.band([(28, 57), (33, 65), (42, 74)], [3.2, 3.6, 3.8], INK)
+        body.band([(50, 57), (45, 65), (34, 76)], [3.2, 3.8, 4.2], INK)
+    body.band([(28, 57), (33, 65), (42, 74)], [2.4, 2.8, 3], band)
+    body.band([(50, 57), (45, 65), (34, 76)], [2.4, 3, 3.4], band)
+    body.band([(47.5, 58), (43, 65), (32.5, 75)], [0.6, 0.6, 0.6], far)
+    body.band([(30, 57), (34, 63), (39, 68)], [0.6, 0.6, 0.6], near)
     return body.rim()
 
 
-def mage_braid() -> Lay:
-    """어깨로 내려온 땋은 머리와 붉은 댕기"""
+def mage_cape(tier: int) -> Lay:
+    """어깨를 덮는 짧은 덧옷. 단 아래로 금술이 달린다"""
+    ramp = MAGE_WEAR[tier]["cape"]
+    c = Lay()
+    for x in range(53, 70, 3):
+        c.band([(x, 68), (x, 72)], [0.6, 0.6], BRASS[1])
+    m = area([(50, 57), (57, 59.5), (65, 64), (69, 71, 1), (61, 69.5), (52, 70, 1), (52, 63)])
+    c.fill(m, ramp[2])
+    c.inn([(62, 60), (72, 66), (72, 74), (60, 72), (63, 67)], ramp[1])
+    c.band([(54, 60), (59, 62.5), (63, 66)], [0.5, 0.9, 0.4], ramp[3], m)
+    c.band([(51, 69.3), (61, 68.8), (69, 70.4)], [1.1, 1.1, 1.1], BRASS[2], c.on)
+    c.band([(51, 68.6), (59, 68.2)], [0.5, 0.5], BRASS[3], c.on)
+    return c.rim()
+
+
+def mage_braid(ribbon: Sequence[str]) -> Lay:
+    """어깨로 내려온 땋은 머리와 댕기"""
     b = Lay()
     for k, y in enumerate((58, 62, 66, 70, 74)):
         g = 1 if k % 2 else -1
         b.lock([(17 + g * 5, y - 3), (17 + g * 3, y + 1), (17 - g * 2, y + 4)], [1.4, 3, 1.4], HAIR, [0.4, 0.2], INK)
     b.rim()
     # 늘어진 자락
-    b.blob([(14, 54), (9, 60), (3, 65), (4, 68), (7, 67), (9, 70), (15, 62), (18, 55)], RED[1])
-    b.inn([(14, 54), (9, 60), (3, 65), (6, 65), (13, 59)], RED[2])
+    b.blob([(14, 54), (9, 60), (3, 65), (4, 68), (7, 67), (9, 70), (15, 62), (18, 55)], ribbon[1])
+    b.inn([(14, 54), (9, 60), (3, 65), (6, 65), (13, 59)], ribbon[2])
     bow = Lay()
-    bow.blob([(16, 53), (11, 46), (5, 45), (3.5, 51), (6, 57), (12, 56.5)], RED[1])
-    bow.blob([(17, 53), (20, 47), (26, 46), (27, 51), (25, 57), (20, 57)], RED[1])
-    bow.inn([(14, 52), (11, 46), (5, 45), (3.5, 50), (9, 49.5)], RED[2])
-    bow.inn([(19, 51), (21, 47), (26, 46), (26, 49), (22, 49)], RED[2])
-    bow.dots([(6, 47), (7, 46), (8, 46), (22, 47), (23, 47)], RED[3])
-    bow.line([(9, 53), (14, 53)], RED[0])
-    bow.line([(20, 53), (24, 52)], RED[0])
-    bow.blob([(14, 50), (18.5, 50), (19.5, 56), (14, 57)], RED[2])
-    bow.dots([(15, 51), (16, 51), (15, 52)], RED[3])
-    bow.line([(18, 51), (18, 56)], RED[0])
+    bow.blob([(16, 53), (11, 46), (5, 45), (3.5, 51), (6, 57), (12, 56.5)], ribbon[1])
+    bow.blob([(17, 53), (20, 47), (26, 46), (27, 51), (25, 57), (20, 57)], ribbon[1])
+    bow.inn([(14, 52), (11, 46), (5, 45), (3.5, 50), (9, 49.5)], ribbon[2])
+    bow.inn([(19, 51), (21, 47), (26, 46), (26, 49), (22, 49)], ribbon[2])
+    bow.dots([(6, 47), (7, 46), (8, 46), (22, 47), (23, 47)], ribbon[3])
+    bow.line([(9, 53), (14, 53)], ribbon[0])
+    bow.line([(20, 53), (24, 52)], ribbon[0])
+    bow.blob([(14, 50), (18.5, 50), (19.5, 56), (14, 57)], ribbon[2])
+    bow.dots([(15, 51), (16, 51), (15, 52)], ribbon[3])
+    bow.line([(18, 51), (18, 56)], ribbon[0])
     b.rim()
     return b.put(bow.rim())
 
 
-def mage(mood: str) -> Lay:
+def star_pin() -> Lay:
+    """2벌: 옆머리에 꽂은 별 머리핀"""
+    p = Lay().map(21, 11, [
+        "....Z....",
+        "....Z....",
+        "...ZWy...",
+        "..ZWWWy..",
+        "ZZWWWWWyy",
+        "..zWWWy..",
+        "...zWy...",
+        "....y....",
+        "....y....",
+    ], {"Z": BRASS[3], "z": BRASS[2], "y": BRASS[2], "W": WHITE})
+    return p.rim()
+
+
+def coronet() -> Lay:
+    """3벌: 불꽃 구슬을 박은 금관"""
+    c = Lay()
+    tips = [(22, 6.5), (30, 4.5), (39, 1.8), (48, 4.3), (55.5, 6)]
+    dips = [(26, 11), (34, 10.4), (43.6, 10.4), (51.6, 10.8)]
+    top = [p for pair in zip(tips, [*dips, (57.6, 12)]) for p in pair]
+    c.blob([(x, y, 1) for x, y in [(19.4, 11.5), *top, (57.2, 14), (49, 16.4), (39, 17.4), (29, 16.6), (20, 14.4)]], BRASS[2])
+    for x, y in tips:  # 뿔마다 왼쪽은 밝고 오른쪽은 어둡다
+        w = 3 if x == 39 else 2
+        c.inn([(x - w - 1, 13, 1), (x - 0.4, y - 1, 1), (x - 0.4, 13, 1)], BRASS[3])
+        c.inn([(x + 1.2, 13, 1), (x + 0.8, y + 1.4, 1), (x + w + 1, 13, 1)], BRASS[1])
+    c.band([(20, 12.4), (29, 14), (39, 14.8), (49, 14), (57, 12)], [1, 1.2, 1.2, 1.2, 1], BRASS[2], c.on)
+    c.band([(20, 12), (29, 13.6), (39, 14.4), (46, 13.8)], [0.4, 0.6, 0.6, 0.4], BRASS[3], c.on)
+    c.band([(20, 14.4), (29, 16.4), (39, 17.2), (49, 16.2), (58, 13.6)], [0.5, 0.6, 0.6, 0.6, 0.7], BRASS[0], c.on)
+    c.map(37, 7, [".kkk.", "kROSk", "kROOk", "kRRQk", "kRRQk", ".kQk.", "..k.."], {"k": BRASS[0], "R": FIRE[1], "O": FIRE[2], "S": FIRE[4], "Q": FIRE[0]})
+    for x, y in ((25, 13), (32, 14), (46, 14), (53, 13)):
+        c.dots([(x, y), (x + 1, y)], FIRE[2])
+        c.dots([(x, y + 1), (x + 1, y + 1)], FIRE[0])
+    return c.rim()
+
+
+def mage(mood: str, tier: int = 1) -> Lay:
     f = Lay()
     f.blob([(22, 24), (38, 14), (53, 24), (54.5, 34), (53, 42), (48, 48.5), (43, 52, 1), (38, 51.5), (29, 47), (23, 39)], SKIN[3])
     f.inn([(54, 22), (57, 36), (53, 46), (43, 54), (38, 53), (46, 48), (51, 42), (52, 34)], SKIN[2])
@@ -494,10 +590,12 @@ def mage(mood: str) -> Lay:
     h.lock([(44, 7.5), (53, 12), (56, 24), (55.8, 36), (55, 48)], [2, 4, 3.4, 2.6, 0.5], HAIR, [0.3, 0.055], HAIR[0])
     h.lock([(44, 9), (49.5, 13), (52, 18), (52.5, 23)], [2, 3.8, 3.4, 0.3], HAIR, [0.42, 0.075], HAIR[0])
     f.put(h.rim())
+    if tier > 1:
+        f.put(star_pin() if tier == 2 else coronet())
     near, far = MAGE_BROWS[mood]
     brows(f, [(near, [0.6, 1.1, 0.9]), (far, [0.9, 1.0, 0.5])], HAIR[0])
     dy = NOD[mood]
-    return Lay().put(mage_back(), 0, dy).put(mage_body()).put(f, 0, dy).put(mage_braid())
+    return Lay().put(mage_back(), 0, dy).put(mage_body(tier)).put(f, 0, dy).put(mage_braid(MAGE_WEAR[tier]["ribbon"]))
 
 
 # ---------------------------------------------------------------- 도사
@@ -621,28 +719,128 @@ TAO_BROWS = {
 }
 
 
-def tao_body() -> Lay:
+# robe는 깊은 그늘·그늘·바탕·밝음, collar는 깃 바탕과 테두리, inner는 속깃 먼 쪽과 가까운 쪽
+TAO_WEAR = {
+    1: dict(robe=[IVORY[0], IVORY[1], IVORY[2], IVORY[3]], collar=[HAIR[0], HAIR[2]], inner=[TEAL[1], TEAL[2]]),
+    2: dict(robe=[TEAL[0], TEAL[1], TEAL[2], TEAL[3]], collar=[IVORY[3], IVORY[1]], inner=[TEAL[0], TEAL[1]]),
+    3: dict(robe=[STEEL[3], STEEL[4], WHITE, WHITE], collar=[BRASS[2], BRASS[3]], inner=[BLUE[2], BLUE[3]]),
+}
+CLOUD = ([".bbb..", "bccbb.", "bcbccb", ".bbbbb"], {"b": BLUE[4], "c": STEEL[4]})
+
+
+def tao_body(tier: int) -> Lay:
+    st = TAO_WEAR[tier]
+    deep, dark, base, lit = st["robe"]
     b = Lay()
-    b.blob([(4, 78), (6, 68), (14, 62), (26, 58), (38, 56), (48, 58), (58, 61), (65, 66), (68, 78)], IVORY[2])
-    b.inn([(4, 78), (6, 68), (14, 62), (28, 58), (26, 64), (17, 69), (15, 78)], IVORY[3])
-    b.inn([(54, 59), (66, 65), (70, 78), (56, 78), (59, 69)], IVORY[1])
-    b.band([(12, 75), (14, 70), (19, 66)], [1, 0.8, 0.4], IVORY[1])
-    b.band([(23, 75), (25, 69), (28, 65)], [1, 0.8, 0.4], IVORY[1])
-    b.band([(61, 74), (59, 69), (55, 65)], [1, 0.8, 0.4], IVORY[0])
+    b.blob([(4, 78), (6, 68), (14, 62), (26, 58), (38, 56), (48, 58), (58, 61), (65, 66), (68, 78)], base)
+    b.inn([(4, 78), (6, 68), (14, 62), (28, 58), (26, 64), (17, 69), (15, 78)], lit)
+    b.inn([(54, 59), (66, 65), (70, 78), (56, 78), (59, 69)], dark)
+    b.band([(12, 75), (14, 70), (19, 66)], [1, 0.8, 0.4], dark)
+    b.band([(23, 75), (25, 69), (28, 65)], [1, 0.8, 0.4], dark)
+    b.band([(61, 74), (59, 69), (55, 65)], [1, 0.8, 0.4], deep)
+    if tier == 3:
+        scatter(b, b.on, *CLOUD, (3, 1), (13, 6))
+    if tier > 1:
+        b.rim().put(tao_cape(tier))
     nk = Lay()
     nk.blob([(31, 46), (48, 46), (47, 57), (50, 60), (42, 69), (35, 66), (28, 60), (32, 56)], SKIN[2])
     nk.inn([(31, 46), (49, 46), (47, 58), (41, 60), (33, 56)], SKIN[1])
     b.put(nk)
-    b.band([(47.5, 58), (43.5, 65), (32, 78)], [1.6, 1.6, 1.6], TEAL[2])
-    b.band([(30, 58), (34, 64), (39, 69)], [1.4, 1.4, 1.4], TEAL[1])
-    b.band([(27.5, 58), (32.5, 66), (42, 76)], [2.6, 3, 3], HAIR[0])
-    b.band([(51, 58), (46.5, 66), (36, 79)], [2.6, 3.2, 3.6], HAIR[0])
-    b.band([(50.5, 58), (46, 66), (35, 79)], [0.5, 0.6, 0.6], HAIR[2])
-    b.band([(26, 59), (31, 67), (40, 77)], [0.5, 0.6, 0.6], HAIR[2])
+    b.band([(47.5, 58), (43.5, 65), (32, 78)], [1.6, 1.6, 1.6], st["inner"][1])
+    b.band([(30, 58), (34, 64), (39, 69)], [1.4, 1.4, 1.4], st["inner"][0])
+    if tier > 1:  # 밝은 깃은 옷과 목 사이에 선을 둔다
+        b.band([(27.5, 58), (32.5, 66), (42, 76)], [3.4, 3.8, 3.8], INK)
+        b.band([(51, 58), (46.5, 66), (36, 79)], [3.4, 4, 4.4], INK)
+    b.band([(27.5, 58), (32.5, 66), (42, 76)], [2.6, 3, 3], st["collar"][0])
+    b.band([(51, 58), (46.5, 66), (36, 79)], [2.6, 3.2, 3.6], st["collar"][0])
+    b.band([(50.5, 58), (46, 66), (35, 79)], [0.5, 0.6, 0.6], st["collar"][1])
+    b.band([(26, 59), (31, 67), (40, 77)], [0.5, 0.6, 0.6], st["collar"][1])
     return b.rim()
 
 
-def taoist(mood: str) -> Lay:
+def tao_cape(tier: int) -> Lay:
+    """어깨 덧옷. 2벌은 짙은 청록에 흰 단, 3벌은 흰 바탕에 금단"""
+    c = Lay()
+    dark, base, lit = (TEAL[0], TEAL[0], TEAL[1]) if tier == 2 else (STEEL[4], WHITE, WHITE)
+    trim = [IVORY[1], IVORY[2], IVORY[3]] if tier == 2 else BRASS[1:]
+    c.blob([(2, 70, 1), (6, 65), (14, 61), (28, 57), (31, 64), (24, 67), (12, 69)], base)
+    c.blob([(48, 57), (58, 60), (66, 65), (70, 71, 1), (60, 68), (48, 66)], base)
+    c.inn([(4, 68), (14, 61), (28, 57), (22, 62), (10, 67)], lit)
+    c.inn([(60, 58), (72, 66), (72, 74), (60, 70), (62, 66)], dark)
+    hems = ([(1, 70), (12, 68.4), (24, 66.4), (32, 62.5)], [(46, 65.4), (60, 67.4), (71, 71)])
+    for pts in hems:
+        c.band(pts, [1.3, 1.3, 1.3], trim[1], c.on)
+        c.band([(x, y - 0.8) for x, y in pts], [0.5, 0.5, 0.5], trim[2], c.on)
+    if tier == 3:
+        for x, y in ((15, 62), (55, 62)):
+            c.map(x, y, *CLOUD, c.on)
+        c.rim()
+        for pts in ([(24, 57), (15, 64), (9, 76)], [(52, 57), (60, 64), (65, 76)]):  # 어깨에 걸친 비단 띠
+            c.put(Lay().lock(pts, [1.6, 2, 2.2], [BLUE[2], BLUE[3], BLUE[4], STEEL[4]]).rim())
+        return c
+    return c.rim()
+
+
+def tao_ribbons() -> Lay:
+    """2벌: 관 뒤에서 흘러내리는 두 가닥 끈. 끝은 청록"""
+    r = Lay()
+    for pts in ([(20, 19), (12, 20), (6, 27), (3.5, 38)], [(20, 21), (14, 24), (10.5, 33), (9, 47)]):
+        part = Lay().lock(pts, [1.6, 2, 2.2, 2.4], [IVORY[1], IVORY[2], IVORY[3], IVORY[3]])
+        m, t, s = along(pts, [1.6, 2, 2.2, 2.4])
+        part.fill(m & (t > 0.62), TEAL[2])
+        part.fill(m & (t > 0.62) & (s < -0.3), TEAL[1])
+        part.fill(m & (t > 0.62) & (s > 0.5), TEAL[3])
+        r.put(part.rim())
+    return r
+
+
+def tao_feathers() -> Lay:
+    """3벌: 관 옆에 꽂은 끝이 검은 학 깃 둘"""
+    r = Lay()
+    for pts in ([(21, 15), (14, 14.6), (8, 17), (2.5, 22.5)], [(22, 11), (16, 8.6), (10.5, 5.4), (4, 3)]):
+        w = [1.4, 2.8, 3.2, 0.8]
+        m, t, s = along(pts, w)
+        part = Lay().fill(m, WHITE)
+        part.fill(m & (s < -0.4), STEEL[3])
+        part.fill(m & (abs(s) < 0.16) & (t < 0.7), STEEL[4])
+        part.fill(m & (t > 0.7), HAIR[0])
+        part.fill(m & (t > 0.7) & (s > 0.2), HAIR[2])
+        r.put(part.rim())
+    return r
+
+
+def tao_streamer() -> Lay:
+    """3벌: 어깨 뒤로 부푼 푸른 비단 띠. 끝이 제비꼬리로 갈라진다"""
+    r = Lay()
+    # 비틀려 뒷면이 보이는 위쪽
+    r.band([(9.5, 41), (10, 34)], [2.4, 0.5], BLUE[2])
+    r.band([(8.5, 41), (3, 36)], [2.4, 0.5], BLUE[2])
+    r.lock([(4, 53), (9.5, 47.5), (9, 40)], [1, 3, 3], BLUE[1:5])
+    r.rim()
+    r.lock([(18, 67), (9, 63.5), (4.5, 57), (5, 50.5)], [3, 3.6, 2.8, 0.6], [BLUE[2], BLUE[3], BLUE[4], STEEL[4]], [0.42, 0.08])
+    return r.rim()
+
+
+# 관의 구슬. 2벌은 청록 구슬, 3벌은 붉은 구슬을 문 금불꽃
+TAO_GEM: dict[int, tuple[tuple[int, int], Rows]] = {
+    1: ((38, 20), [".zzy.", "zeJjy", "zJjjy", "yjiix", ".yyx."]),
+    2: ((37, 12), ["....e....", "...eJe...", "..eJJJj..", ".ewwJJjj.", "eJwJJJjji", ".jJJJjji.", "..jJjji..", "...jji...", "....i...."]),
+    3: ((36, 8), [
+        ".....Z.....",
+        ".....Z.....",
+        "....ZZY....",
+        "Z...ZrY...Y",
+        "ZY.ZZrqY.Yy",
+        "ZYZZorRqYYy",
+        ".ZYZrrRqYy.",
+        ".ZYYZRqyYy.",
+        "..ZYYYYyy..",
+        "...yyyyx...",
+    ]),
+}
+
+
+def taoist(mood: str, tier: int = 1) -> Lay:
     f = Lay()
     # 목덜미까지 덮는 뒷머리
     f.blob([(17, 18), (30, 18), (34, 44), (33, 55), (25, 55), (18.5, 49), (16, 36)], HAIR[1])
@@ -688,16 +886,26 @@ def taoist(mood: str) -> Lay:
     fold.band([(40, 24), (46, 20), (54, 18.5)], [0.4, 0.8, 0.4], dark[1], fold.on)
     hat.put(fold.rim())
     belt = Lay()
-    belt.blob([(16, 18.5, 1), (30, 20.4), (46, 20.4), (57.8, 18.5, 1), (57.8, 22, 1), (46, 23.9), (30, 23.9), (16, 22, 1)], dark[1])
-    belt.band([(17, 19.8), (30, 21.7), (46, 21.7), (54, 20.6)], [0.5, 0.7, 0.6, 0.4], dark[3], belt.on)
+    strap, shine = (dark[1], dark[3]) if tier < 3 else (BRASS[2], BRASS[3])
+    belt.blob([(16, 18.5, 1), (30, 20.4), (46, 20.4), (57.8, 18.5, 1), (57.8, 22, 1), (46, 23.9), (30, 23.9), (16, 22, 1)], strap)
+    belt.band([(17, 19.8), (30, 21.7), (46, 21.7), (54, 20.6)], [0.5, 0.7, 0.6, 0.4], shine, belt.on)
+    if tier == 3:
+        belt.band([(16, 21.8), (30, 23.6), (46, 23.6), (60, 21.2)], [0.5, 0.5, 0.7, 1.1], BRASS[1], belt.on)
     hat.put(belt.rim())
-    gem = Lay().map(38, 20, [".zzy.", "zeJjy", "zJjjy", "yjiix", ".yyx."],
-                    {"z": BRASS[3], "y": BRASS[1], "x": BRASS[0], "e": TEAL[3], "J": TEAL[2], "j": TEAL[1], "i": TEAL[0]})
-    hat.put(gem.rim())
+    lg = {"Z": BRASS[3], "z": BRASS[3], "Y": BRASS[2], "y": BRASS[1], "x": BRASS[0], "w": WHITE, "e": TEAL[3], "J": TEAL[2], "j": TEAL[1],
+          "i": TEAL[0], "R": RED[1], "r": RED[2], "o": RED[3], "q": RED[0]}
+    at, rows = TAO_GEM[tier]
+    hat.put(Lay().map(*at, rows, lg).rim())
     f.put(hat)
     near, far = TAO_BROWS[mood]
     brows(f, [(near, [0.7, 1.3, 1.1]), (far, [1.1, 1.1, 0.6])], HAIR[0])
-    return Lay().put(tao_body()).put(f, 0, NOD[mood])
+    dy = NOD[mood]
+    art = Lay()
+    if tier == 2:
+        art.put(tao_ribbons(), 0, dy)
+    elif tier == 3:
+        art.put(tao_streamer()).put(tao_feathers(), 0, dy)
+    return art.put(tao_body(tier)).put(f, 0, dy)
 
 
 # ---------------------------------------------------------------- 도적
@@ -831,28 +1039,103 @@ ROG_MOUTH: dict[str, tuple[int, int, Rows]] = {
 }
 
 
-def rogue(mood: str) -> Lay:
+# hood와 mask는 그늘·바탕·밝음·윤기, coat는 그늘·바탕·밝음, strap은 어깨끈
+ROG_WEAR = {
+    1: dict(hood=BLUE[0:4], mask=BLUE[0:4], coat=HAIR[0:3], strap=[DIRT[1], DIRT[3]]),
+    2: dict(hood=NIGHT[1:5], mask=BLUE[1:5], coat=NIGHT[1:4], strap=[STEEL[1], STEEL[3]]),
+    3: dict(hood=[VOID[1], PURPLE[0], PURPLE[1], PURPLE[2]], mask=PURPLE[1:5], coat=[VOID[1], PURPLE[0], PURPLE[1]], strap=[PURPLE[2], PURPLE[3]]),
+}
+
+
+def rogue_pad(cx: float, far: bool) -> Lay:
+    """2벌: 끝이 솟은 은빛 견갑"""
+    p = Lay()
+    ramp = STEEL[0:4] if far else STEEL[1:5]
+    m = ((XX + 0.5 - cx) / 10) ** 2 + ((YY + 0.5 - 73) / 10) ** 2 <= 1
+    shade(p, m, (cx, 73), (10, 10), ramp, (-0.05, 0.35, 0.7))
+    for y in (66.5, 71):
+        p.band([(cx - 11, y + 2.4), (cx, y), (cx + 11, y + 2.4)], [0.9, 0.9, 0.9], BLUE[0] if far else BLUE[1], p.on)
+    return p.rim()
+
+
+def rogue_cloak() -> Lay:
+    """3벌: 어깨에 걸친 해진 망토"""
+    c = Lay()
+    for pts, base, lit in (([(27, 60), (14, 61), (5, 68), (3, 78), (12, 74, 1), (14, 79, 1), (19, 70, 1), (23, 73, 1), (26, 66, 1)], PURPLE[1], PURPLE[2]),
+                           ([(47, 60), (58, 61), (66, 66), (69, 78), (62, 74, 1), (60, 79, 1), (56, 70, 1), (52, 73, 1), (49, 66, 1)], PURPLE[0], PURPLE[1])):
+        c.blob(pts, base)
+        c.band([(x, y + 1.6) for x, y, *_ in pts[:4]], [0.9, 0.9, 0.9, 0.9], lit, c.on)
+    c.band([(24, 62.8), (14, 64), (8, 70)], [0.4, 0.6, 0.4], PURPLE[3], c.on)
+    return c.rim()
+
+
+def brow_plate() -> Lay:
+    """2벌: 이마에 댄 쇠판과 묶은 끈"""
+    p = Lay()
+    p.band([(17, 17.6), (28, 20.2), (40, 20.6), (50, 19.8), (58, 17.2)], [1.2, 1.2, 1.2, 1.2, 1.2], BLUE[2])
+    p.rim()
+    m = Lay()
+    m.blob([(28, 16.8, 1), (41, 15.6, 1), (53, 16, 1), (52, 21.6, 1), (41, 24.2, 1), (29, 22.8, 1)], STEEL[3])
+    m.inn([(43, 14, 1), (56, 14, 1), (56, 26, 1), (41, 26, 1)], STEEL[2])
+    m.band([(28, 17.4), (41, 16.4)], [0.6, 0.6], WHITE, m.on)
+    m.band([(29, 18.4), (39, 17.8), (36, 20.5)], [0.6, 1, 0.4], STEEL[4], m.on)
+    m.band([(29, 22), (41, 23.6), (53, 21)], [0.6, 0.6, 0.6], STEEL[1], m.on)
+    m.line([(41, 16), (41, 23)], STEEL[1])
+    for x in (30, 50):
+        m.dots([(x, 20)], BRASS[3])
+        m.dots([(x + 1, 20), (x, 21)], BRASS[1])
+    return p.put(m.rim())
+
+
+def brow_star() -> Lay:
+    """3벌: 이마의 별"""
+    p = Lay()
+    p.band([(17, 17.6), (28, 20.4), (40, 21), (50, 20), (58, 17.4)], [0.9, 1.1, 1.2, 1.1, 0.9], PURPLE[3])
+    p.band([(17, 18.6), (28, 21.4), (40, 22), (50, 21), (58, 18.4)], [0.5, 0.5, 0.5, 0.5, 0.5], PURPLE[2], p.on)
+    p.rim()
+    star = Lay().map(36, 14, [
+        ".....e.....",
+        ".....e.....",
+        "....eWp....",
+        "....eWp....",
+        "..eeWWWpp..",
+        "eeWWWWWWWpp",
+        "..ppWWWpp..",
+        "....pWp....",
+        "....pWp....",
+        ".....p.....",
+    ], {"e": PURPLE[4], "p": PURPLE[3], "W": WHITE})
+    return p.put(star.rim())
+
+
+def rogue(mood: str, tier: int = 1) -> Lay:
+    st = ROG_WEAR[tier]
+    hood, mask, coat = st["hood"], st["mask"], st["coat"]
     bare = mood in ("smile", "laugh")
     dy = NOD[mood]
     art = Lay()
     # 뒤로 날리는 목수건
     tail = Lay()
-    tail.lock([(22, 60), (12, 55), (6, 58), (2.5, 52)], [3, 4, 3.4, 0.5], [BLUE[0], BLUE[1], BLUE[2], BLUE[3]], [0.3, 0.1])
-    tail.lock([(22, 62), (13, 61), (7, 66), (2, 64)], [3, 3.6, 3, 0.5], [BLUE[0], BLUE[0], BLUE[1], BLUE[2]], [0.3, 0.1], BLUE[0])
+    tail.lock([(22, 60), (12, 55), (6, 58), (2.5, 52)], [3, 4, 3.4, 0.5], [mask[0], mask[1], mask[2], mask[3]], [0.3, 0.1])
+    tail.lock([(22, 62), (13, 61), (7, 66), (2, 64)], [3, 3.6, 3, 0.5], [mask[0], mask[0], mask[1], mask[2]], [0.3, 0.1], mask[0])
     art.put(tail.rim())
     # 웃옷과 가죽끈
     b = Lay()
-    b.blob([(7, 78), (9, 69), (16, 63), (28, 59), (48, 59), (58, 62), (64, 67), (66, 78)], HAIR[1])
-    b.inn([(7, 78), (9, 69), (16, 63), (28, 60), (18, 66), (13, 72), (12, 78)], HAIR[2])
-    b.inn([(55, 61), (68, 68), (68, 78), (54, 78), (58, 70)], HAIR[0])
-    b.band([(23, 76), (24, 70)], [0.9, 0.5], HAIR[0])
-    b.band([(18, 62), (34, 69), (46, 80)], [2, 2, 2], PAL["dirt"][1])
-    b.band([(18, 61), (34, 68), (46, 79)], [0.6, 0.6, 0.6], PAL["dirt"][3])
+    b.blob([(7, 78), (9, 69), (16, 63), (28, 59), (48, 59), (58, 62), (64, 67), (66, 78)], coat[1])
+    b.inn([(7, 78), (9, 69), (16, 63), (28, 60), (18, 66), (13, 72), (12, 78)], coat[2])
+    b.inn([(55, 61), (68, 68), (68, 78), (54, 78), (58, 70)], coat[0])
+    b.band([(23, 76), (24, 70)], [0.9, 0.5], coat[0])
+    b.band([(18, 62), (34, 69), (46, 80)], [2, 2, 2], st["strap"][0])
+    b.band([(18, 61), (34, 68), (46, 79)], [0.6, 0.6, 0.6], st["strap"][1])
     art.put(b.rim())
-    art.blob([(24, 46), (54, 46), (52, 62), (28, 62)], BLUE[0])
+    if tier == 3:
+        art.put(rogue_cloak())
+    if tier == 2:
+        art.put(rogue_pad(60, True)).put(rogue_pad(13, False))
+    art.blob([(24, 46), (54, 46), (52, 62), (28, 62)], mask[0])
     # 두건 뒷면
     f = Lay()
-    f.blob([(17, 44), (16, 24), (22, 12), (34, 5), (47, 7), (55, 16), (57, 28), (56, 44), (50, 54), (26, 56)], BLUE[0])
+    f.blob([(17, 44), (16, 24), (22, 12), (34, 5), (47, 7), (55, 16), (57, 28), (56, 44), (50, 54), (26, 56)], hood[0])
     f.rim()
     face = Lay()
     face.blob([(23, 22), (38, 16), (54, 22), (55, 34), (53.5, 43), (49, 50), (43.5, 54.5, 1), (37.5, 53.5), (29, 48), (24, 40)], SKIN[3])
@@ -868,40 +1151,44 @@ def rogue(mood: str) -> Lay:
     f.put(face.rim())
     if not bare:
         k = Lay()
-        k.blob([(22, 40), (31, 42.5), (38, 41.5), (43, 38.5), (47, 41.5), (56, 40), (56, 46), (51, 52), (45, 57), (36, 57), (27, 52), (22, 46)], BLUE[1])
-        k.inn([(22, 40), (31, 42.5), (38, 41.5), (43, 38.5), (43, 42), (36, 47), (29, 50), (22, 47)], BLUE[2])
-        k.inn([(50, 38), (58, 38), (58, 46), (46, 58), (40, 58), (48, 50)], BLUE[0])
-        k.band([(39, 42), (43, 40), (43.5, 43)], [0.5, 0.8, 0.5], BLUE[3], k.on)
-        k.band([(26, 45), (33, 45.5), (40, 47)], [0.4, 0.7, 0.3], BLUE[1], k.on)
-        k.band([(28, 50), (36, 49), (43, 46)], [0.4, 0.8, 0.3], BLUE[1], k.on)
-        k.band([(34, 55), (41, 52), (47, 47)], [0.4, 0.8, 0.3], BLUE[0], k.on)
+        k.blob([(22, 40), (31, 42.5), (38, 41.5), (43, 38.5), (47, 41.5), (56, 40), (56, 46), (51, 52), (45, 57), (36, 57), (27, 52), (22, 46)], mask[1])
+        k.inn([(22, 40), (31, 42.5), (38, 41.5), (43, 38.5), (43, 42), (36, 47), (29, 50), (22, 47)], mask[2])
+        k.inn([(50, 38), (58, 38), (58, 46), (46, 58), (40, 58), (48, 50)], mask[0])
+        k.band([(39, 42), (43, 40), (43.5, 43)], [0.5, 0.8, 0.5], mask[3], k.on)
+        k.band([(26, 45), (33, 45.5), (40, 47)], [0.4, 0.7, 0.3], mask[1], k.on)
+        k.band([(28, 50), (36, 49), (43, 46)], [0.4, 0.8, 0.3], mask[1], k.on)
+        k.band([(34, 55), (41, 52), (47, 47)], [0.4, 0.8, 0.3], mask[0], k.on)
         f.put(k.rim())
     # 두건 앞면
     h = Lay()
     cap = area([(15, 46), (14, 24), (20, 10), (34, 3), (47, 5), (56, 14), (59, 28), (57.5, 44), (54, 50), (55, 40), (55.5, 23.5), (46, 23.8), (35, 23.8), (25, 23.5), (25, 42), (27, 51), (21, 54)])
-    h.fill(cap, BLUE[1])
-    h.inn([(13, 46), (13, 24), (20, 9), (33, 2), (41, 4), (28, 10), (20, 20), (18, 34), (18, 48)], BLUE[2])
-    h.inn([(18, 18), (23, 10), (33, 5), (27, 10), (21, 17)], BLUE[3])
-    h.inn([(49, 4), (62, 20), (60, 48), (55, 48), (56, 28), (53, 14)], BLUE[0])
+    h.fill(cap, hood[1])
+    h.inn([(13, 46), (13, 24), (20, 9), (33, 2), (41, 4), (28, 10), (20, 20), (18, 34), (18, 48)], hood[2])
+    h.inn([(18, 18), (23, 10), (33, 5), (27, 10), (21, 17)], hood[3])
+    h.inn([(49, 4), (62, 20), (60, 48), (55, 48), (56, 28), (53, 14)], hood[0])
     for pts in ([(47, 5), (38, 9), (27, 17), (18, 22)], [(52, 9), (43, 13), (33, 19)], [(20, 28), (20.5, 38), (23, 50)]):
-        h.band(pts, [0.4, 0.9, 0.4], BLUE[0], h.on)
-    h.band([(44, 5.5), (36, 8.5), (27, 14.5)], [0.3, 0.7, 0.3], BLUE[3], h.on)
-    h.band([(15, 17.5), (28, 20.5), (46, 20.5), (59, 16.5)], [2.6, 3, 3, 2.6], BLUE[1], h.on)
+        h.band(pts, [0.4, 0.9, 0.4], hood[0], h.on)
+    h.band([(44, 5.5), (36, 8.5), (27, 14.5)], [0.3, 0.7, 0.3], hood[3], h.on)
+    h.band([(15, 17.5), (28, 20.5), (46, 20.5), (59, 16.5)], [2.6, 3, 3, 2.6], hood[1], h.on)
     h.band([(14, 15), (28, 18), (46, 18), (59, 14)], [0.6, 0.6, 0.6, 0.6], INK, h.on)
-    h.band([(16, 16.8), (28, 19.4), (42, 19.4)], [0.5, 0.7, 0.3], BLUE[3], h.on)
-    h.band([(48, 23), (60, 19)], [1, 1.4], BLUE[0], h.on)
+    h.band([(16, 16.8), (28, 19.4), (42, 19.4)], [0.5, 0.7, 0.3], hood[3], h.on)
+    h.band([(48, 23), (60, 19)], [1, 1.4], hood[0], h.on)
     f.put(h.rim())
+    if tier > 1:
+        f.put(brow_plate() if tier == 2 else brow_star())
     near, far = ROG_BROWS[mood]
     brows(f, [(near, [0.7, 1.3, 1.1]), (far, [1.1, 1.2, 0.6])], HAIR[0])
     art.put(f, 0, dy)
     # 목에 두른 수건. 복면을 내리면 턱 밑에 뭉친다
     c = Lay()
     if bare:
-        c.lock([(18, 51), (28, 56), (40, 58), (52, 54), (56, 49)], [2, 3, 3.4, 3, 2], [BLUE[0], BLUE[1], BLUE[2], BLUE[2]])
-        c.band([(24, 53), (30, 55), (36, 55.8)], [0.3, 0.8, 0.3], BLUE[3], c.on)
-    c.lock([(16, 56), (28, 62), (42, 63), (57, 57)], [3, 4.4, 4.4, 3], [BLUE[0], BLUE[1], BLUE[2], BLUE[2]], [], BLUE[0])
-    c.band([(21, 57.5), (28, 59.5), (37, 60.5)], [0.3, 0.9, 0.3], BLUE[3], c.on)
-    c.band([(26, 63), (36, 65), (48, 63)], [0.3, 0.8, 0.3], BLUE[0], c.on)
+        c.lock([(18, 51), (28, 56), (40, 58), (52, 54), (56, 49)], [2, 3, 3.4, 3, 2], [mask[0], mask[1], mask[2], mask[2]])
+        c.band([(24, 53), (30, 55), (36, 55.8)], [0.3, 0.8, 0.3], mask[3], c.on)
+    c.lock([(16, 56), (28, 62), (42, 63), (57, 57)], [3, 4.4, 4.4, 3], [mask[0], mask[1], mask[2], mask[2]], [], mask[0])
+    c.band([(21, 57.5), (28, 59.5), (37, 60.5)], [0.3, 0.9, 0.3], mask[3], c.on)
+    c.band([(26, 63), (36, 65), (48, 63)], [0.3, 0.8, 0.3], mask[0], c.on)
+    if tier == 3:  # 수건을 여민 별 단추
+        c.put(Lay().map(39, 60, ["..e..", ".eWp.", "eWWWp", ".pWp.", "..p.."], {"e": PURPLE[4], "p": PURPLE[3], "W": WHITE}).rim())
     art.put(c.rim())
     return art
 
@@ -1037,48 +1324,105 @@ WAR_BROWS = {
 }
 
 
-def pauldron(cx: float, cy: float, rx: float, far: bool) -> Lay:
+# 투구 장식. 처음 옷은 꼭지, 승급한 옷은 이마판
+WAR_CREST: dict[int, tuple[tuple[int, int], Rows]] = {
+    1: ((38, 2), [".zz.", "zyyx", "yyxx", "zyyx"]),
+    2: ((36, 20), ["....w....", "..ww443..", "ww4bb4332", "w44bb3332", "..44332..", "....2...."]),
+    3: ((36, 18), ["....z....", "...zyx...", "..zoRyx..", "zzyRRryxx", "yyyRrryxx", "..yrryx..", "...yyx...", "....x...."]),
+}
+# flap은 마디 선·그늘·바탕·밝음·윤기, pad는 어깨 갑옷, lace는 그 이음줄, hem은 끝단
+WAR_WEAR = {
+    1: dict(coat=LACQ[0:4], collar=IVORY, plume=RED, dome=STEEL, band=BRASS, rivet=BRASS[3], flap=STEEL,
+            pad=LACQ[1:5], far=LACQ[0:4], hem=BRASS),
+    2: dict(coat=STEEL[1:5], collar=BLUE[0:4], plume=BLUE[1:5], dome=STEEL, band=BLUE[0:4], rivet=STEEL[4], flap=[BLUE[0], *BLUE[0:4]],
+            pad=STEEL[1:5], far=STEEL[0:4], hem=BLUE[0:4]),
+    3: dict(coat=BRASS, collar=RED, plume=FIRE[1:5], dome=[BRASS[0], *BRASS], band=RED, rivet=BRASS[3], flap=[RED[0], *RED],
+            pad=BRASS, far=[BRASS[0], BRASS[0], BRASS[1], BRASS[2]], hem=RED),
+}
+
+
+def pauldron(cx: float, cy: float, rx: float, far: bool, tier: int) -> Lay:
     """찰갑을 단으로 겹친 어깨 보호대"""
     p = Lay()
-    ramp = LACQ[0:4] if far else LACQ[1:5]
+    st = WAR_WEAR[tier]
+    ramp, hem = st["far" if far else "pad"], st["hem"]
+    if tier == 3:  # 바깥으로 솟은 금빛 뿔과 안쪽의 작은 깃
+        side = 1 if far else -1
+        for pts, w in (([(2, -9), (3.5, -13), (2.6, -16)], [2.4, 1.6, 0.4]), ([(6.4, -6), (8.8, -11), (7.4, -17.5)], [3.4, 2.2, 0.5])):
+            horn = [(cx + side * x * rx / 12, cy + y) for x, y in pts]
+            m, _, s = along(horn, w)
+            part = Lay().fill(m, ramp[2])
+            part.fill(m & (s > 0.2), ramp[3])
+            part.fill(m & (s < -0.6), ramp[1])
+            p.put(part.rim())
     m = ((XX + 0.5 - cx) / rx) ** 2 + ((YY + 0.5 - cy) / 13) ** 2 <= 1
     shade(p, m, (cx, cy), (rx, 13), ramp, (-0.05, 0.42, 0.78))
     for k in (4.5, 9.5):
         y = cy - 13 + k
-        p.band([(cx - rx - 1, y + 3), (cx, y), (cx + rx + 1, y + 3)], [0.8, 0.8, 0.8], ramp[0], p.on)
+        p.band([(cx - rx - 1, y + 3), (cx, y), (cx + rx + 1, y + 3)], [0.8, 0.8, 0.8], ramp[0] if tier != 2 else hem[1], p.on)
         p.band([(cx - rx * 0.7, y + 3), (cx - 1, y + 1.4)], [0.5, 0.5], ramp[3], p.on)
     y = cy + 1.5
-    p.band([(cx - rx - 1, y + 3), (cx, y), (cx + rx + 1, y + 3)], [1.4, 1.4, 1.4], BRASS[1], p.on)
-    p.band([(cx - rx, y + 2), (cx, y - 1)], [0.6, 0.6], BRASS[2 if far else 3], p.on)
+    p.band([(cx - rx - 1, y + 3), (cx, y), (cx + rx + 1, y + 3)], [1.4, 1.4, 1.4], hem[1], p.on)
+    p.band([(cx - rx, y + 2), (cx, y - 1)], [0.6, 0.6], hem[2 if far else 3], p.on)
     return p.rim()
 
 
-def warrior(mood: str) -> Lay:
+def phoenix() -> Lay:
+    """3벌: 투구 위에 내려앉은 봉황. 꼬리깃이 술을 대신한다"""
+    b = Lay()
+    # 꼬리깃
+    for pts, w in (([(35, 12), (25, 9.5), (14, 15), (9.5, 27)], [2, 2.6, 3, 0.5]), ([(35, 10), (24, 6), (11, 8.5), (3.5, 21)], [2, 3, 3.4, 0.5])):
+        b.lock(pts, w, FIRE[1:5], [0.45, 0.14], FIRE[0])
+    b.rim()
+    # 날개
+    w = Lay()
+    for pts in ([(39, 14), (31, 10), (22.5, 2.6)], [(39.5, 13.5), (34, 8.5), (28.5, 2.4)], [(40.5, 13), (37.5, 8), (35, 2.4)]):
+        w.lock(pts, [2, 3, 0.4], FIRE[1:5], [], FIRE[0])
+    b.put(w.rim())
+    # 몸과 목
+    n = Lay()
+    n.lock([(34, 13.5), (40, 15), (45.5, 12), (46, 6)], [1.4, 3.4, 2.8, 2], FIRE[1:5], [0.45, 0.16])
+    n.map(43, 2, ["..Z.Z...", "..ZZ....", ".OZZO...", ".OZkZWW.", ".OOZZw..", "..OOO..."],
+          {"Z": FIRE[3], "O": FIRE[2], "k": INK, "W": FIRE[4], "w": BRASS[2]})
+    n.rim().dots([(42, 8), (42, 9)], INK)  # 날개와 목 사이로 비치는 투구를 막는다
+    return b.put(n)
+
+
+def warrior(mood: str, tier: int = 1) -> Lay:
+    st = WAR_WEAR[tier]
+    coat, collar, dome_c, band_c, flap = st["coat"], st["collar"], st["dome"], st["band"], st["flap"]
     dy = NOD[mood]
     art = Lay()
+    if tier == 3:  # 등 뒤 망토
+        art.put(Lay().blob([(14, 66), (22, 55), (56, 54), (64, 66)], RED[1]).rim())
     # 갑옷 몸통
     b = Lay()
-    b.blob([(10, 78), (12, 66), (24, 61), (50, 61), (62, 66), (64, 78)], LACQ[2])
-    b.inn([(44, 60), (66, 64), (66, 78), (46, 78)], LACQ[1])
+    b.blob([(10, 78), (12, 66), (24, 61), (50, 61), (62, 66), (64, 78)], coat[2])
+    b.inn([(44, 60), (66, 64), (66, 78), (46, 78)], coat[1])
     for y in (64, 69):
-        b.band([(10, y), (38, y + 3), (64, y)], [0.5, 0.5, 0.5], LACQ[0], b.on)
-        b.band([(12, y + 1), (30, y + 3.6)], [0.5, 0.5], LACQ[3], b.on)
+        b.band([(10, y), (38, y + 3), (64, y)], [0.5, 0.5, 0.5], coat[0], b.on)
+        b.band([(12, y + 1), (30, y + 3.6)], [0.5, 0.5], coat[3], b.on)
     for k in range(16, 62, 5):
-        b.band([(k, 62), (k, 74)], [0.5, 0.5], LACQ[0], b.on)
+        b.band([(k, 62), (k, 74)], [0.5, 0.5], coat[0], b.on)
     art.put(b.rim())
     # 목과 속깃
     nk = Lay().blob([(29, 48), (50, 48), (50, 62), (40, 68), (29, 62)], SKIN[1])
     art.put(nk)
     c = Lay()
-    c.lock([(23, 57), (31, 64), (41, 67)], [2.4, 3, 2.4], IVORY, [], INK)
-    c.lock([(57, 57), (50, 64), (39, 68)], [2.4, 3, 2.6], [IVORY[0], IVORY[1], IVORY[2], IVORY[3]], [], INK)
+    c.lock([(23, 57), (31, 64), (41, 67)], [2.4, 3, 2.4], collar, [], INK)
+    c.lock([(57, 57), (50, 64), (39, 68)], [2.4, 3, 2.6], collar, [], INK)
     art.put(c.rim())
-    art.put(pauldron(13.5, 69, 12, False)).put(pauldron(60.5, 70, 9.5, True))
+    if tier == 3:  # 깃을 여민 호심경
+        art.put(Lay().map(36, 63, ["..zZZz..", ".zZkkzy.", "zZkoRkzy", "zZkRrkzy", "zykRqkyy", ".zykkyy.", "..yyyx.."],
+                          {"Z": BRASS[3], "z": BRASS[2], "y": BRASS[1], "x": BRASS[0], "k": RED[0], "o": FIRE[4], "R": FIRE[2], "r": FIRE[1],
+                           "q": FIRE[1]}).rim())
+    art.put(pauldron(13.5, 69, 12, False, tier)).put(pauldron(60.5, 70, 9.5, True, tier))
     # 투구 술
     f = Lay()
-    f.lock([(39, 6.5), (28, 4.5), (16, 7), (7.5, 15), (4.5, 28)], [1.2, 2.4, 4.2, 4, 0.5], RED, [0.36, 0.12])
-    f.band([(34, 6.5), (24, 6), (14, 11.5), (7.5, 21)], [0.3, 0.6, 0.7, 0.3], RED[0], f.on)
-    f.rim()
+    if tier < 3:
+        f.lock([(39, 6.5), (28, 4.5), (16, 7), (7.5, 15), (4.5, 28)], [1.2, 2.4, 4.2, 4, 0.5], st["plume"], [0.36, 0.12])
+        f.band([(34, 6.5), (24, 6), (14, 11.5), (7.5, 21)], [0.3, 0.6, 0.7, 0.3], st["plume"][0], f.on)
+        f.rim()
     # 얼굴
     face = Lay()
     face.blob([(20, 26), (38, 20), (55, 26), (57, 36), (56, 45), (52, 52), (45.5, 57), (36.5, 57), (27.5, 52.5), (21, 44)], SKIN[3])
@@ -1099,53 +1443,65 @@ def warrior(mood: str) -> Lay:
         face.dots([(24, 37), (23, 36), (24, 39), (23, 40)], SKIN[1])
     face.map(*WAR_MOUTH[mood], FACE)
     f.put(face.rim())
-    # 볼 가리개
+    # 볼 가리개. 승급한 투구는 천 드림에 못을 박는다
     for pts, far_side in (([(12, 23), (22, 24), (24, 38), (27, 50), (24, 56), (16, 53), (12, 42)], False), ([(55, 23), (61, 23), (60.5, 42), (57, 51), (54.5, 50), (56.5, 40)], True)):
-        g = Lay().blob(pts, STEEL[1] if far_side else STEEL[2])
+        g = Lay().blob(pts, flap[1] if far_side else flap[2])
         if not far_side:
-            g.inn([(11, 22), (16, 22), (16, 42), (19, 54), (14, 54), (11, 42)], STEEL[3])
-            g.inn([(20, 22), (25, 24), (26, 40), (29, 50), (26, 57), (22, 56), (23, 48)], STEEL[1])
-            for y in (35, 43):
-                g.band([(11, y), (27, y + 1.5)], [0.6, 0.6], STEEL[0], g.on)
-                g.band([(12, y + 1.4), (19, y + 2)], [0.5, 0.5], STEEL[4], g.on)
-            g.dots([(17, 31), (18, 31), (17, 32)], BRASS[3])
-            g.dots([(18, 32)], BRASS[1])
+            g.inn([(11, 22), (16, 22), (16, 42), (19, 54), (14, 54), (11, 42)], flap[3])
+            g.inn([(20, 22), (25, 24), (26, 40), (29, 50), (26, 57), (22, 56), (23, 48)], flap[1])
+            if tier == 1:
+                for y in (35, 43):
+                    g.band([(11, y), (27, y + 1.5)], [0.6, 0.6], flap[0], g.on)
+                    g.band([(12, y + 1.4), (19, y + 2)], [0.5, 0.5], flap[4], g.on)
+                g.dots([(17, 31), (18, 31), (17, 32)], BRASS[3])
+                g.dots([(18, 32)], BRASS[1])
+            else:
+                for x, y in ((15, 29), (20, 34), (15, 39), (21, 44), (17, 49)):
+                    g.dots([(x, y), (x + 1, y), (x, y + 1)], BRASS[3])
+                    g.dots([(x + 1, y + 1)], BRASS[1])
         f.put(g.rim())
     # 투구
     h = Lay()
-    dome = area([(13, 25, 1), (13, 17), (19, 9), (31, 5), (42, 4.8), (52, 8.5), (58.5, 17), (59, 25, 1)])
-    shade(h, dome, (36.5, 28), (25, 24), STEEL, (0.02, 0.3, 0.62, 0.86))
+    low = 0 if tier == 1 else 3  # 꼭대기 장식이 들어갈 자리만큼 낮춘다
+    dome = area([(13, 25, 1), (13, 17), (19, 9 + low * 0.7), (31, 5 + low), (42, 4.8 + low), (52, 8.5 + low * 0.7), (58.5, 17), (59, 25, 1)])
+    shade(h, dome, (36.5, 28), (25, 24), dome_c, (0.02, 0.3, 0.62, 0.86))
     for pts in ([(38, 5), (28, 11), (24, 28)], [(40, 5), (43, 13), (43, 28)], [(43, 5), (53, 12), (55.5, 28)]):
         if pts[-1][0] < 50:
-            h.line([(x + 1, y) for x, y in pts], STEEL[4], h.on)
-        h.line(pts, STEEL[1] if pts[-1][0] < 50 else STEEL[0], h.on)
+            h.line([(x + 1, y) for x, y in pts], dome_c[4], h.on)
+        h.line(pts, dome_c[1] if pts[-1][0] < 50 else dome_c[0], h.on)
     h.rim()
     band = Lay()
-    band.blob([(11, 20, 1), (30, 22.8), (46, 22.8), (61, 20, 1), (61, 24.6, 1), (46, 27.4), (30, 27.4), (11, 24.6, 1)], BRASS[1])
-    band.band([(11, 21.4), (30, 24.1), (44, 24.1), (54, 22.7)], [0.8, 0.9, 0.8, 0.4], BRASS[2], band.on)
-    band.band([(12, 21), (28, 23.5)], [0.5, 0.5], BRASS[3], band.on)
-    band.band([(30, 27.2), (46, 27.2), (63, 24.2)], [0.5, 0.6, 0.8], BRASS[0], band.on)
+    band.blob([(11, 20, 1), (30, 22.8), (46, 22.8), (61, 20, 1), (61, 24.6, 1), (46, 27.4), (30, 27.4), (11, 24.6, 1)], band_c[1])
+    band.band([(11, 21.4), (30, 24.1), (44, 24.1), (54, 22.7)], [0.8, 0.9, 0.8, 0.4], band_c[2], band.on)
+    band.band([(12, 21), (28, 23.5)], [0.5, 0.5], band_c[3], band.on)
+    band.band([(30, 27.2), (46, 27.2), (63, 24.2)], [0.5, 0.6, 0.8], band_c[0], band.on)
     for x, y in ((17, 22), (30, 24), (52, 23)):
-        band.dots([(x, y)], BRASS[3])
-        band.dots([(x + 1, y + 1), (x, y + 1), (x + 1, y)], BRASS[0])
+        band.dots([(x, y)], st["rivet"])
+        band.dots([(x + 1, y + 1), (x, y + 1), (x + 1, y)], band_c[0])
     h.put(band.rim())
-    knob = Lay().map(38, 2, [".zz.", "zyyx", "yyxx", "zyyx"], {"z": BRASS[3], "y": BRASS[2], "x": BRASS[1]})
-    h.put(knob.rim())
+    lg = {"z": BRASS[3], "y": BRASS[2], "x": BRASS[1], "4": STEEL[4], "3": STEEL[3], "2": STEEL[1], "w": WHITE, "b": BLUE[3],
+          "o": FIRE[4], "R": FIRE[2], "r": FIRE[1]}
+    at, rows = WAR_CREST[tier]
+    h.put(Lay().map(*at, rows, lg).rim())
+    if tier == 2:
+        h.put(Lay().map(38, 2, ["..4..", "..4..", ".442.", ".zzx.", "zyyyx", ".xxx."], lg).rim())
+    elif tier == 3:
+        h.put(phoenix())
     f.put(h)
     near, far = WAR_BROWS[mood]
     brows(f, [(near, [0.8, 1.5, 1.4]), (far, [1.4, 1.5, 0.7])], HAIR[0])
     return art.put(f, 0, dy)
 
 
-PAINT: dict[str, Callable[[str], Lay]] = {"warrior": warrior, "rogue": rogue, "mage": mage, "taoist": taoist}
+PAINT: dict[str, Callable[[str, int], Lay]] = {"warrior": warrior, "rogue": rogue, "mage": mage, "taoist": taoist}
 
 
 # 놀란 얼굴의 땀방울 자리(왼쪽 위 좌표)
 DROP = {"warrior": (62, 27), "rogue": (60, 23), "mage": (60, 18), "taoist": (59, 24)}
 
 
-def portrait(who: str, mood: str) -> Cv:
-    art = PAINT[who](mood).tidy()
+def portrait(who: str, mood: str, tier: int = 1) -> Cv:
+    art = PAINT[who](mood, tier).tidy()
     if mood == "surprise":
         drop(art, *DROP[who])
     return art.cv()
@@ -1181,11 +1537,12 @@ def look(im: Image.Image, folder: Path, who: str) -> None:
 def main() -> None:
     folder = Path(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[1] == "--preview" else None
     for who in PAINT:
-        im = sheet([[portrait(who, m) for m in MOODS]], N, N)
-        check(im, who)
-        save(im, f"face_{who}.png")
-        if folder:
-            look(im, folder, who)
+        for tier, tail in TIERS.items():
+            im = sheet([[portrait(who, m, tier) for m in MOODS]], N, N)
+            check(im, who + tail)
+            save(im, f"face_{who}{tail}.png")
+            if folder:
+                look(im, folder, who + tail)
     names = {who: MOODS for who in PAINT}
     (SHEETS / "faces_heroes.json").write_text(json.dumps(names, ensure_ascii=False, indent=1), encoding="utf-8")
 

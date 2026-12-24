@@ -2,6 +2,7 @@ import { CLASSES, RANK_LEVELS } from '../data/classes';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS } from '../data/items';
 import { REGIONS } from '../data/floors';
+import { questOf } from '../data/quests';
 import { healAll, lastNight, openRegions, tally, type Run } from './run';
 import { keepShare } from './party';
 import type { Hero, ItemId, SlotId } from './types';
@@ -18,10 +19,14 @@ export function buy(run: Run, item: ItemId, markup = 1): boolean {
   return true;
 }
 
+/** 도토리를 찾는 부탁을 맡고 있으면 건넬 만큼은 남겨 둔다 */
+export const keptAcorns = (run: Run): number => (run.quests.acorn?.done === false ? Math.min(run.bag.acorn, questOf('acorn').need.n) : 0);
+
 export function sellAcorns(run: Run): number {
-  const gain = run.bag.acorn * ACORN_PRICE;
+  const kept = keptAcorns(run);
+  const gain = (run.bag.acorn - kept) * ACORN_PRICE;
   run.coins += gain;
-  run.bag.acorn = 0;
+  run.bag.acorn = kept;
   return gain;
 }
 

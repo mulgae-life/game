@@ -20,6 +20,11 @@ export class Pad {
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** 지금 누르고 있는 쪽 */
+  get held(): Dir | null {
+    return this.dir;
+  }
+
   private track(e: PointerEvent): void {
     const r = this.root.getBoundingClientRect();
     const dx = e.clientX - (r.left + r.width / 2);

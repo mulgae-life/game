@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { at, DIRS, flood, type Field } from '../src/core/field';
-import { enter, folkOf, goTown, newRun, nextLoop, pickNote, replyNote, type Run } from '../src/core/run';
+import { enter, folkOf, goTown, newRun, nextLoop, pickNote, replyNote, resettle, type Run } from '../src/core/run';
 import { NOBODY, placeAt, townField, townFolk, type Crowd, type Folk } from '../src/core/town';
 import type { Pt } from '../src/core/types';
 import { CLASSES } from '../src/data/classes';
@@ -76,6 +76,25 @@ describe('버들골의 길', () => {
 
   it('엔피시를 누르면 그 사람이 지키는 곳으로 친다', () => {
     for (const n of Object.values(NPCS)) expect(placeAt(n)?.id, n.name).toBe(n.place);
+  });
+});
+
+describe('저장한 마을을 다시 펼 때', () => {
+  it('지금 배치를 쓰고, 선 자리는 그대로 둔다', () => {
+    const run = goTown(squad('mage', 9));
+    run.pos = { ...PLACES.find((p) => p.id === 'inn')!.stand };
+    const spot = { ...run.pos };
+    run.field.props.length = 3;
+    resettle(run);
+    expect(run.pos).toEqual(spot);
+    expect(run.field).toEqual(goTown(squad('mage', 9)).field);
+  });
+
+  it('선 자리가 막혔으면 들머리로 옮긴다', () => {
+    const run = goTown(squad('mage', 9));
+    run.pos = { x: NPCS.jumo.x, y: NPCS.jumo.y };
+    resettle(run);
+    expect(run.pos).toEqual(TOWN_START);
   });
 });
 

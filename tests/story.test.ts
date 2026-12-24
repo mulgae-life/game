@@ -69,11 +69,11 @@ describe('네 직업으로 처음부터 다음 날까지', () => {
 
   const particle = '%s: 끼워 넣은 무기 이름 뒤의 조사가 받침과 맞는다';
   const wrong = (cls: ClassId, bad: RegExp): string[] => PLAYS[cls].flatMap(stepsOf).flatMap(wordsOf).filter((w) => bad.test(w));
-  it.each(['rogue', 'mage', 'taoist'] as const)(particle, (cls) => {
-    expect(wrong(cls, /내 (비수|지팡이|총채)(이다|은|을|과|으로)/)).toEqual([]);
+  it.each(['rogue', 'mage'] as const)(particle, (cls) => {
+    expect(wrong(cls, /내 (비수|지팡이)(이다|은|을|과|으로)/)).toEqual([]);
   });
-  it('warrior: 끼워 넣은 무기 이름 뒤의 조사가 받침과 맞는다', () => {
-    expect(wrong('warrior', /내 칼(다|가|는|를|와)(?![가-힣])/)).toEqual([]);
+  it.each(['warrior', 'taoist'] as const)(particle, (cls) => {
+    expect(wrong(cls, /내 (칼|방울)(다|가|는|를|와)(?![가-힣])/)).toEqual([]);
   });
 
   it('본 장면은 다시 틀지 않는다', () => {
@@ -206,7 +206,7 @@ describe('다음 할 일', () => {
     expect(errandOf(run)).toEqual({ at: 'gate', text: '성문을 나가 성 밖 풀밭으로 간다' });
     run.party[0]!.level = 12;
     expect(errandOf(run)?.at).toBe('school');
-    run.quests.acorn = { from: 0, done: false };
+    run.quests.acorn = { done: false };
     run.bag.acorn = questOf('acorn').need.n;
     expect(errandOf(run)?.at).toBe('board');
     run.notes.push('m1', 'm2');

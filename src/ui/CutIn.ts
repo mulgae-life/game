@@ -1,15 +1,21 @@
-import type { ClassId } from '../core/types';
+import type { ClassId, Rank } from '../core/types';
 import { el } from './dom';
 import { bust } from './sprite';
+
+/** 연출에 얼굴을 비추는 사람 */
+export interface Star {
+  cls: ClassId;
+  rank: Rank;
+}
 
 /** 지도 위를 크게 가로지르는 연출. 합격기의 두 얼굴과 주인의 이름 */
 export class CutIn {
   readonly root = el('div', { class: 'cutin', attrs: { hidden: '', 'aria-hidden': 'true' } });
   calm = false;
 
-  async combo(one: ClassId, two: ClassId, name: string, fast: boolean): Promise<void> {
-    const left = el('div', 'band left', el('i', 'rush'), bust(one, 'angry'));
-    const right = el('div', 'band right', el('i', 'rush'), bust(two, 'angry'));
+  async combo(one: Star, two: Star, name: string, fast: boolean): Promise<void> {
+    const left = el('div', 'band left', el('i', 'rush'), bust(one.cls, 'angry', one.rank));
+    const right = el('div', 'band right', el('i', 'rush'), bust(two.cls, 'angry', two.rank));
     const title = el('b', 'cutin-name', name);
     this.root.dataset.kind = 'combo';
     this.root.replaceChildren(left, right, title);

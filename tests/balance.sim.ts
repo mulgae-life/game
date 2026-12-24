@@ -75,6 +75,7 @@ function fight(run: Run, i: number, t: Tally): boolean {
 /** 마을에서 하는 일. 회복, 승급, 벼리기, 장보기 */
 function errands(run: Run): void {
   goTown(run);
+  if (!SKIP.has('note')) for (const id of run.notes) replyNote(run, id);
   restAtInn(run);
   sellAcorns(run);
   if (!SKIP.has('rank')) for (const h of run.party) while (canRank(h)) rankUp(h);
@@ -101,10 +102,7 @@ function playFloor(run: Run, t: Tally, boss: Tally): void {
   sortLoot(run);
   run.field.spots.forEach((s, i) => {
     if (s.kind === 'cairn') stackCairn(run, i, 'exp');
-    if (s.kind === 'note' && !SKIP.has('note')) {
-      const id = pickNote(run, i);
-      if (id) replyNote(run, id);
-    }
+    if (s.kind === 'note') pickNote(run, i);
   });
   const quota = Math.round(floorOf(run).count * CLEAR);
   for (let n = 0; n < quota; n++) {

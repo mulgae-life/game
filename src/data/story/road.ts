@@ -1,4 +1,4 @@
-import { ask, either, flash, music, notice, say, sfx, shake, show, tell, whisper, type Step } from './step';
+import { ask, either, music, notice, say, sfx, show, tell, whisper, type Step } from './step';
 
 // 사냥터에서 벌어지는 장면. 풀밭에는 첫 동료 하나, 쥐굴 끝에는 둘, 여우굴 끝부터는 셋이 곁에 있다
 
@@ -8,11 +8,10 @@ export const MEADOW_ENTER: Step[] = [
 ];
 
 export const DARE: Step[] = [
-  either(say('warrior', '근데 이제 뭐 하지? 서버 닫히려면 다섯 시간 남았는데.'), say('taoist', '닫히기까지 다섯 시간 남았습니다. 무엇을 하면 좋겠습니까?')),
+  either(say('warrior', '근데 이제 뭐 하지? 닫히려면 다섯 시간 남았는데.'), say('taoist', '닫히기까지 다섯 시간 남았습니다. 무엇을 하면 좋겠습니까?')),
   ask('불가살이', '그거…… 깨 볼래요?'),
   either(say('warrior', '……불가살이? 26년 동안 아무도 못 깬 그거?', 'surprise'), say('taoist', '……26년 동안 아무도 못 잡은 그것 말씀입니까.', 'surprise')),
-  tell('하늘문 너머의 불가살이. 옛날에 넷이서 백 번을 졌다.'),
-  tell('서로 탓을 하다가 하나씩 접속하지 않게 됐다.'),
+  tell('하늘문 너머의 불가살이. 옛날에 넷이서 백 번을 지고 뿔뿔이 흩어졌다.'),
   tell('내가 약해서 졌다. 제일 먼저 그만둔 것도 나였다.'),
   either(say('warrior', '좋다! 어차피 오늘이 끝인데 백한 번 지면 뭐 어때.', 'laugh'), say('taoist', '좋습니다. 어차피 오늘이 끝이니 잃을 것도 없지요.', 'smile')),
   either(say('warrior', '하늘문은 여섯 사냥터의 주인을 다 잡아야 열려. 저 앞 멧돼지부터!'), say('taoist', '하늘문은 여섯 사냥터의 주인을 다 잡아야 열립니다. 저 앞 멧돼지부터군요.')),
@@ -31,7 +30,6 @@ export const TUSK_BEFORE: Step[] = [
 export const TUSK_AFTER: Step[] = [
   tell('외엄니가 벌러덩 누웠다가 슬그머니 일어나 이쪽을 본다.'),
   say('tusk', '꿀……'),
-  tell('화난 것 같지는 않다. 오랜만에 놀아 줘서 신난 모양이다.'),
   notice('저기요 방금 멧돼지 잡으신 분들'),
   notice('아 이거 전체로 나갔네'),
   either(say('warrior', '공지가 “저기요” 하는 건 처음 본다.', 'surprise'), say('taoist', '공지가 혼잣말을 하는군요.', 'surprise')),
@@ -40,7 +38,6 @@ export const TUSK_AFTER: Step[] = [
   ask('불가살이도 잡을 거예요', '오늘 하늘문까지 갈 거예요'),
   whisper('……네?', 'panic'),
   whisper('아. 네. 어…… 조심하세요. 그거 좀, 많이, 튼튼하거든요.', 'sad'),
-  tell('귓속말이 뚝 끊겼다.'),
 ];
 
 export const RATDEN_ENTER: Step[] = [
@@ -49,7 +46,7 @@ export const RATDEN_ENTER: Step[] = [
 
 /** 둘째 층에 들어서며 나누는 말 */
 export const RATDEN_DEEP: Step[] = [
-  either(say('mage', '여기 쥐들은 왜 치즈를 안 먹어요?', 'surprise'), say('rogue', '쥐 잡는 법, 손이 기억하고 있네.', 'smile'), say('warrior', '옛날에는 여기서 밤을 새웠는데. 이제 열 시면 졸리다.', 'smile')),
+  either(say('mage', '여기 쥐들은 왜 치즈를 안 먹어요?', 'surprise'), say('rogue', '쥐 오백 마리 잡으면 좋은 거 나온댔는데. 사백에서 졸렸음.', 'smile'), say('warrior', '옛날에는 여기서 밤을 새웠는데. 이제 열 시면 졸리다.', 'smile')),
   either(say('taoist', '안쪽에서 누가 “어험” 하는 소리가 들립니다.', 'surprise'), say('warrior', '야, 안쪽에서 누가 “어험” 하는데?', 'surprise')),
 ];
 
@@ -82,7 +79,7 @@ export const FOXDEN_ENTER: Step[] = [
 
 export const FOXDEN_DEEP: Step[] = [
   either(say('mage', '눈이 너무 예뻐서 때리기 미안해요.', 'sad'), say('rogue', '여기 여우들, 잡으면 목도리 줌?')),
-  either(say('warrior', '쟤들은 우리 물 때 하나도 안 미안해한다.', 'laugh'), say('taoist', '그럼 목례라도 하고 가시지요.', 'smile')),
+  either(say('warrior', '목도리는 무슨. 우리가 물리게 생겼다.', 'laugh', { hero: 'mage' }), say('warrior', '쟤들은 우리 물 때 하나도 안 미안해한다.', 'laugh'), say('taoist', '그럼 목례라도 하고 가시지요.', 'smile')),
 ];
 
 export const GUMIHO_BEFORE: Step[] = [
@@ -157,7 +154,7 @@ export const REAPER_BEFORE: Step[] = [
 ];
 
 export const REAPER_AFTER: Step[] = [
-  say('reaper', '……명부가 젖었군요.', 'tired'),
+  say('reaper', '……졌군요. 이러면 열두 시까지 못 맞춥니다.', 'tired'),
   tell('저승사자가 명부를 넘긴다. 낯익은 별명이 빼곡하다.'),
   tell('돌주먹. 콩나물국밥. 밤아홉시. 그리고 {나}.'),
   tell('내 이름에는 줄이 그어져 있다. 그 옆에 작은 글씨로 ‘돌아옴’.'),
@@ -175,7 +172,7 @@ export const LAKE_ENTER: Step[] = [
 
 export const LAKE_DEEP: Step[] = [
   either(say('mage', '서버가 닫히면 여기 물은 다 어디로 가요?', 'sad'), say('rogue', '이 물 깊음? 내 휴대폰 방수 아님.')),
-  either(say('taoist', '아직 닫히지 않았습니다. 오늘은 물이 있는 날입니다.', 'smile'), say('warrior', '조용하다. 이럴 때 꼭 뭐가 튀어나온다.', 'surprise')),
+  either(say('taoist', '글쎄요. 오늘은 발밑에 있으니 조심들 하십시오.', 'smile'), say('warrior', '몰라. 오늘은 발밑에 있으니까 조심해라.')),
 ];
 
 const DRAGON: Step[] = [
@@ -185,12 +182,13 @@ const DRAGON: Step[] = [
   say('taoist', '용이십니다. 틀림없이.', 'smile'),
   sfx('water'),
   tell('늪의 물이 하늘로 거꾸로 쏟아진다.'),
-  sfx('bigroar'),
-  shake,
-  flash,
+  sfx('wave'),
   show('dragon'),
+  music('ending'),
   say('dragon', '…………'),
   say('dragon', '천 년 동안 준비한 말이 있었는데, 잊었다. 고맙다.'),
+  sfx('bigroar'),
+  show('fly'),
   tell('용이 구름을 걷어차고 날아올랐다.'),
   notice('방금 하늘에 뭐 지나갔는데요?'),
   notice('아 또 전체로 나갔네'),

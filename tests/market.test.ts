@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACORN_PRICE, adviseOf, buy, canRank, choresOf, forge, forgeLimit, forgePrice, rankUp, restAtInn, roomPrice, sellAcorns } from '../src/core/market';
+import { accept, finish } from '../src/core/deeds';
 import { artsOf, equip, statsOf, titleOf } from '../src/core/party';
 import { enter, leader, newRun, nextLoop, type Run } from '../src/core/run';
 import type { Gear } from '../src/core/types';
@@ -7,6 +8,7 @@ import { FLOORS, REGIONS } from '../src/data/floors';
 import { FORGE_MAX } from '../src/data/gear';
 import { ITEMS, ITEM_IDS } from '../src/data/items';
 import { BOSS_IDS } from '../src/data/mobs';
+import { questOf } from '../src/data/quests';
 import { squad } from './play';
 
 const rich = (coins = 100_000): Run => Object.assign(newRun('warrior', 3), { coins });
@@ -39,6 +41,19 @@ describe('사고팔기', () => {
     run.bag.acorn = 7;
     expect(sellAcorns(run)).toBe(7 * ACORN_PRICE);
     expect([run.coins, run.bag.acorn]).toEqual([28, 0]);
+  });
+
+  it('도토리를 찾는 부탁을 맡고 있으면 건넬 만큼은 남긴다', () => {
+    const run = rich(0);
+    const { n } = questOf('acorn').need;
+    accept(run, 'acorn');
+    run.bag.acorn = n + 2;
+    expect(sellAcorns(run)).toBe(2 * ACORN_PRICE);
+    expect(sellAcorns(run)).toBe(0);
+    expect(run.bag.acorn).toBe(n);
+    finish(run, 'acorn');
+    run.bag.acorn = 3;
+    expect(sellAcorns(run)).toBe(3 * ACORN_PRICE);
   });
 });
 

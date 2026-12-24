@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { stack } from '../fonts';
 
 export interface Look {
   sheet: string;
@@ -48,29 +49,44 @@ export class Actor {
     this.tag?.setPosition(Math.round(x), Math.round(y - this.tall));
   }
 
-  glide(x: number, y: number, ms: number, order = 0): void {
-    this.scene.tweens.add({ targets: this.sprite, x, y, duration: ms, onUpdate: () => this.put(this.sprite.x, this.sprite.y, order) });
+  /** 한 칸을 옮겨 간다. up만큼 폴짝 뛰어서 간다 */
+  glide(x: number, y: number, ms: number, order: number, up: number, done: () => void): void {
+    this.scene.tweens.add({
+      targets: this.sprite, x, y, duration: ms,
+      onUpdate: (t) => {
+        this.put(this.sprite.x, this.sprite.y, order);
+        this.lift(Math.sin(t.progress * Math.PI) * up);
+      },
+      onComplete: () => {
+        this.lift(0);
+        done();
+      },
+    });
+  }
+
+  /** 그림자는 바닥에 두고 그림만 띄운다 */
+  private lift(px: number): void {
+    const { sprite: s } = this;
+    if (s.active) s.setOrigin(s.originX, this.look.oy + px / s.height);
   }
 
   /** 제자리에서 폴짝 뛴다. 말을 시작할 때 쓴다 */
   hop(): void {
     if (this.hopping) return;
     this.hopping = true;
-    const s = this.sprite;
-    const up = (px: number): unknown => s.active && s.setOrigin(s.originX, this.look.oy + px / s.height);
     this.scene.tweens.addCounter({
       from: 0, to: 1, duration: 200,
-      onUpdate: (t) => up(Math.sin((t.getValue() ?? 0) * Math.PI) * 5),
+      onUpdate: (t) => this.lift(Math.sin((t.getValue() ?? 0) * Math.PI) * 5),
       onComplete: () => {
         this.hopping = false;
-        up(0);
+        this.lift(0);
       },
     });
   }
 
   name(text: string, color = '#f0e8d8'): void {
     this.tag?.destroy();
-    this.tag = this.scene.add.text(0, 0, text, { fontFamily: 'Galmuri9, sans-serif', fontSize: '10px', color, stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(8900);
+    this.tag = this.scene.add.text(0, 0, text, { fontFamily: stack('Galmuri9'), fontSize: '10px', color, stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(8900);
     this.follow();
   }
 

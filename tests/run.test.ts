@@ -5,12 +5,12 @@ import { living, resolveRound } from '../src/core/battle';
 import { plainDamage } from '../src/core/battle/damage';
 import { stepMobs, type Spot } from '../src/core/field';
 import { gearStep, rollGear, stepOf } from '../src/core/loot';
-import { statsOf } from '../src/core/party';
+import { slotSkill, statsOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, floorOf, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, pray, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
+import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, floorOf, freshSkills, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { firstFloor, FLOORS, REGION_IDS } from '../src/data/floors';
-import { NOTES } from '../src/data/story/notes';
+import { NOTES, noteOf } from '../src/data/story/notes';
 import { clearFloor, copy, errands, outfit, place, squad, win } from './play';
 
 const last = FLOORS.length - 1;
@@ -61,6 +61,28 @@ describe('사냥터를 여는 차례', () => {
     FLOORS.forEach((d, i) => d.last && win(enter(run, i), lord(run)));
     expect(run.charms).toEqual(Object.values(CHARM_OF));
     expect(new Set(run.charms).size).toBe(7);
+  });
+
+  it('주인을 이기면 그 사냥터에 남은 쪽지를 한 장 준다. 마지막 주인은 주지 않는다', () => {
+    const run = squad('warrior', 9);
+    FLOORS.forEach((d, i) => {
+      if (!d.last) return;
+      const before = run.notes.length;
+      win(enter(run, i), lord(run));
+      const got = run.notes.slice(before).map((id) => noteOf(id).region);
+      expect(got, d.id).toEqual(d.region === 'void' ? [] : [d.region]);
+    });
+  });
+
+  it('주인공이 새로 배운 기술은 끼우거나 미룰 때까지 새것으로 남는다', () => {
+    const run = squad('mage', 15);
+    const me = leader(run);
+    me.slots = ['fire', 'shock', 'mana', 'hell'];
+    // 처음부터 아는 둘은 빼고, 저절로 끼워진 것까지 알린다
+    expect(freshSkills(run)).toEqual(['mana', 'hell', 'thunder', 'frost']);
+    slotSkill(me, 0, 'thunder');
+    for (const id of ['mana', 'hell', 'thunder', 'frost']) raiseFlag(run, `skill:${id}`);
+    expect(freshSkills(run)).toEqual([]);
   });
 
   it('잡은 주인은 이번 바퀴에 다시 나오지 않고 다음 바퀴에 돌아온다', () => {

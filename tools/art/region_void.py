@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from pix import INK, OUT, PAL, Cv, atlas, preview, save
-from world import (BH, BW, T, alpha, blade, check, clean, clipped, fbm, grass, ground_uv, ink, lay, mesh, pebble,
+from world import (BH, BW, T, alpha, blade, check, clean, clipped, fbm, flat_top, grass, ground_uv, ink, lay, mesh, pebble,
                    peaks, pine_pads, rng, spots, tile_noise, tube, tuft, wall_column)
 
 GRASS, LEAF, DIRT, ROCK = PAL["grass"], PAL["leaf"], PAL["dirt"], PAL["rock"]
@@ -445,11 +445,11 @@ def snap(a: np.ndarray, s: int) -> np.ndarray:
 
 
 def paint_void(cv: Cv, m: np.ndarray) -> None:
-    """뜯긴 자리. 지도의 어둠 타일과 같은 24px 격자가 비친다"""
+    """뜯긴 자리. 지도의 어둠 타일과 같은 24px 격자가 비친다. 격자는 위 세 줄을 비워 그림 위로 어둠만 이어지게 한다"""
     x, y = mesh(BW, BH)
     lay(cv, x * 0, [VOID[0]], m)
     gx, gy = x % 24 == 0, (y - 8) % 24 == 0
-    lay(cv, (gx & gy) * 1.0, [VOID[1], VOID[2]], m & (gx | gy) & (fbm(x, y, 9, 9, 600, 1) > 0.36))
+    lay(cv, (gx & gy) * 1.0, [VOID[1], VOID[2]], m & (gx | gy) & (y > 2) & (fbm(x, y, 9, 9, 600, 1) > 0.36))
 
 
 def torn_sky() -> np.ndarray:
@@ -465,6 +465,8 @@ def torn_sky() -> np.ndarray:
     for (x0, y0, a), (x1, y1, b) in zip(way, way[1:]):
         t = np.clip(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
         m |= np.hypot(x - x0 - (x1 - x0) * t, (y - y0 - (y1 - y0) * t) * 1.5) < a + (b - a) * t
+    # 맨 위 한 줄은 다 뜯겼고 그 아래 두 줄은 이가 빠진 듯 남았다
+    m |= (y < 6) | (cells(606, 6) < np.where(y < 12, 0.62, np.where(y < 18, 0.3, 0)))
     return m & (y < 104)
 
 
@@ -486,7 +488,9 @@ def bg_sky(cv: Cv) -> None:
     for _ in range(170):
         px, py = int(r.integers(BW)), int(r.integers(104))
         if m[py, px] or py < 26:
-            cv.px(px, py, [NIGHT[3], NIGHT[4], NIGHT[4], VOID[2], PURPLE[2], IVORY[2]][int(r.integers(6))])
+            c = [NIGHT[3], NIGHT[4], NIGHT[4], VOID[2], PURPLE[2], IVORY[2]][int(r.integers(6))]
+            if py > 2:
+                cv.px(px, py, c)
     # 뜯긴 자리의 아래 가장자리에 남은 빛
     lay(cv, lev, [NIGHT[2], NIGHT[3], PURPLE[1], PURPLE[2], ROSE[1], ROSE[2]], ~m & np.roll(m, 1, 0) & (y > 0) & (y < 100) & (cells(608, 6) < 0.7))
     for px, py in ((26, 12), (136, 8), (356, 14), (440, 22), (418, 60)):
@@ -828,6 +832,7 @@ def main() -> None:
             raise ValueError(f"소품 {n}: 캔버스 끝에서 잘림")
     if (bg.w, bg.h) != (BW, BH) or not alpha(bg).all():
         raise ValueError("bg_void: 빈 픽셀 또는 크기 오류")
+    flat_top(bg, "bg_void")
     tim, tpos = atlas(ts, width=199)
     pim, ppos = atlas(ps, width=256)
     for im, n in ((tim, "tiles_void"), (pim, "props_void"), (bg.im, "bg_void")):

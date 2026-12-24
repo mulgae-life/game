@@ -17,7 +17,7 @@
 | 전투 | 적을 누르면 공격 | 1~5 행동, Q~T 자세, 방향키 대상, Enter 결정, B 가방, C 합격기, A 자동, F 빠르게 |
 
 - 적의 머리 위에 이번 턴에 할 일이 뜬다. 그것을 보고 자세를 고른다
-- 저절로 저장된다. 저장은 그 브라우저에만 남는다
+- 저절로 저장된다. 저장은 그 브라우저에만 남는다. 다른 기기로 옮기려면 첫 화면의 캐릭터 창에서 '옮긴다'를 누른다
 
 ## 개발
 
@@ -42,6 +42,7 @@ npm run sim      # 자동 전투로 난이도 재기. 예: VITE_SIM_N=60 VITE_SI
 | `src/audio` | 음악과 효과음 |
 | `src/app` | 흐름과 저장 |
 | `tools/art`, `tools/audio` | 그림과 소리를 만드는 스크립트 |
+| `tools/font` | 글꼴에서 자주 쓰는 글자만 추리는 스크립트 |
 
 의존은 `app → ui, view, audio → core → data` 한 방향이다.
 
@@ -54,11 +55,12 @@ python3 tools/art/<이름>.py      # 그림을 다시 그린다
 python3 tools/art/pack.py        # 좌표를 src/atlas.json으로 묶는다
 python3 tools/art/squeeze.py     # PNG 용량을 줄인다. 픽셀은 바뀌지 않는다
 python3 tools/audio/build.py     # 곡과 효과음을 다시 만든다
+python3 tools/font/subset.py     # 첫 화면에 쓸 글꼴을 추린다. fonttools와 brotli가 더 필요하다
 ```
 
 ## 쓴 것
 
 - [Phaser](https://phaser.io) (MIT)
-- [갈무리 글꼴](https://github.com/quiple/galmuri) (SIL OFL 1.1)
+- [갈무리 글꼴](https://github.com/quiple/galmuri) (SIL OFL 1.1). 자주 쓰는 글자만 추린 것을 함께 쓴다
 
 원문은 [`public/licenses.txt`](public/licenses.txt)에 있다.

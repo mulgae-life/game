@@ -321,32 +321,39 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   const spots = shuffle(r, connected.filter((p) => walkable(f, p.x, p.y) && steps[at(f, p.x, p.y)]! >= 6 && dist(p, goal) >= 4));
   const taken: Pt[] = [];
   /** plain이면 큰 소품에 가리지 않는 자리를 먼저 찾는다 */
-  const claim = (gap: number, plain = false): Pt | null => {
+  const claim = (gap: number, plain = false, want: (s: Pt) => boolean = () => true): Pt | null => {
     const free = spots.filter((s) => taken.every((t) => dist(t, s) >= gap));
-    const p = (plain ? free.find((s) => !covered(f, s)) : undefined) ?? free[0];
+    const p = (plain ? free.find((s) => !covered(f, s) && want(s)) : undefined) ?? free.find(want) ?? free[0];
     if (p) taken.push(p);
     return p ?? null;
   };
+  // 맨 처음 들어서는 층에서는 무엇을 줍기 전에 한 번 싸워 보게 한다
+  const debut = region.tier === 0 && d.stage === 0;
+  const walk = (s: Pt): number => steps[at(f, s.x, s.y)]!;
+  const later = (s: Pt): boolean => !debut || walk(s) >= 12;
   for (let i = 0; i < d.count; i++) {
-    const p = claim(5);
+    const p = claim(5, false, (s) => !debut || (i === 0 ? walk(s) <= 8 : walk(s) > 10));
     if (!p) break;
     // 입구 가까이에는 약한 무리를 둔다
     const near = steps[at(f, p.x, p.y)]! < 14;
     const pool = near ? d.groups.slice(0, Math.ceil(d.groups.length / 2)) : d.groups;
-    f.groups.push({ id: i + 1, x: p.x, y: p.y, mobs: [...pick(r, pool)], boss: false, dir: pick(r, ALL_DIRS), chasing: false, calm: 0 });
+    // 이미 나온 무리는 나중에 고른다. 한 층에서 같은 싸움이 되풀이되지 않게 한다
+    const times = (mobs: MobId[]): number => f.groups.filter((g) => g.mobs.join() === mobs.join()).length;
+    const least = Math.min(...pool.map(times));
+    f.groups.push({ id: i + 1, x: p.x, y: p.y, mobs: [...pick(r, pool.filter((x) => times(x) === least))], boss: false, dir: pick(r, ALL_DIRS), chasing: false, calm: 0 });
   }
   for (let i = 0; i < d.chests; i++) {
-    const p = claim(4, true);
+    const p = claim(4, true, later);
     if (p) f.chests.push({ ...p, open: false, mimic: d.region === 'goblin' && chance(r, SPOT_ODDS.mimic) });
   }
   const spot = (kind: Spot['kind'], odds: number, note?: string): void => {
     if (!chance(r, odds)) return;
-    const p = claim(3, true);
+    const p = claim(3, true, later);
     if (p) f.spots.push({ ...p, kind, used: false, ...(note ? { note } : {}) });
   };
   if (o.note) spot('note', 1, o.note);
   spot('spring', SPOT_ODDS.spring);
-  spot('cairn', SPOT_ODDS.cairn);
+  if (!debut) spot('cairn', SPOT_ODDS.cairn);
   // 첫 사냥터에는 살 것도 돈도 없다
   if (region.tier > 0) spot('peddler', SPOT_ODDS.peddler);
   for (const c of [...f.chests, ...f.spots]) f.block[at(f, c.x, c.y)] = 1;

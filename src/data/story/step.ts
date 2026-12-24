@@ -20,6 +20,15 @@ export interface When {
   hero?: ClassId;
 }
 
+/** 화면 쪽이 따로 그리는 연출. 용의 모습이 드러남, 날아오름, 0이 떨어짐, 작아짐, 답장한 사람들이 몰려옴, 모두가 뛰며 기뻐함, 광장을 훑음, 자정을 셈, 하늘이 갈라짐 */
+export type Show = 'dragon' | 'fly' | 'zero' | 'small' | 'crowd' | 'joy' | 'sweep' | 'count' | 'sky';
+
+export interface Cry {
+  name: string;
+  text: string;
+  when?: When;
+}
+
 export interface Say {
   t: 'say';
   who: Speaker;
@@ -39,11 +48,15 @@ export type Step = { when?: When } & (
   | { t: 'notice'; text: string }
   /** 다른 이용자가 모두에게 외치는 말 */
   | { t: 'shout'; name: string; text: string }
+  /** 여럿이 잇달아 외친다. 누르지 않아도 차례로 쌓인다 */
+  | { t: 'cheer'; lines: Cry[] }
   /** 주인공이 고르는 말. then은 고른 뒤에 이어지는 줄 */
   | { t: 'ask'; options: { text: string; flag?: string; then?: Step[] }[] }
   | { t: 'emote'; who: Speaker; kind: Emote }
   | { t: 'sfx'; name: string }
   | { t: 'music'; name: string | null }
+  /** 한 번 나오고 끝나는 짧은 곡 */
+  | { t: 'jingle'; name: string }
   | { t: 'shake' }
   | { t: 'flash' }
   | { t: 'wait'; ms: number }
@@ -51,8 +64,9 @@ export type Step = { when?: When } & (
   | { t: 'online'; n: number }
   /** 화면을 어둡게 덮거나 걷는다 */
   | { t: 'dark'; on: boolean }
-  /** 화면 쪽이 따로 그리는 연출 */
-  | { t: 'show'; what: 'dragon' | 'zero' | 'small' }
+  /** 마지막 싸움터에 누가 와서 뒤에 선다. who는 쪽지나 손님의 번호, 또는 주인 */
+  | { t: 'arrive'; who: string }
+  | { t: 'show'; what: Show }
 );
 
 // ───────── 대본을 짧게 적기 위한 함수 ─────────
@@ -64,13 +78,16 @@ export const notice = (text: string): Step => ({ t: 'notice', text });
 /** 운영자의 귓속말 */
 export const whisper = (text: string, mood = 'normal', when?: When): Step => ({ t: 'say', who: 'gm', text, mood, whisper: true, ...(when ? { when } : {}) });
 export const shout = (name: string, text: string, when?: When): Step => ({ t: 'shout', name, text, ...(when ? { when } : {}) });
+export const cheer = (...lines: Cry[]): Step => ({ t: 'cheer', lines });
 export const ask = (...options: ({ text: string; flag?: string; then?: Step[] } | string)[]): Step => ({ t: 'ask', options: options.map((o) => (typeof o === 'string' ? { text: o } : o)) });
 export const emote = (who: Speaker, kind: Emote): Step => ({ t: 'emote', who, kind });
 export const sfx = (name: string): Step => ({ t: 'sfx', name });
 export const music = (name: string | null): Step => ({ t: 'music', name });
+export const jingle = (name: string): Step => ({ t: 'jingle', name });
 export const shake: Step = { t: 'shake' };
 export const flash: Step = { t: 'flash' };
 export const wait = (ms: number): Step => ({ t: 'wait', ms });
 export const online = (n: number): Step => ({ t: 'online', n });
 export const dark = (on: boolean): Step => ({ t: 'dark', on });
-export const show = (what: 'dragon' | 'zero' | 'small'): Step => ({ t: 'show', what });
+export const arrive = (who: string, when?: When): Step => ({ t: 'arrive', who, ...(when ? { when } : {}) });
+export const show = (what: Show): Step => ({ t: 'show', what });

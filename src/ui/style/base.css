@@ -21,9 +21,9 @@
   --fs: 16px;
   --fs-s: 13px;
   --fs-l: 28px;
-  --ff: Galmuri11;
-  --ff-s: Galmuri11;
-  --ff-l: Galmuri11;
+  --ff: Galmuri11, sans-serif;
+  --ff-s: Galmuri11, sans-serif;
+  --ff-l: Galmuri11, sans-serif;
   /* 손가락으로 누를 수 있는 높이. 아주 큰 화면에서는 도트 크기를 따라 커진다 */
   --tap: max(44px, calc(22 * var(--u)));
 }
@@ -50,7 +50,7 @@ body {
 body {
   background: var(--lacquer-deep);
   color: var(--ink);
-  font-family: var(--ff), 'Galmuri11', sans-serif;
+  font-family: var(--ff);
   font-size: var(--fs);
   line-height: 1.4;
   word-break: keep-all;
@@ -181,6 +181,15 @@ button:disabled {
   background-position: calc(var(--col) * -64 * var(--p)) calc(var(--row) * -64 * var(--p));
   background-size: calc(512 * var(--p)) auto;
 }
+.figure {
+  display: block;
+  flex: none;
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  background-repeat: no-repeat;
+  background-position: calc(var(--col) * var(--w) * -1 * var(--u)) calc(var(--row) * var(--h) * -1 * var(--u));
+  background-size: calc(var(--wide) * var(--u)) auto;
+}
 .bust {
   --p: var(--u);
   display: block;
@@ -236,6 +245,7 @@ button:disabled {
   color: var(--hanji-dark);
 }
 .tool {
+  position: relative;
   min-width: 0;
   min-height: var(--tap);
   padding: 0;
@@ -253,6 +263,16 @@ button:disabled {
 .tool:active:not(:disabled) {
   background: var(--ink);
   color: var(--brass-light);
+}
+.tool.news::after {
+  content: '';
+  position: absolute;
+  top: calc(3 * var(--u));
+  right: calc(3 * var(--u));
+  width: calc(4 * var(--u));
+  height: calc(4 * var(--u));
+  background: #f07c18;
+  box-shadow: 0 0 0 var(--u) var(--ink);
 }
 .tool:disabled {
   color: #a07858;

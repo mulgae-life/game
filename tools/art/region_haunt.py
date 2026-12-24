@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 from pix import INK, OUT, PAL, Cv, atlas, preview, save
-from world import (BH, BW, HORIZON, T, alpha, check, clean, clipped, fbm, glow_at, ground_uv, ink, lay, mesh,
+from world import (BH, BW, HORIZON, T, alpha, check, clean, clipped, fbm, flat_top, glow_at, ground_uv, ink, lay, mesh,
                    rng, spots, tube)
 
 GRASS, LEAF, DIRT, ROCK = PAL["grass"], PAL["leaf"], PAL["dirt"], PAL["rock"]
@@ -618,10 +618,11 @@ def outside() -> Cv:
     cv = Cv(BW, BH)
     x, y = mesh(BW, BH)
     n = fbm(x, y, 60, 7, 910, 3)
-    lay(cv, clean(np.clip(np.floor(y / 24 + (n - 0.5) * 2.2 - 0.2), 0, 2), 2), SKY)
+    lay(cv, clean(np.clip(np.floor(y / 24 + (n - 0.5) * 2.2 - 0.2 - np.clip((9 - y) / 4, 0, 2)), 0, 2), 2), SKY)
     for i, (a, b) in enumerate(spots(911, 60, 0, 200, 9)):
         px, py = 262 + a, b // 5
-        cv.px(px, py, [NIGHT[4], NIGHT[3], NIGHT[3], IVORY[2]][i % 4])
+        if py > 2:
+            cv.px(px, py, [NIGHT[4], NIGHT[3], NIGHT[3], IVORY[2]][i % 4])
     # 안개에 발이 잠긴 산등성이 두 겹
     for base, amp, cell, c, hi, k in ((44, 40, 34, NIGHT[1], NIGHT[2], 912), (60, 26, 22, NIGHT[1], NIGHT[2], 914)):
         ridge = np.round(base + (fbm(x, x * 0, cell, 9, k, 3) - 0.5) * amp)
@@ -646,6 +647,36 @@ def outside() -> Cv:
     # 발치를 덮은 안개
     fogbank(cv, 53, 3, 15, [NIGHT[2], STEEL[0], STEEL[1]], 916, 104)
     return cv
+
+
+def eaves(cv: Cv) -> None:
+    """밤하늘 아래 내려앉은 기와지붕의 끝자락과 서까래 마구리. 위 세 줄은 하늘만 남긴다"""
+    cv.rect(0, 0, BW, 18, NIGHT[0])
+    x, _ = mesh(BW, 1)
+    ridge = np.round(4.6 + (fbm(x, x * 0, 34, 9, 975, 2)[0] - 0.5) * 4).clip(4, 6).astype(int)
+    r = rng(976)
+    # 기와가 빠져 흙이 드러난 줄
+    bare = r.random(BW // 7 + 1) < 0.16
+    for i in range(BW):
+        p, top = i % 7, int(ridge[i])
+        cv.rect(i, top, 1, 1, STEEL[1]).rect(i, top + 1, 1, 1, STEEL[0]).px(i, top + 2, INK)
+        c = [STEEL[1], STEEL[0], STEEL[0], INK, NIGHT[1], NIGHT[1], INK][p]
+        cv.rect(i, top + 3, 1, 10 - top, HAIR[0] if bare[i // 7] and p < 4 else c)
+        if p in (4, 5):
+            cv.px(i, 8, STEEL[0])
+    cv.rect(0, 12, BW, 6, INK)
+    for i in range(0, BW, 7):
+        # 막새
+        cv.rect(i + 3, 11, 4, 1, STEEL[0])
+        if not bare[i // 7]:
+            cv.rect(i - 1, 9, 4, 3, STEEL[0]).rect(i - 1, 9, 3, 2, STEEL[1]).px(i - 1, 9, STEEL[2])
+    for _ in range(15):
+        # 용마루에 돋은 풀
+        i = int(r.integers(4, BW - 4))
+        cv.line([(i, 6), (i + int(r.integers(-1, 2)), 3)], LEAF[1]).line([(i + 1, 6), (i + 2, 4)], LEAF[0])
+    for i in range(-4, BW, 13):
+        c = i + round((240 - i) * 0.02)
+        cv.rect(c - 1, 12, 7, 5, HAIR[0]).oval(c, 12, 5, 5, LACQ[1]).rect(c + 1, 13, 3, 3, TEAL[0]).px(c + 1, 13, TEAL[1])
 
 
 def post(cv: Cv, x: int, w: int, y0: int, y1: int, seed: int, warm: float) -> None:
@@ -829,17 +860,13 @@ def bg() -> Cv:
     # 기둥, 창방, 서까래
     for px, w, seed, warm in ((22, 12, 960, -0.9), (116, 13, 961, -0.3), (182, 13, 962, 0.5), (454, 12, 964, -1.0)):
         post(cv, px, w, 24, 99, seed, warm)
-    grain(cv, 0, 14, BW, 11, [HAIR[0], LACQ[0], LACQ[1], LACQ[1], LACQ[2]], 965, False, -0.2, glow[14:25] * 0.4)
-    cv.rect(0, 25, BW, 1, INK).rect(0, 13, BW, 1, INK)
+    grain(cv, 0, 18, BW, 9, [HAIR[0], LACQ[0], LACQ[1], LACQ[1], LACQ[2]], 965, False, -0.2, glow[18:27] * 0.4)
+    eaves(cv)
+    cv.rect(0, 27, BW, 1, INK)
     for px in (22, 116, 182, 296, 384, 454):
         for d, c in ((-9, TEAL[0]), (13, TEAL[0]), (-5, TEAL[1]), (10, TEAL[1])):
-            cv.rect(px + d, 16, 4, 7, c)
-        cv.rect(px - 1, 16, 1, 7, BRASS[0]).rect(px + 14, 16, 1, 7, BRASS[0])
-    cv.rect(0, 0, BW, 13, HAIR[0])
-    for i in range(-4, BW, 13):
-        c = i + round((240 - i) * 0.02)
-        grain(cv, c, 0, 6, 12, [INK, HAIR[0], LACQ[0], LACQ[1]], 970 + i, True, -0.2)
-        cv.oval(c, 7, 6, 6, LACQ[1]).oval(c + 1, 8, 4, 4, TEAL[0]).px(c + 2, 9, TEAL[1])
+            cv.rect(px + d, 19, 4, 7, c)
+        cv.rect(px - 1, 19, 1, 7, BRASS[0]).rect(px + 14, 19, 1, 7, BRASS[0])
 
     # 무너진 자리: 밖을 얹고 벽 두께와 부러진 나무를 두른다
     out = outside()
@@ -849,7 +876,7 @@ def bg() -> Cv:
     near = np.zeros_like(hole)
     for dx, dy in ((2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (1, 0), (0, 1), (-1, 0)):
         near |= np.roll(np.roll(hole, dx, 1), dy, 0)
-    rimm = near & ~hole & (y < 99)
+    rimm = near & ~hole & (y > 3) & (y < 99)
     lay(cv, np.where(np.roll(hole, 1, 0), 1, 0), [ROCK[1], IVORY[0]], rimm & (y > 26))
     lay(cv, x * 0, [DIRT[0]], rimm & (y <= 26))
     # 허물어진 벽 속의 외가지
@@ -866,7 +893,7 @@ def bg() -> Cv:
                 cv.px(px + i, j, out.im.getpixel((px + i, j)) if hole[j, px + i] else src)
             cv.px(px + i, ty + d, DIRT[2] if i < 7 else DIRT[0]).px(px + i, ty + d + 1, DIRT[1] if i < 7 else LACQ[0])
     # 끝이 부러져 하늘로 내민 서까래
-    for (ax, ay), (bx, by) in (((264, 3), (282, 9)), ((262, 9), (276, 17)), ((268, 19), (296, 26)), ((452, 4), (430, 10)), ((452, 18), (420, 25))):
+    for (ax, ay), (bx, by) in (((262, 8), (281, 13)), ((262, 13), (276, 20)), ((268, 21), (296, 28)), ((452, 8), (430, 13)), ((452, 20), (420, 27))):
         cv.line([(ax, ay), (bx, by)], INK, 6).line([(ax, ay), (bx, by)], LACQ[1], 4).line([(ax, ay - 1), (bx, by - 1)], LACQ[2]).line([(bx, by - 1), (bx, by + 1)], DIRT[2])
 
     # 마루와 잔해
@@ -951,6 +978,7 @@ def main() -> None:
             raise ValueError(f"소품 {n}: 캔버스 끝에서 잘림")
     if not alpha(back).all() or (back.w, back.h) != (BW, BH):
         raise ValueError("bg_haunt: 빈 픽셀 또는 크기 오류")
+    flat_top(back, "bg_haunt")
     tim, tpos = atlas(ts, width=199, pad=1)
     pim, ppos = atlas(ps, width=256, pad=1)
     for im, n in ((tim, "tiles_haunt"), (pim, "props_haunt"), (back.im, "bg_haunt")):

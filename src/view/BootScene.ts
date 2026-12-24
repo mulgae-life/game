@@ -12,22 +12,28 @@ export const bossTexture = (id: string): string => (id === 'gumiho' ? 'gumiho' :
 
 const sheetsOf = (kind: 'tiles' | 'props' | 'icons' | 'fx'): string[] => [...new Set(Object.values(ATLAS[kind]).map((p: Piece) => p.sheet))];
 
+/** 받지 못한 그림을 다시 부탁하기까지 쉬는 시간(ms). 연결이 돌아오면 바로 부탁한다 */
+const RETRY_MS = 3000;
+
 /** 그림을 한 번에 불러오고 프레임과 애니메이션을 등록한다 */
 export class BootScene extends Phaser.Scene {
+  /** 받아야 할 그림과 그것을 부탁하는 일 */
+  private readonly wants = new Map<string, () => void>();
+
   constructor(
-    private readonly onProgress: (share: number) => void,
+    private readonly onProgress: (share: number, cut: boolean) => void,
     private readonly ready: () => void,
-    private readonly fail: (e: Error) => void,
+    private readonly fail: (e: unknown) => void,
   ) {
     super('boot');
   }
 
   preload(): void {
-    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) => this.fail(new Error(`그림을 불러오지 못했습니다: ${file.key}`)));
-    this.load.on(Phaser.Loader.Events.PROGRESS, (v: number) => this.onProgress(v));
-    for (const kind of ['tiles', 'props', 'icons', 'fx'] as const) for (const n of sheetsOf(kind)) this.load.image(n, assetUrl(`${n}.png`));
-    for (const n of [...Object.values(BACKDROP), 'bg_town']) this.load.image(n, assetUrl(`${n}.png`));
-    const sheet = (n: string, frameWidth: number, frameHeight: number): void => void this.load.spritesheet(n, assetUrl(`${n}.png`), { frameWidth, frameHeight });
+    this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.tell(false));
+    const image = (n: string): unknown => this.wants.set(n, () => this.load.image(n, assetUrl(`${n}.png`)));
+    for (const kind of ['tiles', 'props', 'icons', 'fx'] as const) for (const n of sheetsOf(kind)) image(n);
+    for (const n of [...Object.values(BACKDROP), 'bg_town']) image(n);
+    const sheet = (n: string, frameWidth: number, frameHeight: number): unknown => this.wants.set(n, () => this.load.spritesheet(n, assetUrl(`${n}.png`), { frameWidth, frameHeight }));
     for (const tail of ['', '2', '3']) {
       sheet(`heroes_field${tail}`, 48, 48);
       sheet(`heroes_battle${tail}`, 64, 64);
@@ -36,9 +42,44 @@ export class BootScene extends Phaser.Scene {
     // 먼저 그린 몹 일곱은 한 장에 모여 있어 한 번만 받는다
     for (const m of new Map(Object.values(ATLAS.mobs).map((x) => [x.sheet, x])).values()) sheet(m.sheet, m.fw, m.fh);
     for (const [id, b] of Object.entries(ATLAS.bosses)) sheet(bossTexture(id), b.fw, b.fh);
+    for (const ask of this.wants.values()) ask();
   }
 
   create(): void {
+    this.fill().then(() => {
+      this.register();
+      this.ready();
+    }).catch(this.fail);
+  }
+
+  private missing(): string[] {
+    return [...this.wants.keys()].filter((n) => !this.textures.exists(n));
+  }
+
+  private tell(cut: boolean): void {
+    this.onProgress(1 - this.missing().length / this.wants.size, cut);
+  }
+
+  /** 지하철처럼 잠깐 끊긴 회선에서 멈추지 않게, 빠진 그림이 없을 때까지 다시 받는다 */
+  private async fill(): Promise<void> {
+    for (let left = this.missing(); left.length > 0; left = this.missing()) {
+      this.tell(true);
+      await new Promise<void>((ok) => {
+        const timer = setTimeout(ok, RETRY_MS);
+        window.addEventListener('online', () => {
+          clearTimeout(timer);
+          ok();
+        }, { once: true });
+      });
+      await new Promise<void>((ok) => {
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => ok());
+        for (const n of left) this.wants.get(n)!();
+        this.load.start();
+      });
+    }
+  }
+
+  private register(): void {
     for (const kind of ['props', 'icons'] as const) for (const [name, r] of Object.entries(ATLAS[kind])) this.textures.get(r.sheet).add(name, 0, r.x, r.y, r.w, r.h);
     for (const [name, r] of Object.entries(ATLAS.fx)) {
       const t = this.textures.get(r.sheet);
@@ -54,7 +95,6 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: name, frames: a.order.map((i) => ({ key: first.sheet, frame: `${name}${i}` })), frameRate: a.fps, repeat: -1, repeatDelay: a.rest ?? 0 });
     }
     this.glow();
-    this.ready();
   }
 
   /** 등불과 불빛이 번지는 동그라미. 도트답게 세 겹으로 나눈다 */

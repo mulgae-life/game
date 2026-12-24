@@ -69,7 +69,8 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
 
 function practice(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId): { lv: number; up: boolean } {
   const m = (u.mastery[id] ??= { lv: 1, tries: 0 });
-  if (m.lv < 4 && chance(b.rng, 0.12 + 0.07 * m.tries)) {
+  // 극의는 끝까지 갈고닦은 끝에 오른다. 앞의 두 단계는 금세 맛본다
+  if (m.lv < 4 && chance(b.rng, m.lv === 3 ? 0.04 + 0.02 * m.tries : 0.12 + 0.07 * m.tries)) {
     m.lv += 1;
     m.tries = 0;
     rouse(b, 5);
@@ -105,10 +106,10 @@ const EFFECTS: Partial<Record<SkillId, (c: Cast) => void>> = {
   hide: ({ ev, u }) => setStatus(ev, u, 'hide', 3),
   drain: ({ b, ev, u, to }) => {
     const taken = to.hp;
-    hurt(b, ev, u, to, to.hp * 10, { kind: 'skill', raw: true, sure: true });
+    hurt(b, ev, u, to, taken, { kind: 'skill', raw: true, sure: true, drain: true });
     if (to.hp > 0) return;
     const full = Math.round(Math.min(u.maxHp * 2, u.hp + u.maxHp + taken));
-    ev.push({ t: 'heal', uid: u.uid, amount: full - u.hp, hp: full });
+    ev.push({ t: 'heal', uid: u.uid, amount: full - u.hp, hp: full, from: to.uid });
     u.hp = full;
   },
   venom: ({ ev, u, lv }) => setStatus(ev, u, 'venom', lv >= 3 ? 5 : 4),

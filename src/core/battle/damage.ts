@@ -4,7 +4,7 @@ import { SLOTS } from '../../data/classes';
 import { SKILLS, STANCES } from '../../data/skills';
 import { derive, knownSkills } from '../party';
 import { chance, int, next, pick } from '../rng';
-import type { Battle, BattleEvent, Unit } from '../types';
+import type { Battle, BattleEvent, Edge, Unit } from '../types';
 import { clearStatus, has, living, spend } from './state';
 
 // 피해와 회복, 쓰러짐과 성장
@@ -23,6 +23,8 @@ export interface Hit {
   /** 상대의 자세를 적용하지 않는다 */
   pure?: boolean;
   fire?: boolean;
+  /** 남은 체력을 모두 빼앗는다 */
+  drain?: boolean;
 }
 
 /** 돌탑의 소원이 보태는 힘. 공격과 경험치는 이만큼 늘고, 받는 피해는 같은 비율로 준다 */
@@ -52,6 +54,15 @@ const pierceThrough = (from: Unit, def: number): number => {
   return k / (k + Math.max(0, def));
 };
 
+/** 얼굴을 빼앗긴 본인이 때리면 가짜가 크게 휘청인다 */
+const unmasks = (from: Unit, to: Unit): boolean => to.look !== null && from.cls === to.look;
+
+function edgeOf(from: Unit, to: Unit, h: Hit): Edge | undefined {
+  if (has(to, 'broken')) return 'broken';
+  if ((h.fire && kindling(to) > 1) || unmasks(from, to)) return 'weak';
+  return to.stance === 'guard' && !h.pure ? 'guard' : undefined;
+}
+
 /** 운(±7%)과 치명타를 뺀 피해량 */
 export function plainDamage(from: Unit, to: Unit, base: number, h: Hit): number {
   let amount = base * STANCES[from.stance].deal * (h.pure ? 1 : brace(to));
@@ -66,8 +77,7 @@ export function plainDamage(from: Unit, to: Unit, base: number, h: Hit): number 
   if (has(to, 'taunt')) amount *= 0.65;
   if (to.charm === 'ironscale') amount *= 0.85;
   if (to.mem.shelter) amount *= 1 - WISH;
-  // 얼굴을 빼앗긴 본인이 때리면 가짜가 크게 휘청인다
-  if (to.look !== null && from.cls === to.look) amount *= 1.5;
+  if (unmasks(from, to)) amount *= 1.5;
   return h.fire ? amount * kindling(to) : amount;
 }
 
@@ -84,7 +94,8 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   const crit = h.crit === true || chance(b.rng, from.crit / 100);
   const luck = 0.93 + 0.14 * next(b.rng);
   const sharp = crit ? (from.arts.includes('keeneye') ? 2 : 1.5) : 1;
-  let dealt = Math.max(1, Math.round(plainDamage(from, to, base, h) * luck * sharp));
+  let dealt = h.drain ? to.hp : Math.max(1, Math.round(plainDamage(from, to, base, h) * luck * sharp));
+  const edge = h.drain ? undefined : edgeOf(from, to, h);
   if (dealt >= to.hp) {
     if (to.charm === 'gat' && spend(to, 'gat')) {
       ev.push({ t: 'miss', uid: to.uid }, { t: 'log', text: `${to.name}, 갓이 대신 맞고 벗겨졌다`, tone: 'good' });
@@ -96,17 +107,17 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     }
   }
   to.hp = Math.max(0, to.hp - dealt);
-  ev.push({ t: 'damage', uid: to.uid, amount: dealt, hp: to.hp, crit, kind: h.kind });
-  if (to.look !== null && from.cls === to.look) to.mem.faced = (to.mem.faced ?? 0) + 1;
+  ev.push({ t: 'damage', uid: to.uid, amount: dealt, hp: to.hp, crit, kind: h.kind, ...(edge ? { edge } : {}) });
+  if (unmasks(from, to)) to.mem.faced = (to.mem.faced ?? 0) + 1;
   if (from.side !== to.side) {
     rouse(b, from.side === 'ally' ? ROUSE.hit : ROUSE.hurt + (to.stance === 'guard' ? ROUSE.brace : 0));
   }
   const back = from.leech / 100 + (has(from, 'vamp') ? 0.35 : 0);
-  if (back > 0 && from.hp > 0) mend(ev, from, dealt * back);
+  if (back > 0 && from.hp > 0) mend(ev, from, dealt * back, to);
   if (to.hp === 0) fall(b, ev, to);
   else if (to.cls && to.side === 'ally' && to.hp < to.maxHp * 0.3 && chance(b.rng, 0.3)) ev.push({ t: 'say', uid: to.uid, text: pick(b.rng, HURT_LINES[to.cls]) });
-  // 부러진 엄니는 막아 낸 만큼 되돌려 준다
-  if (to.charm === 'tusk' && to.stance === 'guard' && to.hp > 0 && from.side !== to.side && from.hp > 0) lose(b, ev, from, Math.round(dealt * 0.5));
+  // 부러진 엄니는 자세를 잡고 받아 낸 만큼 되돌려 준다
+  if (to.charm === 'tusk' && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) lose(b, ev, from, Math.round(dealt * 0.8));
   return dealt;
 }
 
@@ -119,11 +130,12 @@ export function lose(b: Battle, ev: BattleEvent[], to: Unit, amount: number, kin
   if (to.hp === 0) fall(b, ev, to);
 }
 
-export function mend(ev: BattleEvent[], u: Unit, amount: number): void {
+/** 체력을 채운다. 빼앗아 온 것이면 from에 빼앗긴 쪽을 적는다 */
+export function mend(ev: BattleEvent[], u: Unit, amount: number, from?: Unit): void {
   if (u.hp <= 0 || u.hp >= u.maxHp) return;
   const gain = Math.max(1, Math.min(u.maxHp - u.hp, Math.round(amount)));
   u.hp += gain;
-  ev.push({ t: 'heal', uid: u.uid, amount: gain, hp: u.hp });
+  ev.push({ t: 'heal', uid: u.uid, amount: gain, hp: u.hp, ...(from && { from: from.uid }) });
 }
 
 export function refill(ev: BattleEvent[], u: Unit, amount: number): void {

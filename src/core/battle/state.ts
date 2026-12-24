@@ -1,5 +1,5 @@
 import { DIFFICULTIES } from '../../data/difficulty';
-import { CURVE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
+import { CURVE, LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
 import type { Battle, BattleEvent, MobId, StatusId, Unit } from '../types';
 
 // 전투 상태를 들여다보고 상태 이상과 자리를 다루는 바탕 함수들
@@ -117,7 +117,7 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const [now, then] = [curve(m.level), curve(level)];
   const hard = DIFFICULTIES[b.difficulty];
   // 여의주는 정해진 턴 안에 깨야 하는 것이라 더 단단하게 하지 않는다
-  const lord = b.loop > 0 && isBoss(mob) ? LOOP_LORD : { hp: 1, atk: 1 };
+  const lord = b.loop > 0 && isBoss(mob) ? { hp: LOOP_LORD.hp, atk: LOOP_LORD.atk * (LOOP_EASE[mob] ?? 1) } : { hp: 1, atk: 1 };
   const fresh = isBoss(mob) ? 1 - b.tired : 1;
   const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh));
   return {

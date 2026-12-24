@@ -1035,7 +1035,7 @@ def build() -> dict[str, Arr]:
 def decoded(folder: str, table: dict) -> dict[str, Arr]:
     """mp3를 다시 풀어 소리마다 잘라 낸다."""
     x = read(os.path.join(folder, 'sfx.mp3'))[0]
-    return {k: x[int(t * SR):int((t + d) * SR)] for k, (t, d) in table.items()}
+    return {k: x[int(t * SR):int((t + d) * SR)] for k, (t, d, _) in table.items()}
 
 
 if __name__ == '__main__':

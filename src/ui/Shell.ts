@@ -2,11 +2,13 @@ import type { Dir } from '../core/types';
 import type { Switches } from './BattlePanel';
 import { BattlePanel, type Pointer } from './BattlePanel';
 import { BossBar } from './BossBar';
+import { Cheers } from './Cheers';
 import { CutIn } from './CutIn';
 import { button, el, icon } from './dom';
 import { LogView } from './LogView';
 import { Minimap } from './Minimap';
 import { Momentum } from './Momentum';
+import { Numeral } from './Numeral';
 import { Pad } from './Pad';
 import { PartyBar } from './PartyBar';
 import { Talk, type TalkStage } from './Talk';
@@ -21,7 +23,7 @@ export interface ShellHooks {
   onMenu(): void;
   /** 지금 서 있는 곳에서 할 수 있는 일을 누름 */
   onAct(): void;
-  /** 다음 할 일을 누름. 마을에서만 눌린다 */
+  /** 다음 할 일을 누름 */
   onGoal(): void;
   onSwitch(): void;
   talk: TalkStage;
@@ -38,6 +40,8 @@ export class Shell {
   readonly momentum: Momentum;
   readonly toasts = new Toasts();
   readonly cutin = new CutIn();
+  readonly cheers = new Cheers();
+  readonly numeral = new Numeral();
   readonly talk: Talk;
   private readonly place = el('div', 'plate place');
   private readonly clock = el('p', 'clock');
@@ -46,7 +50,10 @@ export class Shell {
   private readonly banner = el('div', { class: 'plate banner', attrs: { 'aria-hidden': 'true' } });
   private readonly fieldLog = el('div', 'record');
   private readonly act: HTMLButtonElement;
+  private readonly people: HTMLButtonElement;
   private readonly veil = el('div', { class: 'veil', attrs: { 'aria-hidden': 'true' } });
+  private veiling: Animation | null = null;
+  private readonly pad = new Pad((dir) => this.hooks.onHold(dir));
   private fightPanel: BattlePanel | null = null;
   private readonly fightBox = el('div', 'fight-box');
   private now: Mode = 'title';
@@ -58,16 +65,17 @@ export class Shell {
     });
     this.momentum = new Momentum(() => this.battle.callCombo());
     this.talk = new Talk(hooks.talk);
+    this.talk.root.append(this.numeral.paper);
     this.act = button('', () => this.hooks.onAct(), 'btn main act-here');
     this.act.hidden = true;
     this.goal = button('', () => this.hooks.onGoal(), 'goal');
-    const pad = new Pad((dir) => this.hooks.onHold(dir));
-    const tools = el('div', 'tools', button('인물', () => this.hooks.onHero('me'), 'tool'), button('일지', () => this.hooks.onJournal(), 'tool'), button('설정', () => this.hooks.onMenu(), 'tool'));
+    this.people = button('인물', () => this.hooks.onHero('me'), 'tool');
+    const tools = el('div', 'tools', this.people, button('일지', () => this.hooks.onJournal(), 'tool'), button('설정', () => this.hooks.onMenu(), 'tool'));
     this.root = el(
       'div',
       { class: 'shell', attrs: { 'data-mode': 'title' } },
-      el('div', 'view', this.stageBox, this.veil, el('div', 'over', this.boss.root, el('div', 'where', this.place, this.clock, this.goal), this.purse, this.map.root, this.banner, this.toasts.root, this.act, this.momentum.root, this.cutin.root)),
-      el('div', 'board', this.party.root, el('div', 'walk', pad.root, el('div', 'walk-side', this.fieldLog, tools)), this.fightBox),
+      el('div', 'view', this.stageBox, this.veil, el('div', 'over', this.boss.root, el('div', 'where', this.place, this.clock, this.goal), this.purse, this.map.root, this.banner, this.toasts.root, this.act, this.momentum.root, this.cheers.root, this.numeral.root, this.cutin.root)),
+      el('div', 'board', this.party.root, el('div', 'walk', this.pad.root, el('div', 'walk-side', this.fieldLog, tools)), this.fightBox),
       this.talk.root,
     );
     // 대화 중에는 지도를 눌러도 다음 말로 넘어간다
@@ -102,6 +110,11 @@ export class Shell {
     }
   }
 
+  /** 방향판을 누르고 있는 쪽 */
+  get leaning(): Dir | null {
+    return this.pad.held;
+  }
+
   setPlace(text: string): void {
     this.place.textContent = text;
   }
@@ -117,7 +130,12 @@ export class Shell {
 
   setGoal(text: string): void {
     this.goal.textContent = text;
-    this.goal.disabled = this.now !== 'town';
+  }
+
+  /** 인물 창에서 볼 것이 새로 생겼으면 단추에 점을 찍는다 */
+  setNews(on: boolean): void {
+    this.people.classList.toggle('news', on);
+    this.people.setAttribute('aria-label', on ? '인물, 새 기술이 있다' : '인물');
   }
 
   /** 가까이 있는 곳에서 할 수 있는 일. 없으면 단추를 감춘다 */
@@ -133,12 +151,21 @@ export class Shell {
     return { x: r.right - box.left, y: r.bottom - box.top };
   }
 
+  /** 지난번에 잰 대화 상자가 덮는 높이 */
+  private covered = 0;
+
   /** 대화 상자가 지도 아래쪽을 덮은 높이(CSS 픽셀). 세로 화면에서는 명령판 자리에 떠서 덮지 않는다 */
   talkCover(): number {
     if (!this.talk.open) return 0;
     const box = this.stageBox.getBoundingClientRect();
     const r = this.talk.root.getBoundingClientRect();
-    return r.left < box.right && r.bottom > box.top ? Math.max(0, box.bottom - r.top) : 0;
+    this.covered = r.left < box.right && r.bottom > box.top ? Math.max(0, box.bottom - r.top) : 0;
+    return this.covered;
+  }
+
+  /** 대화 상자가 열리면 덮을 높이. 닫혀 있으면 지난번 것으로 어림한다 */
+  talkRoom(): number {
+    return this.talk.open ? this.talkCover() : this.covered;
   }
 
   setPurse(coins: number, acorns: number): void {
@@ -157,6 +184,12 @@ export class Shell {
     this.banner.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
   }
 
+  /** 마지막 밤에는 할 일과 주머니를 치우고 시각만 남긴다 */
+  setLast(on: boolean): void {
+    this.root.classList.toggle('last', on);
+    if (on) this.toasts.clear();
+  }
+
   /** 이야기 속 어둠. 지도와 명령판을 함께 덮는다 */
   setDark(on: boolean): void {
     this.root.classList.toggle('dark', on);
@@ -166,7 +199,12 @@ export class Shell {
   /** 지도를 검게 덮거나 걷는다 */
   async cover(on: boolean, ms = 500): Promise<void> {
     const from = getComputedStyle(this.veil).opacity;
+    // 앞의 움직임이 남아 있으면 새 움직임이 끝난 뒤 다시 드러나 깜빡인다
+    this.veiling?.finish();
+    this.veiling = null;
     this.veil.style.opacity = on ? '1' : '0';
-    if (ms > 0) await this.veil.animate([{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: ms }).finished;
+    if (ms === 0) return;
+    this.veiling = this.veil.animate([{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: ms });
+    await this.veiling.finished;
   }
 }

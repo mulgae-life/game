@@ -250,8 +250,11 @@ export interface Battle {
   /** 일행이 함께 쌓는 기세. 0~100 */
   momentum: number;
   pending: Pending[];
-  /** 마지막 싸움에서 도와줄 돌아온 이용자 수 */
+  /** 마지막 싸움에서 도와줄 돌아온 이용자 수와 그들의 쪽지 번호 */
   helpers: number;
+  friends: string[];
+  /** 이무기가 용이 되었는지. 마지막 싸움에 비를 뿌리러 온다 */
+  dragon: boolean;
   /** 거듭 싸운 주인이 지쳐 약해진 몫. 0이면 멀쩡하다 */
   tired: number;
   over: BattleResult | null;
@@ -268,14 +271,18 @@ export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
+/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다 */
+export type Edge = 'weak' | 'broken' | 'guard';
+
 export type BattleEvent =
   | { t: 'act'; uid: string }
   | { t: 'melee'; uid: string; target: string; counter?: boolean; behind?: boolean }
   | { t: 'skill'; uid: string; skill: SkillId; targets: string[]; lv: number; echo?: boolean }
   | { t: 'combo'; uids: [string, string]; combo: ComboId; targets: string[] }
   | { t: 'mobskill'; uid: string; skill: MobSkillId; targets: string[]; note?: 'win' | 'lose' | 'stuck' }
-  | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'burn' | 'cost' }
-  | { t: 'heal'; uid: string; amount: number; hp: number }
+  | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'burn' | 'cost'; edge?: Edge }
+  /** from은 체력을 빼앗긴 쪽 */
+  | { t: 'heal'; uid: string; amount: number; hp: number; from?: string }
   | { t: 'mp'; uid: string; mp: number; gain: number }
   | { t: 'momentum'; value: number }
   | { t: 'block'; uid: string }
@@ -294,6 +301,10 @@ export type BattleEvent =
   | { t: 'form'; uid: string; form: number }
   | { t: 'look'; uid: string; look: ClassId | null }
   | { t: 'named'; uid: string; count: number }
+  /** 마지막 싸움. 뒤에 선 사람의 외침, 운영자가 고친 만큼(0~1), 와 준 이들이 거드는 일 */
+  | { t: 'cheer'; name: string; text: string }
+  | { t: 'mend'; share: number }
+  | { t: 'aid'; kind: 'arrows' | 'all' | 'rain' | 'rise' }
   /** 최대 체력이 바뀌었다. 불가살이의 0 하나를 지울 때 쓴다 */
   | { t: 'maxhp'; uid: string; hp: number; maxHp: number }
   | { t: 'join'; unit: Unit }

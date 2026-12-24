@@ -13,6 +13,7 @@ export class TitleScreen {
   private readonly art: TitleArt;
   private readonly logo = el('img', { class: 'title-logo', attrs: { src: assetUrl('title_logo.png'), alt: '섭종전야' } });
   private readonly note = el('p', 'title-note');
+  private readonly warn = el('p', 'title-warn');
   private readonly menu = el('nav', { class: 'title-menu', attrs: { 'aria-label': '시작' } });
   private readonly sizer: ResizeObserver;
   private timer = 0;
@@ -21,12 +22,13 @@ export class TitleScreen {
 
   constructor(calm: boolean, private readonly pick: (p: TitlePick) => void) {
     this.art = new TitleArt(calm);
-    this.root = el('section', { class: 'title', attrs: { 'aria-label': '첫 화면' } }, this.art.root, el('h1', 'title-head', this.logo, this.note), this.menu);
+    this.root = el('section', { class: 'title', attrs: { 'aria-label': '첫 화면' } }, this.art.root, el('div', 'title-head', el('h1', '', this.logo), this.note, this.warn), this.menu);
     this.sizer = new ResizeObserver(() => this.fit());
   }
 
-  /** 저장된 판에 맞춰 단추를 놓는다. recent는 마지막으로 하던 칸 */
-  open(parent: HTMLElement, saves: (Run | null)[], recent: number | null): void {
+  /** 저장된 판에 맞춰 단추를 놓는다. recent는 마지막으로 하던 칸, warn은 저장에 관해 알릴 것 */
+  open(parent: HTMLElement, saves: (Run | null)[], recent: number | null, warn: string): void {
+    this.warn.textContent = warn;
     // 마지막으로 하던 캐릭터를 지웠으면 남은 것 가운데 앞의 것을 권한다
     const at = recent !== null && saves[recent] ? recent : saves.findIndex((s) => s !== null);
     const run = saves[at] ?? null;
@@ -63,7 +65,7 @@ export class TitleScreen {
     const { logo } = this.art.fit(w, h);
     this.logo.style.width = `${logo.w}px`;
     this.logo.style.height = `${logo.h}px`;
-    const head = this.logo.parentElement!;
+    const head = this.note.parentElement!;
     head.style.left = `${logo.x}px`;
     head.style.top = `${logo.y}px`;
     head.style.width = `${logo.w}px`;

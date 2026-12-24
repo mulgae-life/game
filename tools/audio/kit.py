@@ -1505,14 +1505,20 @@ def report(path: str, meta: dict | None = None) -> dict:
     return r
 
 
+def peak_of(x: Arr) -> float:
+    """가장 크게 들리는 순간(초). 게임이 이 순간을 맞는 순간에 맞춘다."""
+    w = int(.012 * SR)
+    return float(np.argmax(np.convolve(x ** 2, np.ones(w) / w, 'same')) / SR)
+
+
 def export_sfx(sounds: dict[str, Arr], out: str | None = None, gap: float = 0.2) -> dict:
-    """이름마다 모노 배열을 받아 sfx.mp3와 sfx.json을 쓴다. 최고값은 -3dBFS 안쪽으로 누른다."""
+    """이름마다 모노 배열을 받아 sfx.mp3와 sfx.json(자리, 길이, 가장 큰 순간)을 쓴다. 최고값은 -3dBFS 안쪽으로 누른다."""
     out = out or OUT
     os.makedirs(out, exist_ok=True)
     parts, table, t = [np.zeros(int(gap * SR))], {}, int(gap * SR)
     for k, x in sounds.items():
         x = limit(fade(np.asarray(x, float), .0005, .01), -3.6)
-        table[k] = [round(t / SR, 4), round(len(x) / SR, 4)]
+        table[k] = [round(t / SR, 4), round(len(x) / SR, 4), round(peak_of(x), 3)]
         parts += [x, np.zeros(int(gap * SR))]
         t += len(x) + int(gap * SR)
     write_mp3(os.path.join(out, 'sfx.mp3'), np.concatenate(parts), 64)

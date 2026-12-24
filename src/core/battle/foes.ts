@@ -178,7 +178,7 @@ export function foeSkill(b: Battle, ev: BattleEvent[], u: Unit, id: MobSkillId, 
     }
     const dealt = hurt(b, ev, u, to, u.atk * s.power, { kind: 'skill' });
     if (dealt === 0) continue;
-    if (s.drain) mend(ev, u, dealt * s.drain);
+    if (s.drain) mend(ev, u, dealt * s.drain, to);
     if (to.hp > 0) {
       if (s.gives) afflict(b, ev, u, to, id);
       if (id === 'drag') dragOut(b, ev, to, 2);

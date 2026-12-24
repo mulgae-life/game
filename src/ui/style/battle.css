@@ -89,9 +89,64 @@
   background: var(--hanji-light);
   transition: width 700ms 260ms ease-out;
 }
-.zero {
+/* 운영자가 0을 고치는 동안 얼마나 버텨야 하는지 보인다 */
+.boss-mend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: calc(3 * var(--u));
+  color: #a8dcf0;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.boss-mend[hidden] {
+  display: none;
+}
+.boss-bar .boss-mend .bar {
+  flex: 1;
+  height: calc(5 * var(--u));
+}
+.boss-bar .boss-mend .fill:not(.ghost) {
+  background: linear-gradient(#a8dcf0 0 40%, #4c94c0 40%);
+  transition-duration: 600ms;
+}
+.boss-mend b {
+  min-width: 2.4em;
+  color: var(--hanji-light);
+  text-align: right;
+}
+/* 체력 끝의 0 하나가 떨어지는 동안 한가운데에 크게 띄운다 */
+.zero-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+.zero-big {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  color: var(--hanji-light);
+  font-size: calc(4 * var(--fs));
+  line-height: 1;
+  text-shadow: calc(-2 * var(--u)) 0 var(--ink), calc(2 * var(--u)) 0 var(--ink), 0 calc(-2 * var(--u)) var(--ink), 0 calc(2 * var(--u)) var(--ink);
+  white-space: nowrap;
+  translate: -50% -50%;
+}
+.zero-big b {
   display: inline-block;
+  font-weight: 400;
+}
+.zero-big .zero {
   color: var(--brass-light);
+}
+.shard {
+  position: absolute;
+  width: calc(4 * var(--u));
+  height: calc(4 * var(--u));
+  background: var(--brass-light);
 }
 
 /* ───────── 기세 ───────── */
@@ -104,6 +159,14 @@
   justify-items: center;
   gap: 4px;
   transform: translateX(-50%);
+}
+/* 와 준 사람들을 비추는 동안에는 싸움의 표시를 비켜 둔다 */
+.momentum,
+.boss-bar {
+  transition: opacity 0.3s;
+}
+.watching :is(.momentum, .boss-bar, .where) {
+  opacity: 0;
 }
 .momentum-bar {
   display: block;
@@ -345,6 +408,20 @@
   color: var(--brass-light);
   font-family: var(--ff-l);
   font-size: var(--fs-l);
+}
+/* 지금 쓰면 좋은 기술 */
+.act.nudge::after {
+  content: '';
+  position: absolute;
+  inset: calc(2 * var(--u));
+  border: calc(1 * var(--u)) solid var(--brass-light);
+  pointer-events: none;
+  animation: hint 520ms steps(2) infinite alternate;
+}
+@keyframes hint {
+  to {
+    opacity: 0.15;
+  }
 }
 .act[aria-disabled='true'] .icon {
   opacity: 0.35;

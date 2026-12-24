@@ -1,9 +1,13 @@
 import { resolveRound, startBattle, unitOf, type BattleSetup } from '../src/core/battle';
 import { makeHero } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
+import { SKILLS } from '../src/data/skills';
 import type { Battle, BattleEvent, BossId, ClassId, Command, Hero, MobId, Order, SkillId, StanceId, Unit } from '../src/core/types';
 
 // 전투 테스트가 함께 쓰는 도구
+
+/** 기술을 모두 배운 레벨 */
+const ALL = Math.max(...Object.values(SKILLS).map((s) => s.learn));
 
 export type Of<T extends BattleEvent['t']> = Extract<BattleEvent, { t: T }>;
 
@@ -19,7 +23,7 @@ export interface Scene {
 }
 
 export function stage(s: Scene): Battle {
-  const heroes = s.heroes.map((c) => makeHero(c, c, s.level ?? 22));
+  const heroes = s.heroes.map((c) => makeHero(c, c, s.level ?? ALL));
   if (s.ready) heroes.forEach(s.ready);
   return startBattle({ rng: makeRng(s.seed ?? 7), floor: 'void1', heroes, mobs: s.mobs, bag: { meat: 2, wine: 2, ginseng: 1, talisman: 1, acorn: 0 }, boss: s.boss ?? null, ...s.more });
 }

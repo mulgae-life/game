@@ -29,7 +29,7 @@ def read(name: str) -> dict:
 
 
 # 다시 그려 뒤의 묶음에 넣은 것
-REDRAWN = {"levelup"}
+REDRAWN = {"levelup", "heal"}
 
 
 def merge(kind: str, tails: tuple[str, ...]) -> dict:
@@ -68,7 +68,7 @@ def mobs() -> dict:
 
 
 def main() -> None:
-    fx = merge("fx", ("", "2", "3"))
+    fx = merge("fx", ("", "2", "3", "4", "5", "6"))
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),

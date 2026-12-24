@@ -87,6 +87,15 @@ describe('지도', () => {
     });
   });
 
+  it('한 층에 똑같은 무리가 셋 넘게 나오지 않는다', () => {
+    for (const d of FLOORS.filter((x) => x.region !== 'meadow')) {
+      each(d, (f, _, seed) => {
+        const kinds = f.groups.filter((g) => !g.boss).map((g) => g.mobs.join());
+        for (const k of kinds) expect(kinds.filter((x) => x === k).length, `${d.id} 시드 ${seed} ${k}`).toBeLessThanOrEqual(3);
+      });
+    }
+  });
+
   it('첫 사냥터에는 장수가 없고 다음부터는 나온다', () => {
     const sells = new Set<FloorId>();
     for (const d of FLOORS) each(d, (f) => void (f.spots.some((s) => s.kind === 'peddler') && sells.add(d.id)));

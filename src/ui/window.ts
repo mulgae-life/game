@@ -58,6 +58,14 @@ export function closeFoot(close: () => void, label = '닫는다'): HTMLElement {
   return el('div', 'window-foot', b);
 }
 
+/** 이 창에서는 더 이어 갈 수 없을 때. 다시 여는 것 말고는 닫을 길이 없다 */
+export function haltWindow(title: string, text: string): Promise<never> {
+  return openWindow<never>({
+    title,
+    fill: () => [el('p', '', text), el('div', 'window-foot', button('다시 연다', () => location.reload(), 'btn main'))],
+  });
+}
+
 /** risky는 되돌릴 수 없는 일. 그만두는 쪽을 권한다 */
 export function confirmWindow(title: string, text: string, yes: string, no: string, risky = false): Promise<boolean> {
   return openWindow<boolean>({

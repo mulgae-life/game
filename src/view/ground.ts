@@ -4,10 +4,11 @@ import { TOWN_ROWS } from '../data/town';
 
 // 칸마다 어떤 타일을 깔지 정한다. 이웃 칸을 보고 가장자리 그림을 고른다
 
-/** 자리마다 늘 같은 값을 내는 0~1의 수. 다시 그려도 같은 무늬가 나온다 */
+/** 자리마다 늘 같은 값을 내는 0~1의 수. 다시 그려도 같은 무늬가 나온다. 더하기만 하면 무늬가 줄지어 서므로 비트를 섞는다 */
 export const hash = (x: number, y: number): number => {
-  const n = Math.imul(x * 374761393 + y * 668265263, 1274126177);
-  return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 };
 const vary = (name: string, n: number, x: number, y: number): string => `${name}${Math.floor(hash(x, y) * n)}`;
 
@@ -23,7 +24,7 @@ interface Look {
   face: [string, number];
   base: [string, number];
   floor: [string, number];
-  extra: [string, number] | null;
+  extra: [string, number];
   /** 흙길을 까는지 */
   road: boolean;
   /** 벽 아래에 그늘을 그리는지 */
@@ -34,8 +35,8 @@ interface Look {
 
 export const LOOKS: Record<RegionId, Look> = {
   meadow: { top: ['cliffTop', 2], face: ['cliffFace', 3], base: ['cliffBase', 2], floor: ['grass', 6], extra: ['flower', 2], road: true, shade: true, backdrop: '#2c3a1c' },
-  ratden: { top: ['ctop', 2], face: ['cface', 3], base: ['cbase', 3], floor: ['cfloor', 6], extra: null, road: false, shade: true, backdrop: '#181010' },
-  foxden: { top: ['dtop', 2], face: ['dface', 3], base: ['dbase', 3], floor: ['dfloor', 6], extra: null, road: false, shade: true, backdrop: '#181010' },
+  ratden: { top: ['ctop', 2], face: ['cface', 3], base: ['cbase', 3], floor: ['cfloor', 5], extra: ['cextra', 2], road: false, shade: true, backdrop: '#181010' },
+  foxden: { top: ['dtop', 2], face: ['dface', 3], base: ['dbase', 3], floor: ['dfloor', 5], extra: ['dextra', 2], road: false, shade: true, backdrop: '#181010' },
   goblin: { top: ['gtop', 2], face: ['gface', 3], base: ['gbase', 3], floor: ['gfloor', 6], extra: ['gextra', 2], road: true, shade: true, backdrop: '#182038' },
   haunt: { top: ['htop', 2], face: ['hface', 3], base: ['hbase', 3], floor: ['hfloor', 6], extra: ['hextra', 2], road: false, shade: true, backdrop: '#0c1020' },
   lake: { top: ['ltop', 2], face: ['lface', 3], base: ['lbase', 3], floor: ['lfloor', 6], extra: ['lextra', 2], road: false, shade: true, backdrop: '#0c1020' },
@@ -81,11 +82,11 @@ export function fieldTile(f: Field, region: RegionId, road: Set<number>, x: numb
     return { name: `lwater${v}`, next: `lwater${(v + 1) % 3}`, ...shades };
   }
   if (road.has(at(f, x, y))) {
-    if (region !== 'goblin') return { name: vary('path', 4, x, y), ...shades };
     const mask = SIDES.reduce((m, [bit, dx, dy]) => (wall(x + dx, y + dy) || road.has(at(f, x + dx, y + dy)) ? m : m + bit), 0);
-    return { name: mask ? `gedge${mask}` : vary('gpath', 4, x, y), ...shades };
+    const [edge, middle] = region === 'goblin' ? (['gedge', 'gpath'] as const) : (['medge', 'path'] as const);
+    return { name: mask ? `${edge}${mask}` : vary(middle, 4, x, y), ...shades };
   }
-  if (look.extra && hash(y, x) < 0.07) return { name: vary(...look.extra, x, y), ...shades };
+  if (hash(y, x) < 0.07) return { name: vary(...look.extra, x, y), ...shades };
   if (region === 'void') return { name: `vfloor${VOID_FLOOR[Math.floor(hash(x, y) * VOID_FLOOR.length)]}`, ...shades };
   return { name: vary(...look.floor, x, y), ...shades };
 }

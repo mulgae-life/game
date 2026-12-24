@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 from PIL import Image
@@ -20,6 +21,7 @@ GRASS, LEAF, DIRT, ROCK = PAL["grass"], PAL["leaf"], PAL["dirt"], PAL["rock"]
 STEEL, LACQ, BRASS, RED = PAL["steel"], PAL["lacquer"], PAL["brass"], PAL["red"]
 BLUE, TEAL, IVORY, PURPLE = PAL["blue"], PAL["teal"], PAL["ivory"], PAL["purple"]
 FIRE, FOXF, PAPER, HAIR = PAL["fire"], PAL["foxfire"], PAL["paper"], PAL["hair"]
+NIGHT = PAL["night"]
 
 # 어두운 색에서 밝은 색 순서로 섞어 만든 지형용 색 단계
 CLIFF_R = [ROCK[0], ROCK[1], ROCK[2], ROCK[3], ROCK[4], ROCK[5]]
@@ -186,23 +188,50 @@ def pebble(cv: Cv, x: int, y: int, ramp: list[str], big: bool = False) -> None:
         cv.grid(x, y, ["lm", "md"], {"l": ramp[3], "m": ramp[2], "d": ramp[0]})
 
 
-def path(var: int) -> Cv:
+def path(var: int, plain: bool = False) -> Cv:
     cv = Cv(T, T)
     n = tile_noise(3, 23, var)
     lay(cv, clean(1.0 + (n > 0.10) + (n > 0.66), 2), [ROCK[2], HAIR[2], DIRT[2], DIRT[3]])
     r = rng(230 + var)
     for i, (x, y) in enumerate(spots(231 + var, 4, 1, T - 6, 7)):
-        if i == 0:
+        if i == 0 and not plain:
             pebble(cv, x, y, [ROCK[1], DIRT[2], DIRT[3], DIRT[4]], big=var % 2 == 1)
-        elif i == 1:
+        elif i == 1 and not plain:
             pebble(cv, x, y, [HAIR[2], DIRT[2], DIRT[3], DIRT[4]])
         else:
             ln = int(r.integers(3, 6))
             cv.line([(x, y), (x + ln, y)], HAIR[2]).line([(x + 1, y + 1), (x + ln - 1, y + 1)], DIRT[3])
-    if var >= 2:
+    if var >= 2 and not plain:
         x, y = spots(260 + var, 1, 3, T - 6, 1)[0]
         tuft(cv, x, y, 2, 1, 3)
     return cv
+
+
+# 모서리에 뾰족한 귀가 남지 않는 시드
+EDGE_SEED = 637
+
+
+def path_edge(mask: int) -> Cv:
+    """풀밭과 닿는 쪽이 풀로 덮인 흙길. mask 1 위, 2 오른쪽, 4 아래, 8 왼쪽"""
+    cv, g = path(mask % 4, plain=True), grass(mask % 6)
+    x, y = mesh(T, T)
+    n = tile_noise(6, EDGE_SEED, mask)
+    wob = 3.0 + (n - 0.5) * 9
+    near = np.full(x.shape, 99.0)
+    for bit, d in ((1, y), (2, T - 1 - x), (4, T - 1 - y), (8, x)):
+        if mask & bit:
+            near = np.minimum(near, d)
+    # 두 변이 만나는 모서리는 둥글린다
+    for bits, (cx, cy) in ((3, (16, 7)), (6, (16, 16)), (12, (7, 16)), (9, (7, 7))):
+        if mask & bits == bits:
+            out = (np.sign(cx - 11) * (x - cx) > 0) & (np.sign(cy - 11) * (y - cy) > 0)
+            near = np.where(out, np.minimum(near, 8 - np.hypot(x - cx, y - cy)), near)
+    over = clean((near < wob).astype(float)) > 0
+    arr, top = np.array(cv.im), np.array(g.im)
+    arr[over] = top[over]
+    lip = ~over & (np.roll(over, 1, 0) | np.roll(over, 1, 1)) & (x > 0) & (y > 0)
+    cv.im = Image.fromarray(arr, "RGBA")
+    return lay(cv, x * 0, [DIRT[1]], lip)
 
 
 def rock_field(w: int, h: int, cw: float, ch: float, common: int, var: int, shared_rows: tuple[int, ...]):
@@ -312,9 +341,31 @@ def cave_floor(var: int, kind: str) -> Cv:
     return cv
 
 
+def floor_extra(var: int, kind: str) -> Cv:
+    """바닥 장식. 0은 웅덩이, 1은 쥐굴이면 흘린 낟알과 쥐 발자국, 여우굴이면 풀린 붉은 실타래"""
+    if var == 0:
+        return cave_floor(5, kind)
+    cv = cave_floor(6, kind)
+    if kind == "c":
+        # 발자국은 낟알 쪽으로 이어진다
+        for x, y in ((1, 19), (5, 20), (7, 16), (11, 16)):
+            cv.dots([(x, y), (x + 2, y), (x + 1, y + 1)], ROCK[0])
+        for i, (x, y) in enumerate([(14, 7), (17, 8), (15, 10), (12, 9), (18, 11), (20, 6), (13, 12), (11, 5), (16, 4)]):
+            cv.rect(x, y + 1, 2, 1, ROCK[0]).px(x, y, DIRT[3 if i % 3 else 4]).px(x + 1, y, DIRT[2])
+        return cv
+    # 풀려 나간 실
+    cv.line([(9, 14), (6, 16), (3, 15), (3, 12), (5, 11)], RED[0]).line([(14, 13), (17, 15), (20, 14), (21, 17), (18, 19), (14, 18)], RED[0])
+    cv.dots([(6, 16), (3, 13), (17, 15), (21, 16), (16, 19)], RED[1])
+    # 감긴 뭉치
+    cv.oval(8, 13, 9, 3, PURPLE[0]).oval(8, 8, 7, 7, RED[0])
+    cv.line([(8, 11), (11, 8)], RED[1]).line([(9, 13), (13, 9)], RED[1]).px(9, 9, RED[1]).px(10, 9, RED[2])
+    return cv
+
+
 def tiles() -> dict[str, Cv]:
     out: dict[str, Cv] = {f"grass{i}": grass(i) for i in range(6)}
     out |= {f"flower{i}": flower(i) for i in range(2)} | {f"path{i}": path(i) for i in range(4)}
+    out |= {f"medge{i}": path_edge(i) for i in range(1, 16)}
     for kind, names, nb in (("cliff", ("cliffTop", "cliffFace", "cliffBase"), 2),
                             ("c", ("ctop", "cface", "cbase"), 3), ("d", ("dtop", "dface", "dbase"), 3)):
         for i in range(2):
@@ -325,7 +376,7 @@ def tiles() -> dict[str, Cv]:
             if i < nb:
                 out[f"{names[2]}{i}"] = dn
     for k in "cd":
-        out |= {f"{k}floor{i}": cave_floor(i, k) for i in range(6)}
+        out |= {f"{k}floor{i}": cave_floor(i, k) for i in range(5)} | {f"{k}extra{i}": floor_extra(i, k) for i in range(2)}
     return out
 
 
@@ -685,10 +736,14 @@ def gate() -> Cv:
     return ink(cv)
 
 
-def shrine() -> Cv:
+def shrine(night: bool = False) -> Cv:
+    """성황당. 밤에는 잎과 줄기, 돌만 어두워지고 천과 금줄은 그대로 눈에 띈다"""
     cv = Cv(96, 112)
-    bark = [HAIR[0], DIRT[0], ROCK[2], ROCK[3], ROCK[4]]
-    foliage(cv, [(48, 22, 38, 17, -0.3), (20, 32, 15, 9, -0.25), (77, 32, 15, 9, -0.25)], LEAF, 300)
+    bark = [HAIR[0], HAIR[1], ROCK[1], ROCK[2], ROCK[3]] if night else [HAIR[0], DIRT[0], ROCK[2], ROCK[3], ROCK[4]]
+    back = [NIGHT[1], LEAF[0], LEAF[0], TEAL[0], TEAL[1]] if night else LEAF
+    front = [LEAF[0], TEAL[0], TEAL[0], TEAL[1], TEAL[2]] if night else LEAF
+    pile = [INK, *CLIFF_R[:5]] if night else CLIFF_R
+    foliage(cv, [(48, 22, 38, 17, -0.3), (20, 32, 15, 9, -0.25), (77, 32, 15, 9, -0.25)], back, 300)
     tube(cv, [(48, 92, 10), (47, 74, 8), (49, 58, 7.5), (47, 44, 6)], bark, 301, 1.3)
     tube(cv, [(47, 52, 5), (34, 38, 3.6), (20, 33, 2.4), (10, 35, 1.6)], bark, 302)
     tube(cv, [(49, 52, 5), (62, 39, 3.6), (76, 34, 2.4), (87, 36, 1.6)], bark, 303)
@@ -697,7 +752,7 @@ def shrine() -> Cv:
     foliage(cv, [
         (14, 27, 12, 8, -0.05), (82, 27, 12, 8, -0.12), (68, 24, 14, 9, -0.06), (29, 23, 14, 9, 0.02),
         (56, 14, 15, 10, 0.0), (40, 11, 15, 9, 0.08),
-    ], LEAF, 306)
+    ], front, 306)
     # 가지 사이에 건 새끼줄과 오색 천
     colors = [(RED[0], RED[1], RED[2]), (BLUE[1], BLUE[2], BLUE[3]), (BRASS[1], BRASS[2], BRASS[3]),
               (IVORY[1], IVORY[2], IVORY[3]), (TEAL[0], TEAL[1], TEAL[2])]
@@ -721,8 +776,8 @@ def shrine() -> Cv:
         for k in range(n):
             x = x0 + (x1 - x0) * k / (n - 1) + r.uniform(-1.5, 1.5)
             one = Cv(96, 112)
-            stone(one, x, y + r.uniform(-1.5, 1.5), r.uniform(6.2, 8.4), r.uniform(5.6, 7.4), 320 + row * 20 + k, facet=6, bias=0.15 + 0.1 * (2 - row), flat=0.9)
-            lay(cv, np.zeros((112, 96)), [ROCK[0]], alpha(one.copy().outline()))
+            stone(one, x, y + r.uniform(-1.5, 1.5), r.uniform(6.2, 8.4), r.uniform(5.6, 7.4), 320 + row * 20 + k, pile, facet=6, bias=0.15 + 0.1 * (2 - row), flat=0.9)
+            lay(cv, np.zeros((112, 96)), [pile[0]], alpha(one.copy().outline()))
             cv.paste(one, 0, 0)
     return ink(cv)
 
@@ -892,6 +947,7 @@ def props() -> dict[str, Cv]:
     out = {
         "tree0": tree_leafy(), "tree1": tree_pine(), "bush0": bush(), "rock0": rock_small(), "rock1": rock_big(),
         "stump0": stump(), "stalag0": stalag(), "bones0": bones(), "gate0": gate(), "shrine0": shrine(),
+        "shrinenight0": shrine(night=True),
         "sign0": sign(), "chest0": chest(False), "chest1": chest(True), "altar0": altar(), "web0": web(),
     }
     out |= {f"torch{i}": torch(i) for i in range(3)} | {f"wisp{i}": wisp(i) for i in range(3)}
@@ -1066,6 +1122,35 @@ def glow_at(pts: list[tuple[int, int, float, float]]) -> np.ndarray:
     return out
 
 
+def lumps(seed: int, low: float, wide: float, tall: float) -> np.ndarray:
+    """아래로 둥글게 처진 바위 덩어리들의 아랫선"""
+    r = rng(seed)
+    i, line, at = np.arange(BW), np.full(BW, low), -wide
+    while at < BW + wide:
+        rad = wide * r.uniform(0.5, 1.5)
+        u = np.clip(np.abs(i - at) / rad, 0, 1)
+        line = np.maximum(line, low + tall * r.uniform(0.1, 1) * np.sqrt(1 - u * u))
+        at += rad * r.uniform(0.8, 1.4)
+    return np.round(line)[None, :]
+
+
+def vault(cv: Cv, ramp: list[str], steps: dict[str, str], seed: int, hang: Callable[[Cv], None], where: np.ndarray | bool = True) -> None:
+    """천장 덩어리와 거기 매달린 종유석. 위로 갈수록 한 단계씩 그늘에 잠겨 맨 위는 ramp[0] 한 빛깔로 끝난다.
+    화면이 높으면 게임이 이 색을 위로 잇는다"""
+    _, y = mesh(BW, BH)
+    crag(cv, (y < lumps(seed, 9, 22, 13)) & where, ramp, seed + 1, 17, 11, -0.2)
+    hang(cv)
+    for k, (low, wide, tall) in enumerate(((9, 12, 7), (6, 10, 5))):
+        m = (y < lumps(seed + 2 + k, low, wide, tall)) & where
+        cv.paste(Image.fromarray(np.where(m[:, :, None], np.array(cv.recolor(steps).im), 0).astype(np.uint8), "RGBA"), 0, 0)
+    lay(cv, y * 0, [ramp[0]], (y < lumps(seed + 4, 3, 11, 5)) & where)
+
+
+def flat_top(cv: Cv, name: str) -> None:
+    """위 두 줄은 통째로 한 빛깔이어야 화면 위쪽에 이어 붙여도 세로 줄무늬가 생기지 않는다"""
+    assert len(np.unique(np.array(cv.im)[:2].reshape(-1, 4), axis=0)) == 1, f"{name}: 위 두 줄에 여러 색이 있음"
+
+
 def bg_cave() -> Cv:
     cv = Cv(BW, BH)
     x, y = mesh(BW, BH)
@@ -1078,12 +1163,14 @@ def bg_cave() -> Cv:
     lay(cv, x * 0, [INK], (r1 < 1) & (y < 100))
     lay(cv, x * 0, [ROCK[0]], (np.hypot((x - 243 + wob) / 18, (y - 84) / 22) < 1) & (y < 100))
     cave_ground(cv, CAVE_R, 710, glow_at([(178, 100, 120, 0.7), (302, 100, 120, 0.7)]) - 0.15)
-    hang = rng(720)
-    for k in range(34):
-        cx = k * 14.5 + hang.uniform(-5, 5)
-        ln = hang.uniform(10, 34) * (0.55 if 190 < cx < 290 else 1)
-        lit = 1 if 120 < cx < 360 else 0
-        spike(cv, cx, -6, int(ln), hang.uniform(4, 8), 730 + k, [INK, INK, ROCK[0], ROCK[1], ROCK[2 if lit else 1], ROCK[3 if lit else 2]], down=True)
+    def teeth(to: Cv) -> None:
+        hang = rng(720)
+        for k in range(34):
+            cx = k * 14.5 + hang.uniform(-5, 5)
+            ln = 6 + hang.uniform(10, 34) * (0.55 if 190 < cx < 290 else 1)
+            lit = 1 if 120 < cx < 360 else 0
+            spike(to, cx, -6, int(ln), hang.uniform(4, 8), 730 + k, [INK, ROCK[0], ROCK[1], ROCK[1 + lit], ROCK[2 + lit], ROCK[3 + lit]], down=True)
+    vault(cv, [INK, INK, ROCK[0], ROCK[1], ROCK[2]], dict(zip(CAVE_R[1:], CAVE_R)), 775, teeth)
     for k, (cx, tp, bt, rr) in enumerate([(20, 52, 104, 11), (44, 74, 105, 7), (92, 62, 101, 9), (112, 80, 103, 6), (146, 76, 100, 6),
                                           (336, 72, 101, 7), (352, 84, 103, 5), (392, 58, 102, 10), (440, 70, 104, 8), (462, 48, 105, 12)]):
         spike(cv, cx, tp, bt, rr, 780 + k, CAVE_R)
@@ -1099,11 +1186,13 @@ def bg_den() -> Cv:
     glow = glow_at([(fx, fy, 62, 1.7) for fx, fy in fires] + [(240, 66, 80, 1.9)])
     crag(cv, y < HORIZON + 4, DEN_R, 800, 24, 34, -1.6 + glow - np.clip((22 - y) / 22, 0, 1))
     cave_ground(cv, DEN_FLOOR, 810, glow_at([(240, 104, 150, 0.8)]) - 0.35, [INK, PURPLE[0], PURPLE[1], STEEL[1], IVORY[0], IVORY[1]])
-    hang = rng(820)
-    for k in range(30):
-        cx = k * 16.5 + hang.uniform(-5, 5)
-        ln = hang.uniform(8, 30) * (0.5 if 180 < cx < 300 else 1)
-        spike(cv, cx, -6, int(ln), hang.uniform(4, 8), 830 + k, [INK, INK, PURPLE[0], PURPLE[0], PURPLE[1], HAIR[2]], down=True)
+    def teeth(to: Cv) -> None:
+        hang = rng(820)
+        for k in range(30):
+            cx = k * 16.5 + hang.uniform(-5, 5)
+            ln = 6 + hang.uniform(8, 30) * (0.5 if 180 < cx < 300 else 1)
+            spike(to, cx, -6, int(ln), hang.uniform(4, 8), 830 + k, [INK, PURPLE[0], PURPLE[1], PURPLE[1], STEEL[1], IVORY[0]], down=True)
+    vault(cv, [INK, INK, PURPLE[0], PURPLE[1], PURPLE[1]], dict(zip(DEN_R[1:], DEN_R)) | {HAIR[2]: PURPLE[1]}, 855, teeth)
     for k, (cx, tp, bt, rr) in enumerate([(18, 50, 104, 11), (42, 74, 104, 7), (126, 70, 101, 8), (142, 84, 102, 5),
                                           (344, 74, 101, 7), (360, 62, 102, 9), (430, 72, 104, 8), (458, 46, 105, 12)]):
         spike(cv, cx, tp, bt, rr, 860 + k, DEN_R)
@@ -1134,10 +1223,13 @@ def demo(ts: dict[str, Cv], ps: dict[str, Cv], kind: str) -> Cv:
                     name = pre[2] + str(r.integers(nb))
                 elif not solid(i, j + 2):
                     name = pre[1] + str(r.integers(3))
-            elif kind == "field":
-                name = f"path{r.integers(4)}" if (i, j) in road else f"flower{r.integers(2)}" if r.random() < 0.07 else f"grass{r.integers(6)}"
+            elif (i, j) in road and kind == "field":
+                near = [(i, j - 1), (i + 1, j), (i, j + 1), (i - 1, j)]
+                mask = sum(1 << k for k, p in enumerate(near) if p not in road and not solid(*p))
+                name = f"medge{mask}" if mask else f"path{r.integers(4)}"
             else:
-                name = f"{pre[0][0]}floor{r.choice(6, p=[.24, .22, .2, .15, .14, .05])}"
+                floor, more = ("grass6", "flower") if kind == "field" else (f"{pre[0][0]}floor5", f"{pre[0][0]}extra")
+                name = f"{more}{r.integers(2)}" if r.random() < 0.07 else f"{floor[:-1]}{r.integers(int(floor[-1]))}"
             cv.paste(ts[name], i * T, j * T)
     put = {
         "field": [("gate0", 192, 70), ("tree0", 100, 112), ("tree1", 300, 128), ("shrine0", 268, 232), ("bush0", 128, 128), ("rock1", 60, 160), ("rock0", 330, 170), ("stump0", 74, 206), ("sign0", 160, 100), ("chest0", 210, 150), ("bush0", 340, 212), ("tree0", 36, 262)],
@@ -1184,6 +1276,7 @@ def main() -> None:
     check(pim, "props")
     for n, c in bgs.items():
         check(c.im, n)
+        flat_top(c, n)
         if not alpha(c).all() or (c.w, c.h) != (BW, BH):
             raise ValueError(f"{n}: 빈 픽셀 또는 크기 오류")
     save(tim, "tiles.png", tpos)

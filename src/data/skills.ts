@@ -38,8 +38,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   last: S('last', { cls: 'warrior', name: '동귀어진', learn: 9, target: 'enemy', reach: 'near', mp: 12, hpCost: 1, wait: 6, fx: 'lastblow', desc: '체력 10을 남기고 모두 걸어 두 배로 때린다' }),
   roar: S('roar', { cls: 'warrior', name: '호령', learn: 12, target: 'self', reach: 'any', mp: 10, wait: 4, swift: true, fx: 'roar', desc: '먼저 외쳐 2턴 동안 적이 나만 노리게 한다. 그동안 덜 다친다' }),
   quake: S('quake', { cls: 'warrior', name: '땅울림', learn: 15, target: 'foes', reach: 'any', mp: 16, wait: 3, fx: 'quake', desc: '땅을 내리쳐 적 모두를 때린다' }),
-  oath: S('oath', { cls: 'warrior', name: '피의맹세', learn: 18, target: 'self', reach: 'any', mp: 12, hpCost: 0.2, wait: 6, fx: 'blood', desc: '체력 20%를 내고, 4턴 동안 준 피해의 35%를 되찾는다' }),
-  skysplit: S('skysplit', { cls: 'warrior', name: '하늘베기', learn: 22, target: 'enemy', reach: 'near', mp: 30, wait: 6, fx: 'skysplit', desc: '체력을 깎지 않고 하늘을 가르듯 크게 벤다' }),
+  oath: S('oath', { cls: 'warrior', name: '피의맹세', learn: 19, target: 'self', reach: 'any', mp: 12, hpCost: 0.2, wait: 6, fx: 'blood', desc: '체력 20%를 내고, 4턴 동안 준 피해의 35%를 되찾는다' }),
+  skysplit: S('skysplit', { cls: 'warrior', name: '하늘베기', learn: 23, target: 'enemy', reach: 'near', mp: 30, wait: 6, fx: 'skysplit', desc: '체력을 깎지 않고 하늘을 가르듯 크게 벤다' }),
 
   backstab: S('backstab', { cls: 'rogue', name: '월영보', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 1, fx: 'slash', desc: '뒷줄까지 넘어가 등 뒤에서 두 배로 벤다' }),
   hide: S('hide', { cls: 'rogue', name: '투명', learn: 5, target: 'self', reach: 'any', mp: 12, wait: 4, fx: 'smoke', desc: '3턴 동안 적이 따로 노리지 못한다. 다음 기본 공격이나 월영보가 세 배가 된다' }),
@@ -47,8 +47,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   drain: S('drain', { cls: 'rogue', name: '흡기공', learn: 9, target: 'enemy', reach: 'any', mp: 14, wait: 4, fx: 'drain', desc: '체력 40% 이하인 적을 빨아들여 내 체력을 두 배까지 불린다' }),
   venom: S('venom', { cls: 'rogue', name: '독칼', learn: 12, target: 'self', reach: 'any', mp: 10, wait: 5, fx: 'venom', desc: '4턴 동안 기본 공격과 월영보에 독이 묻는다' }),
   smoke: S('smoke', { cls: 'rogue', name: '연막', learn: 15, target: 'allies', reach: 'any', mp: 18, wait: 5, swift: true, fx: 'smokescreen', desc: '먼저 터뜨려 2턴 동안 모두가 공격을 훨씬 잘 피한다' }),
-  vital: S('vital', { cls: 'rogue', name: '급소베기', learn: 18, target: 'enemy', reach: 'any', mp: 14, wait: 3, fx: 'vital', desc: '반드시 치명타로 벤다. 적이 모으던 기도 끊는다' }),
-  shadow: S('shadow', { cls: 'rogue', name: '분신술', learn: 22, target: 'self', reach: 'any', mp: 30, wait: 7, fx: 'shadow', desc: '3턴 동안 공격과 기술이 절반 힘으로 한 번 더 나간다' }),
+  vital: S('vital', { cls: 'rogue', name: '급소베기', learn: 19, target: 'enemy', reach: 'any', mp: 14, wait: 3, fx: 'vital', desc: '반드시 치명타로 벤다. 적이 모으던 기도 끊는다' }),
+  shadow: S('shadow', { cls: 'rogue', name: '분신술', learn: 23, target: 'self', reach: 'any', mp: 30, wait: 7, fx: 'shadow', desc: '3턴 동안 공격과 기술이 절반 힘으로 한 번 더 나간다' }),
 
   fire: S('fire', { cls: 'mage', name: '화염부', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 0, fx: 'firebolt', desc: '어느 줄이든 적 하나를 태운다' }),
   shock: S('shock', { cls: 'mage', name: '마비', learn: 5, target: 'enemy', reach: 'any', mp: 12, wait: 3, fx: 'shock', desc: '적 하나를 다음 턴까지 묶는다. 모으던 기도 끊는다' }),
@@ -56,8 +56,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   hell: S('hell', { cls: 'mage', name: '지옥업화', learn: 9, target: 'enemy', reach: 'any', mp: 40, allMp: true, wait: 3, fx: 'hellfire', desc: '마력을 모두 태워 그 1.5배로 때린다' }),
   thunder: S('thunder', { cls: 'mage', name: '벼락', learn: 12, target: 'foes', reach: 'any', mp: 26, wait: 2, fx: 'thunder', desc: '적 모두에게 벼락을 떨어뜨린다' }),
   frost: S('frost', { cls: 'mage', name: '서릿발', learn: 15, target: 'enemy', reach: 'any', mp: 16, wait: 2, fx: 'frost', desc: '적을 얼려 2턴 동안 맨 나중에 움직이고 피하지 못하게 한다' }),
-  ember: S('ember', { cls: 'mage', name: '잔불', learn: 18, target: 'enemy', reach: 'any', mp: 14, wait: 1, fx: 'ember', desc: '4턴 동안 꺼지지 않는 불을 붙인다' }),
-  meteor: S('meteor', { cls: 'mage', name: '별똥별', learn: 22, target: 'foes', reach: 'any', mp: 45, wait: 5, fx: 'meteor', desc: '다음 턴이 끝날 때 적 모두에게 별이 떨어진다' }),
+  ember: S('ember', { cls: 'mage', name: '잔불', learn: 19, target: 'enemy', reach: 'any', mp: 14, wait: 1, fx: 'ember', desc: '4턴 동안 꺼지지 않는 불을 붙인다' }),
+  meteor: S('meteor', { cls: 'mage', name: '별똥별', learn: 23, target: 'foes', reach: 'any', mp: 45, wait: 5, fx: 'meteor', desc: '다음 턴이 끝날 때 적 모두에게 별이 떨어진다' }),
 
   heal: S('heal', { cls: 'taoist', name: '기원', learn: 5, target: 'ally', reach: 'any', mp: 15, wait: 0, fx: 'heal', desc: '동료 하나의 체력을 크게 채운다' }),
   curse: S('curse', { cls: 'taoist', name: '쇠약부', learn: 5, target: 'enemy', reach: 'any', mp: 12, wait: 0, fx: 'curse', desc: '5턴 동안 적 하나가 받는 피해를 30% 늘린다' }),
@@ -65,8 +65,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   vajra: S('vajra', { cls: 'taoist', name: '금강불괴', learn: 9, target: 'allies', reach: 'any', mp: 26, wait: 5, swift: true, fx: 'vajra', desc: '이번 턴 동안 모두가 다치지 않는다. 가장 먼저 걸린다' }),
   purify: S('purify', { cls: 'taoist', name: '정화', learn: 12, target: 'ally', reach: 'any', mp: 12, wait: 1, fx: 'purify', desc: '동료 하나의 나쁜 상태를 씻어 내고 체력을 조금 채운다' }),
   revive: S('revive', { cls: 'taoist', name: '소생', learn: 15, target: 'fallen', reach: 'any', mp: 34, wait: 4, fx: 'revive', desc: '쓰러진 동료를 체력 40%로 일으킨다' }),
-  might: S('might', { cls: 'taoist', name: '강신', learn: 18, target: 'ally', reach: 'any', mp: 18, wait: 3, fx: 'might', desc: '3턴 동안 동료 하나가 주는 피해를 40% 늘린다' }),
-  judge: S('judge', { cls: 'taoist', name: '천벌', learn: 22, target: 'enemy', reach: 'any', mp: 36, wait: 4, fx: 'judgement', desc: '하늘의 빛으로 때리고 적의 자세를 무너뜨린다' }),
+  might: S('might', { cls: 'taoist', name: '강신', learn: 19, target: 'ally', reach: 'any', mp: 18, wait: 3, fx: 'might', desc: '3턴 동안 동료 하나가 주는 피해를 40% 늘린다' }),
+  judge: S('judge', { cls: 'taoist', name: '천벌', learn: 23, target: 'enemy', reach: 'any', mp: 36, wait: 4, fx: 'judgement', desc: '하늘의 빛으로 때리고 적의 자세를 무너뜨린다' }),
 };
 
 export const MASTERY_NAMES = ['', '', '숙련', '통달', '극의'] as const;
@@ -199,7 +199,7 @@ export interface StanceDef {
 export const STANCES: Record<StanceId, StanceDef> = {
   normal: { id: 'normal', name: '보통', icon: 'st_normal', deal: 1, take: 1, order: 0, desc: '치우치지 않는다' },
   assault: { id: 'assault', name: '맹공', icon: 'st_assault', deal: 1.25, take: 1.25, order: 0, desc: '더 세게 때리고 더 아프게 맞는다' },
-  guard: { id: 'guard', name: '수비', icon: 'st_guard', deal: 0.75, take: 0.5, order: -1000, desc: '덜 맞는 대신 늦게 움직인다' },
+  guard: { id: 'guard', name: '수비', icon: 'st_guard', deal: 0.6, take: 0.5, order: -1000, desc: '절반만 맞는 대신 약하게 때리고 늦게 움직인다' },
   first: { id: 'first', name: '선공', icon: 'st_first', deal: 0.9, take: 1.15, order: 1000, desc: '먼저 움직이고 빈틈을 보인다' },
   counter: { id: 'counter', name: '반격', icon: 'st_counter', deal: 1, take: 0.85, order: -2000, desc: '기다렸다가 맞는 순간 되받아친다' },
 };

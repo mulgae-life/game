@@ -1,15 +1,16 @@
-import g11 from 'galmuri/dist/Galmuri11.woff2?url';
-import g14 from 'galmuri/dist/Galmuri14.woff2?url';
-import g9 from 'galmuri/dist/Galmuri9.woff2?url';
 import { Game } from './app/Game';
+import { addFonts, loadFonts, stack } from './fonts';
 import { chrome, fit } from './scale';
 import { el } from './ui/dom';
+import { warmPictures } from './ui/sprite';
 import './ui/style/index.css';
-
-const FONT_URL: Record<string, string> = { Galmuri11: g11, Galmuri14: g14, Galmuri9: g9 };
 
 /** 글꼴을 기다리는 시간(ms). 웬만하면 첫 화면이 다른 글꼴로 보였다가 바뀌지 않게 한다 */
 const FONT_WAIT = 900;
+/** 글꼴이 끝내 오지 않으면 기기의 글꼴로 시작한다(ms) */
+const FONT_LIMIT = 12_000;
+
+const within = (work: Promise<unknown>, ms: number): Promise<unknown> => Promise.race([work, new Promise((ok) => setTimeout(ok, ms))]);
 
 /** 글자와 창틀의 배율을 기기에 맞춘다 */
 function applyScale(app: HTMLElement): void {
@@ -18,7 +19,7 @@ function applyScale(app: HTMLElement): void {
   const c = chrome(window.innerWidth, window.innerHeight, dpr);
   set('--u', `${c.unit}px`);
   for (const [tail, face] of [['', c.body], ['-s', c.small], ['-l', c.large]] as const) {
-    set(`--ff${tail}`, `${face.family}, sans-serif`);
+    set(`--ff${tail}`, stack(face.family));
     set(`--fs${tail}`, `${face.size}px`);
   }
   const view = app.querySelector('.view');
@@ -34,15 +35,15 @@ function crash(app: HTMLElement, e: unknown): void {
 }
 
 async function main(app: HTMLElement): Promise<void> {
-  for (const [family, url] of Object.entries(FONT_URL)) document.fonts.add(new FontFace(family, `url(${url}) format("woff2")`, { display: 'swap' }));
+  addFonts();
   applyScale(app);
-  // 캔버스의 글자는 언제나 Galmuri11과 Galmuri9다. 받지 못해도 기기의 글꼴로 할 수 있으므로 게임을 막지 않는다
+  // 캔버스의 글자는 언제나 Galmuri11과 Galmuri9다
   const need = new Set(['Galmuri11', 'Galmuri9', ...['--ff', '--ff-s', '--ff-l'].map((k) => document.documentElement.style.getPropertyValue(k).split(',')[0]!)]);
-  const fonts = Promise.all([...need].map((f) => document.fonts.load(`12px ${f}`, '가').catch((e: unknown) => console.warn(`글꼴을 받지 못했습니다: ${f}`, e))));
+  const fonts = loadFonts(need);
   // 느린 회선에서는 글꼴을 다 받기 전에 첫 화면부터 연다
-  await Promise.race([fonts, new Promise((ok) => setTimeout(ok, FONT_WAIT))]);
+  await within(fonts, FONT_WAIT);
 
-  const game = new Game(app, fonts);
+  const game = new Game(app, within(fonts, FONT_LIMIT));
   applyScale(app);
   window.addEventListener('resize', () => applyScale(app));
   // 소리는 없어도 할 수 있으므로 기다리지 않는다
@@ -52,6 +53,7 @@ async function main(app: HTMLElement): Promise<void> {
   game.open();
   await game.stage.ready;
   // 그림을 받는 것을 늦추지 않도록 그 뒤에 받는다
+  warmPictures();
   await sound;
   game.sound.warm();
 }
@@ -64,4 +66,5 @@ window.addEventListener('error', (e) => {
   else console.warn(e.message);
 });
 window.addEventListener('unhandledrejection', (e) => crash(app, e.reason));
-void main(app);
+// 모양을 받지 못했다는 안내가 떠 있으면 열지 않는다
+if (!document.documentElement.dataset.broken) void main(app);

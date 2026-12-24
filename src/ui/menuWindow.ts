@@ -44,9 +44,9 @@ export function settingRows(s: Settings, onChange: () => void, redraw: () => voi
   ];
 }
 
-export type MenuPick = 'title' | null;
+export type MenuPick = 'title' | 'receive' | null;
 
-/** 설정 창. run이 없으면(첫 화면) 소리와 연출만 다룬다. saves는 이 브라우저에 저장할 수 있는지 */
+/** 설정 창. saves는 이 브라우저에 저장할 수 있는지, 첫 화면(run이 없음)에서는 캐릭터를 데려올 빈 칸이 있는지 */
 export async function menuWindow(s: Settings, run: Run | null, saves: boolean, onChange: () => void): Promise<MenuPick> {
   const pick = await openWindow<MenuPick>({
     title: '설정',
@@ -54,6 +54,9 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, o
     escape: { value: null },
     fill: (close) => {
       const body = el('div', 'stack');
+      const come = button('옮겨 온다', () => close('receive'));
+      come.disabled = !saves;
+      const bring = el('div', 'set-row', el('div', '', el('p', '', '다른 기기에서 하던 캐릭터'), el('p', 'gear-sub', saves ? '옮기기 글을 붙여 넣어 이어서 한다' : '빈 자리가 없다. 캐릭터 하나를 지워야 한다')), come);
       const draw = (): void =>
         body.replaceChildren(
           ...settingRows(s, onChange, () => keepFocus(draw)),
@@ -68,16 +71,16 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, o
                   b.setAttribute('aria-pressed', String(run.difficulty === id));
                   return b;
                 }))),
-                el('p', 'gear-sub', saves ? '저절로 저장된다. 이 기기의 이 브라우저에만 남는다.' : '이 브라우저가 저장을 막고 있어 창을 닫으면 사라진다.'),
+                el('p', 'gear-sub', saves ? "저절로 저장된다. 이 기기의 이 브라우저에만 남는다. 첫 화면의 캐릭터 창에서 '옮긴다'를 누르면 다른 기기로 옮길 수 있다." : '이 브라우저가 저장을 막고 있어 창을 닫으면 사라진다.'),
               ]
-            : []),
+            : [bring]),
           el('div', 'window-foot', button('도움말', () => void helpWindow()), run && button('첫 화면으로', () => close('title'))),
         );
       draw();
       return [body, closeFoot(() => close(null))];
     },
   });
-  if (pick !== 'title') return null;
+  if (pick !== 'title') return pick;
   const note = saves ? '하던 이야기는 저장해 둔다. 첫 화면에서 이어서 할 수 있다.' : '이 브라우저가 저장을 막고 있어, 나가면 하던 이야기가 사라진다.';
   return (await confirmWindow('첫 화면으로', note, '나간다', '계속한다')) ? 'title' : null;
 }
@@ -93,7 +96,7 @@ export function helpWindow(): Promise<void> {
       el('dl', 'keys',
         el('dt', '', '걷기'), el('dd', '', mouse ? '가고 싶은 곳을 누르거나, 방향키나 WASD로 걷는다. 사람에게 부딪히면 말을 걸고, 문에 부딪히면 들어간다.' : '가고 싶은 곳을 누르거나, 방향판을 누른 채로 걷는다. 사람이나 문은 눌러도 된다.'),
         el('dt', '', '싸우기'), el('dd', '', '몹에게 부딪히면 싸운다. 들키지 않고 등 뒤에서 부딪히면 적은 첫 턴을 쉰다.'),
-        el('dt', '', '명령'), el('dd', '', '적을 누르면 때린다. 기술은 한 번 눌러 고르고, 대상을 누르거나 한 번 더 누르면 쓴다.'),
+        el('dt', '', '명령'), el('dd', '', '적을 누르면 때린다. 기술은 한 번 눌러 고르고, 대상을 누르거나 한 번 더 누르면 쓴다. 싸우는 모습을 볼 때 화면을 누르면 빨리 지나간다.'),
         el('dt', '', '예고'), el('dd', '', '적의 머리 위 글자가 이번 턴에 할 일이다. 붉은 느낌표가 뜬 사람을 노린다. 그 글자를 보고 자세를 고른다.'),
         el('dt', '', '자세'), el('dd', '', '맹공은 더 때리고 더 맞는다. 수비는 절반만 맞는다. 선공은 먼저 움직인다. 반격은 다가와서 때리는 적을 되받아친다. 멀리서 오는 기술에는 소용없다.'),
         el('dt', '', '기세'), el('dd', '', '때리고 맞을 때마다 찬다. 가득 차면 둘이 함께 합격기를 쓴다. 짝에 따라 기술이 다르다.'),

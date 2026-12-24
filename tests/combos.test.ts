@@ -180,7 +180,7 @@ describe('기세', () => {
 });
 
 describe('노리개', () => {
-  it('부러진 엄니는 수비로 받은 피해의 절반을 되돌려 준다', () => {
+  it('부러진 엄니는 수비나 반격으로 받은 피해의 80%를 되돌려 준다', () => {
     const returned = (order: Order): number[] => {
       const b = yard(['warrior'], [FRONT], { charm: 'tusk' });
       strikeWith(b, 200, 'warrior');
@@ -188,7 +188,8 @@ describe('노리개', () => {
       const taken = damage(ev, hero(b, 'warrior'))[0]!;
       return damage(ev, foe(b)).map((x) => Math.round((x / taken) * 10) / 10);
     };
-    expect(returned(guard)).toEqual([0.5]);
+    expect(returned(guard)).toEqual([0.8]);
+    expect(returned(does({ kind: 'rest' }, 'counter'))[0]).toBe(0.8);
     expect(returned(REST)).toEqual([]);
   });
 
@@ -204,10 +205,10 @@ describe('노리개', () => {
     expect(u.hp).toBe(0);
   });
 
-  it('여우구슬을 달면 홀리지 않고 기술이 15% 세진다', () => {
+  it('여우구슬을 달면 홀리지 않고 기술이 25% 세진다', () => {
     const h = makeHero('mage', 'mage', 20);
     const plain = heroUnit(h, 0).power;
-    expect(heroUnit({ ...h, charm: 'foxbead' }, 0).power).toBe(plain + 15);
+    expect(heroUnit({ ...h, charm: 'foxbead' }, 0).power).toBe(plain + 25);
     let charmed = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const b = yard(['mage'], [FRONT], { seed, charm: 'foxbead' });

@@ -1,14 +1,12 @@
 import type { Run } from '../core/run';
-import { titleOf } from '../core/party';
 import type { ClassId, Difficulty } from '../core/types';
 import { CLASSES, CLASS_IDS } from '../data/classes';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../data/difficulty';
-import { FLOORS, REGIONS } from '../data/floors';
 import { NICKS, NICK_MAX, nickProblem } from '../data/nicks';
 import { SKILLS } from '../data/skills';
 import { button, el, icon, keepFocus, uiSound } from './dom';
-import { playTime } from './journalWindow';
 import { heroSprite } from './sprite';
+import { saveLine } from './transferWindows';
 import { josa } from './words';
 import { closeFoot, confirmWindow, openWindow } from './window';
 
@@ -139,9 +137,9 @@ export function nameWindow(cls: ClassId): Promise<Pick<NewHero, 'name' | 'diffic
   });
 }
 
-export type SlotPick = { kind: 'resume' | 'new' | 'erase'; slot: number } | null;
+export type SlotPick = { kind: 'resume' | 'new' | 'erase' | 'send' | 'receive'; slot: number } | null;
 
-/** 캐릭터 칸 셋. 이어서 하거나, 빈 칸에 새로 만들거나, 지운다 */
+/** 캐릭터 칸 셋. 이어서 하거나, 빈 칸에 새로 만들거나, 다른 기기와 주고받거나, 지운다 */
 export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
   return openWindow<SlotPick>({
     title: '캐릭터',
@@ -149,25 +147,35 @@ export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
     escape: { value: null },
     fill: (close) => [
       ...saves.map((run, slot) => {
-        if (!run) return el('div', 'save empty', el('p', '', '빈 자리'), button('새로 만든다', () => close({ kind: 'new', slot })));
+        if (!run) return el('div', 'save empty', el('p', '', '빈 자리'), el('div', 'save-acts', button('새로 만든다', () => close({ kind: 'new', slot })), button('옮겨 온다', () => close({ kind: 'receive', slot }), 'btn minor')));
         const h = run.party[0]!;
-        const where = run.place === 'town' ? '버들골' : REGIONS[FLOORS[run.depth]!.region].name;
-        const erase = button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn erase');
+        const erase = button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase');
         return el('div', 'save',
           heroSprite(h.cls, 'idle', h.rank),
-          el('div', '', el('p', '', el('b', '', h.name)), el('p', 'gear-sub', `${titleOf(h)} ${h.level}레벨, ${where}`), el('p', 'gear-sub', `${run.loop > 0 ? `${run.loop + 1}일째, ` : ''}${playTime(run.seconds)}, 일행 ${run.party.length}명`)),
-          el('div', 'save-acts', button('이어서', () => close({ kind: 'resume', slot }), 'btn main'), erase));
+          saveLine(run),
+          el('div', 'save-acts', button('이어서', () => close({ kind: 'resume', slot }), 'btn main'), el('div', 'save-more', button('옮긴다', () => close({ kind: 'send', slot }), 'btn minor'), erase)));
       }),
       closeFoot(() => close(null)),
     ],
   });
 }
 
+/** 그림을 받는 정도. cut이면 연결이 끊겨 기다리는 중이다 */
+export interface Loading {
+  share: number;
+  cut: boolean;
+}
+
+/** 받는 정도가 이만큼(ms) 그대로면 다시 여는 단추를 내놓는다 */
+const STUCK = 15_000;
+
 /** 검은 화면에 뜨는 접속 글. ready가 끝날 때까지 기다렸다가 걷힌다 */
-export async function connecting(parent: HTMLElement, o: { name: string; long: boolean; ready: Promise<void>; progress(): number; sfx(name: string, rate?: number): void }): Promise<() => Promise<void>> {
+export async function connecting(parent: HTMLElement, o: { name: string; long: boolean; ready: Promise<void>; progress(): Loading; sfx(name: string, rate?: number): void }): Promise<() => Promise<void>> {
   const lines = el('div', 'connect-lines');
   const wait = el('p', 'connect-wait');
-  const root = el('section', { class: 'connect', attrs: { 'aria-label': '접속 중' } }, lines, wait);
+  const again = button('다시 연다', () => location.reload());
+  again.hidden = true;
+  const root = el('section', { class: 'connect', attrs: { 'aria-label': '접속 중' } }, lines, wait, again);
   parent.append(root);
   const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
   let hurry = false;
@@ -196,12 +204,21 @@ export async function connecting(parent: HTMLElement, o: { name: string; long: b
   let loading = true;
   void o.ready.then(() => (loading = false));
   await Promise.resolve();
+  let share = -1;
+  let moved = 0;
   while (loading) {
-    wait.textContent = `그림을 받는 중 ${Math.round(o.progress() * 100)}%`;
+    const now = o.progress();
+    if (now.share !== share) {
+      share = now.share;
+      moved = performance.now();
+    }
+    wait.textContent = `${now.cut ? '연결이 끊겼다. 이어지면 마저 받는다' : '그림을 받는 중'} ${Math.round(share * 100)}%`;
+    again.hidden = performance.now() - moved < STUCK;
     await sleep(120);
   }
   await o.ready;
   wait.textContent = '';
+  again.hidden = true;
   o.sfx('login');
   return async () => {
     await root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).finished;

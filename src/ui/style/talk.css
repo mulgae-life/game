@@ -94,6 +94,36 @@
   font-size: var(--fs-s);
 }
 
+/* 연출이 나오는 동안에는 빈 상자만 남긴다 */
+.talk.bare > * {
+  visibility: hidden;
+}
+
+.talk.bare > .talk-stamp {
+  visibility: visible;
+}
+.talk-stamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(6 * var(--u));
+  color: var(--ink-soft);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.talk-stamp[hidden] {
+  display: none;
+}
+.talk-stamp b {
+  color: var(--ink);
+  font-family: var(--ff-l);
+  font-size: calc(9 * var(--fs-l));
+  font-weight: 400;
+  line-height: 1;
+}
+
 /* 누가 하는 말인지에 따라 */
 /* 지문은 말하는 사람이 없으므로 가운데에 놓는다 */
 .talk[data-kind='tell'] {
@@ -137,6 +167,9 @@
 }
 
 @media (orientation: landscape) {
+  .talk.bare {
+    visibility: hidden;
+  }
   .talk {
     grid-area: 1 / 1;
     align-self: end;

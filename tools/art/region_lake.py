@@ -15,9 +15,9 @@ import numpy as np
 from PIL import Image
 
 from pix import INK, OUT, PAL, Cv, atlas, preview, rgba, save
-from world import (BH, BW, HORIZON, T, alpha, check, chest, clean, clipped, crag, fbm, glow_at, ground_uv, ink,
+from world import (BH, BW, HORIZON, T, alpha, check, chest, clean, clipped, crag, fbm, flat_top, glow_at, ground_uv, ink,
                    lay, mesh, paste_in, pebble, rim, rng, rock_field, rock_levels, shrine, spike, spots, stone, tile_noise, tube,
-                   worley)
+                   vault, worley)
 
 NIGHT, WATER, TEAL, FOXF = PAL["night"], PAL["water"], PAL["teal"], PAL["foxfire"]
 STEEL, ROSE, RED, IVORY = PAL["steel"], PAL["rose"], PAL["red"], PAL["ivory"]
@@ -671,16 +671,24 @@ def bg() -> Cv:
     r1 = np.hypot((x - 240 + wob) / 132, (y - 74 + wob * 0.4) / 72)
     hole = np.abs(x - 241 + wob * 0.3) < 30 - y * 0.2
     m = (r1 > 1) & (y < 104) & ~(hole & (y < 40))
+    # 가운데 천장은 빛줄기마다 하나씩 갈라져 있다. 틈은 위로 갈수록 좁아지다 막힌다
+    lid = (y < 15 + (fbm(x, x * 0, 5, 9, 2205, 2) - 0.5) * 11 - np.clip(np.abs(x - 243) - 26, 0, 99) * 0.3) & (np.abs(x - 243) < 62)
+    for cx, to, half, top in ((224, 166, 6, 6), (236, 216, 4, 4), (251, 276, 6, 3), (263, 328, 5, 5)):
+        lid &= ~((np.abs(x - cx - (to - cx) * y / 92) < half * np.clip((y - top) / 9, 0, 1.4) ** 0.7) & (y >= top))
+    m |= lid
     glow = glow_at([(240, 40, 190, 2.4)])
     crag(cv, m, [NIGHT[0], NIGHT[1], WATER[1], NIGHT[3], WATER[3], WATER[4]], 2210, 25, 32, -2.0 + glow - np.clip((24 - y) / 40, 0, 1))
-    hang = rng(2220)
-    for k in range(36):
-        cx = k * 13.6 + hang.uniform(-5, 5)
-        if 205 < cx < 277:
-            continue
-        ln = hang.uniform(10, 34) * (0.7 if 150 < cx < 330 else 1)
-        lit = 130 < cx < 350
-        spike(cv, cx, -6, int(ln), hang.uniform(4, 8), 2230 + k, [NIGHT[0], NIGHT[0], NIGHT[1], WATER[1], NIGHT[3] if lit else NIGHT[2], WATER[3] if lit else NIGHT[3]], down=True)
+    def teeth(to: Cv) -> None:
+        hang = rng(2220)
+        for k in range(36):
+            cx = k * 13.6 + hang.uniform(-5, 5)
+            if 205 < cx < 277:
+                continue
+            ln = hang.uniform(10, 34) * (0.7 if 150 < cx < 330 else 1)
+            lit = 130 < cx < 350
+            spike(to, cx, -6, int(ln), hang.uniform(4, 8), 2230 + k, [NIGHT[0], NIGHT[0], NIGHT[1], WATER[1], NIGHT[3] if lit else NIGHT[2], WATER[3] if lit else NIGHT[3]], down=True)
+    steps = {NIGHT[1]: NIGHT[0], NIGHT[2]: NIGHT[1], NIGHT[3]: NIGHT[2], WATER[0]: NIGHT[0], WATER[1]: NIGHT[1], WATER[2]: WATER[1], WATER[3]: NIGHT[3], WATER[4]: WATER[3]}
+    vault(cv, [NIGHT[0], NIGHT[0], NIGHT[1], NIGHT[2], WATER[1]], steps, 2260, teeth, m)
     ground(cv)
     # 못가: 가운데는 뒤로 물러나고 양옆은 앞으로 파고든다
     side = np.clip((np.abs(x - 240) - 105) / 90, 0, 1)
@@ -746,10 +754,10 @@ def demo(ts: dict[str, Cv], ps: dict[str, Cv]) -> Cv:
                 cv.paste(Image.fromarray(a, "RGBA"), 0, 0)
     field = Image.open(OUT / "heroes_field.png").convert("RGBA")
     who = lambda col, row: field.crop((col * 48, row * 48, col * 48 + 48, row * 48 + 48))
-    old = {"chest0": chest(False), "shrine0": shrine()}
+    old = {"chest0": chest(False), "shrinenight0": shrine(night=True)}
     put = [("pillar0", 130, 94), ("pillar0", 350, 94), ("coral0", 60, 140), ("shell0", 390, 130), ("wreck0", 330, 218), ("lotus0", 160, 160),
            ("lotus1", 192, 186), ("bubble0", 212, 150), ("bubble1", 148, 200), ("bubble2", 372, 262), ("coral0", 250, 278), ("shell0", 90, 240),
-           ("lotus0", 360, 280), ("chest0", 300, 120), ("shrine0", 410, 218)]
+           ("lotus0", 360, 280), ("chest0", 300, 120), ("shrinenight0", 410, 218)]
     items = [((ps | old)[n].im, px, py) for n, px, py in put]
     items = [(im, px - im.width // 2, py - im.height, py) for im, px, py in items]
     items += [(who(0, k * 3), hx - 24, hy - 45, hy) for k, (hx, hy) in enumerate(((228, 116), (252, 140), (276, 190), (110, 200)))]
@@ -795,6 +803,7 @@ def main() -> None:
             raise ValueError(f"소품 {n}: 캔버스 끝에서 잘림")
     if not alpha(back).all() or (back.w, back.h) != (BW, BH):
         raise ValueError("bg_lake: 빈 픽셀 또는 크기 오류")
+    flat_top(back, "bg_lake")
     tim, tpos = atlas(ts, width=264, pad=1)
     pim, ppos = atlas(ps, width=160, pad=1)
     for im, n in ((tim, "tiles_lake"), (pim, "props_lake"), (back.im, "bg_lake")):

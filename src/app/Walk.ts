@@ -1,7 +1,8 @@
 import { fulfilled, underway } from '../core/deeds';
 import { endOf, type MobGroup } from '../core/field';
+import { slotSkill } from '../core/party';
 import {
-  CHARM_OF, beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, goTown, joinMate, lastNight, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
+  CHARM_OF, beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
 } from '../core/run';
 import { errandOf, onlineOf, songOf } from '../core/story';
 import type { Folk } from '../core/town';
@@ -10,6 +11,7 @@ import { CHARMS } from '../data/gear';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { STAY_CHATTER, TOWN_CHATTER } from '../data/lines';
 import { questOf, type QuestId } from '../data/quests';
+import { SKILLS } from '../data/skills';
 import { guestOf } from '../data/story/guests';
 import { GM_NOTE, noteOf } from '../data/story/notes';
 import type { Speaker } from '../data/story/step';
@@ -21,6 +23,7 @@ import { mapWindow } from '../ui/mapWindow';
 import { noteWindow, willowWindow } from '../ui/noteWindows';
 import { schoolWindow } from '../ui/schoolWindow';
 import { innWindow, peddlerWindow, smithyWindow } from '../ui/shopWindows';
+import { learnedWindow, skillWindow } from '../ui/skillWindow';
 import { cairnWindow, mateWindow, shrineWindow, steleWindow, wellWindow } from '../ui/spotWindows';
 import { confirmWindow } from '../ui/window';
 import { josa } from '../ui/words';
@@ -32,8 +35,8 @@ import { anyOf, type Host } from './host';
 interface Desk extends Host {
   readonly fight: Fight;
   readonly ending: Ending;
-  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다 */
-  during(work: () => Promise<void>): void;
+  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 방향판을 누르고 있던 쪽으로 이어 걷는다 */
+  during(work: () => Promise<void>, onward?: boolean): void;
 }
 
 /** 마을 잡담 사이의 시간(초). 이 범위에서 고른다 */
@@ -61,6 +64,7 @@ export class Walk implements FieldHooks {
     stage.show('field');
     stage.field.show(run, this);
     sound.music(songOf(run));
+    if (run.place === 'field') sound.preload('battle', regionOf(run).id === 'void' ? 'final1' : 'boss');
     this.h.refresh();
   }
 
@@ -69,11 +73,11 @@ export class Walk implements FieldHooks {
     const { run } = this.h;
     this.told.clear();
     for (const q of underway(run)) if (fulfilled(run, q.id)) this.told.add(q.id);
-    await this.loot();
+    if (!cleared(run)) await this.spoils();
     // 물러난 주인은 주인공이 바라보던 앞 칸에 있었다
     if (run.place === 'field' && floorOf(run).last && beaten(run, regionOf(run).id)) await this.aftermath(regionOf(run).boss, endOf(run.pos, [run.facing]));
     // 만든 사람들까지 보아야 바퀴가 넘어간다. 도중에 닫았으면 거기서부터 잇는다
-    if (cleared(run)) return this.h.ending.run();
+    if (cleared(run)) return this.finale();
     await this.arrive();
   }
 
@@ -133,9 +137,15 @@ export class Walk implements FieldHooks {
     if (this.near) this.onPlace(this.near);
   }
 
-  /** 다음 할 일이 있는 곳까지 걸어가 들른다 */
+  /** 다음 할 일이 있는 곳까지 걸어간다 */
   errand(): void {
-    const at = errandOf(this.h.run)?.at;
+    const { run, stage } = this.h;
+    if (run.place === 'field') {
+      const boss = beaten(run, regionOf(run).id) ? undefined : run.field.groups.find((g) => g.boss);
+      stage.field.head(run.field.mate ?? run.field.exit ?? boss ?? run.field.start, run.field.mate !== null);
+      return;
+    }
+    const at = errandOf(run)?.at;
     const p = PLACES.find((x) => x.id === at);
     if (p) this.h.stage.field.visit(p);
   }
@@ -169,30 +179,59 @@ export class Walk implements FieldHooks {
     const boss = g.boss ? regionOf(run).boss : null;
     const spot = { x: g.x, y: g.y };
     const charms = run.charms.length;
+    const notes = run.notes.length;
     if (boss) await story.play({ at: 'before', boss });
     const { result, spoils } = await this.h.fight.run(g, ambush);
+    if (result === 'win' && boss === 'bulgasari') {
+      await this.aftermath(boss, spot);
+      await this.finale();
+      return true;
+    }
     this.h.sound.music(songOf(run));
     if (result !== 'win') return false;
-    if (boss) await this.aftermath(boss, spot);
+    // 얻은 것을 먼저 챙기고 이야기를 듣는다. 이무기는 싸움이 끝나자마자 할 일이 있다
+    if (boss === 'imugi') await this.aftermath(boss, spot);
+    else if (boss && this.unheard(boss)) this.h.stage.field.invite(boss, spot);
     this.tell('이겼다', spoils!);
-    await this.loot();
+    await this.spoils();
     if (boss && run.charms.length > charms) await this.charm(CHARM_OF[boss]);
+    if (run.notes.length > notes) await this.note(run.notes.at(-1)!, '주인이 앉았던 자리에 쪽지가 한 장 있었다');
+    if (boss && boss !== 'imugi') await this.aftermath(boss, spot);
     this.remind();
-    if (boss === 'bulgasari') await this.h.ending.run();
-    else if (boss && (await confirmWindow('마을로 돌아갈까', `${regionOf(run).name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.`, '돌아간다', '더 둘러본다'))) await this.home();
+    if (boss && (await confirmWindow('마을로 돌아갈까', `${regionOf(run).name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.`, '돌아간다', '더 둘러본다'))) await this.home();
     return true;
+  }
+
+  /** 이긴 주인에게 아직 듣지 않은 이야기가 있는지 */
+  private unheard(boss: BossId): boolean {
+    const { run } = this.h;
+    return run.loop > 0 ? boss === 'imugi' : !flagged(run, `scene:after-${boss}`);
   }
 
   /** 주인을 이긴 뒤의 이야기. 물러난 주인이 그 자리에 앉아 있다 */
   private async aftermath(boss: BossId, spot: { x: number; y: number }): Promise<void> {
     const { stage, story, run, shell, sound } = this.h;
-    if (run.loop > 0 && boss !== 'imugi') return;
-    if (flagged(run, `scene:after-${boss}`) && run.loop === 0) return;
+    if (!this.unheard(boss)) return;
     stage.field.invite(boss, spot);
-    await shell.cover(false, 0);
+    await shell.cover(false, boss === 'bulgasari' ? 900 : 0);
     await story.play({ at: 'after', boss });
     stage.field.dismiss(boss !== 'bulgasari');
     if (boss !== 'bulgasari') sound.music(songOf(run));
+  }
+
+  /** 마지막 주인을 이긴 뒤. 끝까지 보고 나서 그 싸움에서 얻은 것을 챙긴다 */
+  private async finale(): Promise<void> {
+    const { run } = this.h;
+    await this.h.ending.run();
+    await this.spoils();
+    const id = CHARM_OF.bulgasari;
+    if (run.loop === 1 && !run.party.some((h) => h.charm === id)) await this.charm(id);
+  }
+
+  /** 싸워서 얻은 장비와 기술 */
+  private async spoils(): Promise<void> {
+    await this.loot();
+    await this.study();
   }
 
   /** 주운 장비를 정리한다 */
@@ -202,6 +241,42 @@ export class Walk implements FieldHooks {
       sold: (g) => shell.log.add(`${josa(g.name, '은', '는')} 쓸 데가 없어 ${g.price}전에 팔았다`),
       change: () => this.h.refresh(),
     });
+  }
+
+  /** 주인공이 새로 배운 기술을 보이고, 빈 자리가 없으면 어디에 끼울지 묻는다. 동료는 스스로 바꿔 낀다 */
+  private async study(): Promise<void> {
+    const { run, shell } = this.h;
+    const me = leader(run);
+    const fresh = freshSkills(run);
+    // 여러 개가 밀려 있으면 창을 줄줄이 띄우지 않는다
+    const show = fresh.length <= 2;
+    let later = false;
+    for (const id of fresh) {
+      raiseFlag(run, `skill:${id}`);
+      if (me.slots.includes(id)) {
+        if (show) await learnedWindow(id);
+        continue;
+      }
+      const at = show ? await skillWindow(me, id) : null;
+      if (at === null) later = true;
+      else {
+        slotSkill(me, at, id);
+        me.picked = true;
+        shell.log.add(`${josa(SKILLS[id].name, '을', '를')} 끼웠다`, 'good');
+      }
+    }
+    if (later) {
+      raiseFlag(run, 'skill-later');
+      shell.log.add('새 기술은 인물 창의 기술에서 끼운다');
+    }
+    this.h.refresh();
+  }
+
+  private async note(id: string, how: string): Promise<void> {
+    const { run, story, shell } = this.h;
+    await story.play({ at: 'note' });
+    await noteWindow(run, id);
+    shell.log.add(`${how} (${run.notes.length}/21)`, 'gold');
   }
 
   /** 새로 얻은 노리개를 그 자리에서 단다 */
@@ -253,11 +328,12 @@ export class Walk implements FieldHooks {
       this.h.refresh();
       await mateWindow(run, mate);
       shell.log.add(`${josa(mate.name, '이', '가')} 함께 간다`, 'gold');
+      if (run.party.length === 2) shell.log.add('작은 지도의 노란 점이 안쪽으로 가는 문이다. 왼쪽 위의 할 일을 눌러도 걸어간다');
     });
   }
 
   onExit(): void {
-    this.h.during(() => this.descend(this.h.run.depth + 1));
+    this.h.during(() => this.descend(this.h.run.depth + 1), true);
   }
 
   onLocked(): void {
@@ -293,7 +369,7 @@ export class Walk implements FieldHooks {
   }
 
   onSpot(i: number): void {
-    const { run, sound, stage, shell, story } = this.h;
+    const { run, sound, stage, shell } = this.h;
     const s = run.field.spots[i];
     if (!s) return;
     this.h.during(async () => {
@@ -313,11 +389,9 @@ export class Walk implements FieldHooks {
         const id = pickNote(run, i);
         if (!id) return;
         stage.field.sync();
-        await story.play({ at: 'note' });
-        await noteWindow(run, id);
-        shell.log.add(`쪽지를 주웠다 (${run.notes.length}/21)`, 'gold');
+        await this.note(id, '쪽지를 주웠다');
       }
-    });
+    }, s.kind === 'spring');
   }
 
   // ───────── 마을 ─────────
@@ -341,13 +415,17 @@ export class Walk implements FieldHooks {
         case 'board':
           return boardWindow(run, this.trade);
         case 'stele':
-          return steleWindow(run);
+          return this.stele();
         case 'well':
           return wellWindow(run, () => this.h.refresh());
         case 'willow':
           return this.willow();
       }
     });
+  }
+
+  private async stele(): Promise<void> {
+    if (await steleWindow(this.h.run)) await this.h.ending.replay();
   }
 
   /** 마지막 밤에는 마을 사람들이 26년 만에 다른 말을 한다 */

@@ -44,20 +44,16 @@ export const underway = (run: Run): QuestDef[] => QUESTS.filter((q) => run.quest
 export const finished = (run: Run): QuestDef[] => QUESTS.filter((q) => run.quests[q.id]?.done);
 
 export function progress(run: Run, id: QuestId): number {
-  const q = questOf(id);
-  const s = run.quests[id];
-  if (s?.done) return q.need.n;
-  // 맡기 전부터 쳐주는 것은 맡기 전에도 얼마나 했는지 보여 준다
-  if (!s && !q.need.past && q.need.key !== 'acorn') return 0;
-  return Math.min(q.need.n, q.need.key === 'acorn' ? run.bag.acorn : count(run, q.need.key) - (s?.from ?? 0));
+  const { need } = questOf(id);
+  if (run.quests[id]?.done) return need.n;
+  return Math.min(need.n, need.key === 'acorn' ? run.bag.acorn : count(run, need.key));
 }
 
 export const fulfilled = (run: Run, id: QuestId): boolean => run.quests[id]?.done === false && progress(run, id) >= questOf(id).need.n;
 
 export function accept(run: Run, id: QuestId): boolean {
   if (run.quests[id] || underway(run).length >= QUEST_LIMIT) return false;
-  const { need } = questOf(id);
-  run.quests[id] = { from: need.past ? 0 : count(run, need.key), done: false };
+  run.quests[id] = { done: false };
   return true;
 }
 

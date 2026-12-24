@@ -509,8 +509,8 @@ def rat(f: int) -> Art:
 # ---------------------------------------------------------------- 박쥐
 def bat(f: int) -> Art:
     a = Art(48, 48)
-    B = [HAIR[0], HAIR[1], HAIR[2], HAIR[3]]
-    M = P["purple"]
+    B = [HAIR[1], HAIR[2], HAIR[3], ROCK[4]]
+    M = P["purple"][1:]
 
     def wing(root: Pt, wrist: Pt, tips: Sequence[Pt], end: Pt, near: bool) -> None:
         """손목에서 갈라지는 손가락뼈와 그 사이 막"""
@@ -528,22 +528,25 @@ def bat(f: int) -> Art:
         # 막이 뼈 사이로 꺼지면서 생기는 면
         for i in range(len(seq) - 1):
             t, n = seq[i], seq[i + 1]
-            mid = ((t[0] + n[0] * 2) / 3, (t[1] + n[1] * 2) / 3)
+            mid = ((t[0] + n[0]) / 2, (t[1] + n[1]) / 2)
             face = a.poly_mask([wrist, t, mid]) & m
             a._put(face, np.zeros(face.shape, int), [M[2] if near else M[1]])
         for t in tips:
-            a.line([wrist, t], HAIR[1] if near else HAIR[0])
-        a.limb([root, wrist], [1.2, 0.8], [HAIR[1], HAIR[2]])
+            a.line([wrist, t], HAIR[2] if near else HAIR[1])
+        a.limb([root, wrist], [1.2, 0.8], [HAIR[2], HAIR[3]])
+        if near:
+            # 어두운 굴 바닥에서 날개 윤곽이 먼저 보이게 한다
+            a.line([wrist, tips[0]], M[3])
         a.px([(wrist[0], wrist[1] - 1)], IV[2])
 
     def body(x: float, y: float, mouth: bool = False, eye: str = "o") -> None:
-        a.limb([(x + 1.5, y + 3), (x + 4, y + 9)], [4.4, 2.4], B, sep=HAIR[0])
-        a.px([(x + 4, y + 12), (x + 6, y + 12)], HAIR[2])
-        a.poly([(x + 1, y - 3), (x + 4, y - 9), (x + 5, y - 1)], HAIR[1])
-        a.ell(x, y, 4.8, 4.4, B, sep=HAIR[0])
-        a.poly([(x - 3, y - 2), (x - 3, y - 9), (x + 1, y - 4)], HAIR[2])
-        a.line([(x - 2, y - 3), (x - 2, y - 6)], SKIN[1])
-        a.ell(x - 2.6, y + 1.6, 2.8, 2, [HAIR[2], HAIR[3], P["rock"][4]])
+        a.limb([(x + 1.5, y + 3), (x + 4, y + 9)], [4.4, 2.4], B, sep=HAIR[0], bias=0.12)
+        a.px([(x + 4, y + 12), (x + 6, y + 12)], HAIR[3])
+        a.poly([(x + 1, y - 3), (x + 4, y - 9), (x + 5, y - 1)], HAIR[2])
+        a.ell(x, y, 4.8, 4.4, B, sep=INK, bias=0.12, full=True)
+        a.poly([(x - 3, y - 2), (x - 3, y - 9), (x + 1, y - 4)], HAIR[3])
+        a.line([(x - 2, y - 3), (x - 2, y - 6)], SKIN[2])
+        a.ell(x - 2.6, y + 1.6, 2.8, 2, [HAIR[3], ROCK[4], ROCK[5]])
         a.stamp(x, y, [(-5, 0), (-4, 0)], INK)
         if eye == "o":
             a.stamp(x, y, [(-4, -3), (-3, -2), (0, -2), (1, -3)], INK)
@@ -555,7 +558,7 @@ def bat(f: int) -> Art:
             a.ell(x - 2.4, y + 4, 2.8, 2.2, [P["red"][0]])
             a.stamp(x - 2.4, y + 4, [(-2, -1), (-2, 0), (1, -1), (1, 0)], WHITE)
         else:
-            a.stamp(x, y, [(-4, 3), (-1, 3)], WHITE)
+            a.stamp(x, y, [(-4, 3), (-4, 4), (-1, 3), (-1, 4)], WHITE)
 
     if f == 0:
         wing((26, 21), (33, 8), [(45, 10), (45, 20), (39, 27)], (27, 27), False)

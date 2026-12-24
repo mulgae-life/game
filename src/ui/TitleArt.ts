@@ -58,7 +58,6 @@ const LAMPS: [x: number, y: number, r: number, color: string][] = [
 /** 첫 화면의 밤 풍경. 별이 깜박이고 등불이 흔들리고 반딧불이 난다 */
 export class TitleArt {
   readonly root = el('canvas', { class: 'title-art', attrs: { 'aria-hidden': 'true' } });
-  readonly ready: Promise<void>;
   private readonly g: CanvasRenderingContext2D;
   private readonly images = LAYERS.map(([name]) => {
     const img = new Image();
@@ -67,6 +66,7 @@ export class TitleArt {
   });
   private lay: TitleLayout | null = null;
   private frame = 0;
+  private gone = false;
   private last = 0;
   private clock = 0;
   private pull = { x: 0, to: 0 };
@@ -82,7 +82,6 @@ export class TitleArt {
     const g = this.root.getContext('2d');
     if (!g) throw new Error('첫 화면을 그릴 수 없습니다');
     this.g = g;
-    this.ready = Promise.all(this.images.map((i) => i.decode())).then(() => undefined);
   }
 
   /** 상자 크기에 맞춘다. 로고를 놓을 자리를 돌려준다 */
@@ -107,10 +106,15 @@ export class TitleArt {
       this.last = now;
       this.draw();
     };
-    void this.ready.then(() => (this.frame = requestAnimationFrame(loop)));
+    // 되도록 네 겹을 함께 띄우되, 오지 않는 그림 때문에 비워 두지는 않는다
+    const seen = Promise.all(this.images.map((i) => i.decode().catch((e: unknown) => console.warn(`첫 화면 그림을 받지 못했습니다: ${i.src}`, e))));
+    void Promise.race([seen, new Promise((ok) => setTimeout(ok, 2500))]).then(() => {
+      if (!this.gone) this.frame = requestAnimationFrame(loop);
+    });
   }
 
   stop(): void {
+    this.gone = true;
     cancelAnimationFrame(this.frame);
     window.removeEventListener('pointermove', this.onMove);
   }
@@ -140,6 +144,8 @@ export class TitleArt {
   private layer(i: number, x: number, y: number): void {
     const img = this.images[i]!;
     const { g, lay } = this;
+    // 아직 오지 않았거나 받지 못한 겹은 건너뛴다
+    if (!img.complete || img.naturalWidth === 0) return;
     g.drawImage(img, x, y);
     const flip = (sx: number, sy: number, tx: number, ty: number): void => {
       g.save();

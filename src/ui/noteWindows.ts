@@ -1,6 +1,6 @@
 import { replyNote, type Run } from '../core/run';
 import { REGIONS } from '../data/floors';
-import { NOTES, noteOf, type NoteDef } from '../data/story/notes';
+import { AID_FROM, NOTES, noteOf, type NoteDef } from '../data/story/notes';
 import { button, el, icon, keepFocus, uiSound } from './dom';
 import { closeFoot, openWindow } from './window';
 
@@ -35,6 +35,7 @@ export async function willowWindow(run: Run, t: { onChange(): void }): Promise<s
     escape: { value: undefined },
     fill: (close) => {
       const body = el('div', 'stack');
+      let last = 0;
       const draw = (): void => {
         const waiting = run.notes.filter((id) => !run.replied.includes(id)).map(noteOf);
         const back = run.replied.map(noteOf);
@@ -42,6 +43,10 @@ export async function willowWindow(run: Run, t: { onChange(): void }): Promise<s
           el('p', '', waiting.length > 0 ? '가지마다 오래된 쪽지가 매여 있던 자국이 있다. 답장을 매어 두면 그 사람이 볼지도 모른다.' : run.notes.length === 0 ? '가지마다 오래된 쪽지가 매여 있던 자국이 있다. 사냥터 어딘가에 아직 읽지 않은 쪽지가 있을 것이다.' : '주운 쪽지에는 모두 답장했다. 바람이 불 때마다 가지가 살랑인다.'),
           ...waiting.map((n) => {
             const b = button([el('span', '', '답장을 매단다'), el('small', '', `“${n.reply}”`)], () => {
+              // 답장하면 다음 쪽지의 단추가 같은 자리에 온다. 두 번 눌러 읽지 않은 쪽지까지 답장하지 않게 한다
+              const quick = performance.now() - last < 400;
+              last = performance.now();
+              if (quick) return;
               replyNote(run, n.id);
               sent.push(n.id);
               uiSound('letter');
@@ -51,6 +56,8 @@ export async function willowWindow(run: Run, t: { onChange(): void }): Promise<s
             b.dataset.sound = 'none';
             return el('section', 'willow-note', paper(n), b);
           }),
+          // 첫 바퀴에는 마지막 싸움에 누가 와 줄지 미리 알리지 않는다
+          ...(run.loop > 0 ? [el('p', 'gear-sub', `답장한 사람은 하늘문에 와서 거든다. ${AID_FROM.arrows}명이면 활을 쏘고, ${AID_FROM.rise}명이면 쓰러졌을 때 한 번 일으키고, ${AID_FROM.together}명이면 합격기에 함께 뛰어든다.`)] : []),
           ...(back.length > 0 ? [el('h3', 'sub-title', `돌아온 사람 ${back.length}명`), el('ul', 'names', ...back.map((n) => el('li', sent.includes(n.id) ? 'fresh' : '', icon('ui_user'), n.who)))] : []),
         );
       };

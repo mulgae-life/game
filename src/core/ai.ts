@@ -1,5 +1,6 @@
 import { COMBOS, comboOf } from '../data/skills';
 import { FULL, LEANS, NAMED_MAX, blockedBy, called, fallen, has, living, ratio, reachable, ready, skillTargets, tainted } from './battle';
+import { chance } from './rng';
 import type { Battle, ItemId, Order, SkillId, StanceId, Unit } from './types';
 
 const weakest = (list: Unit[]): Unit => list.reduce((a, c) => (c.hp < a.hp ? c : a));
@@ -28,7 +29,7 @@ function read(b: Battle, u: Unit): Omen {
     if (f.plan.target !== u.uid) continue;
     // 몸이 쏠린 쪽은 두 번에 한 번만 알아본다. 사람이 보고 고르는 보람을 남긴다
     if (f.plan.skill === 'wrestle') o.lean = b.round % 2 === 0 ? LEANS[f.mem.lean ?? 1]!.beat : 'normal';
-    else if (f.charging) o.mark = true;
+    else if (f.charging || f.plan.skill === 'trample') o.mark = true;
   }
   return o;
 }
@@ -38,7 +39,9 @@ export function chooseOrder(b: Battle, u: Unit): Order {
   const omen = read(b, u);
   const order = omen.hush ? quiet(b, u) : think(b, u, omen);
   if (omen.lean) return { ...order, stance: omen.lean };
-  return omen.storm || omen.mark ? { ...order, stance: 'guard' } : order;
+  // 수비는 맨 나중에 움직이므로 기를 끊으러 가는 사람은 자세를 바꾸지 않는다
+  const cut = order.cmd.kind === 'skill' && (order.cmd.skill === 'shock' || order.cmd.skill === 'vital');
+  return (omen.storm || omen.mark) && !cut ? { ...order, stance: 'guard' } : order;
 }
 
 /** 이름이 불렸을 때. 움직이지 않는 일만 한다 */
@@ -61,7 +64,8 @@ function think(b: Battle, u: Unit, omen: Omen): Order {
   if (foes.length === 0) return REST;
   /** 빛이 차오르는 여의주. 다 차기 전에 깨야 한다 */
   const orb = foes.find((f) => f.mob === 'orb' && (f.mem.light ?? 0) >= 2);
-  const charging = foes.find((f) => f.charging !== null && f.plan?.kind === 'skill');
+  // 씨름은 자세로 겨루는 자리라 동료가 끊지 않는다
+  const charging = foes.find((f) => f.charging !== null && f.plan?.kind === 'skill' && f.plan.skill !== 'wrestle');
   const hoard = foes.reduce((s, f) => s + f.hp, 0);
   const wounded = living(b, 'ally').filter((m) => ratio(m) < 0.62);
 
@@ -153,7 +157,8 @@ export function chooseCombo(b: Battle, u: Unit): Order | null {
     const c = COMBOS[comboOf(u.cls, mate.cls).id];
     // 다친 사람이 많으면 살리는 쪽, 아니면 적의 수와 체력에 맞는 쪽을 고른다
     const score = c.target === 'allies' ? down * 3 + low * 2 - 2 : hoard > u.maxHp * 1.2 ? 1 + (c.target === 'foes' ? foes.length * 0.5 : 1.2) : 0;
-    if (score <= 0 || (best && best.score >= score)) continue;
+    // 점수가 같으면 섞어 고른다. 늘 같은 합격기만 보이지 않게 한다
+    if (score <= 0 || (best && (best.score > score || (best.score === score && chance(b.rng, 0.5))))) continue;
     const near = reachable(b, u, 'any').filter((f) => f.mob !== 'orb');
     if (c.target !== 'allies' && near.length === 0) continue;
     const target = c.target === 'enemy' && near.length > 0 ? toughest(near).uid : undefined;

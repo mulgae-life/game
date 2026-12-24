@@ -522,6 +522,89 @@ describe('불가살이', () => {
     expect(foe(b).form).toBe(1);
   });
 
+  describe('버티는 세 턴', () => {
+    const praised = (ev: BattleEvent[]): boolean => all(ev, 'cheer').some((e) => e.name === '운영자');
+    const party: ClassId[] = ['warrior', 'mage'];
+    const until = (round: number, heroes: ClassId[] = party): Battle => {
+      const b = meet('bulgasari', heroes);
+      while (b.round < round) turn(b);
+      return b;
+    };
+
+    it('짓밟기, 달구기, 숨을 차례로 예고한다', () => {
+      const b = until(3);
+      expect(foe(b).tell).toMatchObject({ text: '짓밟기', target: 'warrior' });
+      turn(b);
+      expect(foe(b).plan).toMatchObject({ kind: 'charge', skill: 'inferno' });
+      turn(b);
+      expect(foe(b).tell).toMatchObject({ text: '달궈진 숨' });
+    });
+
+    it('밟히는 사람이 수비로 받으면 운영자가 답하고 기세가 더 오른다', () => {
+      const [good, bad] = [until(3), until(3)];
+      const [yes, no] = [turn(good, { warrior: guard }), turn(bad, { warrior: does({ kind: 'rest' }) })];
+      expect([praised(yes), praised(no)]).toEqual([true, false]);
+      expect(good.momentum).toBeGreaterThan(bad.momentum);
+    });
+
+    it('숨은 한 사람을 뺀 모두가 수비로 받아야 한다', () => {
+      const three: ClassId[] = ['warrior', 'mage', 'rogue'];
+      expect(praised(turn(until(5, three), { warrior: guard, mage: guard, rogue: does({ kind: 'rest' }) }))).toBe(true);
+      expect(praised(turn(until(5, three), { warrior: guard, mage: does({ kind: 'rest' }), rogue: does({ kind: 'rest' }) }))).toBe(false);
+    });
+
+    it('턴마다 고친 만큼을 알리고, 고친 뒤에는 모두 온전한 몸으로 시작한다', () => {
+      const b = meet('bulgasari', party);
+      const seen = Array.from({ length: 5 }, () => all(turn(b), 'mend').map((e) => e.share)).flat();
+      expect(seen).toEqual([0.05, 0.33, 0.67, 0.99]);
+      for (const u of living(b, 'ally')) expect(u).toMatchObject({ hp: u.maxHp, mp: u.maxMp });
+    });
+  });
+
+  describe('와 준 사람들', () => {
+    const cheers = (b: Battle, turns: number): string[] => Array.from({ length: turns }, () => all(turn(b), 'cheer').map((e) => e.name)).flat();
+    const aids = (ev: BattleEvent[]): string[] => all(ev, 'aid').map((e) => e.kind);
+    const joined = (more: Parameters<typeof stage>[0]['more'], heroes?: ClassId[]): Battle => meet('bulgasari', heroes, 7, { mended: true, ...more });
+
+    it('답장한 사람이 제 이름으로 외치고, 같은 사람이 두 번 외치지 않는다', () => {
+      const names = cheers(joined({ helpers: 2, friends: ['m3', 'h3'] }), 9);
+      expect(names).toEqual(expect.arrayContaining(['토끼는죄없다', '할머니옆자리', '돌주먹']));
+      expect(new Set(names).size).toBe(names.length);
+    });
+
+    it('일곱이 넘으면 화살비를 쏘지만 마지막 한 방은 남겨 둔다', () => {
+      expect(aids([1, 2, 3].flatMap(((b) => () => turn(b))(joined({ helpers: 6 }))))).toEqual([]);
+      const b = joined({ helpers: 7 });
+      turn(b);
+      turn(b);
+      foe(b).hp = 5;
+      expect(aids(turn(b))).toEqual(['arrows']);
+      expect(foe(b).hp).toBe(1);
+      expect(b.over).toBeNull();
+    });
+
+    it('열넷이 넘으면 모두 쓰러졌을 때 한 번만 일으킨다', () => {
+      const b = joined({ helpers: 14 }, ['warrior', 'mage']);
+      const fell = (): BattleEvent[] => {
+        for (const u of living(b, 'ally')) u.hp = 1;
+        foe(b).plan = { kind: 'skill', skill: 'needles' };
+        return turn(b);
+      };
+      expect(all(fell(), 'revive').map((e) => e.uid)).toEqual(['warrior', 'mage']);
+      expect(fell().at(-1)).toEqual({ t: 'over', result: 'lose' });
+    });
+
+    it('용은 처음 달아오른 몸을 한 번 식혀 준다', () => {
+      const b = joined({ dragon: true });
+      waitFor(b, (u) => u.plan?.kind === 'charge');
+      expect(aids(turn(b))).toEqual(['rain']);
+      expect(foe(b)).toMatchObject({ form: 1, charging: null });
+      waitFor(b, (u) => u.plan?.kind === 'charge');
+      expect(aids(turn(b))).not.toContain('rain');
+      expect(foe(b).charging).not.toBeNull();
+    });
+  });
+
   it('마지막에는 한 턴에 두 번 움직인다', () => {
     const b = real();
     wound(b, 0.2);

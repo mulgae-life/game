@@ -1,4 +1,4 @@
-import { ACORN_PRICE, buy, forge, forgeLimit, forgePrice, restAtInn, roomPrice, sellAcorns } from '../core/market';
+import { ACORN_PRICE, buy, forge, forgeLimit, forgePrice, keptAcorns, restAtInn, roomPrice, sellAcorns } from '../core/market';
 import { derive, titleOf } from '../core/party';
 import type { Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
@@ -53,11 +53,12 @@ export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
         }, 'btn road');
         bed.disabled = !tired;
         bed.dataset.sound = 'none';
-        const n = run.bag.acorn;
+        const kept = keptAcorns(run);
+        const n = run.bag.acorn - kept;
         body.replaceChildren(
           bed,
           purse(run),
-          goods('it_acorn', '도토리', '다람쥐가 떨어뜨린다', n, n > 0 ? `${n * ACORN_PRICE}전에 다 판다` : '팔 것이 없다', n > 0, () => {
+          goods('it_acorn', '도토리', kept > 0 ? `부탁받은 ${kept}개는 남겨 둔다` : '다람쥐가 떨어뜨린다', run.bag.acorn, n > 0 ? `${n * ACORN_PRICE}전에 ${kept > 0 ? '나머지를' : '다'} 판다` : '팔 것이 없다', n > 0, () => {
             say.textContent = `“도토리 값 ${sellAcorns(run)}전이요. 묵 쑤면 한 그릇 드릴게.”`;
             uiSound('coin');
             redraw();

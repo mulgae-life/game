@@ -1,22 +1,26 @@
 import { chooseCombo, chooseItem, chooseOrder } from '../core/ai';
-import { bossUnit, canAct, has, living, resolveRound } from '../core/battle';
+import { bossUnit, canAct, FULL, has, living, resolveRound } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
-import { closeBattle, flagged, openBattle, raiseFlag, regionOf, revive, type Spoils } from '../core/run';
-import type { Battle, BattleEvent, BattleResult, MobId, Order, StatusId, Unit } from '../core/types';
+import { closeBattle, count, flagged, leader, openBattle, raiseFlag, regionOf, revive, type Spoils } from '../core/run';
+import type { Battle, BattleEvent, BattleResult, ClassId, MobId, Order, Rank, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { WIN_LINES } from '../data/lines';
 import { MOBS } from '../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCES } from '../data/skills';
 import type { Switches } from '../ui/BattlePanel';
+import type { Star } from '../ui/CutIn';
 import { unitVital } from '../ui/PartyBar';
 import { fallWindow } from '../ui/spotWindows';
 import { josa, subject } from '../ui/words';
 import { anyOf, type Host } from './host';
 
 /** 싸우는 법을 하나씩, 그 일이 처음 눈앞에 벌어졌을 때 알려 준다 */
-const LESSONS: { id: string; text(b: Battle): string | null }[] = [
-  { id: 'strike', text: () => '적을 눌러 때린다. 기술은 골라서 한 번 더 누른다' },
+const LESSONS: { id: string; text(b: Battle, cls: ClassId): string | null }[] = [
+  {
+    id: 'strike',
+    text: (_, cls) => (cls === 'mage' ? '적을 누르면 화염부가 나간다. 뒷줄에도 닿는다' : cls === 'taoist' ? '적을 눌러 때린다. 동료가 다치면 기원을 고르고 동료를 누른다' : '적을 눌러 때린다. 기술은 골라서 한 번 더 누른다'),
+  },
   {
     id: 'omen',
     text: (b) => {
@@ -24,8 +28,17 @@ const LESSONS: { id: string; text(b: Battle): string | null }[] = [
       return f ? `${f.name} 머리 위에 ${josa(STANCES[f.stance].name, '이', '가')} 떴다. 이번 턴에 할 일이다. 보고 자세를 고른다` : null;
     },
   },
+  { id: 'combo', text: (b) => (b.momentum >= FULL && living(b, 'ally').length > 1 ? '기세가 가득 찼다. 가운데 합격기를 누르면 둘이 함께 나선다' : null) },
   { id: 'stance', text: (b) => (b.round > 1 ? '수비는 절반만 맞고, 반격은 다가와서 때리는 적을 되받아친다' : null) },
+  { id: 'rush', text: (b) => (b.round > 2 ? '싸우는 모습을 볼 때 화면을 누르면 빨리 지나간다' : null) },
 ];
+/** 주인에게 졌을 때 직업마다 짚어 주는 것 */
+const OWN_WAY: Record<ClassId, string> = {
+  warrior: '크게 맞을 턴에는 수비로 받고, 무너졌을 때 건곤일척을 먹인다.',
+  rogue: '크게 맞을 턴에는 수비로 받고, 무너졌을 때 월영보를 먹인다.',
+  mage: '화염부로 때린다. 기를 모으면 선공 자세로 마비를 걸어 끊는다.',
+  taoist: '기원으로 앞사람부터 살린다. 쇠약부를 걸어 두면 모두의 한 방이 커진다.',
+};
 const REST: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 
 export interface Outcome {
@@ -58,8 +71,15 @@ export class Fight {
     this.announce(b);
     shell.setPlace('1턴');
     shell.setGoal('');
-    await stage.battle.open(b);
     const boss = bossUnit(b);
+    // 고친 뒤에 다시 싸울 때는 와 준 사람들이 처음부터 뒤에 서 있다
+    const joined = boss?.mob === 'bulgasari' && boss.form > 0;
+    await stage.battle.open(b, () => joined && this.h.story.muster());
+    if (joined) {
+      stage.battle.cheer();
+      await pause(900);
+      await this.h.story.watch(false, 900);
+    }
     if (boss) {
       sound.play('bossname');
       const { bossTitle, bossAgain } = regionOf(run);
@@ -77,14 +97,18 @@ export class Fight {
         onEvent: (e) => this.follow(b, e),
         onBanner: (text, sub) => shell.showBanner(text, sub, this.h.settings.fast ? 700 : 1100),
         onCombo: (e) => {
-          const [one, two] = e.uids.map((id) => b.units.find((u) => u.uid === id)!);
-          return shell.cutin.combo(one!.cls!, two!.cls!, COMBOS[e.combo].name, this.h.settings.fast);
+          const [one, two] = e.uids.map((id) => starOf(b.units.find((u) => u.uid === id)!));
+          return shell.cutin.combo(one!, two!, COMBOS[e.combo].name, this.h.settings.fast);
         },
         onScene: async (id) => {
           await this.h.story.play({ at: 'battle', id });
           // 싸움을 다시 열 때 규칙이 이것을 본다
           raiseFlag(run, id);
+          if (id === 'void-fixed') shell.boss.mend(null);
           if (id === 'void-go') sound.music('final2');
+          // 이어 틀 곡을 미리 풀어 두어 가장 큰 장면 앞에서 조용해지지 않게 한다
+          if (id === 'void-lords') sound.ready('final2');
+          if (id === 'void-last') sound.ready('ending');
         },
       });
       stage.battle.refreshIntents();
@@ -99,7 +123,7 @@ export class Fight {
     const { run, shell } = this.h;
     if (run.loop > 0 || this.switches.auto) return;
     for (const l of LESSONS) {
-      const text = flagged(run, `lesson:${l.id}`) ? null : l.text(b);
+      const text = flagged(run, `lesson:${l.id}`) ? null : l.text(b, leader(run).cls);
       if (!text) continue;
       raiseFlag(run, `lesson:${l.id}`);
       shell.battle.teach(text);
@@ -108,6 +132,7 @@ export class Fight {
   }
 
   private score(b: Battle): void {
+    if (b.boss === 'bulgasari') this.h.sound.preload('final2', 'ending');
     this.h.sound.music(b.boss === 'bulgasari' ? (this.h.run.loop > 0 || flagged(this.h.run, 'void-fixed') ? 'final2' : 'final1') : b.boss ? 'boss' : 'battle');
   }
 
@@ -129,7 +154,8 @@ export class Fight {
     const fallen = result === 'lose' ? killerOf(b) : null;
     const lost = result === 'lose' ? revive(run) : 0;
     this.h.save();
-    if (result === 'win') {
+    if (result === 'win' && b.boss === 'bulgasari') await this.triumph(spoils!);
+    else if (result === 'win') {
       sound.music(null);
       sound.jingle('win');
       if (run.party.length > 1) {
@@ -151,9 +177,30 @@ export class Fight {
     this.h.refresh();
     if (result === 'lose') {
       await shell.cover(false, 300);
-      await fallWindow(run, lost, fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null);
+      const lord = b.boss && { name: MOBS[b.boss].name, times: count(run, `lose:${b.boss}`) };
+      const tips = [fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null, b.boss && OWN_WAY[leader(run).cls]].filter((x) => x !== null);
+      if (await fallWindow(run, { lost, tips, lord })) {
+        run.difficulty = 'story';
+        shell.log.add('난이도를 이야기로 바꾸었다. 설정에서 되돌린다', 'good');
+        this.h.save();
+      }
     }
     return { result, spoils };
+  }
+
+  /** 스물여섯 해 만에 이긴 순간. 곧바로 떠들썩해지지 않고 한참 조용하다 */
+  private async triumph(spoils: Spoils): Promise<void> {
+    const { shell, stage, sound, story } = this.h;
+    sound.music(null, 0.3);
+    shell.boss.hide();
+    shell.log.add(`불가살이를 이겼다. 돈 ${spoils.coins}전, 경험 ${this.gained}`, 'gold');
+    await pause(1900);
+    if (!(await story.play({ at: 'battle', id: 'void-won' }))) {
+      sound.jingle('win');
+      stage.battle.cheer(6);
+      await pause(1800);
+    }
+    await shell.cover(true, 900);
   }
 
   // ───────── 명령 ─────────
@@ -215,7 +262,10 @@ export class Fight {
       case 'heal':
       case 'revive':
         party.patch(e.uid, { hp: e.hp });
-        if (lord) bar.set(e.hp);
+        if (!lord) return;
+        bar.set(e.hp);
+        // 마지막 일격이 들어간 순간부터는 무너지는 소리만 들린다
+        if (e.hp === 0) this.h.sound.music(null, 0.12);
         return;
       case 'maxhp':
         if (lord) bar.set(e.hp, e.maxHp);
@@ -244,6 +294,14 @@ export class Fight {
       case 'named':
         party.patch(e.uid, { named: e.count });
         return;
+      case 'cheer':
+        this.h.shell.cheers.add(e.text, e.name);
+        log.add(`${e.name}: ${e.text}`, 'chat');
+        return;
+      case 'mend':
+        bar.mend(e.share);
+        log.add(`운영자가 고치는 중 ${Math.round(e.share * 100)}%`, 'server');
+        return;
       case 'skill':
         if (!e.echo) log.add(`${name(e.uid)}, ${SKILLS[e.skill].name}`);
         return;
@@ -270,6 +328,8 @@ export class Fight {
 }
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+
+const starOf = (u: Unit): Star => ({ cls: u.cls!, rank: u.arts.length as Rank });
 
 /** 졌을 때 귀띔할 상대. 주인이 있으면 주인, 없으면 남은 적 가운데 앞의 것 */
 const killerOf = (b: Battle): MobId | null => bossUnit(b)?.mob ?? living(b, 'enemy')[0]?.mob ?? null;

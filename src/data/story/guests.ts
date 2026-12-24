@@ -9,12 +9,12 @@ export interface GuestDef {
 }
 
 export const GUESTS: GuestDef[] = [
-  { id: 'dad', name: '불장난아빠', look: 'warrior', lines: ['야근이라고 한 건 거짓말이 아니다. 여기서 야근했다.', '비밀번호가 애 생일인 건 비밀이었는데. 들켰더라.', '백두 번째에는 처음부터 불러라. 알았지?'] },
-  { id: 'son', name: '밤아홉시', look: 'rogue', lines: ['어머니가 분당 사백 타시라고요? 저보다 빠르신데요.', '애들 재우고 왔습니다. 이제 아홉 시에 맞춰 보려고요.'] },
+  { id: 'dad', name: '불장난아빠', look: 'warrior', lines: ['야근이라고 한 건 거짓말이 아니다. 여기서 야근했다.', '애 태어난 날 밤에 혼자 들어와서 비밀번호만 바꾸고 나갔지. 들켰더라.', '백두 번째에는 처음부터 불러라. 알았지?'] },
+  { id: 'son', name: '밤아홉시', look: 'rogue', lines: ['어머니가 분당 사백 타라고요? 저보다 빠르신데요.', '애들 재우고 왔습니다. 이제 아홉 시에 맞춰 보려고요.'] },
   { id: 'passer', name: '지나가던검객', look: 'warrior', lines: ['설치가 97퍼센트에서 한 시간 멈췄습니다. 그래도 왔습니다.'] },
   { id: 'late', name: '야근중', look: 'rogue', lines: ['회의실에서 접속했습니다. 조용히 말씀해 주세요.'] },
   { id: 'old', name: '옛날사람', look: 'granny', lines: ['비밀번호 찾기, 다섯 번 만에 됐어요. 답이 첫사랑 이름이더라고요.'] },
-  { id: 'seller', name: '장사의신', look: 'headman', lines: ['용천검 필요하신 분? 그냥 드려요. 진짜로요.'] },
+  { id: 'seller', name: '장사의신', look: 'headman', lines: ['용천검은 주인이 찾아갔습니다. 이제 목검 팝니다. 네고 됩니다.'] },
   { id: 'buyer', name: '구매자', look: 'student', lines: ['용천검 샀습니다. 0전에요. 스무 해 기다린 보람이 있네요.'] },
   { id: 'author', name: '공략집빌려줌', look: 'taoist', lines: ['공략 4번 나왔습니다. “사람을 모은다.” 이상입니다.'] },
   { id: 'reporter', name: '신고합니다', look: 'mage', lines: ['그 진짜사람1이라는 분, 알고 보니 좋은 분이더라고요.'] },

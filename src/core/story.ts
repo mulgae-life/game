@@ -1,8 +1,9 @@
 import { CLASSES } from '../data/classes';
+import { FEATS } from '../data/feats';
 import { REGIONS } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { FIRST, SECOND, STAY, THIRD } from '../data/story/mates';
-import { noteOf } from '../data/story/notes';
+import { noteOf, NOTES } from '../data/story/notes';
 import * as road from '../data/story/road';
 import type { Say, Speaker, Step, When } from '../data/story/step';
 import * as summit from '../data/story/summit';
@@ -47,7 +48,7 @@ const FLOOR: Partial<Record<string, Step[]>> = {
   haunt1: road.HAUNT_ENTER, haunt2: road.HAUNT_DEEP, lake1: road.LAKE_ENTER, lake2: road.LAKE_DEEP, void1: summit.VOID_ENTER,
 };
 const BATTLE: Record<string, Step[]> = {
-  'void-confess': summit.CONFESS, 'void-names': summit.NAMES, 'void-lords': summit.LORDS, 'void-fixed': summit.FIXED, 'void-go': summit.GO, 'void-last': summit.LAST,
+  'void-confess': summit.CONFESS, 'void-names': summit.NAMES, 'void-lords': summit.LORDS, 'void-fixed': summit.FIXED, 'void-go': summit.GO, 'void-last': summit.LAST, 'void-won': summit.WON,
 };
 const TOWN: Step[][] = [village.LOGIN, village.TOWN1, village.TOWN2, village.TOWN3, village.TOWN4, village.TOWN5, village.TOWN6];
 
@@ -143,17 +144,27 @@ function adapt(run: Run, steps: Step[], newcomer: ClassId | null): Step[] {
       out.push({ ...s, options: s.options.map((o) => ({ ...o, ...(o.then ? { then: adapt(run, o.then, newcomer) } : {}) })) });
     } else if (s.t === 'tell' || s.t === 'notice') out.push({ ...s, text: fill(run, s.text) });
     else if (s.t === 'shout') out.push({ ...s, name: fill(run, s.name), text: fill(run, s.text) });
+    else if (s.t === 'cheer') out.push({ ...s, lines: s.lines.filter((l) => holds(run, l.when)).map((l) => ({ ...l, text: fill(run, l.text) })) });
     else out.push(s);
   }
   return out;
 }
 
-const WEAPON_WORD: Record<ClassId, string> = { warrior: '칼', rogue: '비수', mage: '지팡이', taoist: '총채' };
+const WEAPON_WORD: Record<ClassId, string> = { warrior: '칼', rogue: '비수', mage: '지팡이', taoist: '방울' };
 
 function fill(run: Run, text: string): string {
   if (!text.includes('{')) return text;
   const first = returned(run)[0];
-  return text.replaceAll('{나}', leader(run).name).replaceAll('{무기}', WEAPON_WORD[leader(run).cls]).replaceAll('{온이}', first ? noteOf(first).who : '');
+  return text.replaceAll('{나}', leader(run).name).replaceAll('{무기}', WEAPON_WORD[leader(run).cls]).replaceAll('{온이}', first ? noteOf(first).who : '').replaceAll('{남은일}', leftover(run));
+}
+
+/** 결말을 본 뒤에도 남아 있는 일 */
+function leftover(run: Run): string {
+  const letters = NOTES.length - run.replied.length;
+  const blanks = FEATS.length - run.feats.length;
+  if (letters === 0 && blanks === 0) return '버드나무에도 비석에도 빈자리가 없다. 오늘은 그냥 놀면 된다.';
+  if (letters === 0) return `쪽지에는 모두 답장했다. 비석에는 빈자리가 ${blanks}개 남았다.`;
+  return `아직 답장을 기다리는 사람이 ${letters}명 있다.${blanks > 0 ? ` 비석에도 빈자리가 ${blanks}개 남았다.` : ''}`;
 }
 
 // ───────── 이야기 속의 시각과 접속자, 할 일 ─────────
@@ -183,11 +194,17 @@ export function clockOf(run: Run): string {
 /** 밤이 깊은 정도. 0은 해 질 녘, 1은 한밤. 다음 날부터는 낮이다 */
 export const nightOf = (run: Run): number => (run.loop > 0 || morning(run) ? -1 : Math.min(1, run.beaten.length / 4));
 
-/** 지금 깔아 둘 배경 음악. 마을은 사람이 모일수록 흥겨워진다 */
-export const songOf = (run: Run): string => (run.place === 'field' ? regionOf(run).id : run.loop > 0 || morning(run) || returned(run).length >= 6 || run.beaten.length >= 5 ? 'town_full' : 'town');
+/** 지금 깔아 둘 배경 음악. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 자정까지 한 곡이 이어진다 */
+export function songOf(run: Run): string {
+  if (cleared(run) && run.loop === 0 && !morning(run)) return 'ending';
+  if (run.place === 'field') return regionOf(run).id;
+  return run.loop > 0 || morning(run) || returned(run).length >= 6 || run.beaten.length >= 5 ? 'town_full' : 'town';
+}
 
 /** 마을에서 먼저 들를 곳과 거기서 할 일. 답장은 사람을 불러오므로 맨 앞에 둔다 */
 export function errandOf(run: Run): { at: PlaceId; text: string } | null {
+  // 자정을 기다리는 동안에는 할 일이 없다
+  if (cleared(run) && run.loop === 0) return null;
   const waiting = run.notes.filter((id) => !run.replied.includes(id)).length;
   if (waiting > 0) return { at: 'willow', text: `버드나무에 답장 ${waiting}장을 매단다` };
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };

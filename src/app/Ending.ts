@@ -1,4 +1,6 @@
+import { carve } from '../core/deeds';
 import { cleared, flagged, goTown, leader, nextLoop, raiseFlag, type Run } from '../core/run';
+import { songOf } from '../core/story';
 import { TOWN_START } from '../data/town';
 import { creditsScreen } from '../ui/creditsScreen';
 import { againWindow, cutOffWindow, queueWindow } from '../ui/oldWindows';
@@ -18,29 +20,45 @@ export class Ending {
   constructor(private readonly h: Desk) {}
 
   async run(): Promise<void> {
-    const { run, shell, sound } = this.h;
+    const { run, shell } = this.h;
     if (!cleared(run)) throw new Error('아직 끝나지 않은 이야기입니다');
     if (run.loop === 0) await this.midnight(run);
-    sound.music('ending');
-    await creditsScreen(shell.root, run, { calm: isCalm(this.h.settings), sfx: (n) => sound.play(n) });
+    // 올라가는 글에 오늘 밤의 기록까지 싣는다
+    carve(run);
+    this.h.save();
+    await this.credits(false);
     nextLoop(run);
     this.h.save();
     await shell.cover(true, 300);
     shell.setDark(false);
+    shell.setLast(false);
     this.h.show();
     await shell.cover(false, 600);
     shell.log.add(`${leader(run).name}의 ${run.loop + 1}일째가 시작됐다`, 'gold');
     await this.h.story.play({ at: 'town' });
   }
 
+  /** 비석에서 만든 이야기를 다시 본다 */
+  async replay(): Promise<void> {
+    await this.credits(true);
+    this.h.sound.music(songOf(this.h.run));
+  }
+
+  private async credits(again: boolean): Promise<void> {
+    const { run, shell, sound, settings } = this.h;
+    sound.music('ending');
+    await creditsScreen(shell.root, run, { calm: isCalm(settings), sfx: (n) => sound.play(n), again });
+  }
+
   private async midnight(run: Run): Promise<void> {
     const { shell, sound, story } = this.h;
+    shell.setLast(true);
     if (!flagged(run, 'scene:ending')) {
       await shell.cover(true, 600);
       goTown(run);
       run.pos = { ...TOWN_START };
+      // 이긴 순간부터 흐르던 곡이 자정까지 이어진다
       this.h.show();
-      sound.music(null);
       this.h.save();
       await shell.cover(false, 900);
       await story.play({ at: 'ending' });

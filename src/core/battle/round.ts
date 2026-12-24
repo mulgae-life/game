@@ -29,6 +29,8 @@ export interface BattleSetup {
   difficulty?: Difficulty;
   momentum?: number;
   helpers?: number;
+  friends?: string[];
+  dragon?: boolean;
   tired?: number;
   wish?: WishKind | null;
   /** 불가살이를 이미 고쳤으면 첫 판을 건너뛴다 */
@@ -38,7 +40,7 @@ export interface BattleSetup {
 export function startBattle(s: BattleSetup): Battle {
   const b: Battle = {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
-    round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [],
+    round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [],
     wish: s.wish ?? null, growth: {},
   };
   for (const h of s.heroes) {

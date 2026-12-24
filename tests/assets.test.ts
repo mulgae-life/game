@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest';
 import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
 import { ATLAS, bossSheet, mobSheet } from '../src/assets';
+import { makeField } from '../src/core/field';
+import { makeRng } from '../src/core/rng';
 import { BESTIARY_IDS } from '../src/data/bestiary';
 import { CLASS_IDS } from '../src/data/classes';
 import { FEATS } from '../src/data/feats';
+import { FLOORS, REGIONS } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
 import { ITEMS } from '../src/data/items';
 import { isBoss } from '../src/data/mobs';
-import { COMBOS, MOB_SKILLS, SKILLS, STANCES } from '../src/data/skills';
+import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
+import { TOWN_ROWS } from '../src/data/town';
 import { STATUS_ICON } from '../src/ui/PartyBar';
 import { GEAR_ICON } from '../src/ui/words';
-import { COMBO_ACTS, GROUNDED, HERO_ACTS, MOB_ACTS, strikeOf } from '../src/view/battle/acts';
+import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, strikeOf } from '../src/view/battle/acts';
+import { fieldTile, roadOf, townTile, type Tile } from '../src/view/ground';
 
 // 이름이 틀리면 그 순간이 와야 드러나는 것(그림, 효과, 소리)을 미리 찾는다
 
@@ -23,14 +28,14 @@ const missing = (names: Iterable<string>, have: object): string[] => [...new Set
 
 describe('소리', () => {
   it('화면이 부르는 효과음이 모두 있다', () => {
-    const names = written(/(?:uiSound|sfx|\.play)\('([a-z_0-9]+)'/g, /dataset\.sound = '([a-z_0-9]+)'/g, /\bsound: '([a-z_0-9]+)'/g, /'(step_[a-z]+)'/g).filter((n) => n !== 'none');
+    const names = written(/(?:uiSound|sfx|cue|\.play)\('([a-z_0-9]+)'/g, /dataset\.sound = '([a-z_0-9]+)'/g, /\bsound: '([a-z_0-9]+)'/g, /'(step_[a-z]+)'/g).filter((n) => n !== 'none');
     expect(names.length).toBeGreaterThan(50);
     expect(missing(names, sfx)).toEqual([]);
   });
 
   it('기술마다 정한 효과음이 모두 있다', () => {
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined)), ...CLASS_IDS.map((c) => strikeOf(undefined, c))];
-    expect(missing([...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].map((a) => a.sfx), sfx)).toEqual([]);
+    expect(missing([...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])]), sfx)).toEqual([]);
   });
 
   it('부르는 곡이 모두 있다', () => {
@@ -55,8 +60,39 @@ describe('그림', () => {
 
   it('효과가 모두 있다', () => {
     const skills = [...Object.values(SKILLS), ...Object.values(MOB_SKILLS)].map((s) => s.fx).filter((f): f is string => typeof f === 'string' && f !== '');
-    const strikes = BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx);
-    expect(missing([...skills, ...strikes, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:\.fx|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
+    const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx)];
+    expect(missing([...skills, ...strikes, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
+  });
+
+  it('때리는 효과마다 닿는 때가 그림의 길이 안에 있다', () => {
+    const used = [...Object.values(SKILLS), ...Object.values(MOB_SKILLS)].map((s) => s.fx);
+    const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx), ...Object.values(COMBO_ACTS).map((c) => c.fx)];
+    expect(missing(strikes, IMPACT)).toEqual([]);
+    for (const [name, at] of Object.entries(IMPACT)) {
+      const f = ATLAS.fx[name];
+      expect(f, name).toBeDefined();
+      expect(at, name).toBeLessThan((f!.frames / f!.fps) * 1000);
+    }
+    expect(used.length).toBeGreaterThan(50);
+  });
+
+  it('자세마다 머리 위에 띄울 작은 그림이 있다', () => {
+    expect(missing(STANCE_IDS.filter((s) => s !== 'normal').map((s) => `tell_${s}`), ATLAS.icons)).toEqual([]);
+  });
+
+  it('바닥에 까는 타일이 모두 있다', () => {
+    const used = new Set<string>();
+    const lay = (t: Tile): unknown => [t.name, ...(t.next ? [t.next] : [])].map((n) => used.add(n));
+    TOWN_ROWS.forEach((row, y) => [...row].forEach((_, x) => lay(townTile(x, y))));
+    for (const d of FLOORS) {
+      for (let seed = 1; seed <= 40; seed++) {
+        const f = makeField(makeRng(seed), d, { mate: null, boss: d.last ? [REGIONS[d.region].boss] : [], note: null });
+        const road = roadOf(f, d.region, f.exit ?? f.groups.find((g) => g.boss) ?? null);
+        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) lay(fieldTile(f, d.region, road, x, y));
+      }
+    }
+    expect(used.size).toBeGreaterThan(200);
+    expect(missing(used, ATLAS.tiles)).toEqual([]);
   });
 
   it('몹과 주인의 그림이 모두 있다', () => {

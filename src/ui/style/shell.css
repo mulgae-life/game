@@ -128,7 +128,7 @@
 .goal:empty {
   display: none;
 }
-/* 마을에서는 누르면 그곳까지 걸어간다 */
+/* 누르면 그쪽으로 걸어간다 */
 .goal:enabled {
   padding-right: calc(6px + 9 * var(--u));
   pointer-events: auto;
@@ -181,6 +181,10 @@
 .shell[data-mode='battle'] :is(.minimap, .purse-top, .clock, .goal) {
   display: none;
 }
+/* 자정을 기다리는 동안에는 시각만 남긴다 */
+.shell.last :is(.minimap, .purse-top, .goal) {
+  display: none;
+}
 .act-here {
   position: absolute;
   bottom: 12px;
@@ -192,6 +196,86 @@
 
 .shell.talking .act-here {
   visibility: hidden;
+}
+
+/* 모두에게 외치는 말. 대화 상자가 지도를 덮으면 그만큼 올라간다 */
+.cheers {
+  position: absolute;
+  bottom: calc(8px + var(--cover, 0px));
+  left: max(6px, env(safe-area-inset-left));
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  max-width: calc(100% - 12px);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+/* 싸우는 동안에는 우리 편과 합격기 단추를 덮지 않게 적의 발치에 쓴다 */
+.shell[data-mode='battle'] .cheers {
+  right: 6px;
+  bottom: calc(44 * var(--u));
+  left: auto;
+  justify-items: end;
+}
+/* 와 준 사람들을 비추는 동안에는 그 얼굴이 가리지 않게 하늘 쪽에 쓴다 */
+.shell.watching .cheers {
+  top: 8px;
+  right: auto;
+  bottom: auto;
+  left: max(6px, env(safe-area-inset-left));
+  justify-items: start;
+}
+.watching .cheers p:nth-last-child(n + 4) {
+  display: none;
+}
+.cheers p {
+  padding: 3px 6px;
+  background: rgb(24 16 16 / 78%);
+  color: #a8dcf0;
+  line-height: 1.25;
+}
+.cheers .server {
+  color: var(--brass-light);
+}
+.cheers b {
+  margin-right: 6px;
+  color: #fff;
+}
+
+/* 한가운데의 큰 숫자 */
+.numeral {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  display: grid;
+  gap: calc(4 * var(--u));
+  justify-items: center;
+  color: var(--brass-light);
+  text-shadow: calc(-2 * var(--u)) 0 var(--ink), calc(2 * var(--u)) 0 var(--ink), 0 calc(-2 * var(--u)) var(--ink), 0 calc(2 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.watching .numeral {
+  top: calc(14px + 2.2 * var(--fs-l));
+}
+.numeral[hidden] {
+  display: none;
+}
+.numeral b {
+  font-family: var(--ff-l);
+  font-size: calc(3 * var(--fs-l));
+  font-weight: 400;
+}
+.numeral[data-kind='stamp'] b {
+  font-size: calc(5 * var(--fs-l));
+}
+/* 세로 화면에서는 외치는 사람들을 가리지 않게 아래의 한지에 찍는다 */
+@media (orientation: portrait) {
+  .numeral[data-kind='stamp'] {
+    display: none;
+  }
 }
 
 /* 새 기록과 새 물건 */

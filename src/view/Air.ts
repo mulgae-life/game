@@ -49,6 +49,8 @@ export class Air {
   private kind: Kind = POLLEN;
   private rain = false;
   private time = 0;
+  /** 거꾸로 솟는 시간이 남은 만큼(초) */
+  private upward = 0;
 
   constructor(
     private readonly g: Phaser.GameObjects.Graphics,
@@ -66,15 +68,22 @@ export class Air {
     }));
   }
 
+  /** 잠깐 거꾸로 솟게 한다. 비가 하늘로 올라간다 */
+  reverse(ms: number): void {
+    this.upward = ms / 1000;
+  }
+
   update(delta: number): void {
     const dt = Math.min(0.1, delta / 1000);
     this.time += dt;
+    this.upward = Math.max(0, this.upward - dt);
+    const fall = this.upward > 0 ? -1.7 : 1;
     const { w, h } = this.size();
     const k = this.kind;
     this.g.clear();
     for (const m of this.motes) {
       m.x += (m.vx + Math.sin(this.time * 1.3 + m.phase) * k.sway) * dt;
-      m.y += m.vy * dt;
+      m.y += m.vy * dt * fall;
       if (m.x < -6) m.x = w + 5;
       if (m.x > w + 6) m.x = -5;
       if (m.y < -6) m.y = h + 5;
