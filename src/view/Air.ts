@@ -1,0 +1,89 @@
+import type Phaser from 'phaser';
+import type { RegionId } from '../core/types';
+
+/** 떠다니는 것 하나. 자리는 화면에서 잰 도트 */
+interface Mote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: number;
+  /** 깜박이는 때가 서로 다르게 한다 */
+  phase: number;
+}
+
+interface Kind {
+  count: number;
+  colors: number[];
+  size: [number, number];
+  vx: [number, number];
+  vy: [number, number];
+  /** 좌우로 흔들리는 폭 */
+  sway: number;
+  /** 밝아졌다 어두워지는 빠르기. 0이면 늘 보인다 */
+  blink: number;
+  alpha: number;
+}
+
+const POLLEN: Kind = { count: 16, colors: [0xf0e8d8, 0xf0d870], size: [1, 2], vx: [4, 12], vy: [-3, 5], sway: 6, blink: 0.4, alpha: 0.85 };
+const FIREFLY: Kind = { count: 14, colors: [0xf0d870, 0xb8d860], size: [2, 2], vx: [-7, 7], vy: [-6, 4], sway: 10, blink: 1.5, alpha: 0.95 };
+
+const KINDS: Record<RegionId | 'day' | 'night', Kind> = {
+  day: POLLEN,
+  night: FIREFLY,
+  meadow: POLLEN,
+  ratden: { count: 14, colors: [0x806858, 0xa08868], size: [1, 1], vx: [-2, 2], vy: [6, 16], sway: 2, blink: 0, alpha: 0.6 },
+  foxden: { count: 12, colors: [0x60ccd8, 0x98d0b8], size: [1, 2], vx: [-4, 4], vy: [-12, -4], sway: 8, blink: 1.1, alpha: 0.9 },
+  goblin: { ...FIREFLY, colors: [0x60ccd8, 0xf0d870, 0xe87848] },
+  haunt: { count: 18, colors: [0x98a0b8, 0x687090], size: [2, 5], vx: [3, 10], vy: [-1, 1], sway: 3, blink: 0.5, alpha: 0.45 },
+  lake: { count: 40, colors: [0x6888a8, 0x98b8c8], size: [1, 1], vx: [-18, -12], vy: [90, 130], sway: 0, blink: 0, alpha: 0.6 },
+  void: { count: 22, colors: [0xf0e8d8, 0x60ccd8, 0xc83c8c, 0x687090], size: [2, 4], vx: [0, 0], vy: [-26, -8], sway: 0, blink: 2.4, alpha: 0.9 },
+};
+
+const between = ([a, b]: [number, number]): number => a + Math.random() * (b - a);
+
+/** 화면에 떠다니는 꽃가루, 반딧불이, 비. 지역마다 다르다 */
+export class Air {
+  private motes: Mote[] = [];
+  private kind: Kind = POLLEN;
+  private rain = false;
+  private time = 0;
+
+  constructor(
+    private readonly g: Phaser.GameObjects.Graphics,
+    private readonly size: () => { w: number; h: number },
+  ) {}
+
+  set(place: RegionId | 'day' | 'night', calm: boolean): void {
+    this.kind = KINDS[place];
+    this.rain = place === 'lake';
+    const { w, h } = this.size();
+    const n = calm ? Math.floor(this.kind.count / 3) : this.kind.count;
+    this.motes = Array.from({ length: n }, () => ({
+      x: Math.random() * w, y: Math.random() * h, vx: between(this.kind.vx), vy: between(this.kind.vy), size: Math.round(between(this.kind.size)),
+      color: this.kind.colors[Math.floor(Math.random() * this.kind.colors.length)]!, phase: Math.random() * Math.PI * 2,
+    }));
+  }
+
+  update(delta: number): void {
+    const dt = Math.min(0.1, delta / 1000);
+    this.time += dt;
+    const { w, h } = this.size();
+    const k = this.kind;
+    this.g.clear();
+    for (const m of this.motes) {
+      m.x += (m.vx + Math.sin(this.time * 1.3 + m.phase) * k.sway) * dt;
+      m.y += m.vy * dt;
+      if (m.x < -6) m.x = w + 5;
+      if (m.x > w + 6) m.x = -5;
+      if (m.y < -6) m.y = h + 5;
+      if (m.y > h + 6) m.y = -5;
+      const a = k.blink === 0 ? k.alpha : k.alpha * (0.5 + 0.5 * Math.sin(this.time * k.blink * 2 + m.phase * 3));
+      if (a < 0.08) continue;
+      this.g.fillStyle(m.color, a);
+      if (this.rain) this.g.fillRect(Math.round(m.x), Math.round(m.y), 1, 5);
+      else this.g.fillRect(Math.round(m.x), Math.round(m.y), m.size, k.sway === 3 ? 1 : m.size);
+    }
+  }
+}

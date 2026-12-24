@@ -1,0 +1,35 @@
+{
+ "tusk": [
+  "normal"
+ ],
+ "ratlord": [
+  "normal",
+  "sly",
+  "cry"
+ ],
+ "gumiho": [
+  "human",
+  "beast",
+  "soft"
+ ],
+ "dokkaebi": [
+  "laugh",
+  "grin",
+  "content"
+ ],
+ "reaper": [
+  "normal",
+  "tired",
+  "gentle"
+ ],
+ "imugi": [
+  "normal",
+  "hope"
+ ],
+ "dragon": [
+  "normal"
+ ],
+ "bulgasari": [
+  "normal"
+ ]
+}

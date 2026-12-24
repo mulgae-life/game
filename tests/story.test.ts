@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import music from '../public/assets/audio/music.json';
+import sfx from '../public/assets/audio/sfx.json';
+import atlas from '../src/atlas.json';
+import { enter, folkOf, goTown, newRun, nextLoop, raiseFlag, type Run } from '../src/core/run';
+import { errandOf, goalOf, markSeen, sceneFor } from '../src/core/story';
+import type { ClassId } from '../src/core/types';
+import { CLASS_IDS } from '../src/data/classes';
+import { firstFloor } from '../src/data/floors';
+import { BOSS_IDS } from '../src/data/mobs';
+import { questOf } from '../src/data/quests';
+import * as mates from '../src/data/story/mates';
+import { GM_NOTE, LATE, NOTES } from '../src/data/story/notes';
+import * as road from '../src/data/story/road';
+import type { Speaker, Step } from '../src/data/story/step';
+import * as summit from '../src/data/story/summit';
+import * as village from '../src/data/story/village';
+import { flat, isUser, playthrough, wordsOf, type Beat, type Choice } from './playthrough';
+
+const MUSIC = Object.keys(music);
+const SFX = Object.keys(sfx);
+
+const MAX = 45;
+const CHOICES: Choice[] = [{ reply: true, dragon: true }, { reply: false, dragon: false }];
+const PLAYS = Object.fromEntries(CLASS_IDS.map((c) => [c, CHOICES.flatMap((o) => playthrough(c, o).beats)])) as Record<ClassId, Beat[]>;
+const stepsOf = (b: Beat): Step[] => flat(b.scene?.steps ?? []);
+
+// ───────── 추리기 전의 대본 ─────────
+
+const isScript = (v: unknown): v is Step[] => Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'object' && s !== null && 't' in s);
+
+/** 내보낸 것 가운데 대본만 모은다. 고르는 말과 either 아래까지 편다 */
+function gather(v: unknown): Step[] {
+  if (isScript(v)) return flat(v).flatMap((s): Step[] => (s.t === 'either' ? [s, ...s.lines] : [s]));
+  return typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.values(v).flatMap(gather) : [];
+}
+const RAW = [mates, road, summit, village].flatMap((m) => gather({ ...m }));
+
+describe('네 직업으로 처음부터 다음 날까지', () => {
+  it.each(CLASS_IDS)('%s: 장면이 비는 곳이 없다', (cls) => {
+    expect(PLAYS[cls].filter((b) => !stepsOf(b).some((s) => wordsOf(s).length > 0)).map((b) => b.label)).toEqual([]);
+  });
+
+  it.each(CLASS_IDS)('%s: 추린 장면에 either가 남지 않는다', (cls) => {
+    expect(PLAYS[cls].flatMap(stepsOf).filter((s) => s.t === 'either')).toEqual([]);
+  });
+
+  it.each(CLASS_IDS)('%s: 채우지 않은 빈칸이 남지 않는다', (cls) => {
+    expect(PLAYS[cls].flatMap(stepsOf).flatMap(wordsOf).filter((w) => /[{}]|undefined/.test(w) || !w.trim())).toEqual([]);
+  });
+
+  /** 그 자리에 없는데 말하거나 머리 위에 표시가 뜨는 사람 */
+  const ghosts = (beats: Beat[]): string[] => beats.flatMap((b) => stepsOf(b).flatMap((s) => ((s.t === 'say' || s.t === 'emote') && isUser(s.who) && !b.here.includes(s.who) ? [`${b.label}: ${s.who}`] : [])));
+
+  it.each(CLASS_IDS)('%s: 그 자리에 없는 사람은 말하지 않는다', (cls) => {
+    expect(ghosts(PLAYS[cls].filter((b) => b.at !== 'floor'))).toEqual([]);
+  });
+
+  it.each(CLASS_IDS)('%s: 층에 들어설 때 아직 만나지 않은 사람은 말하지 않는다', (cls) => {
+    expect(ghosts(PLAYS[cls].filter((b) => b.at === 'floor'))).toEqual([]);
+  });
+
+  it('직업이 달라도 같은 장면의 대사 수가 같다', () => {
+    const count = (cls: ClassId, i: number): number => stepsOf(PLAYS[cls][i]!).filter((s) => s.t === 'say').length;
+    const uneven = PLAYS.warrior.flatMap((b, i) => (new Set(CLASS_IDS.map((c) => count(c, i))).size > 1 && b.at !== 'mate' ? [b.label] : []));
+    // 도적의 곁말과 도사의 맞장구가 한 줄씩 빠진다. 없어도 앞뒤가 이어진다
+    expect([...new Set(uneven)]).toEqual(['입장 goblin1', 'imugi 뒤']);
+  });
+
+  const particle = '%s: 끼워 넣은 무기 이름 뒤의 조사가 받침과 맞는다';
+  const wrong = (cls: ClassId, bad: RegExp): string[] => PLAYS[cls].flatMap(stepsOf).flatMap(wordsOf).filter((w) => bad.test(w));
+  it.each(['rogue', 'mage', 'taoist'] as const)(particle, (cls) => {
+    expect(wrong(cls, /내 (비수|지팡이|총채)(이다|은|을|과|으로)/)).toEqual([]);
+  });
+  it('warrior: 끼워 넣은 무기 이름 뒤의 조사가 받침과 맞는다', () => {
+    expect(wrong('warrior', /내 칼(다|가|는|를|와)(?![가-힣])/)).toEqual([]);
+  });
+
+  it('본 장면은 다시 틀지 않는다', () => {
+    const run = newRun('warrior', 3);
+    const s = sceneFor(run, { at: 'town' })!;
+    markSeen(run, s);
+    expect(sceneFor(run, { at: 'town' })).toBeNull();
+  });
+});
+
+describe('두 바퀴째', () => {
+  const again = (dragon: boolean): Run => {
+    const run = newRun('mage', 3);
+    if (dragon) raiseFlag(run, 'dragon');
+    nextLoop(run);
+    return run;
+  };
+
+  it.each([true, false])('다시 만난 주인이 모두 한마디씩 한다 (용이 되었는지: %s)', (dragon) => {
+    const run = again(dragon);
+    const silent = BOSS_IDS.filter((boss) => flat(sceneFor(run, { at: 'before', boss })?.steps ?? []).flatMap(wordsOf).length === 0);
+    expect(silent).toEqual([]);
+  });
+
+  it('용이라고 불러 주지 못했을 때만 다시 부를 수 있다', () => {
+    expect(sceneFor(again(false), { at: 'after', boss: 'imugi' })).not.toBeNull();
+    expect(sceneFor(again(true), { at: 'after', boss: 'imugi' })).toBeNull();
+  });
+});
+
+describe('대본에 적힌 이름과 길이', () => {
+  const faces: Partial<Record<Speaker, string[]>> = atlas.faces;
+
+  it('말하는 이마다 쓰는 표정이 얼굴 그림에 있다', () => {
+    const used = RAW.flatMap((s) => (s.t === 'say' ? [{ who: s.who, mood: s.mood }] : []));
+    used.push(...Object.values(village.LORD_TALK).map((l) => ({ who: l.who, mood: l.mood })));
+    const missing = used.filter(({ who, mood }) => (who === 'me' ? false : !faces[who] || (mood !== undefined && !faces[who].includes(mood))));
+    expect(missing).toEqual([]);
+  });
+
+  it('효과음과 음악은 소리 목록에 있는 이름이다', () => {
+    const unknown = RAW.flatMap((s) => ((s.t === 'sfx' && !SFX.includes(s.name)) || (s.t === 'music' && s.name !== null && !MUSIC.includes(s.name)) ? [s.name] : []));
+    expect(unknown).toEqual([]);
+  });
+
+  it('답장했을 때만 나오는 줄은 있는 쪽지를 가리킨다', () => {
+    const asked = RAW.flatMap((s) => s.when?.replied ?? []);
+    expect(asked.filter((id) => !NOTES.some((n) => n.id === id))).toEqual([]);
+  });
+
+  /** 화면에 나오는 모든 글. 마을에서 거는 말과 쪽지도 같은 상자에 뜬다 */
+  const texts = [...new Set([
+    ...CLASS_IDS.flatMap((c) => PLAYS[c].flatMap(stepsOf).flatMap(wordsOf)),
+    ...RAW.flatMap(wordsOf).filter((w) => !w.includes('{')),
+    ...Object.values(village.NPC_TALK).flatMap((n) => [...n.usual, ...n.last]),
+    ...Object.values(village.USER_TALK).flat(),
+    ...Object.values(village.LORD_TALK).flatMap((l) => l.lines),
+    ...NOTES.flatMap((n) => [...n.text, n.reply, ...n.back]),
+  ])];
+  const long = texts.filter((w) => [...w].length > MAX);
+
+  it(`한 번에 나오는 글이 ${MAX}자를 넘지 않는다`, () => {
+    expect(long).toEqual([]);
+  });
+});
+
+describe('답장을 받고 돌아오는 사람', () => {
+  /** 외엄니를 잡고 마을에 돌아왔을 때 */
+  const home = (replied: string[]): Run => {
+    const run = newRun('warrior', 3);
+    run.beaten.push('tusk');
+    run.replied.push(...replied);
+    markSeen(run, sceneFor(run, { at: 'town' })!);
+    return run;
+  };
+
+  it('마지막 싸움에서 불릴 사람은 답장해도 그 전에는 마을에 없다', () => {
+    const run = home([...LATE]);
+    expect(folkOf(run).filter((f) => f.kind === 'user')).toEqual([]);
+    expect(sceneFor(run, { at: 'town' })).toBeNull();
+    run.beaten.push('bulgasari');
+    expect(folkOf(run).map((f) => f.id)).toEqual(expect.arrayContaining(LATE));
+  });
+
+  it('결말 뒤에는 답장하지 않았어도 운영자와 불장난아빠, 밤아홉시가 마을에 있다', () => {
+    const run = home([]);
+    run.beaten.push('bulgasari');
+    expect(folkOf(run).map((f) => f.id)).toEqual(expect.arrayContaining([GM_NOTE, 'dad', 'son']));
+  });
+
+  it('첫 귀환자는 실제로 마을에 와 있는 사람이다', () => {
+    const run = home(['f1', 'm2']);
+    const steps = sceneFor(run, { at: 'town' })?.steps ?? [];
+    expect(steps.flatMap(wordsOf).join(' ')).toContain(NOTES.find((n) => n.id === 'm2')!.who);
+  });
+
+  it('운영자의 쪽지에 먼저 답장했을 때만 첫 신고였다고 말한다', () => {
+    const said = (replied: string[]): boolean => {
+      const run = home(replied);
+      return (sceneFor(run, { at: 'battle', id: 'void-confess' })?.steps ?? []).flatMap(wordsOf).some((w) => w.includes('처음 들어온 신고'));
+    };
+    expect([said([]), said(['v3'])]).toEqual([false, true]);
+  });
+});
+
+describe('다음 할 일', () => {
+  const PATH = [
+    ['성 밖 풀밭으로', '외엄니를'], ['쥐굴로', '서생원을'], ['여우굴로', '구미호를'], ['도깨비 고개로', '도깨비 대장을'], ['달 없는 절로', '저승사자를'], ['이무기 늪으로', '이무기를'], ['하늘문으로', '불가살이를'],
+  ] as const;
+
+  it.each(CLASS_IDS)('%s: 이야기의 차례대로 갈 곳과 찾을 것을 알려 준다', (cls) => {
+    const want = PATH.flatMap(([to, boss], i) => [
+      `성문을 나가 ${to} 간다`,
+      ...(i < 3 ? ['근처에 누가 있다'] : []),
+      ...(i < 6 ? ['안쪽으로 가는 문을 찾는다'] : []),
+      `${boss} 찾는다`,
+      ...(i < 6 ? ['성황당에서 마을로 돌아간다'] : []),
+    ]);
+    // 결말에는 할 일이 없고, 다음 날에는 처음부터 다시 간다
+    expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '성문을 나가 성 밖 풀밭으로 간다']);
+  });
+
+  it('주인을 못 잡고 돌아오면 같은 곳을 다시 가리킨다', () => {
+    const run = enter(newRun('rogue', 3), 1);
+    expect(goalOf(goTown(run))).toBe('성문을 나가 성 밖 풀밭으로 간다');
+  });
+
+  it('마을에서는 답장, 다 들어준 부탁, 승급을 사냥터보다 먼저 권한다', () => {
+    const run = goTown(newRun('rogue', 3));
+    expect(errandOf(run)).toEqual({ at: 'gate', text: '성문을 나가 성 밖 풀밭으로 간다' });
+    run.party[0]!.level = 12;
+    expect(errandOf(run)?.at).toBe('school');
+    run.quests.acorn = { from: 0, done: false };
+    run.bag.acorn = questOf('acorn').need.n;
+    expect(errandOf(run)?.at).toBe('board');
+    run.notes.push('m1', 'm2');
+    expect(errandOf(run)).toEqual({ at: 'willow', text: '버드나무에 답장 2장을 매단다' });
+    run.replied.push('m1', 'm2');
+    run.quests.acorn.done = true;
+    run.party[0]!.rank = 1;
+    expect(errandOf(run)?.at).toBe('gate');
+  });
+
+  it('주인을 이미 잡은 사냥터에서는 돌아가라고 한다', () => {
+    const run = newRun('rogue', 3);
+    run.beaten.push('tusk', 'ratlord');
+    expect(goalOf(enter(run, firstFloor('ratden')))).toBe('성황당에서 마을로 돌아간다');
+  });
+});

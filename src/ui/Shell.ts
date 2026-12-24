@@ -1,19 +1,30 @@
 import type { Dir } from '../core/types';
 import type { Switches } from './BattlePanel';
 import { BattlePanel, type Pointer } from './BattlePanel';
+import { BossBar } from './BossBar';
+import { CutIn } from './CutIn';
 import { button, el, icon } from './dom';
 import { LogView } from './LogView';
 import { Minimap } from './Minimap';
+import { Momentum } from './Momentum';
 import { Pad } from './Pad';
 import { PartyBar } from './PartyBar';
+import { Talk, type TalkStage } from './Talk';
+import { Toasts } from './Toasts';
 
-export type Mode = 'title' | 'field' | 'battle';
+export type Mode = 'title' | 'town' | 'field' | 'battle';
 
 export interface ShellHooks {
-  onHold(dir: Dir | null): void;
+  onHold(dir: Dir | null): unknown;
   onHero(uid: string): void;
+  onJournal(): void;
   onMenu(): void;
+  /** 지금 서 있는 곳에서 할 수 있는 일을 누름 */
+  onAct(): void;
+  /** 다음 할 일을 누름. 마을에서만 눌린다 */
+  onGoal(): void;
   onSwitch(): void;
+  talk: TalkStage;
 }
 
 /** 화면의 뼈대. 위(왼쪽)는 지도와 전투, 아래(오른쪽)는 명령판이다 */
@@ -23,32 +34,48 @@ export class Shell {
   readonly party: PartyBar;
   readonly log = new LogView();
   readonly map = new Minimap();
+  readonly boss = new BossBar();
+  readonly momentum: Momentum;
+  readonly toasts = new Toasts();
+  readonly cutin = new CutIn();
+  readonly talk: Talk;
   private readonly place = el('div', 'plate place');
+  private readonly clock = el('p', 'clock');
+  private readonly goal: HTMLButtonElement;
   private readonly purse = el('div', 'purse-top');
   private readonly banner = el('div', { class: 'plate banner', attrs: { 'aria-hidden': 'true' } });
   private readonly fieldLog = el('div', 'record');
+  private readonly act: HTMLButtonElement;
+  private readonly veil = el('div', { class: 'veil', attrs: { 'aria-hidden': 'true' } });
   private fightPanel: BattlePanel | null = null;
   private readonly fightBox = el('div', 'fight-box');
-  private mode: Mode = 'title';
+  private now: Mode = 'title';
 
   constructor(private readonly hooks: ShellHooks) {
     this.party = new PartyBar((uid) => {
-      if (this.mode === 'battle') this.battle.tapMate(uid);
+      if (this.now === 'battle') this.battle.tapMate(uid);
       else this.hooks.onHero(uid);
     });
+    this.momentum = new Momentum(() => this.battle.callCombo());
+    this.talk = new Talk(hooks.talk);
+    this.act = button('', () => this.hooks.onAct(), 'btn main act-here');
+    this.act.hidden = true;
+    this.goal = button('', () => this.hooks.onGoal(), 'goal');
     const pad = new Pad((dir) => this.hooks.onHold(dir));
+    const tools = el('div', 'tools', button('인물', () => this.hooks.onHero('me'), 'tool'), button('일지', () => this.hooks.onJournal(), 'tool'), button('설정', () => this.hooks.onMenu(), 'tool'));
     this.root = el(
       'div',
       { class: 'shell', attrs: { 'data-mode': 'title' } },
-      el('div', 'view', this.stageBox, el('div', 'over', this.place, this.purse, this.map.root, this.banner)),
-      el(
-        'div',
-        'board',
-        this.party.root,
-        el('div', 'walk', pad.root, el('div', 'walk-side', this.fieldLog, el('div', 'tools', button('인물', () => this.hooks.onHero('me'), 'tool'), button('도움말', () => this.hooks.onMenu(), 'tool')))),
-        this.fightBox,
-      ),
+      el('div', 'view', this.stageBox, this.veil, el('div', 'over', this.boss.root, el('div', 'where', this.place, this.clock, this.goal), this.purse, this.map.root, this.banner, this.toasts.root, this.act, this.momentum.root, this.cutin.root)),
+      el('div', 'board', this.party.root, el('div', 'walk', pad.root, el('div', 'walk-side', this.fieldLog, tools)), this.fightBox),
+      this.talk.root,
     );
+    // 대화 중에는 지도를 눌러도 다음 말로 넘어간다
+    this.stageBox.addEventListener('click', () => this.talk.tap());
+  }
+
+  get mode(): Mode {
+    return this.now;
   }
 
   get battle(): BattlePanel {
@@ -58,13 +85,16 @@ export class Shell {
 
   /** 전투 화면이 만들어진 뒤에 명령판을 잇는다 */
   connect(pointer: Pointer, switches: Switches): void {
-    this.fightPanel = new BattlePanel(this.log, this.party, pointer, switches, () => this.hooks.onSwitch());
+    this.fightPanel = new BattlePanel(this.log, this.party, this.momentum, pointer, switches, () => this.hooks.onSwitch());
     this.fightBox.replaceChildren(this.fightPanel.root);
   }
 
   setMode(m: Mode): void {
-    this.mode = m;
+    this.now = m;
     this.root.dataset.mode = m;
+    this.momentum.show(m === 'battle');
+    if (m !== 'battle') this.boss.hide();
+    this.setAct(null);
     if (m === 'battle') this.battle.watch();
     else {
       this.fieldLog.append(this.log.root);
@@ -76,22 +106,67 @@ export class Shell {
     this.place.textContent = text;
   }
 
+  get placeName(): string {
+    return this.place.textContent ?? '';
+  }
+
+  /** 이야기 속 시각과 접속자 수 */
+  setClock(clock: string, online: number): void {
+    this.clock.replaceChildren(el('span', '', clock), icon('ui_user'), el('span', '', `${online.toLocaleString('ko-KR')}명`));
+  }
+
+  setGoal(text: string): void {
+    this.goal.textContent = text;
+    this.goal.disabled = this.now !== 'town';
+  }
+
+  /** 가까이 있는 곳에서 할 수 있는 일. 없으면 단추를 감춘다 */
+  setAct(text: string | null): void {
+    this.act.hidden = text === null;
+    if (text) this.act.textContent = text;
+  }
+
   /** 지도 위에 얹힌 이름 표시판의 오른쪽 아래 모서리. 지도 칸의 왼쪽 위에서 잰 CSS 픽셀이다 */
   plateCorner(): { x: number; y: number } {
     const box = this.stageBox.getBoundingClientRect();
-    const r = this.place.getBoundingClientRect();
+    const r = (this.boss.root.hidden ? this.place : this.boss.root).getBoundingClientRect();
     return { x: r.right - box.left, y: r.bottom - box.top };
   }
 
+  /** 대화 상자가 지도 아래쪽을 덮은 높이(CSS 픽셀). 세로 화면에서는 명령판 자리에 떠서 덮지 않는다 */
+  talkCover(): number {
+    if (!this.talk.open) return 0;
+    const box = this.stageBox.getBoundingClientRect();
+    const r = this.talk.root.getBoundingClientRect();
+    return r.left < box.right && r.bottom > box.top ? Math.max(0, box.bottom - r.top) : 0;
+  }
+
   setPurse(coins: number, acorns: number): void {
-    this.purse.replaceChildren(icon('it_coin'), String(coins), ...(acorns > 0 ? [icon('it_acorn'), String(acorns)] : []));
+    this.purse.replaceChildren(icon('it_coin'), String(coins), ...(acorns > 0 ? [el('span', 'acorns', icon('it_acorn'), String(acorns))] : []));
     this.purse.setAttribute('aria-label', `돈 ${coins}전, 도토리 ${acorns}개`);
   }
 
-  /** 기술 이름 현판을 잠깐 띄운다 */
+  /** 기술 이름을 잠깐 띄운다. 주인과 싸우는 동안에는 체력 막대 안에 나온다 */
   showBanner(text: string, sub: string, ms: number): void {
+    if (!this.boss.root.hidden) {
+      this.boss.shout(text, sub, ms);
+      return;
+    }
     this.banner.replaceChildren(el('b', '', text), ...(sub ? [el('span', '', sub)] : []));
     for (const a of this.banner.getAnimations()) a.cancel();
     this.banner.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+  }
+
+  /** 이야기 속 어둠. 지도와 명령판을 함께 덮는다 */
+  setDark(on: boolean): void {
+    this.root.classList.toggle('dark', on);
+    void this.cover(on, on ? 1200 : 900);
+  }
+
+  /** 지도를 검게 덮거나 걷는다 */
+  async cover(on: boolean, ms = 500): Promise<void> {
+    const from = getComputedStyle(this.veil).opacity;
+    this.veil.style.opacity = on ? '1' : '0';
+    if (ms > 0) await this.veil.animate([{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: ms }).finished;
   }
 }

@@ -1,0 +1,337 @@
+/* 마을의 가게와 볼거리 */
+.npc-say {
+  color: var(--letter);
+}
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.goods {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(calc(68 * var(--u)), auto);
+  align-items: center;
+  gap: 8px;
+}
+.goods .btn {
+  padding: 6px 8px;
+}
+.goods-count {
+  color: var(--ink-soft);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.person {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: var(--u) solid var(--hanji-dark);
+}
+.person h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.person small {
+  color: var(--ink-soft);
+}
+/* 벼린 단계 */
+.pips {
+  display: flex;
+  gap: calc(2 * var(--u));
+  margin: 3px 0;
+}
+.pips i {
+  width: calc(7 * var(--u));
+  height: calc(5 * var(--u));
+  background: var(--hanji-dark);
+}
+.pips .on {
+  background: linear-gradient(#f08848 40%, var(--hp) 40%);
+}
+
+/* ───────── 서당 ───────── */
+
+.lessons {
+  display: grid;
+}
+.lessons details {
+  border-bottom: var(--u) solid var(--hanji-dark);
+}
+.lessons summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+}
+.lessons summary::-webkit-details-marker {
+  display: none;
+}
+.lessons summary::after {
+  content: '';
+  width: calc(9 * var(--u));
+  height: calc(6 * var(--u));
+  margin-left: auto;
+  background: var(--lacquer);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.lessons details[open] summary::after {
+  transform: rotate(180deg);
+}
+.lessons p {
+  padding-bottom: 10px;
+}
+.promote-hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(104 * var(--u));
+  overflow: hidden;
+  background: #38549c;
+  box-shadow: inset 0 0 0 var(--u) var(--ink);
+}
+.promote-hero .hero-sprite {
+  --p: calc(1.5 * var(--u));
+  position: relative;
+}
+.rays {
+  position: absolute;
+  width: calc(260 * var(--u));
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(var(--brass) 0 12deg, transparent 12deg 24deg);
+  clip-path: circle(50%);
+  opacity: 0.75;
+  animation: turn 14s steps(84) infinite;
+}
+.promote-name {
+  color: var(--lacquer);
+  font-size: calc(1.15 * var(--fs));
+  text-align: center;
+}
+
+/* ───────── 게시판 ───────── */
+
+.quest {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--hanji-light);
+  box-shadow: inset 0 0 0 var(--u) var(--hanji-dark);
+}
+.quest.ready {
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--moss);
+}
+.quest.done {
+  background: none;
+  color: var(--ink-soft);
+}
+.quest-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+.quest-top small {
+  color: var(--ink-soft);
+}
+.quest-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.quest-foot .btn {
+  min-width: calc(64 * var(--u));
+  margin-left: auto;
+}
+.board-window .stack.posts {
+  gap: 0;
+}
+.post {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: var(--u) solid var(--hanji-dark);
+  background: none;
+}
+.post small {
+  display: block;
+  color: var(--ink-soft);
+}
+.post-count {
+  color: var(--lacquer);
+}
+.post-body {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--hanji-light);
+}
+.post-body > small {
+  padding-bottom: 8px;
+  border-bottom: var(--u) solid var(--hanji-dark);
+  color: var(--ink-soft);
+}
+.replies {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: var(--u) solid var(--hanji-dark);
+}
+.replies:empty {
+  display: none;
+}
+.replies b {
+  margin-right: 8px;
+  color: var(--letter);
+}
+
+/* ───────── 쪽지 ───────── */
+
+.paper {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  /* 두 번 접었던 자국. 선으로 그으면 글자를 지운 것처럼 보여 밝기만 달리한다 */
+  background: linear-gradient(transparent 33%, #ecdcb4 33% 67%, transparent 67%), #f4e8c8;
+  box-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--hanji-dark);
+}
+.paper-sign {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-align: right;
+}
+.paper-reply {
+  color: var(--letter);
+}
+.willow-note {
+  display: grid;
+  gap: 8px;
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.names li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.names .fresh {
+  color: var(--lacquer);
+}
+
+/* ───────── 사냥터 지도 ───────── */
+
+.worldmap {
+  position: relative;
+  justify-self: center;
+  width: calc(288 * var(--m));
+  height: calc(300 * var(--m));
+  background-size: 100% 100%;
+}
+.map-spot {
+  position: absolute;
+  top: calc(var(--y) * var(--m));
+  left: calc(var(--x) * var(--m));
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hanji-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -10%);
+}
+/* 작게 줄인 지도에서는 이름이 서로 덮으므로 고른 곳만 이름을 보여 준다 */
+.worldmap.small .map-spot:not([aria-checked='true'], .home) span {
+  display: none;
+}
+.worldmap.small .map-spot:not([aria-checked='true'], .home, :disabled)::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: auto;
+  background: var(--brass-light);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.map-spot span {
+  padding: 4px 6px;
+  background: var(--ink);
+}
+.map-spot > .icon {
+  margin: auto;
+}
+.map-spot[aria-checked='true'] span {
+  background: var(--brass);
+  color: var(--ink);
+}
+.map-spot.home span {
+  background: none;
+  color: var(--lacquer);
+}
+.map-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.map-name span {
+  color: var(--ink-soft);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+
+/* ───────── 돌탑, 우물, 비석 ───────── */
+
+.wish {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 10px;
+  padding: 8px 12px;
+  text-align: left;
+}
+.wish .icon {
+  grid-row: 1 / 3;
+}
+.fortune {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: #f4e8c8;
+  text-align: center;
+}
+
+/* 창이 지도의 크기를 따라간다 */
+.window.map-window {
+  width: max-content;
+  min-width: min(calc(270 * var(--u) + 40px), calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+}
+@media (orientation: landscape) {
+  .window.map-window {
+    min-width: 0;
+  }
+  .map-window .window-body {
+    grid-template: 1fr auto / auto calc(150 * var(--u));
+    gap: 10px 14px;
+  }
+  .worldmap {
+    grid-row: 1 / 3;
+  }
+}

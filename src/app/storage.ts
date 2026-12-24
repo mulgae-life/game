@@ -1,87 +1,84 @@
 import { SAVE_VERSION, type Run } from '../core/run';
-import { CLASS_IDS } from '../data/classes';
+import { CLASS_IDS, SLOTS } from '../data/classes';
+import { DIFFICULTY_IDS } from '../data/difficulty';
 import { FLOORS } from '../data/floors';
+import { CHARMS } from '../data/gear';
+import { ITEM_IDS } from '../data/items';
+import { BOSS_IDS } from '../data/mobs';
+import { SKILLS } from '../data/skills';
+import { NOTES } from '../data/story/notes';
+import { read, write } from './store';
 
 // 같은 주소에 다른 페이지도 함께 올라가므로 이름을 겹치지 않게 짓는다
-const RUN_KEY = 'hunting-demo:run';
-const SWITCH_KEY = 'hunting-demo:switches';
+const SLOT_KEY = 'last-night:slot:';
+
+/** 캐릭터 칸 수 */
+export const SAVE_SLOTS = 3;
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const spot = (p: unknown, f: { w: number; h: number }): boolean => obj(p) && num(p.x) && num(p.y) && p.x >= 0 && p.y >= 0 && p.x < f.w && p.y < f.h;
+const texts = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
+const within = (x: unknown, list: readonly string[]): boolean => typeof x === 'string' && list.includes(x);
+const allNums = (x: unknown): boolean => obj(x) && Object.values(x).every(num);
+const gear = (x: unknown): boolean => obj(x) && num(x.price) && num(x.atk) && within(x.cls, CLASS_IDS) && within(x.slot, ['weapon', 'armor']) && typeof x.name === 'string';
+
+function hero(h: unknown): boolean {
+  if (!obj(h) || !within(h.cls, CLASS_IDS) || typeof h.uid !== 'string' || typeof h.name !== 'string') return false;
+  if (!num(h.level) || !num(h.exp) || !num(h.hp) || !num(h.mp) || !obj(h.mastery) || !allNums(h.forge) || ![0, 1, 2].includes(h.rank as number)) return false;
+  if (!texts(h.slots) || h.slots.length < 1 || h.slots.length > SLOTS || !h.slots.every((s) => SKILLS[s as keyof typeof SKILLS]?.cls === h.cls)) return false;
+  if (h.charm !== null && !within(h.charm, Object.keys(CHARMS))) return false;
+  return [h.weapon, h.armor].every((g) => g === null || (gear(g) && (g as { cls: unknown }).cls === h.cls));
+}
+
+function field(f: unknown, pos: unknown): boolean {
+  if (!obj(f) || !num(f.w) || !num(f.h)) return false;
+  const cells = f.w * f.h;
+  const size = { w: f.w, h: f.h };
+  if (![f.wall, f.block, f.water].every((a) => Array.isArray(a) && a.length === cells)) return false;
+  if (![f.groups, f.chests, f.props, f.spots].every(Array.isArray)) return false;
+  if (f.exit !== null && !spot(f.exit, size)) return false;
+  if (f.mate !== null && !(spot(f.mate, size) && obj(f.mate) && within(f.mate.cls, CLASS_IDS))) return false;
+  return spot(f.start, size) && spot(pos, size);
+}
 
 /** 저장본이 지금 규칙으로 이어서 할 수 있는 모양인지 */
 export function isRun(x: unknown): x is Run {
   if (!obj(x) || x.version !== SAVE_VERSION) return false;
-  const { party, field, pos, bag, loot, rng, depth, reached, loop, coins } = x;
-  if (!num(depth) || !FLOORS[depth] || !num(reached) || !FLOORS[reached] || !num(loop) || !num(coins)) return false;
-  if (!Array.isArray(party) || party.length < 1 || party.length > CLASS_IDS.length) return false;
-  if (!party.every((h) => obj(h) && CLASS_IDS.some((c) => c === h.cls) && num(h.level) && num(h.hp) && num(h.mp) && obj(h.mastery))) return false;
-  if (!obj(bag) || !num(bag.meat) || !num(bag.wine) || !num(bag.acorn) || !obj(rng) || !num(rng.s)) return false;
+  const { party, bag, loot, rng, depth, reached } = x;
+  if (!num(depth) || !FLOORS[depth] || !num(reached) || !FLOORS[reached] || !num(x.loop) || !num(x.coins) || !num(x.momentum) || !num(x.seconds)) return false;
+  if (!within(x.place, ['town', 'field']) || !within(x.difficulty, DIFFICULTY_IDS)) return false;
+  if (!Array.isArray(party) || party.length < 1 || party.length > CLASS_IDS.length || !party.every(hero)) return false;
+  if (new Set(party.map((h: { cls: string }) => h.cls)).size !== party.length) return false;
+  if (!obj(bag) || !num(bag.acorn) || !ITEM_IDS.every((id) => num(bag[id])) || !obj(rng) || !num(rng.s)) return false;
   // 쓸 사람이 없는 장비가 남아 있으면 이어할 때마다 전리품 창에서 멈춘다
-  if (!Array.isArray(loot) || !loot.every((g) => obj(g) && num(g.price) && party.some((h) => h.cls === g.cls))) return false;
-  if (!obj(field) || !num(field.w) || !num(field.h) || !obj(pos) || !num(pos.x) || !num(pos.y)) return false;
-  const cells = field.w * field.h;
-  if (!Array.isArray(field.wall) || field.wall.length !== cells || !Array.isArray(field.block) || field.block.length !== cells) return false;
-  return Array.isArray(field.groups) && Array.isArray(field.chests) && Array.isArray(field.props) && pos.x >= 0 && pos.y >= 0 && pos.x < field.w && pos.y < field.h;
+  if (!Array.isArray(loot) || !loot.every((g) => gear(g) && party.some((h: { cls: string }) => h.cls === g.cls))) return false;
+  if (!texts(x.beaten) || !x.beaten.every((b) => within(b, BOSS_IDS)) || !texts(x.charms) || !x.charms.every((c) => within(c, Object.keys(CHARMS)))) return false;
+  const known = NOTES.map((n) => n.id);
+  if (!texts(x.notes) || !texts(x.replied) || ![...x.notes, ...x.replied].every((n) => known.includes(n))) return false;
+  if (!texts(x.feats) || !texts(x.flags) || !obj(x.quests) || !allNums(x.tally)) return false;
+  if (x.wish !== null && !(obj(x.wish) && within(x.wish.kind, ['atk', 'def', 'exp']) && num(x.wish.left))) return false;
+  return field(x.field, x.pos);
 }
 
-function parse(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch (e) {
-    if (e instanceof SyntaxError) return null;
-    throw e;
-  }
-}
+export const saveRun = (slot: number, run: Run): boolean => write(SLOT_KEY + slot, run);
+export const clearRun = (slot: number): boolean => write(SLOT_KEY + slot, null);
 
-/** 앱 안 브라우저 가운데는 저장소를 꺼 두어 null인 것도 있다 */
-function store(): Storage {
-  const s = window.localStorage as Storage | null;
-  if (!s) throw new DOMException('저장소가 꺼져 있습니다', 'NotSupportedError');
-  return s;
-}
-
-/** 브라우저가 저장소를 막아 두면 접근만으로도 예외가 난다. 그때는 저장 없이 계속하도록 false를 돌려준다 */
-function write(key: string, value: unknown): boolean {
-  try {
-    store().setItem(key, JSON.stringify(value));
-    return true;
-  } catch (e) {
-    if (!(e instanceof DOMException)) throw e;
-    console.warn('저장하지 못했습니다', e.name);
-    return false;
-  }
-}
-
-function read(key: string): unknown {
-  try {
-    const text = store().getItem(key);
-    return text === null ? null : parse(text);
-  } catch (e) {
-    if (!(e instanceof DOMException)) throw e;
-    console.warn('저장된 것을 읽지 못했습니다', e.name);
-    return null;
-  }
-}
-
-export const saveRun = (run: Run): boolean => write(RUN_KEY, run);
-
-export function loadRun(): Run | null {
-  const data = read(RUN_KEY);
+export function loadRun(slot: number): Run | null {
+  const data = read(SLOT_KEY + slot);
   if (data === null) return null;
   if (isRun(data)) return data;
-  console.warn('저장본의 모양이 지금 판과 맞지 않아 쓰지 않습니다');
+  console.warn(`${slot + 1}번 칸의 저장본이 지금 판과 맞지 않아 쓰지 않습니다`);
   return null;
 }
 
-export interface SavedSwitches {
-  command: boolean;
-  fast: boolean;
-}
+const RECENT_KEY = 'last-night:recent';
 
-export const saveSwitches = (s: SavedSwitches): boolean => write(SWITCH_KEY, { command: s.command, fast: s.fast });
-
-export function loadSwitches(): SavedSwitches {
-  const data = read(SWITCH_KEY);
-  return { command: obj(data) && data.command === true, fast: obj(data) && data.fast === true };
+/** 마지막으로 하던 칸 */
+export function recentSlot(): number | null {
+  const n = read(RECENT_KEY);
+  return num(n) && Number.isInteger(n) && n >= 0 && n < SAVE_SLOTS ? n : null;
 }
+export const markRecent = (slot: number): boolean => write(RECENT_KEY, slot);
+
+export const loadRuns = (): (Run | null)[] => Array.from({ length: SAVE_SLOTS }, (_, i) => loadRun(i));

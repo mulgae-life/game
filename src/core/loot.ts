@@ -1,24 +1,36 @@
 import { AFFIX, ARMORS, RARITY, WEAPONS, type AffixId } from '../data/gear';
-import { int, next, pick, shuffle, weighted, type Rng } from './rng';
+import { REGION_IDS } from '../data/floors';
+import { int, next, shuffle, weighted, type Rng } from './rng';
 import { derive } from './party';
 import type { ClassId, Gear, Hero, Rarity } from './types';
 
 export interface RollOptions {
-  /** 사냥터 깊이. 0이 첫 사냥터 */
-  depth: number;
+  /** 사냥터의 순서. 0이 첫 사냥터 */
+  tier: number;
   loop: number;
   /** 지금 파티에 있는 직업 */
   classes: ClassId[];
   boss?: boolean;
+  /** 이 사람의 이 자리에 새 장비가 얼마나 아쉬운지. 클수록 잘 나온다. 적지 않으면 모두 같다 */
+  need?: (cls: ClassId, slot: GearSlot) => number;
 }
 
+type GearSlot = Gear['slot'];
+const SHARE: Record<GearSlot, number> = { weapon: 0.55, armor: 0.45 };
+
+/** 바퀴가 돌면 사냥터를 이어서 더 간 것과 같은 힘을 준다 */
+export const gearStep = (tier: number, loop: number): number => tier + REGION_IDS.length * loop;
+const priceOf = (step: number, rarity: Rarity): number => Math.round((12 + 14 * step) * (1 + rarity));
+/** 어느 사냥터에서 나온 장비인지 값으로 되짚는다 */
+export const stepOf = (g: Pick<Gear, 'price' | 'rarity'>): number => Math.round((g.price / (1 + g.rarity) - 12) / 14);
+
 export function rollGear(r: Rng, o: RollOptions): Gear {
-  const cls = pick(r, o.classes);
-  const slot = next(r) < 0.55 ? 'weapon' : 'armor';
+  const table = Object.fromEntries(o.classes.flatMap((c) => (['weapon', 'armor'] as const).map((s) => [`${c}:${s}`, SHARE[s] * (o.need?.(c, s) ?? 1)])));
+  const [cls, slot] = weighted(r, table).split(':') as [ClassId, GearSlot];
   const rarity = Number(weighted(r, o.boss ? { '2': 70, '3': 30 } : { '0': 48, '1': 34, '2': 15, '3': 3 })) as Rarity;
   const def = RARITY[rarity];
-  const tier = Math.min(2, o.depth);
-  const scale = (1 + 0.6 * o.depth + 0.9 * o.loop * 3 * 0.6) * def.mult * (0.9 + 0.2 * next(r));
+  const step = gearStep(o.tier, o.loop);
+  const scale = (1 + 0.6 * step) * def.mult * (0.9 + 0.2 * next(r));
   const caster = cls === 'mage' || cls === 'taoist';
   const g: Gear = {
     id: int(r, 1, 0x7fffffff), slot, cls, rarity, name: '',
@@ -41,16 +53,17 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
     if (a === 'crit') g.crit += int(r, 4, 7) + rarity;
     if (a === 'leech') g.leech += int(r, 3, 5) + rarity;
   }
-  const base = (slot === 'weapon' ? WEAPONS : ARMORS)[cls][tier] as string;
+  const base = (slot === 'weapon' ? WEAPONS : ARMORS)[cls][o.tier];
+  if (!base) throw new Error(`장비 이름이 없는 사냥터입니다: ${o.tier}`);
   g.name = chosen.length > 0 ? `${AFFIX[chosen[0]!].prefix} ${base}` : base;
-  g.price = Math.round((12 + 14 * o.depth) * (1 + rarity) * (1 + o.loop * 0.5));
+  g.price = priceOf(step, rarity);
   return g;
 }
 
 /** 착용했을 때 어떤 능력치가 얼마나 달라지는지 */
 export function compareGear(h: Hero, g: Gear): Record<'maxHp' | 'maxMp' | 'atk' | 'def' | 'crit' | 'leech' | 'power', number> {
-  const a = derive(h.cls, h.level, h.weapon, h.armor);
-  const b = derive(h.cls, h.level, g.slot === 'weapon' ? g : h.weapon, g.slot === 'armor' ? g : h.armor);
+  const a = derive(h, h.level);
+  const b = derive({ ...h, [g.slot]: g }, h.level);
   return {
     maxHp: b.maxHp - a.maxHp, maxMp: b.maxMp - a.maxMp, atk: b.atk - a.atk, def: b.def - a.def,
     crit: b.crit - a.crit, leech: b.leech - a.leech, power: b.power - a.power,

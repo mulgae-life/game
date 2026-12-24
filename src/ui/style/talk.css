@@ -1,0 +1,186 @@
+/* 대화 상자. 세로 화면에서는 명령판 자리를, 가로 화면에서는 지도 아래쪽을 쓴다 */
+.talk {
+  grid-area: 2 / 1;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 0 10px;
+  /* 말이 길어져도 지도 크기를 밀지 않는다 */
+  height: 0;
+  min-height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: calc(16 * var(--u)) solid transparent;
+  border-image: url('/assets/ui_panel.png') 16 fill / calc(16 * var(--u)) repeat;
+  padding: 4px 4px max(4px, calc(env(safe-area-inset-bottom) - 16 * var(--u)));
+  cursor: pointer;
+}
+.talk-face {
+  align-self: start;
+}
+.talk-face:empty {
+  display: none;
+}
+.talk-face .bust {
+  background-color: var(--hanji-dark);
+  box-shadow: 0 0 0 var(--u) var(--ink-soft), 0 0 0 calc(2 * var(--u)) var(--hanji-light), 0 0 0 calc(3 * var(--u)) var(--ink-soft);
+  margin: calc(3 * var(--u));
+}
+.talk-body {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding-top: 2px;
+}
+.talk-face:empty + .talk-body {
+  grid-column: 1 / -1;
+}
+.talk-name {
+  color: var(--lacquer);
+  line-height: 1.2;
+}
+.talk-name:empty {
+  display: none;
+}
+.talk-text {
+  min-height: 4.5em;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.unseen {
+  visibility: hidden;
+}
+.talk-picks {
+  display: grid;
+  gap: 6px;
+}
+.talk-picks .btn {
+  text-align: left;
+}
+.talk-next {
+  position: absolute;
+  right: calc(4 * var(--u));
+  bottom: calc(4 * var(--u) + env(safe-area-inset-bottom));
+  width: calc(9 * var(--u));
+  height: calc(6 * var(--u));
+  background: var(--lacquer);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  opacity: 0;
+}
+.talk-next.on {
+  opacity: 1;
+  animation: nod 800ms steps(2) infinite;
+}
+@keyframes nod {
+  50% {
+    transform: translateY(calc(2 * var(--u)));
+  }
+}
+.talk-skip {
+  position: absolute;
+  /* 상자 밖으로 내리면 짧은 말에도 스크롤이 생긴다. 글자만 아래로 붙인다 */
+  bottom: env(safe-area-inset-bottom);
+  left: calc(-4 * var(--u));
+  min-height: var(--tap);
+  padding: calc(10 * var(--u)) 12px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+
+/* 누가 하는 말인지에 따라 */
+/* 지문은 말하는 사람이 없으므로 가운데에 놓는다 */
+.talk[data-kind='tell'] {
+  align-content: center;
+  padding-bottom: calc(18 * var(--u));
+}
+.talk[data-kind='tell'] .talk-text {
+  min-height: 0;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.talk[data-kind='whisper'] :is(.talk-name, .talk-text) {
+  color: #5c2c74;
+}
+.talk[data-kind='notice'] .talk-name {
+  color: var(--warn);
+}
+.talk[data-kind='notice'] .talk-text {
+  color: var(--warn);
+}
+.talk[data-kind='shout'] :is(.talk-name, .talk-text) {
+  color: var(--letter);
+}
+.talk[data-kind='ask'] .talk-text {
+  min-height: 0;
+}
+
+/* 어둠 속에서는 창틀 없이 글만 뜬다 */
+.shell.dark .talk {
+  border-image: none;
+  color: var(--hanji-light);
+}
+.shell.dark .talk :is(.talk-text, .talk-skip) {
+  color: var(--hanji);
+}
+.shell.dark .talk .talk-name {
+  color: var(--brass);
+}
+.shell.dark .talk-next {
+  background: var(--brass);
+}
+
+@media (orientation: landscape) {
+  .talk {
+    grid-area: 1 / 1;
+    align-self: end;
+    justify-self: center;
+    width: min(calc(100% - 24px), calc(420 * var(--u)));
+    height: auto;
+    min-height: calc(110 * var(--u));
+    max-height: 100%;
+    margin-bottom: 10px;
+  }
+  /* 낮은 상자에서는 얼굴 아래에 자리가 없어 이름 줄 오른쪽에 둔다 */
+  .talk-skip {
+    top: 0;
+    right: 0;
+    min-height: 32px;
+    padding: 0 12px;
+    bottom: auto;
+    left: auto;
+  }
+  /* '건너뛴다'가 이름이나 첫 줄을 덮지 않게 자리를 비운다 */
+  .talk-name {
+    padding-right: 5.5em;
+  }
+  .talk:is([data-kind='tell'], [data-kind='ask']) .talk-body {
+    padding-top: 24px;
+  }
+  .shell.dark .talk {
+    grid-area: 1 / 1 / 2 / 3;
+    align-self: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .talk {
+    min-height: calc(104 * var(--u));
+    margin-bottom: 4px;
+  }
+  .talk-text {
+    min-height: 3em;
+  }
+}
+/* 지도 칸이 좁으면 얼굴과 말이 나란히 들어가지 않는다. 명령판 위까지 넓게 쓴다 */
+@media (orientation: landscape) and (max-width: 740px) {
+  .talk {
+    grid-area: 1 / 1 / 2 / 3;
+    width: min(calc(100% - 24px), 560px);
+  }
+}

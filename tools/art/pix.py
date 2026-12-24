@@ -14,6 +14,8 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public" / "assets"
+# 시트마다 이름과 자리를 적은 표. 게임은 pack.py가 묶은 src/atlas.json만 읽으므로 배포본에 넣지 않는다
+SHEETS = Path(__file__).resolve().parent / "sheets"
 
 INK = "#181010"
 
@@ -38,6 +40,11 @@ PAL: dict[str, list[str]] = {
     "foxfire": ["#104858", "#2088a0", "#60ccd8", "#c8f8f0"],
     "heal": ["#1c5028", "#38904c", "#78d080", "#d0f8c0"],
     "paper": ["#a08458", "#c0a474", "#d8c090", "#ecdcb4"],
+    "night": ["#0c1020", "#182038", "#283858", "#40587c", "#7088a8"],
+    "water": ["#0c2830", "#184858", "#2c7080", "#58a0a8", "#a8dcd4"],
+    "void": ["#08060c", "#181028", "#30245c", "#38d8d0", "#f04890"],
+    "rose": ["#7c3048", "#b45868", "#e09090"],
+    "glow": ["#fce4c8"],
     "mono": ["#000000", INK, "#ffffff"],
 }
 
@@ -199,7 +206,8 @@ def save(im: Image.Image, name: str, meta: dict | None = None) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     im.save(OUT / name, optimize=True)
     if meta is not None:
-        (OUT / name).with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        SHEETS.mkdir(exist_ok=True)
+        (SHEETS / name).with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def preview(im: Image.Image, path: str | Path, scale: int = 4, bg: str = "#4c5c2c", cell: tuple[int, int] | None = None) -> None:

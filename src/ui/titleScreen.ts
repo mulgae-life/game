@@ -1,73 +1,79 @@
-import { CLASS_IDS, CLASSES } from '../data/classes';
-import { SKILLS } from '../data/skills';
-import { FLOORS } from '../data/floors';
 import { assetUrl } from '../assets';
 import type { Run } from '../core/run';
-import type { ClassId } from '../core/types';
-import { button, el, icon } from './dom';
-import { heroSprite } from './sprite';
-import { confirmWindow } from './window';
-import { josa } from './words';
+import { onlineOf } from '../core/story';
+import { titleOf } from '../core/party';
+import { button, el } from './dom';
+import { TitleArt } from './TitleArt';
 
-export type Start = { kind: 'resume' } | { kind: 'new'; cls: ClassId };
+export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { kind: 'slots' } | { kind: 'settings' } | { kind: 'help' };
 
-/** 첫 화면. 풀밭에 선 네 사람 가운데 하나를 고른다 */
-export function titleScreen(parent: HTMLElement, saved: Run | null): Promise<Start> {
-  return new Promise((ok) => {
-    let cls: ClassId = saved?.party[0]?.cls ?? 'warrior';
-    const board = el('div', 'board title-board');
-    const lineup = el('div', { class: 'lineup', attrs: { role: 'radiogroup', 'aria-label': '직업' } });
-    const root = el(
-      'section',
-      'title',
-      el('div', 'title-view', el('div', 'title-name', el('img', { class: 'emblem', attrs: { src: assetUrl('emblem.png'), alt: '' } }), el('h1', '', el('img', { class: 'logo', attrs: { src: assetUrl('logo.png'), alt: '사냥터 맛보기' } }))), lineup),
-      board,
-    );
-    const done = (s: Start): void => {
-      root.remove();
-      ok(s);
-    };
-    const begin = async (): Promise<void> => {
-      if (saved && !(await confirmWindow('새로 시작', '하던 사냥은 지워진다. 처음부터 다시 할까?', '새로 시작한다', '취소한다'))) return;
-      done({ kind: 'new', cls });
-    };
+/** 첫 화면. 고를 때마다 pick을 부르고, 게임으로 넘어가면 close로 걷는다 */
+export class TitleScreen {
+  readonly root: HTMLElement;
+  private readonly art: TitleArt;
+  private readonly logo = el('img', { class: 'title-logo', attrs: { src: assetUrl('title_logo.png'), alt: '섭종전야' } });
+  private readonly note = el('p', 'title-note');
+  private readonly menu = el('nav', { class: 'title-menu', attrs: { 'aria-label': '시작' } });
+  private readonly sizer: ResizeObserver;
+  private timer = 0;
+  /** 이야기 속 종료까지 남은 시간(초) */
+  private left = 6 * 3600 - 1;
 
-    const picks = CLASS_IDS.map((id) => {
-      const b = button([heroSprite(id, 'idle'), el('span', 'pick-name', CLASSES[id].name)], () => choose(id), 'pick');
-      b.setAttribute('role', 'radio');
-      return b;
-    });
-    lineup.append(...picks);
-    lineup.addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!step) return;
-      const i = (CLASS_IDS.indexOf(cls) + step + CLASS_IDS.length) % CLASS_IDS.length;
-      choose(CLASS_IDS[i]!);
-      picks[i]!.focus();
-    });
+  constructor(calm: boolean, private readonly pick: (p: TitlePick) => void) {
+    this.art = new TitleArt(calm);
+    this.root = el('section', { class: 'title', attrs: { 'aria-label': '첫 화면' } }, this.art.root, el('h1', 'title-head', this.logo, this.note), this.menu);
+    this.sizer = new ResizeObserver(() => this.fit());
+  }
 
-    const choose = (id: ClassId): void => {
-      cls = id;
-      const c = CLASSES[id];
-      picks.forEach((p, i) => {
-        const on = CLASS_IDS[i] === id;
-        p.setAttribute('aria-checked', String(on));
-        p.tabIndex = on ? 0 : -1;
-      });
-      const me = saved?.party[0];
-      board.replaceChildren(
-        el('div', 'title-info',
-          el('h2', '', c.name, el('span', '', c.pitch)),
-          el('p', '', c.play),
-          el('ul', 'title-skills', ...c.skills.map((s) => el('li', '', icon(SKILLS[s].icon), el('span', '', SKILLS[s].name), el('small', 'title-desc', SKILLS[s].desc)))),
-        ),
-        el('div', 'title-foot',
-          me && saved && button([el('span', '', '이어서 한다'), el('small', '', `${CLASSES[me.cls].name} ${me.level}레벨, ${FLOORS[saved.depth]!.name}`)], () => done({ kind: 'resume' }), 'btn main road'),
-          button(`${josa(c.name, '으로', '로')} 시작한다`, () => void begin(), me ? 'btn' : 'btn main'),
-        ),
-      );
-    };
-    choose(cls);
-    parent.append(root);
-  });
+  /** 저장된 판에 맞춰 단추를 놓는다. recent는 마지막으로 하던 칸 */
+  open(parent: HTMLElement, saves: (Run | null)[], recent: number | null): void {
+    // 마지막으로 하던 캐릭터를 지웠으면 남은 것 가운데 앞의 것을 권한다
+    const at = recent !== null && saves[recent] ? recent : saves.findIndex((s) => s !== null);
+    const run = saves[at] ?? null;
+    const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'new'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
+    const go = run
+      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at }), 'btn main go')
+      : button('접속한다', () => this.pick({ kind: 'new' }), 'btn main go');
+    this.menu.replaceChildren(go, small(run ? '캐릭터' : '도움말', run ? 'slots' : 'help'), small('설정', 'settings'));
+    parent.append(this.root);
+    this.sizer.observe(this.root);
+    this.fit();
+    this.art.start();
+    this.tick(saves);
+    clearInterval(this.timer);
+    this.timer = window.setInterval(() => this.tick(saves), 1000);
+    go.focus({ preventScroll: true });
+  }
+
+  /** 결말을 본 적이 있으면 서버는 더 닫히지 않는다 */
+  private tick(saves: (Run | null)[]): void {
+    const free = saves.filter((s): s is Run => s !== null && s.loop > 0);
+    if (free.length > 0) {
+      this.note.textContent = `버들 서버 접속자 ${Math.max(...free.map(onlineOf)).toLocaleString('ko-KR')}명`;
+      return;
+    }
+    this.left = Math.max(1, this.left - 1);
+    const two = (n: number): string => String(Math.floor(n)).padStart(2, '0');
+    this.note.replaceChildren('버들 서버 종료까지 ', el('b', '', `${two(this.left / 3600)}:${two((this.left / 60) % 60)}:${two(this.left % 60)}`));
+  }
+
+  private fit(): void {
+    const { clientWidth: w, clientHeight: h } = this.root;
+    if (w === 0 || h === 0) return;
+    const { logo } = this.art.fit(w, h);
+    this.logo.style.width = `${logo.w}px`;
+    this.logo.style.height = `${logo.h}px`;
+    const head = this.logo.parentElement!;
+    head.style.left = `${logo.x}px`;
+    head.style.top = `${logo.y}px`;
+    head.style.width = `${logo.w}px`;
+    this.root.classList.toggle('corner', logo.corner);
+  }
+
+  close(): void {
+    this.sizer.disconnect();
+    clearInterval(this.timer);
+    this.art.stop();
+    this.root.remove();
+  }
 }

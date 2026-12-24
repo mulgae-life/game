@@ -1,0 +1,64 @@
+# 섭종전야
+
+26년 된 온라인 게임이 오늘 밤 12시에 문을 닫는다. 마지막 접속자는 네 명.
+브라우저에서 바로 하는 도트 턴제 RPG. 휴대폰과 PC에서 모두 된다.
+
+**[지금 하기](https://mulgae-life.github.io/game/)**
+
+![섭종전야](public/assets/og.png)
+
+## 하는 법
+
+| | 휴대폰 | PC |
+|---|---|---|
+| 걷기 | 지도를 누르거나 방향판 | 방향키, WASD, 마우스 |
+| 들르기 | 화면에 뜨는 단추 | Enter, Z, Space |
+| 창 | 아래 단추 | I 인물, J 일지, Esc 설정 |
+| 전투 | 적을 누르면 공격 | 1~5 행동, Q~T 자세, 방향키 대상, Enter 결정, B 가방, C 합격기, A 자동, F 빠르게 |
+
+- 적의 머리 위에 이번 턴에 할 일이 뜬다. 그것을 보고 자세를 고른다
+- 저절로 저장된다. 저장은 그 브라우저에만 남는다
+
+## 개발
+
+Node 26에서 만들었다.
+
+```bash
+npm ci
+npm run dev      # 개발 서버
+npm test         # 규칙·자료·대본 검사
+npm run build    # 타입 검사와 배포본
+npm run sim      # 자동 전투로 난이도 재기. 예: VITE_SIM_N=60 VITE_SIM_DIFFICULTY=spicy npm run sim
+```
+
+`main`에 올리면 검사를 거쳐 GitHub Pages에 배포된다.
+
+| 폴더 | 하는 일 |
+|---|---|
+| `src/core` | 규칙. 화면을 모른다 |
+| `src/data` | 수치, 이름, 대본 |
+| `src/view` | 지도와 전투 화면(Phaser) |
+| `src/ui` | 창과 단추(DOM) |
+| `src/audio` | 음악과 효과음 |
+| `src/app` | 흐름과 저장 |
+| `tools/art`, `tools/audio` | 그림과 소리를 만드는 스크립트 |
+
+의존은 `app → ui, view, audio → core → data` 한 방향이다.
+
+### 그림과 소리
+
+모두 코드로 그리고 합성했다. Python 3.12와 numpy, scipy, Pillow, ffmpeg가 필요하다.
+
+```bash
+python3 tools/art/<이름>.py      # 그림을 다시 그린다
+python3 tools/art/pack.py        # 좌표를 src/atlas.json으로 묶는다
+python3 tools/art/squeeze.py     # PNG 용량을 줄인다. 픽셀은 바뀌지 않는다
+python3 tools/audio/build.py     # 곡과 효과음을 다시 만든다
+```
+
+## 쓴 것
+
+- [Phaser](https://phaser.io) (MIT)
+- [갈무리 글꼴](https://github.com/quiple/galmuri) (SIL OFL 1.1)
+
+원문은 [`public/licenses.txt`](public/licenses.txt)에 있다.

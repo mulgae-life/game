@@ -1,10 +1,20 @@
 import Phaser from 'phaser';
+import { ATLAS, bossSheet, costume, fieldFrame, HERO_ROW, MOB_POSE, mobSheet, TILE } from '../assets';
+import { at, detour, DIRS, dist, endOf, pathTo, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
+import { cleared, folkOf, regionOf, stepRegen, type Run } from '../core/run';
+import { nightOf } from '../core/story';
+import { placeAt, type Folk } from '../core/town';
+import type { BossId, ClassId, Dir, MobId, Pt } from '../core/types';
 import { CLASSES } from '../data/classes';
-import { MOBS } from '../data/mobs';
-import { at, DIRS, dist, pathTo, stepMobs, walkable, type MobGroup } from '../core/field';
-import { floorOf, stepRegen, type Run } from '../core/run';
-import type { Dir, FloorId, Pt } from '../core/types';
-import { fieldFrame, MOB_POSE, MOB_ROW, TILE, type Atlas } from '../assets';
+import { isBoss, MOBS } from '../data/mobs';
+import type { Emote, Speaker } from '../data/story/step';
+import { guestOf } from '../data/story/guests';
+import { NOTE_LOOK } from '../data/story/notes';
+import { PLACES, type Place } from '../data/town';
+import { Actor, type Look } from './Actor';
+import { Air } from './Air';
+import { bossTexture, LIVING } from './BootScene';
+import { fieldTile, hash, LOOKS, roadOf, TOWN_BACKDROP, townTile, type Tile } from './ground';
 
 export interface FieldHooks {
   onStep(): void;
@@ -13,57 +23,78 @@ export interface FieldHooks {
   onTouch(g: MobGroup, ambush: boolean): void;
   onMate(): void;
   onExit(): void;
+  /** 만나야 할 사람을 두고 다음 층으로 가려 할 때 */
+  onLocked(): void;
   onChest(i: number): void;
   onShrine(): void;
+  /** 샘, 돌탑, 쪽지, 떠돌이 장수 */
+  onSpot(i: number): void;
+  onPlace(p: Place): void;
+  onFolk(f: Folk): void;
+  /** 가까이 있는 마을의 장소. 없으면 null */
+  onNear(p: Place | null): void;
 }
 
-interface Walker {
-  sprite: Phaser.GameObjects.Sprite;
-  shadow: Phaser.GameObjects.Ellipse;
-}
 interface Pack {
   group: MobGroup;
-  members: Walker[];
+  members: Actor[];
 }
 /** 한 걸음 동안 일행 하나가 지나가는 길 */
 interface Leg {
-  who: Walker;
+  who: Actor;
   from: Pt;
   to: Pt;
   order: number;
 }
+/** 앞을 가리는 키 큰 소품. 뒤에 사람이 서면 옅어진다 */
+interface Tall {
+  sprite: Phaser.GameObjects.Sprite;
+  left: number;
+  right: number;
+  top: number;
+  foot: number;
+}
+type Guest = BossId | 'dragon' | 'small';
 
 const STEP_MS = 165;
-const SETS: Record<FloorId, { top: string[]; face: string[]; base: string[]; floor: string[]; extra: string[]; backdrop: string }> = {
-  meadow: { top: ['cliffTop0', 'cliffTop1'], face: ['cliffFace0', 'cliffFace1', 'cliffFace2'], base: ['cliffBase0', 'cliffBase1'], floor: ['grass0', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5'], extra: ['flower0', 'flower1'], backdrop: '#2c3a1c' },
-  ratden: { top: ['ctop0', 'ctop1'], face: ['cface0', 'cface1', 'cface2'], base: ['cbase0', 'cbase1', 'cbase2'], floor: ['cfloor0', 'cfloor1', 'cfloor2', 'cfloor3', 'cfloor4', 'cfloor5'], extra: [], backdrop: '#181010' },
-  foxden: { top: ['dtop0', 'dtop1'], face: ['dface0', 'dface1', 'dface2'], base: ['dbase0', 'dbase1', 'dbase2'], floor: ['dfloor0', 'dfloor1', 'dfloor2', 'dfloor3', 'dfloor4', 'dfloor5'], extra: [], backdrop: '#181010' },
-};
 /** 무리가 뭉쳐 다니는 것처럼 보이게 하는 자리 어긋남 */
 const HUDDLE = [{ x: 0, y: 0 }, { x: -10, y: -6 }, { x: 10, y: -5 }, { x: 0, y: -11 }];
+/** 물 위에 뜨거나 바닥에 깔려 사람보다 아래에 그리는 소품 */
+const FLAT = new Set(['lily0', 'lily1', 'lotus0', 'lotus1', 'bubble']);
+/** 불빛이 번지는 소품과 그 높이 */
+const LIT: Record<string, number> = { torch: 36, lamp: 36, lantern: 32, dokfire: 14, wisp: 14, cursor: 0 };
+const NAME_COLOR = { user: '#f0e8d8', npc: '#f0d870', me: '#98d0b8', lord: '#e87848' };
 
-const hash = (x: number, y: number): number => {
-  const n = Math.imul(x * 374761393 + y * 668265263, 1274126177);
-  return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
-};
 const cx = (x: number): number => x * TILE + TILE / 2;
 const feet = (y: number): number => y * TILE + TILE - 3;
+const same = (a: Pt | null, b: Pt): boolean => a !== null && a.x === b.x && a.y === b.y;
 
 export class FieldScene extends Phaser.Scene {
   private run!: Run;
   private hooks!: FieldHooks;
-  private map: Phaser.GameObjects.Image | null = null;
+  private map: Phaser.GameObjects.Image[] = [];
   private mapSerial = 0;
   private stuff: Phaser.GameObjects.GameObject[] = [];
-  private heroes: Walker[] = [];
+  private heroes: Actor[] = [];
+  private pet: Actor | null = null;
   private packs: Pack[] = [];
   private chests: Phaser.GameObjects.Image[] = [];
-  private mate: Walker | null = null;
-  private mateMark: Phaser.GameObjects.Text | null = null;
+  private spots: (Phaser.GameObjects.Sprite | null)[] = [];
+  private folk: { who: Folk; actor: Actor; base: number }[] = [];
+  private mate: Actor | null = null;
+  /** 이야기 장면 동안 잠깐 서 있는 것 */
+  private guest: { id: Guest; actor: Actor } | null = null;
+  private talls: Tall[] = [];
   private marker!: Phaser.GameObjects.Graphics;
+  private air!: Air;
+  private tint!: Phaser.GameObjects.Rectangle;
   private trail: Pt[] = [];
   private queue: Dir[] = [];
+  /** 눌러 둔 칸. thing은 다 가서 부딪힐 것 */
+  private aimed: { to: Pt; thing: Pt | null } | null = null;
   private chase: MobGroup | null = null;
+  /** 눌러 둔 마을의 장소. 다 걸어가면 들른다 */
+  private goal: Place | null = null;
   private held: Dir | null = null;
   /** 걷는 중인 한 걸음. t는 0에서 1까지 */
   private stride: { t: number; legs: Leg[] } | null = null;
@@ -71,14 +102,24 @@ export class FieldScene extends Phaser.Scene {
   private frozen = true;
   private pressing = false;
   private lastAim = 0;
+  /** 말하는 사람을 비추느라 화면이 주인공을 떠나 있는지 */
+  private strayed = false;
+  /** 대화 상자가 덮은 높이만큼 지도를 올린 정도 */
+  private raised = 0;
+  private lifting: Phaser.Tweens.Tween | null = null;
+  /** 머리 위에 떠 있는 말. 한 번에 하나만 띄운다 */
+  private bubble: Phaser.GameObjects.GameObject[] = [];
+  calm = false;
 
-  constructor(private readonly atlas: Atlas) {
+  constructor(private readonly sfx: (name: string, rate?: number, volume?: number) => void) {
     super('field');
   }
 
   create(): void {
     this.marker = this.add.graphics().setDepth(5).setVisible(false);
     this.marker.lineStyle(1, 0xf0d870).strokeRect(2, 2, TILE - 4, TILE - 4);
+    this.tint = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(8000).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+    this.air = new Air(this.add.graphics().setScrollFactor(0).setDepth(8500), () => ({ w: this.scale.width, h: this.scale.height }));
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
       this.pressing = true;
       this.aim(p, true);
@@ -98,21 +139,24 @@ export class FieldScene extends Phaser.Scene {
     this.run = run;
     this.hooks = hooks;
     this.build();
-    this.freeze(false);
+    // 들어서는 장면이 끝난 뒤에 부르는 쪽이 풀어 준다
+    this.freeze(true);
   }
 
   freeze(on: boolean): void {
     this.frozen = on;
     this.halt();
+    if (on) return;
+    this.lookAround();
     // 출구 칸에서 싸움이 난 경우 싸움이 끝난 뒤에 나간다
-    if (!on) this.tryExit();
+    this.tryExit();
   }
 
   hold(dir: Dir | null): void {
     // 새로 누른 방향은 한 걸음만 기억해 둔다. 그림이 한 장 그려지기 전에 떼거나 걷는 도중에 쳐도 사라지지 않는다
     if (dir && dir !== this.held) {
       this.queue = [dir];
-      this.chase = null;
+      this.chase = this.goal = this.aimed = null;
       this.marker.setVisible(false);
     }
     this.held = dir;
@@ -123,193 +167,421 @@ export class FieldScene extends Phaser.Scene {
     const f = this.run.field;
     this.packs = this.packs.filter((p) => {
       const alive = f.groups.includes(p.group);
-      if (!alive) p.members.forEach((m) => this.drop(m));
+      if (!alive) p.members.forEach((m) => m.destroy());
       return alive;
     });
+    // 상자에서 나온 무리에게서 달아났으면 상자 앞에 서 있다
+    for (const g of f.groups) if (!this.packs.some((p) => p.group === g)) this.addPack(g);
     f.chests.forEach((c, i) => this.chests[i]?.setFrame(c.open ? 'chest1' : 'chest0'));
+    f.spots.forEach((s, i) => {
+      const o = this.spots[i];
+      if (!o || !s.used) return;
+      if (s.kind === 'note') {
+        o.destroy();
+        this.spots[i] = null;
+      } else if (s.kind === 'cairn') o.setFrame('cairn1');
+      else if (s.kind === 'spring') o.stop().setFrame('spring0').setTint(0x9090a8);
+    });
     if (!f.mate && this.mate) {
-      this.drop(this.mate);
-      this.mateMark?.destroy();
-      this.mate = this.mateMark = null;
+      this.mate.destroy();
+      this.mate = null;
     }
     while (this.heroes.length < this.run.party.length) this.addHero(this.heroes.length);
     this.place();
   }
 
-  /** 일행을 지금 칸에 맞춰 세운다. 성황당에서 되살아나면 모두 한 칸에 모인다 */
-  private place(): void {
-    this.stride = null;
-    if (this.trail[0]?.x !== this.run.pos.x || this.trail[0]?.y !== this.run.pos.y) this.trail = [];
-    if (this.trail.length === 0) this.trail = Array.from({ length: 5 }, () => ({ ...this.run.pos }));
-    this.heroes.forEach((h, i) => this.stand(h, this.trail[i] ?? this.run.pos, i));
-    this.faceAll();
+  /** 그 사람이 지금 지도에 서 있는 그림 */
+  private find(who: Speaker): Actor | null {
+    if (who === 'me') return this.heroes[0] ?? null;
+    if (this.guest?.id === who) return this.guest.actor;
+    const i = this.run.party.findIndex((h, n) => n > 0 && h.cls === who);
+    if (i > 0) return this.heroes[i] ?? null;
+    if (this.mate && this.run.field.mate?.cls === who) return this.mate;
+    const f = this.folk.find((x) => x.who.id === who || (who === 'gm' && x.who.id === 'v3'));
+    if (f) return f.actor;
+    return this.packs.find((p) => p.group.boss && p.group.mobs[0] === who)?.members[0] ?? null;
+  }
+
+  /** 말하는 사람을 돋보이게 한다. 화면 밖에 있으면 그쪽을 비추고, null이면 주인공에게 돌아온다 */
+  hop(who: Speaker | null): void {
+    const cam = this.cameras.main;
+    const a = who ? this.find(who) : null;
+    if (a) {
+      a.hop();
+      const v = cam.worldView;
+      if (a.x > v.x + 24 && a.x < v.right - 24 && a.y > v.y + 40 && a.y < v.bottom - 12 - this.raised) return;
+      cam.stopFollow().pan(a.x, a.y - this.sink, 320, 'Sine.easeInOut', true);
+      this.strayed = true;
+    } else if (!who && this.strayed) {
+      this.strayed = false;
+      const me = this.heroes[0]!;
+      // 돌아오는 동안 걸어도 끝나는 순간에 튀지 않게 닿을 곳을 주인공에게 맞춰 옮긴다
+      cam.pan(me.x, me.y - this.sink, 260, 'Sine.easeInOut', true, (_c: unknown, done: number) => (done === 1 ? this.track() : cam.panEffect.destination.set(me.x, me.y - this.sink)));
+    }
+  }
+
+  private track(): void {
+    this.cameras.main.startFollow(this.heroes[0]!.sprite, true, 1, 1, 0, this.sink);
+  }
+
+  /** 발끝에서 화면 가운데까지의 높이. 아래쪽이 가려지면 남은 자리의 가운데로 올린다 */
+  private get sink(): number {
+    return 14 - Math.floor(this.raised / 2);
+  }
+
+  /** 대화 상자가 아래쪽을 덮으면 그만큼 지도를 올려 사람이 가리지 않게 한다. px는 CSS 픽셀 */
+  lift(px: number): void {
+    const to = Math.round(px / this.scale.zoom);
+    if (to === this.raised) return;
+    this.lifting?.stop();
+    this.lifting = this.tweens.addCounter({
+      from: this.raised, to, duration: 220, ease: 'Sine.easeInOut',
+      onUpdate: (t) => {
+        this.raised = Math.round(t.getValue() ?? to);
+        this.frame();
+        this.cameras.main.setFollowOffset(0, this.sink);
+      },
+    });
+  }
+
+  emote(who: Speaker, kind: Emote): void {
+    const a = this.find(who);
+    if (!a) return;
+    this.sfx(kind === 'heart' ? 'heal' : 'ok', kind === 'alert' ? 1.4 : 1);
+    this.fx(kind, a.x, a.y - a.tall - 8);
+  }
+
+  /** 머리 위에 떠오르는 말. 마을에서 이용자들이 떠든다 */
+  chatter(id: string, text: string): boolean {
+    const f = this.folk.find((x) => x.who.id === id);
+    if (!f || !this.cameras.main.worldView.contains(f.actor.x, f.actor.y - 20)) return false;
+    this.hushed();
+    const t = this.add.text(0, 0, text, { fontFamily: 'Galmuri9, sans-serif', fontSize: '10px', color: '#181010' }).setDepth(9101);
+    const w = t.width + 8;
+    const h = t.height + 4;
+    const x = Math.round(f.actor.x - w / 2);
+    const y = Math.round(f.actor.y - f.actor.tall - h - 14);
+    const g = this.add.graphics().setDepth(9100);
+    g.fillStyle(0x181010).fillRect(x - 1, y, w + 2, h).fillRect(x, y - 1, w, h + 2).fillTriangle(x + w / 2 - 4, y + h, x + w / 2 + 4, y + h, x + w / 2, y + h + 5);
+    g.fillStyle(0xf0e8d8).fillRect(x, y, w, h).fillTriangle(x + w / 2 - 2, y + h - 1, x + w / 2 + 2, y + h - 1, x + w / 2, y + h + 2);
+    t.setPosition(x + 4, y + 2);
+    f.actor.sprite.setFrame(f.base + (f.actor.sprite.texture.key === 'users' || f.actor.sprite.texture.key === 'npcs' ? 2 : 0));
+    this.bubble = [g, t];
+    this.time.delayedCall(2600, () => t.active && this.hushed());
+    return true;
+  }
+
+  private hushed(): void {
+    this.bubble.forEach((o) => o.destroy());
+    this.bubble = [];
+  }
+
+  /** 이야기에 나오는 주인을 잠깐 세운다 */
+  invite(id: Guest, p: Pt): void {
+    this.dismiss();
+    if (id === 'small') this.guest = { id, actor: new Actor(this, { sheet: 'mini', frame: 0, oy: 45 / 48, shadow: 18 }) };
+    else {
+      const b = bossSheet(id);
+      this.guest = { id, actor: new Actor(this, { sheet: bossTexture(id), frame: b.rows[0]!.idle ?? 0, ox: b.ox / b.fw, oy: b.oy / b.fh, shadow: Math.round(b.fw * 0.5) }) };
+      this.guest.actor.tall = b.tall;
+    }
+    this.guest.actor.put(cx(p.x), feet(p.y));
+  }
+
+  dismiss(poof = false): void {
+    if (!this.guest) return;
+    if (poof) this.fx('poof', this.guest.actor.x, this.guest.actor.y - 16);
+    this.guest.actor.destroy();
+    this.guest = null;
+  }
+
+  /** 이무기가 용이 되어 날아오른다 */
+  async rise(): Promise<void> {
+    if (!this.guest) return;
+    const at = { x: this.guest.actor.x, y: this.guest.actor.y };
+    this.flash(500);
+    this.invite('dragon', { x: Math.round((at.x - TILE / 2) / TILE), y: Math.round((at.y - TILE + 3) / TILE) });
+    const { sprite } = this.guest.actor;
+    await this.wait(900);
+    sprite.setFrame(bossSheet('dragon').rows[0]!.fly ?? 0);
+    this.shake(500, 0.008);
+    await new Promise<void>((ok) => this.tweens.add({ targets: sprite, y: sprite.y - this.scale.height - 80, x: sprite.x - 60, duration: this.calm ? 600 : 1500, ease: 'Quad.easeIn', onComplete: () => ok() }));
+    this.dismiss();
+  }
+
+  /** 불가살이가 쇠붙이를 다 뱉고 작아진다 */
+  async shrink(): Promise<void> {
+    if (!this.guest) return;
+    const p = { x: Math.round((this.guest.actor.x - TILE / 2) / TILE), y: Math.round((this.guest.actor.y - TILE + 3) / TILE) };
+    for (let i = 0; i < 5; i++) this.time.delayedCall(i * 90, () => this.fx('coins', cx(p.x) + (i - 2) * 16, feet(p.y) - 20));
+    this.sfx('iron');
+    await this.wait(500);
+    this.flash(300);
+    this.invite('small', p);
+    this.fx('poof', cx(p.x), feet(p.y) - 14);
+    this.guest.actor.sprite.setFrame(4);
+    await this.wait(400);
+  }
+
+  shake(ms: number, strength: number): void {
+    if (!this.calm) this.cameras.main.shake(ms, strength);
+  }
+
+  flash(ms: number): void {
+    if (!this.calm) this.cameras.main.flash(ms, 240, 232, 216);
+  }
+
+  private wait(ms: number): Promise<void> {
+    return new Promise((ok) => this.time.delayedCall(ms, ok));
+  }
+
+  fx(name: string, x: number, y: number): void {
+    const strip = ATLAS.fx[name];
+    if (!strip) throw new Error(`효과가 없습니다: ${name}`);
+    const s = this.add.sprite(x, y, strip.sheet, `${name}:0`).setDepth(9200);
+    s.play(`fx:${name}`).once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy());
+  }
+
+  /** 일행 모두에게 효과를 띄운다. 샘과 성황당에서 쓴다 */
+  bless(name: string): void {
+    for (const h of this.heroes) this.fx(name, h.x, h.y - 28);
   }
 
   // ───────── 그리기 ─────────
 
+  private get town(): boolean {
+    return this.run.place === 'town';
+  }
+
   private build(): void {
     this.stuff.forEach((o) => o.destroy());
+    for (const a of [...this.heroes, ...this.packs.flatMap((p) => p.members), ...this.folk.map((f) => f.actor), this.mate, this.pet]) a?.destroy();
+    this.dismiss();
+    this.hushed();
     this.stuff = [];
     this.heroes = [];
     this.packs = [];
     this.chests = [];
-    this.mate = this.mateMark = null;
+    this.spots = [];
+    this.folk = [];
+    this.talls = [];
+    this.mate = this.pet = null;
     this.trail = [];
     this.queue = [];
+    this.stride = null;
+    this.goal = this.aimed = null;
     this.tweens.killAll();
     this.time.removeAllEvents();
-    this.paintMap();
     const f = this.run.field;
-
-    for (const p of f.props) {
-      const animated = p.kind === 'torch' || p.kind === 'wisp';
-      const o = this.add.sprite(cx(p.x), feet(p.y) + 1, 'props', animated ? `${p.kind}0` : p.kind).setOrigin(0.5, 1).setDepth(feet(p.y));
-      if (animated) o.play({ key: p.kind, startFrame: Math.floor(hash(p.x, p.y) * 3) });
-      if (p.kind === 'wisp') this.tweens.add({ targets: o, y: '-=5', duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.stuff.push(o);
-    }
-    for (const c of f.chests) {
-      const o = this.add.image(cx(c.x), feet(c.y), 'props', c.open ? 'chest1' : 'chest0').setOrigin(0.5, 1).setDepth(feet(c.y));
-      this.stuff.push(o);
-      this.chests.push(o);
-    }
+    const region = regionOf(this.run).id;
+    this.paintMap(f);
+    for (const p of f.props) this.addProp(p);
+    for (const c of f.chests) this.chests.push(this.thing(c.open ? 'chest1' : 'chest0', c));
+    for (const s of f.spots) this.spots.push(this.addSpot(s.kind, s, s.used));
     for (const g of f.groups) this.addPack(g);
+    if (this.town) for (const who of folkOf(this.run)) this.addFolk(who);
     if (f.mate) {
-      this.mate = this.walker('heroes_field', fieldFrame(f.mate.cls, 'down', 0), 45 / 48);
-      this.stand(this.mate, f.mate, 0);
-      this.mateMark = this.add.text(cx(f.mate.x), feet(f.mate.y) - 44, CLASSES[f.mate.cls].name, { fontFamily: 'Galmuri11', fontSize: '12px', color: '#f0d870', stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9000);
-      this.stuff.push(this.mateMark);
-      this.tweens.add({ targets: this.mateMark, y: '-=3', duration: 500, yoyo: true, repeat: -1 });
+      this.mate = new Actor(this, { sheet: 'heroes_field', frame: fieldFrame(f.mate.cls, 'down', 0), oy: 45 / 48 });
+      this.mate.put(cx(f.mate.x), feet(f.mate.y));
+      this.mate.name(CLASSES[f.mate.cls].nick, NAME_COLOR.npc);
+      this.time.addEvent({ delay: 2600, startAt: 1800, loop: true, callback: () => this.mate && !this.frozen && this.fx('alert', this.mate.x, this.mate.y - 58) });
     }
     this.run.party.forEach((_, i) => this.addHero(i));
+    if (this.run.loop > 0 || cleared(this.run)) this.pet = new Actor(this, { sheet: 'mini', frame: 0, oy: 45 / 48, shadow: 14 });
     this.place();
+    this.light();
+    this.air.set(this.town ? (nightOf(this.run) > 0.2 ? 'night' : 'day') : region, this.calm);
 
-    const lead = this.heroes[0]!.sprite;
-    this.cameras.main.setBackgroundColor(SETS[floorOf(this.run).id].backdrop);
-    this.cameras.main.startFollow(lead, true, 1, 1, 0, 14);
+    const cam = this.cameras.main;
+    cam.setBackgroundColor(this.town ? TOWN_BACKDROP : LOOKS[region].backdrop);
+    cam.panEffect.reset();
+    this.strayed = false;
+    this.track();
     this.frame();
-    this.cameras.main.fadeIn(260, 24, 16, 16);
+    cam.fadeIn(260, 24, 16, 16);
 
-    this.time.addEvent({ delay: floorOf(this.run).hostile ? 430 : 620, loop: true, callback: () => this.mobTick() });
+    if (f.groups.length > 0) this.time.addEvent({ delay: regionOf(this.run).hostile ? 430 : 620, loop: true, callback: () => this.mobTick() });
+  }
+
+  /** 해 질 녘과 밤의 빛깔. 마을은 이야기가 나아갈수록 어두워지고 등불이 밝아진다 */
+  private light(): void {
+    const { run } = this;
+    const night = this.town ? nightOf(run) : -1;
+    let color = 0xffffff;
+    if (this.town && night >= 0) color = Phaser.Display.Color.GetColor(...(night < 0.3 ? ([255, 226, 190] as const) : ([Math.round(214 - 84 * night), Math.round(206 - 66 * night), Math.round(226 - 26 * night)] as const)));
+    else if (!this.town && run.loop === 0 && regionOf(run).id === 'meadow') color = 0xffe0b8;
+    this.tint.setFillStyle(color).setVisible(color !== 0xffffff);
+    const glow = this.town ? Math.max(0, night) : ['ratden', 'foxden', 'goblin', 'haunt'].includes(regionOf(run).id) ? 0.8 : 0;
+    if (glow < 0.2) return;
+    for (const p of run.field.props) {
+      const kind = p.kind.replace(/\d$/, '');
+      const up = LIT[kind];
+      if (up === undefined || up === 0) continue;
+      const g = this.add.image(Math.round(p.x * TILE + TILE / 2), feet(p.y) - up, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(8100).setAlpha(glow);
+      if (kind === 'dokfire' || kind === 'wisp') g.setTint(0x70b0e0);
+      this.stuff.push(g);
+      if (!this.calm) this.tweens.add({ targets: g, alpha: glow * 0.75, duration: 700 + Math.floor(hash(Math.round(p.x), Math.round(p.y)) * 500), yoyo: true, repeat: -1 });
+    }
+    if (!this.town) return;
+    // 창호지에 비치는 불빛
+    for (const [x, y] of [[5, 7], [25, 7.4], [5, 13], [26, 13]] as const) this.stuff.push(this.add.image(x * TILE + 12, y * TILE + 8, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(8100).setAlpha(glow * 0.8));
   }
 
   /** 지도가 화면보다 작으면 가운데에 두고, 크면 밖이 보이지 않게 막는다 */
   private frame(): void {
     if (!this.run) return;
     const cam = this.cameras.main;
+    this.tint.setSize(cam.width, cam.height);
     const w = this.run.field.w * TILE;
     const h = this.run.field.h * TILE;
     const px = Math.max(0, Math.floor((cam.width - w) / 2));
     const py = Math.max(0, Math.floor((cam.height - h) / 2));
-    cam.setBounds(-px, -py, Math.max(w, cam.width), Math.max(h, cam.height));
+    cam.setBounds(-px, -py, Math.max(w, cam.width), Math.max(h, cam.height) + this.raised);
   }
 
-  private paintMap(): void {
-    const f = this.run.field;
-    const set = SETS[floorOf(this.run).id];
-    const old = this.map?.texture.key;
-    this.map?.destroy();
-    if (old) this.textures.remove(old);
-    const key = `map-${++this.mapSerial}`;
-    const tex = this.textures.createCanvas(key, f.w * TILE, f.h * TILE);
-    if (!tex) throw new Error('지도 그림을 만들지 못했습니다');
-    const g = tex.context;
-    const src = this.textures.get('tiles').getSourceImage() as HTMLImageElement;
-    const draw = (name: string, x: number, y: number): void => {
-      const r = this.atlas.tiles[name];
-      if (!r) throw new Error(`타일이 없습니다: ${name}`);
-      g.drawImage(src, r.x, r.y, r.w, r.h, x * TILE, y * TILE, TILE, TILE);
+  private paintMap(f: Field): void {
+    for (const m of this.map) {
+      const { key } = m.texture;
+      m.destroy();
+      this.textures.remove(key);
+    }
+    const region = regionOf(this.run).id;
+    const boss = f.groups.find((g) => g.boss);
+    const road = this.town ? new Set<number>() : roadOf(f, region, f.exit ?? boss ?? null);
+    const tiles: { t: Tile; x: number; y: number }[] = [];
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) tiles.push({ t: this.town ? townTile(x, y) : fieldTile(f, region, road, x, y), x, y });
+
+    const sheet = (paint: (put: (name: string, x: number, y: number) => void, g: CanvasRenderingContext2D) => void, depth: number): Phaser.GameObjects.Image => {
+      const key = `map-${++this.mapSerial}`;
+      const tex = this.textures.createCanvas(key, f.w * TILE, f.h * TILE);
+      if (!tex) throw new Error('지도 그림을 만들지 못했습니다');
+      const g = tex.context;
+      paint((name, x, y) => {
+        const r = ATLAS.tiles[name];
+        if (!r) throw new Error(`타일이 없습니다: ${name}`);
+        g.drawImage(this.textures.get(r.sheet).getSourceImage() as HTMLImageElement, r.x, r.y, r.w, r.h, x * TILE, y * TILE, TILE, TILE);
+      }, g);
+      tex.refresh();
+      return this.add.image(0, 0, key).setOrigin(0).setDepth(depth);
     };
-    const choose = (list: string[], x: number, y: number): string => list[Math.floor(hash(x, y) * list.length)]!;
-    const wall = (x: number, y: number): boolean => y >= f.h || x < 0 || x >= f.w || y < 0 || f.wall[at(f, x, y)] === 1;
-
-    const road = new Set<number>();
-    if (floorOf(this.run).id === 'meadow' && f.exit) {
-      let p = { ...f.start };
-      const lay = (q: Pt): void => {
-        for (const [i, j] of [[0, 0], [1, 0]] as const) if (!wall(q.x + i, q.y + j)) road.add(at(f, q.x + i, q.y + j));
-      };
-      lay(p);
-      for (const k of pathTo(f, p, f.exit)) {
-        p = { x: p.x + DIRS[k].x, y: p.y + DIRS[k].y };
-        lay(p);
-      }
-    }
-    for (let y = 0; y < f.h; y++) {
-      for (let x = 0; x < f.w; x++) {
-        if (wall(x, y)) {
-          // 아래가 트인 벽은 두 칸 높이의 앞면을 보여 준다
-          const kind = !wall(x, y + 1) ? 'base' : !wall(x, y + 2) ? 'face' : 'top';
-          draw(choose(set[kind], x, y), x, y);
-          continue;
+    this.map = [
+      sheet((put, g) => {
+        for (const { t, x, y } of tiles) {
+          put(t.name, x, y);
+          g.fillStyle = 'rgba(24,16,16,0.32)';
+          if (t.shadeTop) g.fillRect(x * TILE, y * TILE, TILE, 5);
+          if (t.shadeLeft) g.fillRect(x * TILE, y * TILE, 2, TILE);
         }
-        if (road.has(at(f, x, y))) draw(`path${Math.floor(hash(x, y) * 4)}`, x, y);
-        else if (set.extra.length > 0 && hash(y, x) < 0.07) draw(choose(set.extra, x, y), x, y);
-        else draw(choose(set.floor, x, y), x, y);
-        g.fillStyle = 'rgba(24,16,16,0.32)';
-        if (wall(x, y - 1)) g.fillRect(x * TILE, y * TILE, TILE, 5);
-        if (wall(x - 1, y)) g.fillRect(x * TILE, y * TILE, 2, TILE);
-      }
+      }, 0),
+    ];
+    const waves = tiles.filter((c) => c.t.next);
+    if (waves.length === 0) return;
+    // 물결은 그림 두 장을 번갈아 보여 준다
+    const second = sheet((put) => waves.forEach((c) => put(c.t.next!, c.x, c.y)), 1).setVisible(false);
+    this.map.push(second);
+    this.time.addEvent({ delay: 760, loop: true, callback: () => second.setVisible(!second.visible) });
+  }
+
+  private addProp(p: Prop): void {
+    const live = LIVING[p.kind];
+    const key = live ? `${p.kind}0` : p.kind;
+    const piece = ATLAS.props[key];
+    if (!piece) throw new Error(`소품 그림이 없습니다: ${key}`);
+    const x = Math.round(p.x * TILE + TILE / 2);
+    const foot = this.town ? Math.round((p.y + 1) * TILE) + 1 : feet(p.y) + 1;
+    const o = this.add.sprite(x, foot, piece.sheet, key).setOrigin(0.5, 1).setDepth(FLAT.has(p.kind) ? 2 : p.y * TILE + TILE - 3);
+    if (live) o.play({ key: p.kind, startFrame: Math.floor(hash(Math.round(p.x), Math.round(p.y)) * live.order.length) });
+    if (!this.calm && ['wisp', 'dokfire', 'floating0', 'floating1'].includes(p.kind)) this.tweens.add({ targets: o, y: '-=5', duration: p.kind.startsWith('floating') ? 2400 : 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.stuff.push(o);
+    if (piece.h >= 60 && !p.kind.startsWith('wall')) this.talls.push({ sprite: o, left: x - piece.w / 2 + 6, right: x + piece.w / 2 - 6, top: foot - piece.h, foot: p.y * TILE + TILE - 3 });
+  }
+
+  private thing(name: string, p: Pt): Phaser.GameObjects.Sprite {
+    const piece = ATLAS.props[name];
+    if (!piece) throw new Error(`소품 그림이 없습니다: ${name}`);
+    const o = this.add.sprite(cx(p.x), feet(p.y), piece.sheet, name).setOrigin(0.5, 1).setDepth(feet(p.y));
+    this.stuff.push(o);
+    return o;
+  }
+
+  private addSpot(kind: 'note' | 'spring' | 'cairn' | 'peddler', p: Pt, used: boolean): Phaser.GameObjects.Sprite | null {
+    if (kind === 'peddler') {
+      const o = this.add.sprite(cx(p.x), feet(p.y), 'npcs', ATLAS.npcs.peddler! * 3).setOrigin(0.5, 45 / 48).setDepth(feet(p.y));
+      this.stuff.push(o);
+      return o;
     }
-    tex.refresh();
-    this.map = this.add.image(0, 0, key).setOrigin(0).setDepth(0);
+    if (kind === 'note' && used) return null;
+    if (kind === 'cairn') return this.thing(used ? 'cairn1' : 'cairn0', p);
+    const o = this.thing(`${kind}0`, p);
+    if (used) o.setTint(0x9090a8);
+    else o.play(kind);
+    return o;
   }
 
-  private walker(sheet: string, frame: number, originY: number, originX = 0.5): Walker {
-    const shadow = this.add.ellipse(0, 0, 18, 6, 0x181010, 0.35);
-    const sprite = this.add.sprite(0, 0, sheet, frame).setOrigin(originX, originY);
-    this.stuff.push(shadow, sprite);
-    return { sprite, shadow };
-  }
-
-  private drop(w: Walker): void {
-    this.tweens.killTweensOf([w.sprite, w.shadow]);
-    w.sprite.destroy();
-    w.shadow.destroy();
-  }
-
-  private stand(w: Walker, p: Pt, order: number, off: Pt = { x: 0, y: 0 }): void {
-    const x = cx(p.x) + off.x;
-    const y = feet(p.y) + off.y;
-    this.tweens.killTweensOf([w.sprite, w.shadow]);
-    this.putAt(w, x, y, order);
-  }
-
-  private putAt(w: Walker, x: number, y: number, order: number): void {
-    w.sprite.setPosition(x, y).setDepth(y + 0.5 - order * 0.01);
-    w.shadow.setPosition(x, y).setDepth(y - 0.5);
-  }
-
-  /** 몹이 한 칸 미끄러져 간다. 일행의 걸음은 update가 직접 옮긴다 */
-  private glide(w: Walker, p: Pt, ms: number, order: number, off: Pt = { x: 0, y: 0 }): void {
-    const x = cx(p.x) + off.x;
-    const y = feet(p.y) + off.y;
-    this.tweens.add({ targets: w.sprite, x, y, duration: ms, onUpdate: () => w.sprite.setDepth(w.sprite.y + 0.5 - order * 0.01) });
-    this.tweens.add({ targets: w.shadow, x, y, duration: ms, onUpdate: () => w.shadow.setDepth(w.shadow.y - 0.5) });
+  private addFolk(who: Folk): void {
+    const [look, tall, color] = folkLook(who);
+    const actor = new Actor(this, look);
+    actor.tall = tall;
+    actor.put(cx(who.x), feet(who.y));
+    actor.name(who.name, color);
+    if (who.kind !== 'npc' && who.x < 14 && look.sheet !== 'users') actor.sprite.setFlipX(who.kind === 'lord');
+    this.folk.push({ who, actor, base: look.frame });
+    this.time.addEvent({ delay: 480 + Math.floor(hash(who.x, who.y) * 320), loop: true, callback: () => actor.sprite.active && actor.sprite.setFrame(Number(actor.sprite.frame.name) === look.frame ? look.frame + breathOf(look) : look.frame) });
   }
 
   private addHero(i: number): void {
     const h = this.run.party[i]!;
-    this.heroes.push(this.walker('heroes_field', fieldFrame(h.cls, 'down', 0), 45 / 48));
+    const a = new Actor(this, { sheet: costume('heroes_field', h.rank), frame: fieldFrame(h.cls, 'down', 0), oy: 45 / 48 });
+    // 뒤따르는 동료의 이름까지 띄우면 모인 사람들의 이름과 겹쳐 읽을 수 없다
+    if (this.town && i === 0) a.name(h.name, NAME_COLOR.me);
+    this.heroes.push(a);
   }
 
   private addPack(g: MobGroup): void {
-    const members = g.mobs.map((mob, i) => {
-      const w = mob === 'gumiho' ? this.walker('gumiho', 0, 91 / 96, 52 / 96) : this.walker('mobs', MOB_ROW[mob] * 5, 45 / 48);
-      if (mob === 'gumiho') w.shadow.setSize(48, 12);
-      this.stand(w, g, i, HUDDLE[i]);
-      const base = mob === 'gumiho' ? 0 : MOB_ROW[mob] * 5;
-      const breathe = (): void => {
-        if (w.sprite.active && !this.tweens.isTweening(w.sprite)) w.sprite.setFrame(Number(w.sprite.frame.name) === base ? base + MOB_POSE.breathe : base);
-      };
-      this.time.addEvent({ delay: 420 + Math.floor(hash(g.id, i) * 260), loop: true, callback: breathe });
-      return w;
+    const list = g.boss ? g.mobs.slice(0, 1) : g.mobs;
+    const members = list.map((mob, i) => {
+      const { look, tall, breathe } = mobLook(mob);
+      const a = new Actor(this, look);
+      a.tall = tall;
+      a.put(cx(g.x) + HUDDLE[i]!.x, feet(g.y) + HUDDLE[i]!.y, i);
+      this.time.addEvent({
+        delay: 420 + Math.floor(hash(g.id, i) * 260), loop: true,
+        callback: () => a.sprite.active && !this.tweens.isTweening(a.sprite) && a.sprite.setFrame(Number(a.sprite.frame.name) === look.frame ? look.frame + breathe : look.frame),
+      });
+      return a;
     });
-    if (g.boss) {
-      const tag = this.add.text(cx(g.x), feet(g.y) - 76, MOBS[g.mobs[0]!].name, { fontFamily: 'Galmuri11', fontSize: '12px', color: '#e87848', stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9000);
-      this.stuff.push(tag);
-    }
+    if (g.boss) members[0]!.name(MOBS[g.mobs[0]!].name, NAME_COLOR.lord);
     this.packs.push({ group: g, members });
+  }
+
+  /** 일행을 지금 칸에 맞춰 세운다. 성황당에서 되살아나면 모두 한 칸에 모인다 */
+  private place(): void {
+    this.stride = null;
+    if (!same(this.trail[0] ?? null, this.run.pos)) this.trail = [];
+    if (this.trail.length === 0) this.trail = this.lineUp();
+    this.heroes.forEach((h, i) => {
+      const p = this.trail[i] ?? this.run.pos;
+      h.put(cx(p.x), feet(p.y), i);
+      const rank = costume('heroes_field', this.run.party[i]!.rank);
+      if (h.sprite.texture.key !== rank) h.sprite.setTexture(rank);
+    });
+    const last = this.trail[this.heroes.length] ?? this.run.pos;
+    this.pet?.put(cx(last.x), feet(last.y), 5);
+    this.faceAll();
+    this.fade(true);
+  }
+
+  /** 막 들어섰을 때 일행이 겹치지 않게 뒤로 늘어설 자리. 설 데가 없으면 앞사람과 같은 칸에 선다 */
+  private lineUp(): Pt[] {
+    const f = this.run.field;
+    const taken = [...f.groups, ...f.chests, ...f.spots, ...this.folk.map((x) => x.who), ...(f.mate ? [f.mate] : []), ...(f.exit ? [f.exit] : [])];
+    const line: Pt[] = [{ ...this.run.pos }];
+    while (line.length < 6) {
+      const last = line.at(-1)!;
+      const next = (['down', 'left', 'right', 'up'] as const).map((k) => ({ x: last.x + DIRS[k].x, y: last.y + DIRS[k].y })).find((p) => walkable(f, p.x, p.y) && !line.some((q) => same(q, p)) && !taken.some((q) => same(q, p)));
+      line.push(next ?? { ...last });
+    }
+    return line;
   }
 
   // ───────── 움직이기 ─────────
@@ -320,9 +592,11 @@ export class FieldScene extends Phaser.Scene {
     const w = this.cameras.main.getWorldPoint(p.x, p.y);
     const to = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
     const f = this.run.field;
-    // 캐릭터 그림은 위 칸까지 올라오므로 한 칸 아래에 있는 몹을 눌러도 알아듣게 한다
-    const hit = fresh ? f.groups.find((g) => (g.x === to.x && (g.y === to.y || g.y === to.y + 1)) || (g.boss && Math.abs(g.x - to.x) <= 1 && to.y <= g.y && to.y >= g.y - 2)) : undefined;
+    // 캐릭터 그림은 위 칸까지 올라오므로 한 칸 아래에 있는 것을 눌러도 알아듣게 한다
+    const over = (q: Pt): boolean => q.x === to.x && (q.y === to.y || q.y === to.y + 1);
     this.held = null;
+    this.goal = this.aimed = null;
+    const hit = fresh ? f.groups.find((g) => over(g) || (g.boss && Math.abs(g.x - to.x) <= 1 && to.y <= g.y && to.y >= g.y - 3)) : undefined;
     if (hit) {
       this.chase = hit;
       this.queue = [];
@@ -330,33 +604,67 @@ export class FieldScene extends Phaser.Scene {
       return;
     }
     this.chase = null;
-    const path = pathTo(f, this.run.pos, to);
-    let end = { ...this.run.pos };
-    for (const k of path) end = { x: end.x + DIRS[k].x, y: end.y + DIRS[k].y };
-    const thing = [...f.chests.filter((c) => !c.open), ...f.props.filter((q) => q.kind === 'shrine0')].find((q) => q.x === to.x && (q.y === to.y || q.y === to.y + 1));
-    if (thing && dist(end, thing) === 1) {
-      const k = (Object.keys(DIRS) as Dir[]).find((d) => end.x + DIRS[d].x === thing.x && end.y + DIRS[d].y === thing.y);
-      if (k) path.push(k);
+    const someone = this.folk.find((x) => x.who.kind !== 'npc' && over(x.who));
+    const place = this.town && !someone && fresh ? placeAt(to) : null;
+    if (place) return this.visit(place);
+    const things: Pt[] = [...(someone ? [someone.who] : []), ...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used || s.kind === 'peddler'), ...f.props.filter((q) => q.kind === 'shrine0'), ...(f.mate ? [f.mate] : [])];
+    const thing = things.find(over) ?? null;
+    this.aimed = { to: someone?.who ?? to, thing };
+    this.queue = this.route(this.aimed);
+    this.mark(thing ?? endOf(this.run.pos, this.queue));
+  }
+
+  /** 마을의 장소까지 걸어가 들른다 */
+  visit(place: Place): void {
+    if (this.frozen) return;
+    this.halt();
+    this.goal = place;
+    this.queue = pathTo(this.run.field, this.run.pos, place.stand);
+    this.mark(place.stand);
+  }
+
+  /** 눌러 둔 칸까지의 길. 상자나 사람처럼 부딪혀야 하는 것이면 한 걸음 더 내디딘다 */
+  private route({ to, thing }: { to: Pt; thing: Pt | null }): Dir[] {
+    const path = detour(this.run.field, this.run.pos, to);
+    const end = endOf(this.run.pos, path);
+    const last = thing && (Object.keys(DIRS) as Dir[]).find((d) => same(thing, endOf(end, [d])));
+    return last ? [...path, last] : path;
+  }
+
+  /** 길의 다음 걸음. 그사이 몹이 앞을 막아섰으면 길을 다시 찾는다 */
+  private next(): Dir | undefined {
+    const dir = this.queue[0];
+    if (dir && this.aimed) {
+      const to = endOf(this.run.pos, [dir]);
+      if (this.run.field.groups.some((g) => same(g, to))) this.queue = this.route(this.aimed);
     }
-    this.queue = path;
-    this.mark(end);
+    return this.queue.shift();
   }
 
   private mark(p: Pt): void {
-    this.marker.setPosition(p.x * TILE, p.y * TILE).setVisible(true).setAlpha(1);
+    this.marker.setPosition(Math.round(p.x) * TILE, Math.round(p.y) * TILE).setVisible(true).setAlpha(1);
     this.tweens.killTweensOf(this.marker);
     this.tweens.add({ targets: this.marker, alpha: 0, duration: 700, onComplete: () => this.marker.setVisible(false) });
+  }
+
+  /** 곁에 들를 곳이 있는지 알린다 */
+  private lookAround(): void {
+    if (this.town) this.hooks.onNear(PLACES.find((p) => dist(p.stand, this.run.pos) <= 1) ?? null);
   }
 
   private halt(): void {
     this.queue = [];
     this.chase = null;
+    this.goal = this.aimed = null;
     this.held = null;
     this.pressing = false;
   }
 
   override update(_time: number, delta: number): void {
-    if (!this.run || this.frozen) return;
+    if (!this.run) return;
+    this.air.update(delta);
+    this.fade();
+    if (this.frozen) return;
     let spare = 0;
     if (this.stride) {
       this.stride.t += delta / STEP_MS;
@@ -365,87 +673,107 @@ export class FieldScene extends Phaser.Scene {
       // 남은 시간을 다음 걸음에 넘겨 걸음 사이가 끊기지 않게 한다
       spare = Math.min(0.9, this.stride.t - 1);
       this.stride = null;
-      stepRegen(this.run);
+      if (!this.town) stepRegen(this.run);
       this.hooks.onStep();
+      this.lookAround();
       this.tryExit();
       if (this.frozen) return;
     }
     if (this.chase) this.queue = this.run.field.groups.includes(this.chase) ? pathTo(this.run.field, this.run.pos, this.chase) : [];
     if (this.held) this.queue = [];
-    const dir = this.held ?? this.queue.shift();
-    if (!dir) {
-      this.faceAll();
+    const dir = this.held ?? this.next();
+    if (dir) {
+      this.step(dir, spare);
       return;
     }
-    this.step(dir, spare);
+    this.faceAll();
+    const { goal } = this;
+    if (goal && same(goal.stand, this.run.pos)) {
+      this.halt();
+      this.run.facing = 'up';
+      this.faceAll();
+      this.hooks.onPlace(goal);
+    }
   }
 
   private drawStride(): void {
     if (!this.stride) return;
     const t = Math.min(1, this.stride.t);
     for (const l of this.stride.legs) {
-      this.putAt(l.who, l.from.x + (l.to.x - l.from.x) * t, l.from.y + (l.to.y - l.from.y) * t, l.order);
-      if (t > 0.55) this.pose(l.order, null, 0);
+      l.who.put(l.from.x + (l.to.x - l.from.x) * t, l.from.y + (l.to.y - l.from.y) * t, l.order);
+      if (t > 0.55 && l.who !== this.pet) this.pose(l.order, null, 0);
     }
   }
 
   private tryExit(): void {
     const { exit } = this.run.field;
-    if (!exit || exit.x !== this.run.pos.x || exit.y !== this.run.pos.y) return;
+    if (!same(exit, this.run.pos)) return;
     this.halt();
     this.hooks.onExit();
   }
 
+  /** 앞 칸에 있는 것에 부딪혔으면 그 일을 부르고 true */
+  private bump(to: Pt): boolean {
+    const f = this.run.field;
+    const stop = (act: () => void): true => {
+      this.halt();
+      act();
+      return true;
+    };
+    if (f.mate && same(f.exit, to)) return stop(() => this.hooks.onLocked());
+    const chest = f.chests.findIndex((c) => same(c, to));
+    if (chest >= 0) return stop(() => f.chests[chest]!.open || this.hooks.onChest(chest));
+    const spot = f.spots.findIndex((s) => same(s, to) && !(s.kind === 'note' && s.used));
+    if (spot >= 0) return stop(() => (!f.spots[spot]!.used || f.spots[spot]!.kind === 'peddler') && this.hooks.onSpot(spot));
+    if (same(f.mate, to)) return stop(() => this.hooks.onMate());
+    const g = f.groups.find((o) => same(o, to));
+    if (g) return stop(() => this.hooks.onTouch(g, !g.boss && !g.chasing && g.dir === this.run.facing));
+    if (walkable(f, to.x, to.y)) return false;
+    if (f.props.some((p) => p.kind === 'shrine0' && same(p, to))) return stop(() => this.hooks.onShrine());
+    if (this.town) {
+      const who = this.folk.find((x) => same(x.who, to))?.who;
+      if (who && who.kind !== 'npc') return stop(() => this.hooks.onFolk(who));
+      const place = placeAt(to);
+      if (place && (who || Math.abs(to.x - place.stand.x) <= 1)) return stop(() => this.hooks.onPlace(place));
+    }
+    this.queue = [];
+    return true;
+  }
+
   private step(dir: Dir, spare: number): void {
     const run = this.run;
-    const f = run.field;
     const to = { x: run.pos.x + DIRS[dir].x, y: run.pos.y + DIRS[dir].y };
     run.facing = dir;
     this.pose(0, dir, 0);
-    const same = (p: Pt | null): boolean => p !== null && p.x === to.x && p.y === to.y;
-
-    const chest = f.chests.findIndex((c) => same(c));
-    if (chest >= 0) {
-      this.halt();
-      if (!f.chests[chest]!.open) this.hooks.onChest(chest);
-      return;
-    }
-    if (same(f.mate)) {
-      this.halt();
-      this.hooks.onMate();
-      return;
-    }
-    const g = f.groups.find((o) => same(o));
-    if (g) {
-      this.halt();
-      this.hooks.onTouch(g, !g.boss && !g.chasing && g.dir === dir);
-      return;
-    }
-    if (!walkable(f, to.x, to.y)) {
-      const held = this.held;
-      this.queue = [];
-      if (f.props.some((p) => p.kind === 'shrine0' && same(p))) {
-        this.halt();
-        this.hooks.onShrine();
-      } else this.held = held;
-      return;
-    }
+    if (this.bump(to)) return;
 
     run.pos = to;
     this.trail.unshift({ ...to });
-    this.trail.length = Math.min(this.trail.length, 6);
+    this.trail.length = Math.min(this.trail.length, 7);
     this.foot = this.foot === 1 ? 2 : 1;
+    if (this.foot === 1) this.sfx(this.footfall(to), 0.94 + Math.random() * 0.12, 0.5);
     const legs: Leg[] = [];
-    this.heroes.forEach((who, i) => {
+    [...this.heroes, ...(this.pet ? [this.pet] : [])].forEach((who, i) => {
       const p = this.trail[i] ?? to;
       const prev = this.trail[i + 1] ?? p;
-      if (i > 0 && p.x === prev.x && p.y === prev.y) return;
+      if (i > 0 && same(p, prev)) return;
       const d = i === 0 ? dir : ((Object.keys(DIRS) as Dir[]).find((k) => prev.x + DIRS[k].x === p.x && prev.y + DIRS[k].y === p.y) ?? dir);
-      this.pose(i, d, this.foot);
+      if (who === this.pet) {
+        who.sprite.setFrame(1 + this.foot);
+        if (d === 'left' || d === 'right') who.sprite.setFlipX(d === 'right');
+      } else this.pose(i, d, this.foot);
       legs.push({ who, from: { x: cx(prev.x), y: feet(prev.y) }, to: { x: cx(p.x), y: feet(p.y) }, order: i });
     });
     this.stride = { t: spare, legs };
     this.drawStride();
+  }
+
+  private footfall(p: Pt): string {
+    if (this.town) return townTile(p.x, p.y).name.startsWith('tgrass') ? 'step_grass' : 'step_stone';
+    const { id } = regionOf(this.run);
+    if (id === 'haunt') return 'step_wood';
+    if (id === 'lake') return this.run.field.water[at(this.run.field, p.x, p.y + 1)] ? 'step_water' : 'step_grass';
+    return id === 'meadow' || id === 'goblin' ? 'step_grass' : 'step_stone';
   }
 
   private pose(i: number, dir: Dir | null, step: 0 | 1 | 2): void {
@@ -458,22 +786,36 @@ export class FieldScene extends Phaser.Scene {
 
   private faceAll(): void {
     this.heroes.forEach((_, i) => this.pose(i, i === 0 ? this.run.facing : null, 0));
+    if (this.pet && !this.stride) this.pet.sprite.setFrame(0);
+  }
+
+  /** 키 큰 소품 뒤로 들어가면 소품을 옅게 한다 */
+  private fade(now = false): void {
+    const me = this.heroes[0];
+    if (!me) return;
+    for (const t of this.talls) {
+      const behind = me.x > t.left && me.x < t.right && me.y < t.foot && me.y - 14 > t.top;
+      const want = behind ? 0.5 : 1;
+      const a = t.sprite.alpha;
+      if (a !== want) t.sprite.setAlpha(now || Math.abs(a - want) < 0.04 ? want : a + (want - a) * 0.18);
+    }
   }
 
   private mobTick(): void {
     if (this.frozen || !this.run) return;
-    const before = new Map(this.packs.map((p) => [p, { x: p.group.x, y: p.group.y }]));
-    const hostile = floorOf(this.run).hostile;
+    const before = new Map(this.packs.map((p) => [p, { x: p.group.x, y: p.group.y, chasing: p.group.chasing }]));
+    const { hostile } = regionOf(this.run);
     const hit = stepMobs(this.run.rng, this.run.field, this.run.pos, hostile);
     for (const p of this.packs) {
       const was = before.get(p)!;
       const g = p.group;
-      if (was.x === g.x && was.y === g.y) continue;
+      if (g.chasing && !was.chasing) this.fx('alert', cx(g.x), feet(g.y) - p.members[0]!.tall - 12);
+      if (same(g, was)) continue;
       p.members.forEach((m, i) => {
-        const mob = g.mobs[i]!;
-        if (mob !== 'gumiho') m.sprite.setFrame(MOB_ROW[mob] * 5 + MOB_POSE.move);
+        const { look } = mobLook(g.mobs[i]!);
+        m.sprite.setFrame(look.frame + MOB_POSE.move);
         if (g.x !== was.x) m.sprite.setFlipX(g.x > was.x);
-        this.glide(m, g, hostile ? 300 : 380, i, HUDDLE[i]);
+        m.glide(cx(g.x) + HUDDLE[i]!.x, feet(g.y) + HUDDLE[i]!.y, hostile ? 300 : 380, i);
       });
     }
     this.hooks.onTick();
@@ -482,4 +824,48 @@ export class FieldScene extends Phaser.Scene {
       this.hooks.onTouch(hit, false);
     }
   }
+
+  /** 싸움으로 넘어갈 때 줄무늬가 화면을 덮는다 */
+  async swallow(): Promise<void> {
+    this.sfx('encounter');
+    if (this.calm) return;
+    const { width: w, height: h } = this.scale;
+    const n = 9;
+    const bars = Array.from({ length: n }, (_, i) => {
+      const y0 = Math.floor((h * i) / n);
+      return this.add.rectangle(i % 2 ? w : -w, y0, w, Math.floor((h * (i + 1)) / n) - y0, 0x181010).setOrigin(0).setScrollFactor(0).setDepth(9999);
+    });
+    await new Promise<void>((ok) => this.tweens.add({ targets: bars, x: 0, duration: 260, ease: 'Quad.easeIn', onComplete: () => ok() }));
+    // 전투 화면으로 넘어간 뒤에 걷는다
+    this.time.delayedCall(60, () => bars.forEach((b) => b.destroy()));
+  }
+}
+
+/** 선 자세에서 숨 쉬는 자세까지의 칸 차이. 사냥터용 영웅 그림에는 숨 쉬는 칸이 없다 */
+const breathOf = (l: Look): number => (l.sheet.startsWith('heroes_field') ? 0 : 1);
+
+function folkLook(f: Folk): [Look, tall: number, color: string] {
+  if (f.kind === 'npc') return [{ sheet: 'npcs', frame: ATLAS.npcs[f.id]! * 3, oy: 45 / 48 }, 44, NAME_COLOR.npc];
+  if (f.kind === 'stay') return [{ sheet: 'heroes_field', frame: HERO_ROW[f.id] * 9, oy: 45 / 48 }, 44, NAME_COLOR.user];
+  if (f.kind === 'user') {
+    const look = NOTE_LOOK[f.id] ?? guestOf(f.id)?.look;
+    if (!look) throw new Error(`생김새가 정해지지 않은 사람입니다: ${f.id}`);
+    if (look === 'gm') return [{ sheet: 'npcs', frame: ATLAS.npcs.gm! * 3, oy: 45 / 48 }, 44, NAME_COLOR.npc];
+    const row = ATLAS.users[look];
+    return [row === undefined ? { sheet: 'heroes_field', frame: HERO_ROW[look as ClassId] * 9, oy: 45 / 48 } : { sheet: 'users', frame: row * 3, oy: 45 / 48 }, 44, NAME_COLOR.user];
+  }
+  if (f.id === 'bulgasari') return [{ sheet: 'mini', frame: 0, oy: 45 / 48 }, 34, NAME_COLOR.lord];
+  const b = bossSheet(f.id);
+  return [{ sheet: bossTexture(f.id), frame: b.rows[0]!.idle ?? 0, ox: b.ox / b.fw, oy: b.oy / b.fh, shadow: Math.round(b.fw * 0.45) }, b.tall, NAME_COLOR.lord];
+}
+
+function mobLook(mob: MobId): { look: Look; tall: number; breathe: number } {
+  if (isBoss(mob) || mob === 'orb') {
+    const b = bossSheet(mob);
+    const row = b.rows[0]!;
+    return { look: { sheet: bossTexture(mob), frame: row.idle ?? 0, ox: b.ox / b.fw, oy: b.oy / b.fh, shadow: Math.round(b.fw * 0.5) }, tall: b.tall, breathe: (row.breathe ?? 0) - (row.idle ?? 0) };
+  }
+  const m = mobSheet(mob);
+  const perRow = 5;
+  return { look: { sheet: m.sheet, frame: m.row * perRow, oy: m.oy / m.fh, shadow: mob === 'drowned' ? 0 : 18 }, tall: m.tall, breathe: MOB_POSE.breathe };
 }

@@ -1,20 +1,91 @@
 import type { Rng } from './rng';
 
 export type ClassId = 'warrior' | 'rogue' | 'mage' | 'taoist';
-export type MobId = 'squirrel' | 'rabbit' | 'rat' | 'bat' | 'snake' | 'fox' | 'firefox' | 'gumiho';
-export type FloorId = 'meadow' | 'ratden' | 'foxden';
+export type RegionId = 'meadow' | 'ratden' | 'foxden' | 'goblin' | 'haunt' | 'lake' | 'void';
+export type FloorId =
+  | 'meadow1' | 'meadow2' | 'ratden1' | 'ratden2' | 'foxden1' | 'foxden2'
+  | 'goblin1' | 'goblin2' | 'haunt1' | 'haunt2' | 'lake1' | 'lake2' | 'void1';
+
+export type BossId = 'tusk' | 'ratlord' | 'gumiho' | 'dokkaebi' | 'reaper' | 'imugi' | 'bulgasari';
+export type MobId =
+  | 'squirrel' | 'rabbit' | 'pheasant'
+  | 'rat' | 'bat' | 'snake'
+  | 'fox' | 'firefox' | 'whitefox'
+  | 'dokbul' | 'broom' | 'onefoot'
+  | 'egg' | 'maiden' | 'shade'
+  | 'drowned' | 'crab' | 'turtle'
+  | 'xsquirrel' | 'xbat' | 'xfox'
+  | 'lostwarrior' | 'lostrogue' | 'lostmage' | 'losttaoist'
+  | 'orb'
+  | BossId;
 
 export type SkillId =
-  | 'double' | 'taegeuk' | 'pierce' | 'last'
-  | 'backstab' | 'hide' | 'dance' | 'drain'
-  | 'fire' | 'shock' | 'mana' | 'hell'
-  | 'heal' | 'healall' | 'curse' | 'vajra';
+  | 'double' | 'taegeuk' | 'pierce' | 'last' | 'roar' | 'quake' | 'oath' | 'skysplit'
+  | 'backstab' | 'hide' | 'dance' | 'drain' | 'venom' | 'smoke' | 'vital' | 'shadow'
+  | 'fire' | 'shock' | 'mana' | 'hell' | 'thunder' | 'frost' | 'ember' | 'meteor'
+  | 'heal' | 'healall' | 'curse' | 'vajra' | 'purify' | 'revive' | 'might' | 'judge';
 
-export type MobSkillId = 'kick' | 'leech' | 'venom' | 'wisp' | 'scratch' | 'charm' | 'liver' | 'sweep' | 'foxstorm' | 'callfox';
+/** 두 사람이 함께 쓰는 기술 */
+export type ComboId = 'cross' | 'flamesword' | 'bulwark' | 'firedance' | 'lifeline' | 'stormcall';
+
+export type MobSkillId =
+  | 'kick' | 'gust'
+  | 'leech' | 'venom' | 'gnaw'
+  | 'wisp' | 'scratch' | 'charm' | 'liver' | 'sweep' | 'foxstorm' | 'callfox' | 'foxrain'
+  | 'catchfire' | 'broomsweep' | 'merry' | 'stomp'
+  | 'facesteal' | 'wail' | 'hairbind' | 'shadowclaw'
+  | 'drag' | 'pinch' | 'latch'
+  | 'lostblow' | 'loststep' | 'lostfire' | 'lostheal'
+  | 'gore' | 'rush' | 'howl'
+  | 'nail' | 'callrat' | 'ratblow' | 'ratstep' | 'ratfire' | 'ratheal'
+  | 'club' | 'wrestle' | 'gold' | 'calldokbul'
+  | 'rope' | 'deathwind' | 'callname'
+  | 'waterbite' | 'coil' | 'tailswipe' | 'tidal' | 'dive' | 'surge' | 'neworb'
+  | 'devour' | 'needles' | 'trample' | 'inferno';
 
 export type StanceId = 'normal' | 'assault' | 'guard' | 'first' | 'counter';
-export type StatusId = 'double' | 'hide' | 'curse' | 'stun' | 'poison' | 'vajra' | 'charm' | 'steady';
-export type ItemId = 'meat' | 'wine';
+
+export type StatusId =
+  | 'double' | 'hide' | 'curse' | 'stun' | 'poison' | 'vajra' | 'charm' | 'steady'
+  /** 화상. 턴 끝마다 피해 */
+  | 'burn'
+  /** 느려짐. 맨 나중에 움직이고 피하지 못한다 */
+  | 'frost'
+  /** 적이 이 사람만 노린다 */
+  | 'taunt'
+  /** 연막. 잘 피한다 */
+  | 'dodge'
+  /** 준 피해의 일부를 체력으로 되찾는다 */
+  | 'vamp'
+  /** 독칼. 기본 공격에 독이 묻는다 */
+  | 'venom'
+  /** 분신. 기술이 한 번 더 나간다 */
+  | 'echo'
+  /** 강신. 주는 피해가 는다 */
+  | 'might'
+  /** 겁. 주는 피해가 줄고 자세를 바꾸지 못한다 */
+  | 'fear'
+  /** 뒷줄에서 앞줄로 끌려 나왔다 */
+  | 'dragged'
+  /** 무기를 삼켜졌다 */
+  | 'eaten'
+  /** 철옹성. 받는 피해가 절반 */
+  | 'ward'
+  /** 자세가 무너졌다. 더 아프게 맞는다 */
+  | 'broken'
+  /** 물속에 숨었다. 아무도 건드리지 못한다 */
+  | 'under';
+
+export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
+
+/** 승급하면 몸에 배는 재주 */
+export type ArtId = 'callus' | 'unyield' | 'quickfoot' | 'keeneye' | 'manaflow' | 'ember' | 'warmth' | 'care';
+
+/** 누구나 하나씩 다는 노리개. 사냥터의 주인이 준다 */
+export type CharmId = 'tusk' | 'gat' | 'foxbead' | 'gamtu' | 'deathcoin' | 'pearl' | 'ironscale';
+
+export type Difficulty = 'story' | 'normal' | 'spicy';
+export type WishKind = 'atk' | 'def' | 'exp';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export interface Pt {
@@ -23,10 +94,11 @@ export interface Pt {
 }
 
 export type Rarity = 0 | 1 | 2 | 3;
+export type SlotId = 'weapon' | 'armor';
 
 export interface Gear {
   id: number;
-  slot: 'weapon' | 'armor';
+  slot: SlotId;
   cls: ClassId;
   rarity: Rarity;
   name: string;
@@ -49,6 +121,8 @@ export interface Mastery {
   tries: number;
 }
 
+export type Rank = 0 | 1 | 2;
+
 export interface Hero {
   uid: string;
   cls: ClassId;
@@ -59,20 +133,36 @@ export interface Hero {
   mp: number;
   weapon: Gear | null;
   armor: Gear | null;
+  charm: CharmId | null;
+  /** 대장간에서 벼린 단계. 장비를 바꿔도 남는다 */
+  forge: Record<SlotId, number>;
+  /** 승급 단계 */
+  rank: Rank;
+  /** 전투에 들고 가는 기술. 네 개까지 */
+  slots: SkillId[];
+  /** 기술을 직접 골라 끼웠는지. 그러면 권하는 기술로 바꾸지 않는다 */
+  picked: boolean;
   mastery: Partial<Record<SkillId, Mastery>>;
 }
 
-export interface Bag {
-  meat: number;
-  wine: number;
+export interface Bag extends Record<ItemId, number> {
   acorn: number;
 }
 
 export type FoePlan =
   | { kind: 'attack' }
-  | { kind: 'skill'; skill: MobSkillId }
-  | { kind: 'charge'; skill: MobSkillId }
+  | { kind: 'skill'; skill: MobSkillId; target?: string }
+  | { kind: 'charge'; skill: MobSkillId; target?: string }
+  | { kind: 'idle' }
   | { kind: 'flee' };
+
+/** 적의 머리 위에 띄우는 예고 */
+export interface Tell {
+  text: string;
+  tone: 'warn' | 'info';
+  /** 노리는 사람 */
+  target?: string;
+}
 
 export interface Unit {
   uid: string;
@@ -80,7 +170,10 @@ export interface Unit {
   name: string;
   cls?: ClassId;
   mob?: MobId;
+  /** 보스의 변신 단계, 그슨대의 크기 */
   form: number;
+  /** 둔갑한 모습. 서생원이 쓴다 */
+  look: ClassId | null;
   level: number;
   exp: number;
   hp: number;
@@ -100,18 +193,29 @@ export interface Unit {
   stance: StanceId;
   /** 상태별 남은 턴 */
   status: Partial<Record<StatusId, number>>;
+  /** 화상과 독이 턴마다 주는 피해. 걸 때 정해진다 */
+  sting: Partial<Record<'burn' | 'poison', number>>;
+  slots: SkillId[];
   cooldown: Partial<Record<SkillId, number>>;
   mastery: Partial<Record<SkillId, Mastery>>;
+  arts: ArtId[];
+  charm: CharmId | null;
+  /** 한 전투에 한 번뿐인 것들을 썼는지 */
+  spent: string[];
   counters: number;
   plan: FoePlan | null;
+  tell: Tell | null;
   /** 기를 모으는 중인 기술 */
-  charging: MobSkillId | null;
+  charging: { skill: MobSkillId; target?: string } | null;
+  /** 보스 규칙이 턴 사이에 기억하는 숫자 */
+  mem: Record<string, number>;
   gone: boolean;
 }
 
 export type Command =
   | { kind: 'attack'; target: string }
   | { kind: 'skill'; skill: SkillId; target?: string }
+  | { kind: 'combo'; combo: ComboId; mate: string; target?: string }
   | { kind: 'item'; item: ItemId; target: string }
   | { kind: 'rest' }
   | { kind: 'flee' };
@@ -123,46 +227,79 @@ export interface Order {
 
 export type BattleResult = 'win' | 'lose' | 'flee';
 
+/** 다음 턴 끝에 떨어지는 별똥별처럼 늦게 오는 피해 */
+export interface Pending {
+  from: string;
+  skill: SkillId;
+  /** 이 턴이 끝날 때 떨어진다 */
+  round: number;
+  base: number;
+}
+
 export interface Battle {
   rng: Rng;
   floor: FloorId;
   /** 몇 바퀴째인지. 0이 첫 바퀴 */
   loop: number;
-  boss: boolean;
+  difficulty: Difficulty;
+  boss: BossId | null;
   ambush: boolean;
   round: number;
   units: Unit[];
   bag: Bag;
+  /** 일행이 함께 쌓는 기세. 0~100 */
+  momentum: number;
+  pending: Pending[];
+  /** 마지막 싸움에서 도와줄 돌아온 이용자 수 */
+  helpers: number;
+  /** 거듭 싸운 주인이 지쳐 약해진 몫. 0이면 멀쩡하다 */
+  tired: number;
   over: BattleResult | null;
   nextUid: number;
   coins: number;
   slain: MobId[];
-  gearById: Record<string, { weapon: Gear | null; armor: Gear | null }>;
+  /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
+  wish: WishKind | null;
+  growth: Record<string, Growth>;
 }
 
-export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat';
+/** 레벨과 함께 능력치를 정하는 것. 전투 중 레벨이 오를 때 다시 셈하는 데 쓴다 */
+export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
+
+export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
 export type BattleEvent =
   | { t: 'act'; uid: string }
   | { t: 'melee'; uid: string; target: string; counter?: boolean; behind?: boolean }
-  | { t: 'skill'; uid: string; skill: SkillId; targets: string[]; lv: number }
-  | { t: 'mobskill'; uid: string; skill: MobSkillId; targets: string[] }
-  | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'cost' }
+  | { t: 'skill'; uid: string; skill: SkillId; targets: string[]; lv: number; echo?: boolean }
+  | { t: 'combo'; uids: [string, string]; combo: ComboId; targets: string[] }
+  | { t: 'mobskill'; uid: string; skill: MobSkillId; targets: string[]; note?: 'win' | 'lose' | 'stuck' }
+  | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'burn' | 'cost' }
   | { t: 'heal'; uid: string; amount: number; hp: number }
   | { t: 'mp'; uid: string; mp: number; gain: number }
+  | { t: 'momentum'; value: number }
   | { t: 'block'; uid: string }
   | { t: 'miss'; uid: string }
   | { t: 'status'; uid: string; status: StatusId; on: boolean }
+  | { t: 'row'; uid: string; row: 0 | 1; lane: number }
   | { t: 'down'; uid: string }
+  | { t: 'revive'; uid: string; hp: number }
   | { t: 'leave'; uid: string }
   | { t: 'mastery'; uid: string; skill: SkillId; lv: number }
   | { t: 'level'; uid: string; level: number; hp: number; maxHp: number; mp: number; maxMp: number }
-  | { t: 'exp'; uid: string; exp: number }
+  | { t: 'exp'; uid: string; exp: number; gain: number }
   | { t: 'learn'; uid: string; skill: SkillId }
-  | { t: 'charge'; uid: string; skill: MobSkillId }
+  | { t: 'charge'; uid: string; skill: MobSkillId; target?: string }
+  | { t: 'interrupt'; uid: string }
   | { t: 'form'; uid: string; form: number }
+  | { t: 'look'; uid: string; look: ClassId | null }
+  | { t: 'named'; uid: string; count: number }
+  /** 최대 체력이 바뀌었다. 불가살이의 0 하나를 지울 때 쓴다 */
+  | { t: 'maxhp'; uid: string; hp: number; maxHp: number }
   | { t: 'join'; unit: Unit }
   | { t: 'item'; uid: string; item: ItemId; target: string }
   | { t: 'say'; uid: string; text: string }
+  /** 싸움 도중에 끼어드는 이야기 장면 */
+  | { t: 'scene'; id: string }
   | { t: 'log'; text: string; tone: Tone }
   | { t: 'over'; result: BattleResult };

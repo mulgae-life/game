@@ -1,0 +1,25 @@
+{
+ "gm": [
+  "normal",
+  "smile",
+  "panic",
+  "sad",
+  "resolve"
+ ],
+ "jumo": [
+  "normal",
+  "last"
+ ],
+ "smith": [
+  "normal",
+  "last"
+ ],
+ "teacher": [
+  "normal",
+  "last"
+ ],
+ "guard": [
+  "normal",
+  "last"
+ ]
+}

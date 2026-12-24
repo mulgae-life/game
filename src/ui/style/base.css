@@ -1,0 +1,316 @@
+/* 색과 글자, 어디서나 쓰는 작은 부품 */
+:root {
+  --lacquer-deep: #3c1410;
+  --lacquer: #80301c;
+  --brass: #d0a838;
+  --brass-light: #f0d870;
+  --hanji: #d8c090;
+  --hanji-light: #ecdcb4;
+  --hanji-dark: #b89868;
+  --ink: #181010;
+  --ink-soft: #4a3020;
+  --moss: #3c4c20;
+  --hp: #c83c2c;
+  --mp: #38549c;
+  --warn: #8c1c14;
+  --good: #24501c;
+  --gold: #6c3c00;
+  --letter: #283c78;
+  --u: 1px;
+  --v: 1px;
+  --fs: 16px;
+  --fs-s: 13px;
+  --fs-l: 28px;
+  --ff: Galmuri11;
+  --ff-s: Galmuri11;
+  --ff-l: Galmuri11;
+  /* 손가락으로 누를 수 있는 높이. 아주 큰 화면에서는 도트 크기를 따라 커진다 */
+  --tap: max(44px, calc(22 * var(--u)));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* 대화를 빠르게 두 번 눌러도 화면이 확대되지 않는다 */
+  touch-action: manipulation;
+}
+
+body {
+  background: var(--lacquer-deep);
+  color: var(--ink);
+  font-family: var(--ff), 'Galmuri11', sans-serif;
+  font-size: var(--fs);
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  /* 접두사 없는 것을 함께 적으면 묶을 때 이 줄이 지워진다. 사파리는 이것만 안다 */
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  image-rendering: pixelated;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+b,
+h1,
+h2,
+h3,
+dt {
+  font-size: inherit;
+  font-weight: normal;
+}
+i {
+  font-style: normal;
+}
+small,
+.gear-sub,
+.info-desc,
+.info-note {
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.gear-sub {
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+button {
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: calc(2 * var(--u)) solid var(--lacquer);
+  outline-offset: calc(-2 * var(--u));
+}
+/* 어두운 바탕에서는 놋쇠색이라야 보인다 */
+:is(.btn, .tool, .pick, .map-spot):focus-visible,
+:is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true']):focus-visible {
+  outline-color: var(--brass-light);
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+}
+.center {
+  text-align: center;
+}
+
+/* 화면에는 보이지 않고 낭독기만 읽는 글 */
+.aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.loading {
+  padding: 24px;
+  color: var(--hanji-light);
+}
+
+/* ───────── 그림 ───────── */
+
+.icon {
+  --s: var(--u);
+  display: inline-block;
+  flex: none;
+  width: calc(var(--w) * var(--s));
+  height: calc(var(--h) * var(--s));
+  background-repeat: no-repeat;
+  background-position: calc(var(--x) * -1 * var(--s)) calc(var(--y) * -1 * var(--s));
+  background-size: calc(var(--sheet-w) * var(--s)) auto;
+}
+.icon.big {
+  --s: calc(2 * var(--u));
+}
+/* 지도 그림에서 얼굴만 잘라 쓴다 */
+.face {
+  display: block;
+  flex: none;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  background-repeat: no-repeat;
+  background-position: calc(-12 * var(--u)) calc((var(--row) * -144 - 3) * var(--u));
+  background-size: calc(144 * var(--u)) auto;
+}
+.hero-sprite {
+  --p: var(--u);
+  display: block;
+  flex: none;
+  /* 그림의 투명한 여백이 옆 단추를 덮는다 */
+  pointer-events: none;
+  width: calc(64 * var(--p));
+  height: calc(64 * var(--p));
+  background-repeat: no-repeat;
+  background-position: calc(var(--col) * -64 * var(--p)) calc(var(--row) * -64 * var(--p));
+  background-size: calc(512 * var(--p)) auto;
+}
+.bust {
+  --p: var(--u);
+  display: block;
+  flex: none;
+  width: calc(72 * var(--p));
+  height: calc(72 * var(--p));
+  background-repeat: no-repeat;
+  background-position: calc(var(--col) * -72 * var(--p)) 0;
+  background-size: calc(var(--cols) * 72 * var(--p)) auto;
+}
+
+/* ───────── 단추와 막대 ───────── */
+
+.btn {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--hanji-light);
+  line-height: 1.25;
+  text-align: center;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: calc(8 * var(--u)) solid transparent;
+  border-image: url('/assets/ui_button.png') 8 fill / calc(8 * var(--u)) stretch;
+}
+.btn.main::before,
+.btn[aria-pressed='true']::before {
+  border-image-source: url('/assets/ui_button_on.png');
+}
+.btn:active:not(:disabled, [aria-disabled='true'])::before {
+  border-image-source: url('/assets/ui_button_down.png');
+}
+.btn:disabled {
+  color: var(--hanji-dark);
+}
+.btn .icon {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.btn small {
+  display: block;
+  color: var(--hanji);
+}
+.btn:disabled small {
+  color: var(--hanji-dark);
+}
+.tool {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: var(--lacquer-deep);
+  color: var(--hanji-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-align: center;
+}
+.tool[aria-pressed='true'] {
+  background: var(--brass);
+  color: var(--ink);
+}
+.tool:active:not(:disabled) {
+  background: var(--ink);
+  color: var(--brass-light);
+}
+.tool:disabled {
+  color: #a07858;
+}
+.tools {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+}
+.bar {
+  display: block;
+  height: calc(6 * var(--u));
+  border: var(--u) solid var(--ink);
+  background: #401818;
+}
+.bar-mp {
+  height: calc(5 * var(--u));
+  background: #1c2440;
+}
+.bar-exp {
+  height: calc(3 * var(--u));
+  background: var(--ink-soft);
+}
+.fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--hp);
+  transition: width 160ms linear;
+}
+.bar-mp .fill {
+  background: #5878c8;
+}
+.bar-exp .fill {
+  background: var(--brass);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled, [aria-disabled='true'])::before {
+    border-image-source: url('/assets/ui_button_on.png');
+  }
+  .tool:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--lacquer);
+  }
+}
+
+/* ───────── 멈췄을 때 ───────── */
+
+.crash {
+  position: fixed;
+  inset: auto 8px 8px;
+  z-index: 9;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--hanji-light);
+}
+.crash-why {
+  color: var(--warn);
+}

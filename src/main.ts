@@ -1,17 +1,17 @@
 import g11 from 'galmuri/dist/Galmuri11.woff2?url';
 import g14 from 'galmuri/dist/Galmuri14.woff2?url';
 import g9 from 'galmuri/dist/Galmuri9.woff2?url';
-import { assetUrl, loadAtlas } from './assets';
 import { Game } from './app/Game';
 import { chrome, fit } from './scale';
-import { el, useIcons } from './ui/dom';
-import { Shell } from './ui/Shell';
-import './ui/style.css';
-import { Stage } from './view/Stage';
+import { el } from './ui/dom';
+import './ui/style/index.css';
 
 const FONT_URL: Record<string, string> = { Galmuri11: g11, Galmuri14: g14, Galmuri9: g9 };
 
-/** 글자, 창틀, 첫 화면의 배율을 기기에 맞춘다 */
+/** 글꼴을 기다리는 시간(ms). 웬만하면 첫 화면이 다른 글꼴로 보였다가 바뀌지 않게 한다 */
+const FONT_WAIT = 900;
+
+/** 글자와 창틀의 배율을 기기에 맞춘다 */
 function applyScale(app: HTMLElement): void {
   const dpr = window.devicePixelRatio || 1;
   const set = (k: string, v: string): void => document.documentElement.style.setProperty(k, v);
@@ -25,14 +25,6 @@ function applyScale(app: HTMLElement): void {
   if (view) set('--v', `${fit(Math.max(1, view.clientWidth), Math.max(1, view.clientHeight), dpr).zoom}px`);
 }
 
-/** 아이콘 그림의 폭은 다시 그릴 때마다 달라질 수 있어 실제 크기를 재서 쓴다 */
-async function measureIcons(): Promise<void> {
-  const img = new Image();
-  img.src = assetUrl('icons.png');
-  await img.decode();
-  document.documentElement.style.setProperty('--icons-w', String(img.naturalWidth));
-}
-
 function crash(app: HTMLElement, e: unknown): void {
   console.error(e);
   if (app.querySelector('.crash')) return;
@@ -42,31 +34,26 @@ function crash(app: HTMLElement, e: unknown): void {
 }
 
 async function main(app: HTMLElement): Promise<void> {
-  for (const [family, url] of Object.entries(FONT_URL)) document.fonts.add(new FontFace(family, `url(${url}) format("woff2")`));
+  for (const [family, url] of Object.entries(FONT_URL)) document.fonts.add(new FontFace(family, `url(${url}) format("woff2")`, { display: 'swap' }));
   applyScale(app);
-  // 캔버스의 글자는 언제나 Galmuri11이라 먼저 받아 둔다
-  const need = new Set(['Galmuri11', ...['--ff', '--ff-s', '--ff-l'].map((k) => document.documentElement.style.getPropertyValue(k).split(',')[0]!)]);
-  // 글꼴은 받지 못해도 기기의 글꼴로 할 수 있으므로 게임을 막지 않는다
-  const fonts = [...need].map((f) => document.fonts.load(`12px ${f}`, '가').catch((e: unknown) => console.warn(`글꼴을 받지 못했습니다: ${f}`, e)));
-  const [atlas] = await Promise.all([loadAtlas(), measureIcons(), ...fonts]);
-  useIcons(atlas.icons);
+  // 캔버스의 글자는 언제나 Galmuri11과 Galmuri9다. 받지 못해도 기기의 글꼴로 할 수 있으므로 게임을 막지 않는다
+  const need = new Set(['Galmuri11', 'Galmuri9', ...['--ff', '--ff-s', '--ff-l'].map((k) => document.documentElement.style.getPropertyValue(k).split(',')[0]!)]);
+  const fonts = Promise.all([...need].map((f) => document.fonts.load(`12px ${f}`, '가').catch((e: unknown) => console.warn(`글꼴을 받지 못했습니다: ${f}`, e))));
+  // 느린 회선에서는 글꼴을 다 받기 전에 첫 화면부터 연다
+  await Promise.race([fonts, new Promise((ok) => setTimeout(ok, FONT_WAIT))]);
 
-  let game: Game | null = null;
-  const shell = new Shell({
-    onHold: (dir) => game?.onHold(dir),
-    onHero: (uid) => game?.onHero(uid),
-    onMenu: () => game?.onMenu(),
-    onSwitch: () => game?.onSwitch(),
-  });
-  app.replaceChildren(shell.root);
+  const game = new Game(app, fonts);
   applyScale(app);
   window.addEventListener('resize', () => applyScale(app));
-  const stage = new Stage(shell.stageBox, atlas);
-  await stage.ready;
-  game = new Game(shell, stage);
+  // 소리는 없어도 할 수 있으므로 기다리지 않는다
+  const sound = game.sound.prepare().catch((e: unknown) => console.warn('소리를 준비하지 못했습니다', e));
   // 자동 검사에서 상태를 들여다보는 손잡이. 배포본에는 들어가지 않는다
   if (import.meta.env.DEV) Object.assign(window, { __game: game });
-  await game.title();
+  game.open();
+  await game.stage.ready;
+  // 그림을 받는 것을 늦추지 않도록 그 뒤에 받는다
+  await sound;
+  game.sound.warm();
 }
 
 const app = document.getElementById('app');

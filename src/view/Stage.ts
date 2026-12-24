@@ -1,9 +1,16 @@
 import Phaser from 'phaser';
-import type { Atlas } from '../assets';
 import { fit, type Fit } from '../scale';
 import { BattleScene } from './BattleScene';
 import { BootScene } from './BootScene';
 import { FieldScene } from './FieldScene';
+
+export interface StageOptions {
+  sfx(name: string, rate?: number, volume?: number): void;
+  /** 그림을 받는 정도. 0~1 */
+  onProgress(share: number): void;
+  /** 캔버스에 쓸 글꼴. 글자를 만든 뒤에 오면 다른 글꼴로 굳는다 */
+  fonts: Promise<unknown>;
+}
 
 /** 지도와 전투를 그리는 캔버스 하나를 맡는다 */
 export class Stage {
@@ -16,12 +23,12 @@ export class Stage {
 
   constructor(
     private readonly box: HTMLElement,
-    atlas: Atlas,
+    o: StageOptions,
   ) {
-    this.field = new FieldScene(atlas);
-    this.battle = new BattleScene(atlas);
+    this.field = new FieldScene(o.sfx);
+    this.battle = new BattleScene(o.sfx);
     let boot!: BootScene;
-    const loaded = new Promise<void>((ok, fail) => (boot = new BootScene(atlas, ok, fail)));
+    const loaded = new Promise<void>((ok, fail) => (boot = new BootScene(o.onProgress, ok, fail)));
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       pixelArt: true,
@@ -32,12 +39,17 @@ export class Stage {
       scale: { parent: box, mode: Phaser.Scale.NONE, ...this.measure() },
       scene: [boot],
     });
-    this.ready = loaded
+    this.ready = Promise.all([loaded, o.fonts])
       .then(() => Promise.all([this.enter('field', this.field), this.enter('battle', this.battle)]))
       .then(() => {
         this.show('none');
         new ResizeObserver(() => this.resize()).observe(box);
       });
+  }
+
+  set calm(on: boolean) {
+    this.field.calm = on;
+    this.battle.calm = on;
   }
 
   show(which: 'field' | 'battle' | 'none'): void {

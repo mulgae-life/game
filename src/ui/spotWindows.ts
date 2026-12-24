@@ -1,0 +1,147 @@
+import { choresOf, type Chore } from '../core/market';
+import { count, leader, tally, type Run } from '../core/run';
+import type { WishKind } from '../core/types';
+import type { Hero } from '../core/types';
+import { CLASSES } from '../data/classes';
+import { FEATS } from '../data/feats';
+import { SKILLS, comboOf } from '../data/skills';
+import { FORTUNES } from '../data/story/well';
+import { button, el, icon, keepFocus, uiSound } from './dom';
+import { heroSprite } from './sprite';
+import { closeFoot, openWindow } from './window';
+
+// 길에서 들르는 곳과 마을의 작은 볼거리
+
+const WISHES: { kind: WishKind; name: string; desc: string; icon: string }[] = [
+  { kind: 'atk', name: '세지게 해 주세요', desc: '세 번 싸우는 동안 공격이 15% 오른다', icon: 'st_assault' },
+  { kind: 'def', name: '덜 아프게 해 주세요', desc: '세 번 싸우는 동안 받는 피해가 15% 줄어든다', icon: 'st_guard' },
+  { kind: 'exp', name: '많이 배우게 해 주세요', desc: '세 번 싸우는 동안 경험치를 15% 더 얻는다', icon: 'book' },
+];
+
+/** 돌탑. 돌 하나를 얹고 소원을 빈다. 그냥 지나치면 null */
+export function cairnWindow(run: Run): Promise<WishKind | null> {
+  return openWindow<WishKind | null>({
+    title: '돌탑',
+    escape: { value: null },
+    fill: (close) => [
+      el('p', '', run.wish ? '돌 하나를 얹고 소원을 빈다. 먼저 빈 소원은 사라진다.' : '돌 하나를 얹고 소원을 빈다. 하나만 들어준다고 한다.'),
+      el('div', 'roads', ...WISHES.map((w) => {
+        const b = button([icon(w.icon), el('span', '', w.name), el('small', '', w.desc)], () => close(w.kind), 'btn wish');
+        b.dataset.sound = 'stone';
+        return b;
+      })),
+      closeFoot(() => close(null), '그냥 지나간다'),
+    ],
+  });
+}
+
+/** 성황당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다 */
+export function shrineWindow(rested: boolean): Promise<'town' | 'stay'> {
+  return openWindow<'town' | 'stay'>({
+    title: '성황당',
+    sound: 'shrine',
+    escape: { value: 'stay' },
+    fill: (close) => {
+      const home = button('마을로 돌아간다', () => close('town'));
+      home.dataset.sound = 'gate';
+      return [
+        el('p', '', rested ? '돌 하나를 얹고 빌었다. 모두의 체력과 마력이 가득 찼다.' : '여기서는 이미 한 번 쉬었다. 신령님도 쉬셔야 한다.'),
+        el('div', 'window-foot', home, button('사냥을 계속한다', () => close('stay'), 'btn main')),
+      ];
+    },
+  });
+}
+
+/** 우물. 엽전을 던지면 점괘가 떠오른다 */
+export function wellWindow(run: Run, onChange: () => void): Promise<void> {
+  return openWindow<void>({
+    title: '우물',
+    escape: { value: undefined },
+    fill: (close) => {
+      const body = el('div', 'stack');
+      let drawn: [string, string] | null = null;
+      const draw = (): void => {
+        const b = button(run.coins > 0 ? '한 전을 던진다' : '던질 돈이 없다', () => {
+          run.coins -= 1;
+          // 같은 점괘가 되풀이되지 않게 던진 순서대로 돌려 가며 보여 준다
+          drawn = FORTUNES[(count(run, 'well') * 7 + leader(run).cls.length) % FORTUNES.length]!;
+          tally(run, 'well');
+          uiSound('step_water');
+          onChange();
+          keepFocus(draw);
+        }, 'btn main');
+        b.dataset.sound = 'none';
+        b.disabled = run.coins <= 0;
+        body.replaceChildren(
+          drawn ? el('div', 'fortune', el('p', '', drawn[0]), el('p', 'gear-sub', drawn[1])) : el('p', '', '들여다보니 내 얼굴이 흔들린다. 바닥에 누가 던진 엽전이 반짝인다. 이십몇 년 치 소원이다.'),
+          b,
+        );
+      };
+      draw();
+      return [body, closeFoot(() => close(undefined))];
+    },
+  });
+}
+
+/** 비석. 이룬 기록이 새겨진다 */
+export function steleWindow(run: Run): Promise<void> {
+  return openWindow<void>({
+    title: '버들골 비석',
+    cls: 'stele',
+    escape: { value: undefined },
+    fill: (close) => [
+      el('p', 'gear-sub', `새겨진 기록 ${run.feats.length}/${FEATS.length}`),
+      featList(run),
+      closeFoot(() => close(undefined)),
+    ],
+  });
+}
+
+export const featList = (run: Run): HTMLElement =>
+  el('ul', 'feats', ...FEATS.map((f) => {
+    const on = run.feats.includes(f.id);
+    return el('li', on ? '' : 'locked', on ? icon(f.icon) : icon('ui_lock'), el('div', '', el('p', '', on ? f.name : '아직 새겨지지 않은 자리'), el('p', 'gear-sub', on ? f.desc : hintOf(f.id, f.name))));
+  }));
+
+/** 결말을 미리 알려 주지 않도록 이름만 흘리는 기록 */
+const HIDDEN = new Set(['dragon', 'zero', 'orb', 'silent']);
+const hintOf = (id: string, name: string): string => (HIDDEN.has(id) ? '아직은 아무도 모르는 이야기다' : `“${name}”`);
+
+/** 동료가 막 합류했을 때 무엇을 잘하는지 */
+export function mateWindow(run: Run, h: Hero): Promise<void> {
+  const c = comboOf(leader(run).cls, h.cls);
+  return openWindow<void>({
+    title: '새 동료',
+    sound: null,
+    fill: (close) => [
+      el('div', 'meet', heroSprite(h.cls, 'win', h.rank), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
+      el('ul', 'skills', ...h.slots.slice(0, 2).map((id) => el('li', '', icon(SKILLS[id].icon), el('div', '', el('p', '', el('b', '', SKILLS[id].name)), el('p', 'gear-sub', SKILLS[id].desc)))),
+        el('li', '', icon(c.icon), el('div', '', el('p', '', el('b', '', c.name), el('span', 'info-note', '나와 함께 쓰는 합격기')), el('p', 'gear-sub', c.desc)))),
+      el('p', 'gear-sub', '전투에서는 알아서 싸운다. 명령판의 ‘지휘’를 켜면 직접 고를 수 있다.'),
+      closeFoot(() => close(undefined), '같이 간다'),
+    ],
+  });
+}
+
+const CHORE_TEXT: Record<Chore, string> = {
+  charm: '노리개를 달지 않은 사람이 있다. ‘인물’에서 달아 준다.',
+  rank: '승급할 수 있는 사람이 있다. 마을 서당에 들른다.',
+  forge: '마을 대장간에서 장비를 더 벼릴 수 있다.',
+};
+
+/** tip은 쓰러뜨린 적의 약점. 아직 하지 않은 준비가 있으면 함께 짚어 준다 */
+export function fallWindow(run: Run, lost: number, tip: string | null): Promise<void> {
+  const chore = choresOf(run)[0];
+  // 준비를 다 했는데도 쓰러졌으면 난이도를 바꿀 수 있다는 것을 알린다
+  const hint = chore ? CHORE_TEXT[chore] : run.difficulty === 'story' ? null : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
+  return openWindow<void>({
+    title: '모두 쓰러졌다',
+    sound: null,
+    fill: (close) => [
+      el('p', '', '눈을 떠 보니 성황당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
+      el('p', '', `${lost > 0 ? `주머니에서 ${lost}전이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`),
+      (tip || hint) && el('div', 'gear-sub tip', tip && el('p', '', tip), hint && el('p', '', hint)),
+      closeFoot(() => close(undefined), '다시 일어선다'),
+    ],
+  });
+}

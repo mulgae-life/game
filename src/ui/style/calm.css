@@ -1,0 +1,19 @@
+/* 움직임을 줄인 화면. 설정에서 켜거나 기기가 부탁할 때 */
+.calm :is(.pick .hero-sprite, .rays, .combo-call, .momentum.full .fill, .talk-next.on, .caret, .loot .gear)::before,
+.calm :is(.pick .hero-sprite, .rays, .combo-call, .momentum.full .fill, .talk-next.on, .caret) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pick .hero-sprite,
+  .rays,
+  .combo-call,
+  .momentum.full .fill,
+  .talk-next.on,
+  .caret,
+  .loot .gear::before {
+    animation: none;
+  }
+  .fill {
+    transition: none;
+  }
+}

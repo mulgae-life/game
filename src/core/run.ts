@@ -1,71 +1,167 @@
 import { CLASSES } from '../data/classes';
-import { FLOORS, type FloorDef } from '../data/floors';
-import { makeField, type Field, type MobGroup } from './field';
-import { rollGear } from './loot';
-import { equip, makeHero, statsOf, writeBack } from './party';
-import { chance, int, makeRng, type Rng } from './rng';
+import { FLOORS, REGIONS, REGION_IDS, firstFloor, type FloorDef, type RegionDef } from '../data/floors';
+import { ITEMS, ITEM_IDS } from '../data/items';
+import { BOSS_IDS, MOBS, isBoss } from '../data/mobs';
+import { GUESTS, guestOf } from '../data/story/guests';
+import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
+import type { QuestId } from '../data/quests';
+import type { FeatId } from '../data/feats';
 import { startBattle } from './battle';
-import { MOBS } from '../data/mobs';
-import type { Bag, Battle, ClassId, Dir, Gear, Hero, ItemId, Pt } from './types';
+import { makeField, type Field, type MobGroup } from './field';
+import { gearStep, rollGear, stepOf } from './loot';
+import { equip, keepShare, makeHero, statsOf, suggest, writeBack } from './party';
+import { chance, int, makeRng, pick, type Rng } from './rng';
+import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
+import type { Bag, Battle, BossId, CharmId, ClassId, Difficulty, Dir, Gear, Hero, ItemId, MobId, Pt, RegionId, WishKind } from './types';
 
-export const SAVE_VERSION = 1;
-export const PRICES: Record<ItemId, number> = { meat: 18, wine: 22 };
-export const ACORN_PRICE = 4;
+export const SAVE_VERSION = 2;
+
+/** 돌탑에 빈 소원. 몇 번의 전투 동안 이어진다 */
+export interface Wish {
+  kind: WishKind;
+  left: number;
+}
+
+export interface QuestState {
+  /** 맡을 때까지 이미 세어 둔 수 */
+  from: number;
+  done: boolean;
+}
 
 /** 한 판의 모든 상태. 그대로 JSON으로 저장한다 */
 export interface Run {
   version: number;
   rng: Rng;
+  difficulty: Difficulty;
   loop: number;
+  place: 'town' | 'field';
+  /** 지금 있거나 마지막으로 들어간 층 */
   depth: number;
-  /** 주막에서 고를 수 있는 가장 깊은 사냥터 */
+  /** 갈 수 있는 가장 깊은 층 */
   reached: number;
+  /** 이번 바퀴에 잡은 주인 */
+  beaten: BossId[];
   party: Hero[];
   coins: number;
   bag: Bag;
   /** 주웠지만 아직 끼거나 팔지 않은 장비. 고르는 도중에 창이 닫혀도 잃지 않게 저장한다 */
   loot: Gear[];
+  charms: CharmId[];
   field: Field;
   pos: Pt;
   facing: Dir;
-  steps: number;
-  kills: number;
-  battles: number;
-  falls: number;
+  momentum: number;
+  wish: Wish | null;
+  /** 이번 층의 성황당에서 이미 쉬었는지 */
+  prayed: boolean;
+  /** 주운 쪽지와 답장한 쪽지 */
+  notes: string[];
+  replied: string[];
+  quests: Partial<Record<QuestId, QuestState>>;
+  feats: FeatId[];
+  /** 무엇을 몇 번 했는지. 의뢰, 도감, 기록이 함께 본다 */
+  tally: Record<string, number>;
+  /** 지나온 이야기 장면과 고른 답 */
+  flags: string[];
+  /** 놀이 시간(초) */
+  seconds: number;
 }
 
 export const floorOf = (run: Run): FloorDef => FLOORS[run.depth]!;
+export const regionOf = (run: Run): RegionDef => REGIONS[floorOf(run).region];
 export const leader = (run: Run): Hero => run.party[0]!;
-/** 보스를 잡아 이 바퀴가 끝났는지 */
-export const cleared = (run: Run): boolean => floorOf(run).boss !== undefined && !run.field.groups.some((g) => g.boss);
+export const flagged = (run: Run, flag: string): boolean => run.flags.includes(flag);
+export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
 
-function nextMate(run: Pick<Run, 'party'>): ClassId | null {
-  const me = run.party[0]!;
-  return CLASSES[me.cls].mates.find((c) => !run.party.some((h) => h.cls === c)) ?? null;
+export function raiseFlag(run: Run, flag: string): void {
+  if (!run.flags.includes(flag)) run.flags.push(flag);
 }
 
-export function newRun(cls: ClassId, seed: number): Run {
-  const rng = makeRng(seed);
-  const party = [makeHero(cls, 'me', undefined, '나')];
-  const run = {
-    version: SAVE_VERSION, rng, loop: 0, depth: 0, reached: 0, party, coins: 0, bag: { meat: 3, wine: 2, acorn: 0 }, loot: [],
-    pos: { x: 0, y: 0 }, facing: 'down' as Dir, steps: 0, kills: 0, battles: 0, falls: 0,
+export function tally(run: Run, key: string, n = 1): void {
+  run.tally[key] = count(run, key) + n;
+}
+
+/** 이 사냥터의 주인을 이번 바퀴에 잡았는지 */
+export const beaten = (run: Run, region: RegionId): boolean => run.beaten.includes(REGIONS[region].boss);
+/** 첫 바퀴에 하늘문만 남은 밤인지. 마을 사람들이 평소와 다르다 */
+export const lastNight = (run: Run): boolean => run.loop === 0 && run.beaten.length === BOSS_IDS.length - 1;
+/** 마지막 주인까지 잡아 이 바퀴가 끝났는지 */
+export const cleared = (run: Run): boolean => run.beaten.includes('bulgasari');
+/** 층의 문턱을 넘어 들어갈 수 있는 사냥터 */
+export const openRegions = (run: Run): RegionId[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
+
+/** 사냥터의 차례에 맞춰 한 사람씩 합류한다 */
+function mateFor(run: Run, d: FloorDef): ClassId | null {
+  if (d.stage !== 0 || REGIONS[d.region].tier + 2 <= run.party.length) return null;
+  return CLASSES[leader(run).cls].mates.find((c) => !run.party.some((h) => h.cls === c)) ?? null;
+}
+
+/** 이 사냥터에서 아직 줍지 않은 쪽지 */
+function looseNote(run: Run, region: RegionId): string | null {
+  const left = NOTES.filter((n) => n.region === region && !run.notes.includes(n.id));
+  return left.length > 0 ? pick(run.rng, left).id : null;
+}
+
+const BOSS_SIDE: Partial<Record<BossId, MobId[]>> = { imugi: ['orb'] };
+
+export function newRun(cls: ClassId, seed: number, name = '나', difficulty: Difficulty = 'normal'): Run {
+  return {
+    version: SAVE_VERSION, rng: makeRng(seed), difficulty, loop: 0, place: 'town', depth: 0, reached: 0, beaten: [], party: [makeHero(cls, 'me', undefined, name)],
+    coins: 0, bag: { meat: 3, wine: 2, ginseng: 0, talisman: 0, acorn: 0 }, loot: [], charms: [], field: townField(), pos: { ...TOWN_START }, facing: 'down',
+    momentum: 0, wish: null, prayed: false, notes: [], replied: [], quests: {}, feats: [], tally: {}, flags: [], seconds: 0,
   };
-  return enter({ ...run, field: null as unknown as Field }, 0);
 }
 
-/** 사냥터에 들어간다. 지도와 몹이 새로 정해진다 */
-export function enter(run: Run, depth: number): Run {
-  run.depth = depth;
-  run.field = makeField(run.rng, FLOORS[depth]!, { mate: nextMate(run), last: depth === FLOORS.length - 1 });
-  run.pos = { ...run.field.start };
+/** 답장을 받고 마을에 돌아와 있는 사람 */
+export const returned = (run: Run): string[] => run.replied.filter((id) => run.loop > 0 || cleared(run) || !LATE.includes(id));
+
+/** 마을에 와 있는 사람들. 첫 주인을 잡으면 직업이 같은 이용자가 남고, 이야기가 끝나면 주인들도 놀러 온다 */
+function crowdOf(run: Run): Crowd {
+  const { cls } = leader(run);
+  const dragon = flagged(run, 'dragon');
+  const over = run.loop > 0 || cleared(run);
+  // 이야기가 끝나면 운영자와 마지막 싸움에 온 사람들도 마을에 있다. 자리가 모자라면 뒤쪽부터 빠진다
+  const users = over ? [...new Set([GM_NOTE, 'dad', 'son', ...LATE, ...returned(run), ...GUESTS.map((g) => g.id)])] : returned(run);
+  return {
+    stay: run.beaten.length > 0 || run.loop > 0 ? { cls, name: CLASSES[cls].nick } : null,
+    users: users.map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
+    lords: over ? BOSS_IDS.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })) : [],
+  };
+}
+
+/** 지금 마을에 서 있는 사람과 자리 */
+export const folkOf = (run: Run): Folk[] => townFolk(crowdOf(run));
+
+/** 선 자리는 그대로 두고 마을에 돌아온 사람만 새로 세운다 */
+export function resettle(run: Run): void {
+  run.field = townField(crowdOf(run));
+}
+
+export function goTown(run: Run): Run {
+  run.place = 'town';
+  resettle(run);
+  run.pos = { ...TOWN_START };
   run.facing = 'down';
   return run;
 }
 
-/** 사냥터 출구에 닿았을 때. 다음 사냥터가 열린다 */
-export function passFloor(run: Run): void {
-  run.reached = Math.max(run.reached, Math.min(run.depth + 1, FLOORS.length - 1));
+/** 사냥터의 층에 들어간다. 지도와 몹이 새로 정해진다 */
+export function enter(run: Run, depth: number): Run {
+  const d = FLOORS[depth];
+  if (!d) throw new Error(`없는 층입니다: ${depth}`);
+  const { boss } = REGIONS[d.region];
+  run.place = 'field';
+  run.depth = depth;
+  run.reached = Math.max(run.reached, depth);
+  run.field = makeField(run.rng, d, {
+    mate: mateFor(run, d),
+    boss: d.last && !run.beaten.includes(boss) ? [boss, ...(BOSS_SIDE[boss] ?? [])] : [],
+    note: looseNote(run, d.region),
+  });
+  run.pos = { ...run.field.start };
+  run.facing = 'down';
+  run.prayed = false;
+  return run;
 }
 
 export function joinMate(run: Run): Hero | null {
@@ -77,10 +173,12 @@ export function joinMate(run: Run): Hero | null {
   return h;
 }
 
+// ───────── 회복 ─────────
+
 /** 걷는 동안 조금씩 기운을 되찾는다 */
 export function stepRegen(run: Run): void {
-  run.steps += 1;
-  if (run.steps % 2) return;
+  tally(run, 'step');
+  if (count(run, 'step') % 2) return;
   for (const h of run.party) {
     const s = statsOf(h);
     h.hp = Math.min(s.maxHp, h.hp + Math.max(1, Math.round(s.maxHp * 0.007)));
@@ -88,68 +186,211 @@ export function stepRegen(run: Run): void {
   }
 }
 
+export function healAll(run: Run): void {
+  for (const h of run.party) {
+    const s = statsOf(h);
+    h.hp = s.maxHp;
+    h.mp = s.maxMp;
+  }
+}
+
+/** 성황당에서는 층마다 한 번 쉰다 */
+export function pray(run: Run): boolean {
+  if (run.prayed) return false;
+  run.prayed = true;
+  healAll(run);
+  return true;
+}
+
+/** 사냥터에서 물건 쓰기 */
+export function useOnField(run: Run, item: ItemId, uid: string): boolean {
+  const h = run.party.find((x) => x.uid === uid);
+  if (!h || run.bag[item] <= 0) return false;
+  const s = statsOf(h);
+  if (item === 'meat' ? h.hp >= s.maxHp : item === 'wine' ? h.mp >= s.maxMp : true) return false;
+  run.bag[item] -= 1;
+  if (item === 'meat') h.hp = Math.min(s.maxHp, h.hp + Math.round(s.maxHp * ITEMS.meat.amount));
+  else h.mp = Math.min(s.maxMp, h.mp + Math.round(s.maxMp * ITEMS.wine.amount));
+  return true;
+}
+
+// ───────── 전투 ─────────
+
+/** 답장을 보고 돌아온 이용자 수. 마지막 싸움에서 거든다 */
+export const helpers = (run: Run): number => run.replied.length;
+
+/** 소원이 이어지는 싸움 수 */
+const WISH_FIGHTS = 3;
+
+/** 같은 주인에게 질 때마다 주인도 이만큼씩 지친다 */
+const TIRED = { step: 0.06, most: 0.3 };
+
+/** 여러 번 진 사람이 막히지 않게 한다. 매운맛에서는 봐주지 않는다 */
+export const tiredOf = (run: Run, boss: BossId): number => (run.difficulty === 'spicy' ? 0 : Math.min(TIRED.most, count(run, `lose:${boss}`) * TIRED.step));
+
 export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
-  run.battles += 1;
-  return startBattle({ rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: run.bag, boss: g.boss, ambush, loop: run.loop });
+  tally(run, 'battle');
+  const boss = g.boss ? (g.mobs.find(isBoss) ?? null) : null;
+  const b = startBattle({
+    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: run.bag, boss, ambush, loop: run.loop, difficulty: run.difficulty,
+    momentum: run.momentum, helpers: helpers(run), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, mended: run.loop > 0 || flagged(run, 'void-fixed'),
+  });
+  if (run.wish && --run.wish.left <= 0) run.wish = null;
+  return b;
 }
 
 /** 바로 주머니에 들어가는 것. 장비는 run.loot에 쌓인다 */
 export interface Spoils {
   coins: number;
   acorn: number;
-  meat: number;
-  wine: number;
+  items: Partial<Record<ItemId, number>>;
+}
+
+function pocket(run: Run, got: Spoils): Spoils {
+  run.coins += got.coins;
+  run.bag.acorn += got.acorn;
+  for (const id of ITEM_IDS) run.bag[id] += got.items[id] ?? 0;
+  tally(run, 'coins', got.coins);
+  return got;
 }
 
 /** 전투 결과를 반영한다. 이겼으면 전리품을 돌려준다 */
 export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   for (const h of run.party) {
     const u = b.units.find((x) => x.uid === h.uid);
-    if (u) writeBack(h, u);
+    if (!u) continue;
+    writeBack(h, u);
+    if (h.uid !== 'me' && !h.picked) h.slots = suggest(h.cls, h.level);
   }
-  run.kills += b.slain.length;
+  run.momentum = Math.floor(b.momentum);
   if (b.over === 'flee') {
     g.calm = 8;
     run.party.forEach((h) => (h.hp = Math.max(h.hp, 1)));
     return null;
   }
-  if (b.over !== 'win') return null;
+  if (b.over !== 'win') {
+    if (b.boss) tally(run, `lose:${b.boss}`);
+    return null;
+  }
 
+  for (const mob of b.slain) {
+    tally(run, 'kill');
+    tally(run, `kill:${mob}`);
+  }
   run.field.groups = run.field.groups.filter((x) => x.id !== g.id);
-  const got: Spoils = { coins: b.coins, acorn: 0, meat: 0, wine: 0 };
+  const got: Spoils = { coins: b.coins, acorn: 0, items: {} };
+  const drop = (id: ItemId): void => void (got.items[id] = (got.items[id] ?? 0) + 1);
   for (const mob of b.slain) {
     const m = MOBS[mob];
     if (chance(run.rng, m.drop?.acorn ?? 0)) got.acorn += int(run.rng, 1, 3);
-    if (chance(run.rng, m.drop?.meat ?? 0)) got.meat += 1;
-    if (chance(run.rng, m.drop?.wine ?? 0)) got.wine += 1;
-    if (chance(run.rng, m.gear)) run.loot.push(roll(run, mob === 'gumiho'));
+    if (chance(run.rng, m.drop?.meat ?? 0)) drop('meat');
+    if (chance(run.rng, m.drop?.wine ?? 0)) drop('wine');
+    if (chance(run.rng, m.gear)) run.loot.push(roll(run, isBoss(mob)));
   }
-  if (g.boss) run.loot.push(roll(run, true));
-  run.coins += got.coins;
-  run.bag.acorn += got.acorn;
-  run.bag.meat += got.meat;
-  run.bag.wine += got.wine;
+  if (g.boss) beatBoss(run, b, got);
   // 쓰러졌던 동료는 전투가 끝나면 털고 일어난다
   for (const h of run.party) {
     const s = statsOf(h);
     h.hp = h.hp <= 0 ? Math.round(s.maxHp * 0.3) : Math.min(s.maxHp, h.hp + Math.round(s.maxHp * 0.05));
     h.mp = Math.min(s.maxMp, h.mp + Math.round(s.maxMp * 0.1));
   }
-  return got;
+  return pocket(run, got);
 }
 
-const roll = (run: Run, boss: boolean): Gear => rollGear(run.rng, { depth: run.depth, loop: run.loop, classes: run.party.map((h) => h.cls), boss });
+function beatBoss(run: Run, b: Battle, got: Spoils): void {
+  if (!b.boss) throw new Error('주인이 없는 싸움입니다');
+  if (!run.beaten.includes(b.boss)) run.beaten.push(b.boss);
+  run.tally[`lose:${b.boss}`] = 0;
+  run.loot.push(roll(run, true));
+  got.items.ginseng = (got.items.ginseng ?? 0) + 1;
+  const charm = CHARM_OF[b.boss];
+  if (!run.charms.includes(charm)) run.charms.push(charm);
+  run.reached = Math.max(run.reached, Math.min(run.depth + 1, FLOORS.length - 1));
+}
+
+/** 주인마다 주는 노리개 */
+export const CHARM_OF: Record<BossId, CharmId> = {
+  tusk: 'tusk', ratlord: 'gat', gumiho: 'foxbead', dokkaebi: 'gamtu', reaper: 'deathcoin', imugi: 'pearl', bulgasari: 'ironscale',
+};
+
+/** 비어 있거나 오래된 자리일수록 새 장비가 잘 나온다. 운이 나빠 한 사람만 맨몸으로 남지 않게 한다 */
+function roll(run: Run, boss: boolean): Gear {
+  const { tier } = regionOf(run);
+  const here = gearStep(tier, run.loop);
+  return rollGear(run.rng, {
+    tier, loop: run.loop, classes: run.party.map((h) => h.cls), boss,
+    need: (cls, slot) => {
+      // 아직 정리하지 않은 것 가운데 같은 자리의 것이 있으면 다른 자리를 채운다
+      if (run.loot.some((g) => g.cls === cls && g.slot === slot)) return 0.2;
+      const worn = run.party.find((h) => h.cls === cls)?.[slot];
+      return worn ? 1 + Math.min(3, Math.max(0, here - stepOf(worn))) : 5;
+    },
+  });
+}
+
+// ───────── 줍기와 들르기 ─────────
+
+/** 상자에서 나온 무리의 번호는 여기서부터 센다 */
+const MIMIC_ID = 1000;
+
+/** 상자 앞에서 싸워야 할 무리. 달아났다가 다시 와도 그 무리가 지키고 있다 */
+export function chestGuard(run: Run, i: number): MobGroup | null {
+  if (run.field.chests[i]?.mimic) return wakeMimic(run, i);
+  return run.field.groups.find((g) => g.id === MIMIC_ID + i) ?? null;
+}
 
 export function openChest(run: Run, i: number): Spoils | null {
   const c = run.field.chests[i];
-  if (!c || c.open) return null;
+  if (!c || c.open || c.mimic || run.field.groups.some((g) => g.id === MIMIC_ID + i)) return null;
   c.open = true;
-  const got: Spoils = { coins: int(run.rng, 10, 24) * (1 + run.depth), acorn: 0, meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1) };
+  tally(run, 'chest');
+  const tier = gearStep(regionOf(run).tier, run.loop);
   run.loot.push(roll(run, false));
-  run.coins += got.coins;
-  run.bag.meat += got.meat;
-  run.bag.wine += got.wine;
-  return got;
+  return pocket(run, { coins: int(run.rng, 12, 26) * (1 + tier), acorn: 0, items: { meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1), talisman: chance(run.rng, 0.35) ? 1 : 0 } });
+}
+
+/** 궤짝도깨비가 덤빈다. 이기면 상자를 열 수 있다 */
+export function wakeMimic(run: Run, i: number): MobGroup {
+  const c = run.field.chests[i];
+  if (!c?.mimic) throw new Error('덤빌 상자가 아닙니다');
+  c.mimic = false;
+  const g: MobGroup = { id: MIMIC_ID + i, x: c.x, y: c.y, mobs: ['broom', 'dokbul'], boss: false, dir: 'down', chasing: false, calm: 0 };
+  run.field.groups.push(g);
+  return g;
+}
+
+export function drinkSpring(run: Run, i: number): boolean {
+  const s = run.field.spots[i];
+  if (!s || s.used || s.kind !== 'spring') return false;
+  s.used = true;
+  tally(run, 'spring');
+  healAll(run);
+  return true;
+}
+
+export function stackCairn(run: Run, i: number, kind: WishKind): boolean {
+  const s = run.field.spots[i];
+  if (!s || s.used || s.kind !== 'cairn') return false;
+  s.used = true;
+  tally(run, 'cairn');
+  run.wish = { kind, left: WISH_FIGHTS };
+  return true;
+}
+
+/** 쪽지를 줍는다. 주운 쪽지의 번호를 돌려준다 */
+export function pickNote(run: Run, i: number): string | null {
+  const s = run.field.spots[i];
+  if (!s || s.used || s.kind !== 'note' || !s.note) return null;
+  s.used = true;
+  if (!run.notes.includes(s.note)) run.notes.push(s.note);
+  // 주운 자리에는 아무것도 남지 않는다
+  run.field.block[s.y * run.field.w + s.x] = 0;
+  return s.note;
+}
+
+export function replyNote(run: Run, id: string): void {
+  if (!run.notes.includes(id)) throw new Error(`줍지 않은 쪽지입니다: ${id}`);
+  if (!run.replied.includes(id)) run.replied.push(id);
 }
 
 /** 이 장비를 쓸 사람 */
@@ -167,60 +408,39 @@ export function takeLoot(run: Run, use: boolean): void {
   if (sold) run.coins += sold.price;
 }
 
+/** 노리개를 단다. 다른 사람이 달고 있었으면 서로 바꾼다 */
+export function wearCharm(run: Run, uid: string, id: CharmId | null): void {
+  const h = run.party.find((x) => x.uid === uid);
+  if (!h) throw new Error(`일행에 없는 사람입니다: ${uid}`);
+  if (id && !run.charms.includes(id)) throw new Error(`갖고 있지 않은 노리개입니다: ${id}`);
+  const other = id ? run.party.find((x) => x.charm === id && x.uid !== uid) : undefined;
+  const old = h.charm;
+  if (other) keepShare(other, () => (other.charm = old));
+  keepShare(h, () => (h.charm = id));
+}
+
+// ───────── 쓰러짐과 다음 바퀴 ─────────
+
 /** 모두 쓰러졌을 때. 성황당에서 되살아나고 돈을 조금 잃는다 */
 export function revive(run: Run): number {
   const lost = Math.floor(run.coins * 0.2);
   run.coins -= lost;
-  run.falls += 1;
+  tally(run, 'fall');
   run.pos = { ...run.field.start };
   run.facing = 'down';
-  for (const h of run.party) {
-    const s = statsOf(h);
-    h.hp = s.maxHp;
-    h.mp = s.maxMp;
-  }
-  for (const g of run.field.groups) g.chasing = false;
+  healAll(run);
+  // 되살아난 자리에서 같은 무리에게 바로 다시 붙잡히지 않게 한다
+  for (const g of run.field.groups) Object.assign(g, { chasing: false, calm: 8 });
   return lost;
 }
 
-export function restAtInn(run: Run): void {
-  for (const h of run.party) {
-    const s = statsOf(h);
-    h.hp = s.maxHp;
-    h.mp = s.maxMp;
-  }
-}
-
-export function buy(run: Run, item: ItemId): boolean {
-  if (run.coins < PRICES[item]) return false;
-  run.coins -= PRICES[item];
-  run.bag[item] += 1;
-  return true;
-}
-
-export function sellAcorns(run: Run): number {
-  const gain = run.bag.acorn * ACORN_PRICE;
-  run.coins += gain;
-  run.bag.acorn = 0;
-  return gain;
-}
-
-/** 사냥터에서 물건 쓰기 */
-export function useOnField(run: Run, item: ItemId, uid: string): boolean {
-  const h = run.party.find((x) => x.uid === uid);
-  if (!h || run.bag[item] <= 0) return false;
-  const s = statsOf(h);
-  if (item === 'meat' ? h.hp >= s.maxHp : h.mp >= s.maxMp) return false;
-  run.bag[item] -= 1;
-  if (item === 'meat') h.hp = Math.min(s.maxHp, h.hp + Math.round(s.maxHp * 0.4));
-  else h.mp = Math.min(s.maxMp, h.mp + Math.round(s.maxMp * 0.5));
-  return true;
-}
-
-/** 보스를 잡은 뒤 더 강해진 첫 사냥터로 돌아간다 */
+/** 이야기를 마친 뒤 더 강해진 세계의 마을로 돌아간다. 사람과 장비, 모은 것은 그대로다 */
 export function nextLoop(run: Run): void {
   run.loop += 1;
+  run.depth = 0;
   run.reached = 0;
-  restAtInn(run);
-  enter(run, 0);
+  run.beaten = [];
+  run.wish = null;
+  healAll(run);
+  goTown(run);
 }

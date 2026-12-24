@@ -1,0 +1,281 @@
+import { chooseCombo, chooseItem, chooseOrder } from '../core/ai';
+import { bossUnit, canAct, has, living, resolveRound } from '../core/battle';
+import { tallyBattle, tallyRound } from '../core/deeds';
+import type { MobGroup } from '../core/field';
+import { closeBattle, flagged, openBattle, raiseFlag, regionOf, revive, type Spoils } from '../core/run';
+import type { Battle, BattleEvent, BattleResult, MobId, Order, StatusId, Unit } from '../core/types';
+import { BESTIARY } from '../data/bestiary';
+import { WIN_LINES } from '../data/lines';
+import { MOBS } from '../data/mobs';
+import { COMBOS, MOB_SKILLS, SKILLS, STANCES } from '../data/skills';
+import type { Switches } from '../ui/BattlePanel';
+import { unitVital } from '../ui/PartyBar';
+import { fallWindow } from '../ui/spotWindows';
+import { josa, subject } from '../ui/words';
+import { anyOf, type Host } from './host';
+
+/** 싸우는 법을 하나씩, 그 일이 처음 눈앞에 벌어졌을 때 알려 준다 */
+const LESSONS: { id: string; text(b: Battle): string | null }[] = [
+  { id: 'strike', text: () => '적을 눌러 때린다. 기술은 골라서 한 번 더 누른다' },
+  {
+    id: 'omen',
+    text: (b) => {
+      const f = living(b, 'enemy').find((x) => x.stance !== 'normal' && !MOBS[x.mob!].faceless);
+      return f ? `${f.name} 머리 위에 ${josa(STANCES[f.stance].name, '이', '가')} 떴다. 이번 턴에 할 일이다. 보고 자세를 고른다` : null;
+    },
+  },
+  { id: 'stance', text: (b) => (b.round > 1 ? '수비는 절반만 맞고, 반격은 다가와서 때리는 적을 되받아친다' : null) },
+];
+const REST: Order = { stance: 'normal', cmd: { kind: 'rest' } };
+
+export interface Outcome {
+  result: BattleResult;
+  spoils: Spoils | null;
+}
+
+/** 싸움 한 번의 흐름. 여는 것부터 결과를 돌려주기까지 */
+export class Fight {
+  /** 전투 단축키를 받는 동안 */
+  live = false;
+  /** 이번 싸움에서 주인공이 얻은 경험치 */
+  private gained = 0;
+
+  constructor(
+    private readonly h: Host,
+    private readonly switches: Switches,
+  ) {}
+
+  async run(g: MobGroup, ambush: boolean): Promise<Outcome> {
+    const { run, shell, stage, sound } = this.h;
+    await stage.field.swallow();
+    const b = openBattle(run, g, ambush);
+    this.score(b);
+    shell.setMode('battle');
+    stage.show('battle');
+    shell.battle.reset();
+    this.vitals(b);
+    shell.momentum.set(b.momentum);
+    this.announce(b);
+    shell.setPlace('1턴');
+    shell.setGoal('');
+    await stage.battle.open(b);
+    const boss = bossUnit(b);
+    if (boss) {
+      sound.play('bossname');
+      const { bossTitle, bossAgain } = regionOf(run);
+      await shell.cutin.lord(boss.name, (run.loop > 0 && bossAgain) || bossTitle);
+    }
+    this.live = true;
+    this.gained = 0;
+    while (!b.over) {
+      shell.setPlace(`${b.round}턴`);
+      this.teach(b);
+      const events = resolveRound(b, await this.collect(b));
+      shell.battle.watch();
+      tallyRound(run, b, events);
+      await stage.battle.play(events, {
+        onEvent: (e) => this.follow(b, e),
+        onBanner: (text, sub) => shell.showBanner(text, sub, this.h.settings.fast ? 700 : 1100),
+        onCombo: (e) => {
+          const [one, two] = e.uids.map((id) => b.units.find((u) => u.uid === id)!);
+          return shell.cutin.combo(one!.cls!, two!.cls!, COMBOS[e.combo].name, this.h.settings.fast);
+        },
+        onScene: async (id) => {
+          await this.h.story.play({ at: 'battle', id });
+          // 싸움을 다시 열 때 규칙이 이것을 본다
+          raiseFlag(run, id);
+          if (id === 'void-go') sound.music('final2');
+        },
+      });
+      stage.battle.refreshIntents();
+      this.vitals(b);
+    }
+    this.live = false;
+    return this.close(b, g);
+  }
+
+  /** 한 턴에 하나씩만 가르친다 */
+  private teach(b: Battle): void {
+    const { run, shell } = this.h;
+    if (run.loop > 0 || this.switches.auto) return;
+    for (const l of LESSONS) {
+      const text = flagged(run, `lesson:${l.id}`) ? null : l.text(b);
+      if (!text) continue;
+      raiseFlag(run, `lesson:${l.id}`);
+      shell.battle.teach(text);
+      return;
+    }
+  }
+
+  private score(b: Battle): void {
+    this.h.sound.music(b.boss === 'bulgasari' ? (this.h.run.loop > 0 || flagged(this.h.run, 'void-fixed') ? 'final2' : 'final1') : b.boss ? 'boss' : 'battle');
+  }
+
+  private announce(b: Battle): void {
+    const { log } = this.h.shell;
+    const boss = bossUnit(b);
+    log.add(boss ? `${subject(boss.name)} 천천히 돌아본다` : `${foeNames(b)} 앞을 막는다`, boss ? 'bad' : 'plain');
+    if (boss && b.tired > 0) log.add('지난번 싸움으로 조금 지친 기색이다', 'good');
+    if (!b.ambush) return;
+    log.add('뒤를 잡았다! 적은 첫 턴에 움직이지 못한다', 'good');
+    this.h.shell.showBanner('뒤를 잡았다!', '적은 첫 턴을 쉰다', 1700);
+  }
+
+  private async close(b: Battle, g: MobGroup): Promise<Outcome> {
+    const { run, shell, stage, sound } = this.h;
+    const result = b.over!;
+    tallyBattle(run, b);
+    const spoils = closeBattle(run, b, g);
+    const fallen = result === 'lose' ? killerOf(b) : null;
+    const lost = result === 'lose' ? revive(run) : 0;
+    this.h.save();
+    if (result === 'win') {
+      sound.music(null);
+      sound.jingle('win');
+      if (run.party.length > 1) {
+        const talker = anyOf(run.party.slice(1));
+        shell.log.add(`${talker.name}: ${anyOf(WIN_LINES[talker.cls])}`, 'chat');
+      }
+      const lord = bossUnit(b);
+      shell.boss.hide();
+      shell.showBanner(lord ? `${josa(lord.name, '을', '를')} 이겼다!` : '이겼다!', `돈 ${spoils!.coins}전, 경험 ${this.gained}`, lord ? 2600 : 1500);
+      await pause(this.h.settings.fast ? 350 : lord ? 1500 : 700);
+    } else if (result === 'lose') {
+      sound.music(null);
+      sound.jingle('lose');
+      await shell.cover(true, 700);
+    }
+    shell.setMode('field');
+    stage.show('field');
+    stage.field.sync();
+    this.h.refresh();
+    if (result === 'lose') {
+      await shell.cover(false, 300);
+      await fallWindow(run, lost, fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null);
+    }
+    return { result, spoils };
+  }
+
+  // ───────── 명령 ─────────
+
+  /** 이번 턴의 명령을 모은다. 직접 고르지 않는 사람은 스스로 정한다 */
+  private async collect(b: Battle): Promise<Record<string, Order>> {
+    const orders: Record<string, Order> = {};
+    const able = living(b, 'ally').filter((u) => canAct(u) && !has(u, 'charm'));
+    const asked: Unit[] = [];
+    /** 합격기를 고른 사람과 그 짝. 짝은 함께 나서므로 따로 묻지 않는다 */
+    let pair: { by: string; mate: string } | null = null;
+    // 씨름은 자세를 고르는 싸움이라 지휘를 꺼 두었어도 붙잡힌 사람에게 묻는다
+    const held = living(b, 'enemy').flatMap((f) => (f.plan?.kind === 'skill' && f.plan.skill === 'wrestle' ? [f.plan.target] : []));
+    // 고르는 도중에 지휘와 자동을 켜고 끌 수 있어 매번 다시 본다
+    while (!this.switches.auto) {
+      const u = able.find((x) => !orders[x.uid] && x.uid !== pair?.mate && (asked.length === 0 || this.switches.command || held.includes(x.uid)));
+      if (!u) break;
+      const a = await this.h.shell.battle.ask(b, u, { undo: asked.length > 0, combo: pair === null });
+      if (a.kind === 'auto') break;
+      if (a.kind === 'undo') {
+        const last = asked.pop()!;
+        delete orders[last.uid];
+        if (pair?.by === last.uid) pair = null;
+        continue;
+      }
+      orders[u.uid] = a.order;
+      asked.push(u);
+      if (a.order.cmd.kind === 'combo') pair = { by: u.uid, mate: a.order.cmd.mate };
+    }
+    for (const u of living(b, 'ally')) {
+      if (!this.switches.auto && orders[u.uid]) continue;
+      if (!able.includes(u)) orders[u.uid] = REST;
+      // 자동일 때는 맨 앞사람이 가방과 합격기까지 맡는다
+      else orders[u.uid] = (this.switches.auto && u === able[0] ? (chooseItem(b, u) ?? chooseCombo(b, u)) : null) ?? chooseOrder(b, u);
+    }
+    return orders;
+  }
+
+  // ───────── 재생을 따라가며 ─────────
+
+  private vitals(b: Battle): void {
+    const { party, boss: bar } = this.h.shell;
+    party.set(b.units.filter((u) => u.side === 'ally').map(unitVital));
+    const boss = bossUnit(b);
+    if (!boss) return;
+    if (bar.root.hidden) bar.show(boss.name, boss.hp, boss.maxHp);
+    else bar.set(boss.hp, boss.maxHp);
+    bar.status(Object.keys(boss.status) as StatusId[]);
+  }
+
+  /** 재생 중인 사건을 일행의 상태와 기록에 옮긴다 */
+  private follow(b: Battle, e: BattleEvent): void {
+    const { party, log, boss: bar, momentum } = this.h.shell;
+    const unit = (uid: string): Unit | undefined => b.units.find((u) => u.uid === uid);
+    const name = (uid: string): string => unit(uid)?.name ?? '';
+    const lord = 'uid' in e && b.boss !== null && unit(e.uid)?.mob === b.boss;
+    switch (e.t) {
+      case 'damage':
+      case 'heal':
+      case 'revive':
+        party.patch(e.uid, { hp: e.hp });
+        if (lord) bar.set(e.hp);
+        return;
+      case 'maxhp':
+        if (lord) bar.set(e.hp, e.maxHp);
+        return;
+      case 'momentum':
+        if (!momentum.set(e.value)) return;
+        this.h.sound.play('momentum');
+        log.add('기세가 가득 찼다! 둘이 함께 합격기를 쓸 수 있다', 'gold');
+        return;
+      case 'mp':
+        party.patch(e.uid, { mp: e.mp });
+        return;
+      case 'exp':
+        if (e.uid === 'me') this.gained += e.gain;
+        party.patch(e.uid, { exp: e.exp });
+        return;
+      case 'level':
+        party.patch(e.uid, { level: e.level, hp: e.hp, maxHp: e.maxHp, mp: e.mp, maxMp: e.maxMp });
+        return;
+      case 'status': {
+        if (lord) bar.mark(e.status, e.on);
+        const list = party.status(e.uid).filter((s) => s !== e.status);
+        party.patch(e.uid, { status: e.on ? [...list, e.status] : list });
+        return;
+      }
+      case 'named':
+        party.patch(e.uid, { named: e.count });
+        return;
+      case 'skill':
+        if (!e.echo) log.add(`${name(e.uid)}, ${SKILLS[e.skill].name}`);
+        return;
+      case 'combo':
+        log.add(`${e.uids.map(name).join(', ')} 합격기! ${COMBOS[e.combo].name}`, 'gold');
+        return;
+      case 'mobskill':
+        log.add(`${name(e.uid)}, ${MOB_SKILLS[e.skill].name}`);
+        return;
+      case 'down':
+        party.patch(e.uid, { hp: 0, status: [], named: 0 });
+        log.add(`${subject(name(e.uid))} 쓰러졌다`, unit(e.uid)?.side === 'ally' ? 'bad' : 'plain');
+        return;
+      case 'say':
+        log.add(`${name(e.uid)}: ${e.text}`, 'chat');
+        return;
+      case 'log':
+        log.add(e.text, e.tone);
+        return;
+      default:
+        return;
+    }
+  }
+}
+
+const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+
+/** 졌을 때 귀띔할 상대. 주인이 있으면 주인, 없으면 남은 적 가운데 앞의 것 */
+const killerOf = (b: Battle): MobId | null => bossUnit(b)?.mob ?? living(b, 'enemy')[0]?.mob ?? null;
+
+function foeNames(b: Battle): string {
+  const list = new Map<string, number>();
+  for (const u of b.units) if (u.side === 'enemy') list.set(u.name, (list.get(u.name) ?? 0) + 1);
+  return josa([...list].map(([n, c]) => (c > 1 ? `${n} ${c}마리` : n)).join(', '), '이', '가');
+}

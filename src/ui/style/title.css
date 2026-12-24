@@ -1,0 +1,424 @@
+/* 게임 바깥: 첫 화면, 접속, 옛 PC의 회색 창, 만든 이야기 */
+.title,
+.connect,
+.credits {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #0c1020;
+}
+.title-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.title-head {
+  position: absolute;
+}
+.title-logo {
+  display: block;
+}
+.title-note {
+  margin-top: 6px;
+  color: #b8c8e8;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-align: center;
+  text-shadow: 0 var(--u) 0 #0c1020;
+}
+.title-note b {
+  color: var(--brass-light);
+}
+.title.corner .title-note {
+  text-align: left;
+}
+.title-menu {
+  position: absolute;
+  right: 0;
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max(146px, 73 * var(--u))));
+  justify-content: center;
+  gap: 8px;
+}
+.title-menu .go {
+  grid-column: 1 / -1;
+  min-height: max(58px, 29 * var(--u));
+}
+.go small {
+  margin-top: 3px;
+}
+
+/* ───────── 캐릭터 고르기 ───────── */
+
+.character-stage {
+  height: calc(84 * var(--u));
+  overflow: hidden;
+  background: #181c30 url('/assets/bg_town.png') center calc(-86 * var(--u)) / calc(480 * var(--u)) auto no-repeat;
+  box-shadow: inset 0 0 0 var(--u) var(--ink);
+}
+.lineup {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}
+.pick {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 25%;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  color: var(--hanji-light);
+}
+.pick .hero-sprite {
+  animation: breathe 1000ms steps(1) infinite;
+  filter: brightness(0.6) saturate(0.7);
+}
+.pick[aria-checked='true'] .hero-sprite {
+  animation: none;
+  background-position-x: calc(-128 * var(--p));
+  filter: none;
+}
+@keyframes breathe {
+  50% {
+    background-position-x: calc(-64 * var(--p));
+  }
+}
+.pick-name {
+  padding: 2px 8px;
+  background: var(--ink);
+  line-height: 1.2;
+  opacity: 0.85;
+}
+.pick[aria-checked='true'] .pick-name {
+  background: var(--brass);
+  color: var(--ink);
+  opacity: 1;
+}
+.about {
+  min-height: calc(var(--fs) * 6.4 + 34 * var(--u));
+}
+.about-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.about-name b {
+  color: var(--lacquer);
+  font-family: var(--ff-l);
+  font-size: var(--fs-l);
+  line-height: 1.1;
+}
+.about-skills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.about-skills li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.name-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+.name-row .hero-sprite {
+  margin-left: calc(-8 * var(--u));
+}
+.name-row .stack {
+  gap: 4px;
+}
+.name-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+input[type='text'] {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: var(--u) solid var(--ink);
+  border-radius: 0;
+  background: #f4e8c8;
+  color: var(--ink);
+  font-family: inherit;
+  /* 16px보다 작으면 아이폰이 화면을 확대한다 */
+  font-size: max(16px, var(--fs));
+  user-select: text;
+  -webkit-user-select: text;
+}
+.why {
+  min-height: 1.35em;
+}
+.why.bad {
+  color: var(--warn);
+}
+.levels {
+  display: grid;
+  gap: 4px;
+}
+.level {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr);
+  align-items: center;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 0;
+  background: var(--hanji-light);
+  box-shadow: inset 0 0 0 var(--u) var(--hanji-dark);
+}
+.level[aria-checked='true'] {
+  background: var(--lacquer-deep);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--brass);
+  color: var(--hanji-light);
+}
+
+/* ───────── 저장된 캐릭터 ───────── */
+
+.save {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  min-height: calc(66 * var(--u));
+  padding: 6px 8px;
+  background: var(--hanji-light);
+  box-shadow: inset 0 0 0 var(--u) var(--hanji-dark);
+}
+.save .hero-sprite {
+  margin: calc(-10 * var(--u)) calc(-4 * var(--u)) 0 calc(-8 * var(--u));
+}
+.save.empty {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: none;
+  color: var(--ink-soft);
+  padding-left: 16px;
+}
+.save-acts {
+  display: grid;
+  gap: 2px;
+}
+.erase {
+  color: var(--warn);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.erase::before {
+  content: none;
+}
+
+/* ───────── 옛 PC의 회색 창 ───────── */
+
+.window.oldpc {
+  --grey: #c0c0c0;
+  width: min(calc(230 * var(--u) + 24px), calc(100vw - 24px));
+  padding: calc(3 * var(--u));
+  border: 0;
+  background: var(--grey);
+  box-shadow: inset calc(-1 * var(--u)) calc(-1 * var(--u)) #000, inset var(--u) var(--u) #dfdfdf, inset calc(-2 * var(--u)) calc(-2 * var(--u)) #808080, inset calc(2 * var(--u)) calc(2 * var(--u)) #fff;
+  color: #000;
+}
+.oldpc .window-title {
+  position: static;
+  justify-content: flex-start;
+  padding: 4px 6px;
+  background: linear-gradient(90deg, #000080 0 30%, #0c2c98 30% 55%, #1858b8 55% 80%, #2484d4 80%);
+  color: #fff;
+  font-size: var(--fs-s);
+  font-family: var(--ff-s);
+}
+.oldpc .plate {
+  border: 0;
+  border-image: none;
+  color: inherit;
+}
+.oldpc .window-body {
+  gap: 10px;
+  max-height: calc(100dvh - max(60px, 30 * var(--u)));
+  padding: 14px 10px 8px;
+}
+.oldpc .window-body > .window-foot:last-child {
+  background: var(--grey);
+}
+.window.oldpc.more .window-body > .window-foot:last-child::before {
+  background: linear-gradient(transparent, var(--grey) 80%);
+}
+.window.oldpc.more .window-body > .window-foot:last-child::after {
+  background: #000;
+}
+.oldpc .btn {
+  color: #000;
+}
+.oldpc .btn::before {
+  border: 0;
+  border-image: none;
+  background: var(--grey);
+  box-shadow: inset calc(-1 * var(--u)) calc(-1 * var(--u)) #000, inset var(--u) var(--u) #fff, inset calc(-2 * var(--u)) calc(-2 * var(--u)) #808080;
+}
+.oldpc .btn.main::before {
+  outline: var(--u) solid #000;
+}
+.oldpc .btn:active::before {
+  box-shadow: inset var(--u) var(--u) #000, inset calc(2 * var(--u)) calc(2 * var(--u)) #808080;
+}
+.oldpc .btn:focus-visible {
+  outline: var(--u) dotted #000;
+  outline-offset: calc(-5 * var(--u));
+}
+.oldpc-online {
+  padding: 8px 10px;
+  background: #fff;
+  box-shadow: inset var(--u) var(--u) #808080, inset calc(-1 * var(--u)) calc(-1 * var(--u)) #dfdfdf;
+}
+.oldpc .gear-sub {
+  color: #303030;
+}
+.queue-line b {
+  font-family: var(--ff-l);
+  font-size: var(--fs-l);
+}
+.bar-queue {
+  height: calc(14 * var(--u));
+  border: 0;
+  background: #fff;
+  box-shadow: inset var(--u) var(--u) #808080, inset calc(-1 * var(--u)) calc(-1 * var(--u)) #dfdfdf;
+  padding: calc(2 * var(--u));
+}
+.bar-queue .fill {
+  background: repeating-linear-gradient(90deg, #000080 0 calc(8 * var(--u)), transparent calc(8 * var(--u)) calc(10 * var(--u)));
+  transition: none;
+}
+
+/* ───────── 접속 중 ───────── */
+
+.connect {
+  z-index: 6;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  gap: 20px;
+  background: #000;
+  color: #b8c8b0;
+}
+.connect-lines {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  width: min(calc(200 * var(--u)), calc(100vw - 48px));
+  min-height: 9em;
+}
+.connect-wait {
+  min-height: 1.4em;
+  color: #708868;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 2px;
+  background: currentcolor;
+  vertical-align: -0.12em;
+  animation: blink 700ms steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ───────── 만든 이야기 ───────── */
+
+.credits {
+  z-index: 6;
+  color: var(--hanji-light);
+}
+.credits-shade {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 10 24 / 66%);
+}
+.credits-view {
+  position: absolute;
+  inset: 0 0 84px;
+  overflow: hidden;
+  touch-action: none;
+}
+.credits-view.still {
+  overflow-y: auto;
+  touch-action: auto;
+}
+.credits-roll {
+  display: grid;
+  justify-items: center;
+  gap: 40px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.still .credits-roll {
+  align-content: center;
+  min-height: 100%;
+}
+.credits-roll section {
+  display: grid;
+  gap: 6px;
+}
+.credits-roll h3 {
+  margin-bottom: 6px;
+  color: var(--brass-light);
+}
+.credits-logo {
+  width: calc(230 * var(--u));
+  height: calc(72 * var(--u));
+}
+.credits .stats {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: calc(180 * var(--u));
+}
+.credits .stats li {
+  border-color: #38549c;
+}
+.credits-last {
+  padding: 30px 0;
+  color: var(--hanji);
+}
+.credits > .btn {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  min-width: calc(140 * var(--u));
+  transform: translateX(-50%);
+}
+
+@media (orientation: landscape) {
+  .title-menu {
+    grid-template-columns: minmax(0, max(250px, 125 * var(--u))) repeat(2, minmax(0, max(130px, 65 * var(--u))));
+    align-items: end;
+  }
+  .title-menu .go {
+    grid-column: auto;
+  }
+}
+@media (max-height: 480px) {
+  .character-stage {
+    height: calc(76 * var(--u));
+  }
+  .about {
+    min-height: 0;
+  }
+  .about-name b {
+    font-size: var(--fs);
+  }
+}

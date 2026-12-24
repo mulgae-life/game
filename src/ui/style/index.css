@@ -1,0 +1,13 @@
+/*
+ * 옛 PC 게임의 창: 옻칠한 나무 틀에 한지 명령판을 끼웠다.
+ * --u 창틀 도트 하나, --v 지도 도트 하나, --fs/--ff 또렷하게 보이는 글자 크기와 글꼴 (모두 main.ts에서 정한다)
+ */
+@import './base.css';
+@import './shell.css';
+@import './battle.css';
+@import './talk.css';
+@import './window.css';
+@import './people.css';
+@import './town.css';
+@import './title.css';
+@import './calm.css';

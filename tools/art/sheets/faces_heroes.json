@@ -1,0 +1,34 @@
+{
+ "warrior": [
+  "normal",
+  "smile",
+  "laugh",
+  "surprise",
+  "sad",
+  "angry"
+ ],
+ "rogue": [
+  "normal",
+  "smile",
+  "laugh",
+  "surprise",
+  "sad",
+  "angry"
+ ],
+ "mage": [
+  "normal",
+  "smile",
+  "laugh",
+  "surprise",
+  "sad",
+  "angry"
+ ],
+ "taoist": [
+  "normal",
+  "smile",
+  "laugh",
+  "surprise",
+  "sad",
+  "angry"
+ ]
+}

@@ -45,10 +45,10 @@ export interface Chrome {
   large: Face;
 }
 
-/** 창틀과 글자의 크기. PC처럼 멀리서 보는 큰 화면에서는 한 단계 키우고, 아주 좁은 휴대폰에서는 창틀을 줄인다 */
+/** 창틀과 글자의 크기. PC처럼 멀리서 보는 큰 화면에서는 화면을 따라 키우고, 아주 좁은 휴대폰에서는 창틀을 줄인다 */
 export function chrome(w: number, h: number, dpr: number): Chrome {
-  const roomy = w >= 1200 && h >= 700;
-  const unit = Math.max(1, Math.round((roomy ? 2 : w < 350 ? 1.2 : 1.4) * dpr)) / dpr;
-  const [body, small, large] = roomy ? [22, 19, 36] : [16, 13, 28];
+  const step = w >= 3200 && h >= 1600 ? 4 : w >= 2300 && h >= 1200 ? 3 : w >= 1200 && h >= 700 ? 2 : 0;
+  const unit = Math.max(1, Math.round((step || (w < 350 ? 1.2 : 1.4)) * dpr)) / dpr;
+  const [body, small, large] = step > 0 ? [11 * step, 9.5 * step, 18 * step] : [16, 13, 28];
   return { unit, body: pickFace(body, dpr), small: pickFace(small, dpr), large: pickFace(large, dpr) };
 }

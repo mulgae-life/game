@@ -11,6 +11,8 @@ const DEVICES: [string, number, number, number][] = [
   ['휴대폰 가로', 844, 390, 3],
   ['노트북', 1440, 900, 1],
   ['윈도우 125%', 1536, 730, 1.25],
+  ['QHD 모니터', 2560, 1300, 1],
+  ['4K 모니터', 3840, 2000, 1],
 ];
 const whole = (x: number): number => Math.abs(x - Math.round(x));
 
@@ -35,6 +37,14 @@ describe('배율', () => {
 
   it('아주 좁은 휴대폰에서도 첫 화면 제목(도트 233개)이 화면 안에 들어온다', () => {
     for (const [w, dpr] of [[320, 1], [320, 2], [320, 3], [360, 2], [360, 3], [375, 2], [393, 3]] as const) expect(chrome(w, 640, dpr).unit * 233, `폭 ${w}, 비율 ${dpr}`).toBeLessThanOrEqual(w);
+  });
+
+  it('명령판의 폭이 넓은 화면에서는 화면의 절반을 넘지 않고, 아주 큰 화면에서도 5분의 1보다 넓다', () => {
+    for (const [name, w, h, dpr] of DEVICES.slice(6)) {
+      const share = (chrome(w, h, dpr).unit * 256 + 40) / w;
+      expect(share, name).toBeLessThan(0.5);
+      expect(share, name).toBeGreaterThan(0.2);
+    }
   });
 
   it('휴대폰에서는 가로로 아홉 칸 이상 보인다', () => {

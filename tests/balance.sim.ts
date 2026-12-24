@@ -1,16 +1,22 @@
 import { it } from 'vitest';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
-import { FLOORS } from '../src/data/floors';
-import { chooseOrder } from '../src/core/ai';
+import { FLOORS, REGIONS } from '../src/data/floors';
+import { chooseCombo, chooseItem, chooseOrder } from '../src/core/ai';
 import { living, resolveRound } from '../src/core/battle';
 import { gearGain } from '../src/core/loot';
-import { buy, closeBattle, enter, floorOf, joinMate, leader, newRun, nextLoop, openBattle, openChest, restAtInn, revive, sellAcorns, stepRegen, takeLoot, wearer, type Run } from '../src/core/run';
-import type { ClassId } from '../src/core/types';
+import { buy, canRank, forge, forgeLimit, forgePrice, rankUp, restAtInn, sellAcorns } from '../src/core/market';
+import { CHARM_OF, chestGuard, closeBattle, drinkSpring, enter, floorOf, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, pickNote, pray, raiseFlag, regionOf, replyNote, revive, stackCairn, stepRegen, takeLoot, wearCharm, wearer, type Run } from '../src/core/run';
+import type { CharmId, ClassId, Difficulty, Hero } from '../src/core/types';
 
-const N = 150;
-/** 사냥터마다 잡고 가는 무리의 비율 */
-const CLEAR = 1;
-const LOOPS = 3;
+// 예: VITE_SIM_N=100 VITE_SIM_DIFFICULTY=spicy npm run sim
+const env = import.meta.env as Record<string, string | undefined>;
+const N = Number(env.VITE_SIM_N ?? 40);
+const LOOPS = Number(env.VITE_SIM_LOOPS ?? 1);
+const DIFFICULTY = (env.VITE_SIM_DIFFICULTY ?? 'normal') as Difficulty;
+/** 한 층에서 싸우는 무리의 비율. 1이면 모두 잡고 간다 */
+const CLEAR = Number(env.VITE_SIM_CLEAR ?? 1);
+/** 하지 않고 넘어가는 준비. charm, forge, rank, goods, pray, note 가운데 쉼표로 이어 적는다 */
+const SKIP = new Set((env.VITE_SIM_SKIP ?? '').split(',').filter(Boolean));
 
 interface Tally {
   fights: number;
@@ -19,83 +25,137 @@ interface Tally {
   /** 싸우기 시작할 때 주인공 레벨의 합 */
   level: number;
   hpLeft: number;
+  combos: number;
 }
+const zero = (): Tally => ({ fights: 0, rounds: 0, falls: 0, level: 0, hpLeft: 0, combos: 0 });
 
 function sortLoot(run: Run): void {
   while (run.loot.length > 0) takeLoot(run, gearGain(wearer(run, run.loot[0]!), run.loot[0]!) > 0);
+}
+
+/** 사람이라면 다는 노리개 */
+const WANT: Record<ClassId, CharmId[]> = {
+  warrior: ['ironscale', 'tusk', 'gat'], rogue: ['gamtu', 'gat', 'pearl'], mage: ['foxbead', 'gat', 'deathcoin'], taoist: ['deathcoin', 'pearl', 'gat'],
+};
+
+function dress(run: Run): void {
+  if (SKIP.has('charm')) return;
+  for (const h of run.party) wearCharm(run, h.uid, null);
+  const used = new Set<CharmId>();
+  for (const h of run.party) {
+    const c = WANT[h.cls].find((x) => run.charms.includes(x) && !used.has(x)) ?? run.charms.find((x) => !used.has(x));
+    if (!c) continue;
+    used.add(c);
+    wearCharm(run, h.uid, c);
+  }
 }
 
 function fight(run: Run, i: number, t: Tally): boolean {
   const g = run.field.groups[i]!;
   t.level += leader(run).level;
   const b = openBattle(run, g, false);
-  while (!b.over && b.round < 80) {
-    const orders = Object.fromEntries(
-      living(b, 'ally').map((u) => {
-        // 사람이라면 위험할 때 고기를 먹는다. 주인공만 물건을 쓴다
-        const weak = living(b, 'ally').sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0]!;
-        if (u.uid === 'me' && weak.hp / weak.maxHp < 0.3 && run.bag.meat > 0) return [u.uid, { stance: 'first' as const, cmd: { kind: 'item' as const, item: 'meat' as const, target: weak.uid } }];
-        return [u.uid, chooseOrder(b, u)];
-      }),
-    );
-    resolveRound(b, orders);
+  while (!b.over && b.round < 120) {
+    const orders = Object.fromEntries(living(b, 'ally').map((u) => [u.uid, (u.uid === 'me' ? (chooseItem(b, u) ?? chooseCombo(b, u)) : null) ?? chooseOrder(b, u)]));
+    for (const e of resolveRound(b, orders)) {
+      if (e.t === 'combo') t.combos++;
+      if (e.t === 'scene') raiseFlag(run, e.id);
+    }
   }
   t.fights++;
   t.rounds += b.round;
   t.hpLeft += living(b, 'ally').reduce((s, u) => s + u.hp / u.maxHp, 0) / run.party.length;
   closeBattle(run, b, g);
   sortLoot(run);
-  if (b.over === 'lose') {
-    t.falls++;
-    revive(run);
-  }
-  return b.over === 'win';
+  if (b.over === 'win') return true;
+  t.falls++;
+  revive(run);
+  return false;
 }
 
-/** 한 바퀴를 돈다. 구미호에게 지면 이길 때까지 다시 붙는다 */
-function playLoop(run: Run, floors: Tally[], boss: Tally): void {
-  for (let d = 0; d < FLOORS.length; d++) {
-    if (d > 0) {
-      sellAcorns(run);
-      while (run.bag.meat < 5 && buy(run, 'meat'));
-      restAtInn(run);
-      enter(run, d);
-    }
-    joinMate(run);
-    run.field.chests.forEach((_, i) => openChest(run, i));
-    sortLoot(run);
-    const quota = Math.round(floorOf(run).count * CLEAR);
-    for (let n = 0; n < quota; n++) {
-      for (let s = 0; s < 14; s++) stepRegen(run);
-      if (!run.field.groups.some((g) => !g.boss)) break;
-      let tries = 0;
-      while (!fight(run, run.field.groups.findIndex((g) => !g.boss), floors[d]!) && tries++ < 3);
-    }
+/** 마을에서 하는 일. 회복, 승급, 벼리기, 장보기 */
+function errands(run: Run): void {
+  goTown(run);
+  restAtInn(run);
+  sellAcorns(run);
+  if (!SKIP.has('rank')) for (const h of run.party) while (canRank(h)) rankUp(h);
+  if (!SKIP.has('goods')) {
+    while (run.bag.meat < 5 && run.coins > 60 && buy(run, 'meat'));
+    while (run.bag.wine < 3 && run.coins > 120 && buy(run, 'wine'));
   }
-  for (let tries = 0; tries < 10; tries++) {
-    for (let s = 0; s < 20; s++) stepRegen(run);
+  const slots = run.party.flatMap((h): [Hero, 'weapon' | 'armor'][] => [[h, 'weapon'], [h, 'armor']]);
+  while (!SKIP.has('forge')) {
+    const open = slots.filter(([h, s]) => h.forge[s] < forgeLimit(run) && forgePrice(h, s) !== null).sort((a, c) => forgePrice(...a)! - forgePrice(...c)!);
+    if (!open[0] || !forge(run, ...open[0])) break;
+  }
+  dress(run);
+}
+
+function playFloor(run: Run, t: Tally, boss: Tally): void {
+  joinMate(run);
+  dress(run);
+  run.field.chests.forEach((_, i) => {
+    const guard = chestGuard(run, i);
+    if (guard) fight(run, run.field.groups.indexOf(guard), t);
+    openChest(run, i);
+  });
+  sortLoot(run);
+  run.field.spots.forEach((s, i) => {
+    if (s.kind === 'cairn') stackCairn(run, i, 'exp');
+    if (s.kind === 'note' && !SKIP.has('note')) {
+      const id = pickNote(run, i);
+      if (id) replyNote(run, id);
+    }
+  });
+  const quota = Math.round(floorOf(run).count * CLEAR);
+  for (let n = 0; n < quota; n++) {
+    for (let s = 0; s < 14; s++) stepRegen(run);
+    if (n === Math.ceil(quota / 2)) run.field.spots.forEach((_, i) => drinkSpring(run, i));
+    if (n === quota - 1 && !SKIP.has('pray')) pray(run);
+    if (!run.field.groups.some((g) => !g.boss)) break;
+    let tries = 0;
+    while (!fight(run, run.field.groups.findIndex((g) => !g.boss), t) && tries++ < 3);
+  }
+  if (!floorOf(run).last) return;
+  for (let tries = 0; tries < 15; tries++) {
+    for (let s = 0; s < 24; s++) stepRegen(run);
     if (fight(run, run.field.groups.findIndex((g) => g.boss), boss)) return;
   }
+  throw new Error(`${regionOf(run).name}의 주인을 15번 만에도 이기지 못했다`);
 }
 
-it('직업별 난이도', () => {
-  const zero = (): Tally => ({ fights: 0, rounds: 0, falls: 0, level: 0, hpLeft: 0 });
+it('처음부터 끝까지', () => {
   const line = (name: string, t: Tally): string =>
-    `  ${name}: 전투 ${(t.fights / N).toFixed(1)}회, 레벨 ${(t.level / t.fights).toFixed(1)}, 평균 ${(t.rounds / t.fights).toFixed(1)}턴, 전멸 ${((t.falls / t.fights) * 100).toFixed(1)}%, 남은 체력 ${((t.hpLeft / t.fights) * 100).toFixed(0)}%`;
-  const out: string[] = [`한 직업당 ${N}판, 무리의 ${CLEAR * 100}%를 잡고 진행`];
+    `  ${name.padEnd(8)}: 전투 ${(t.fights / N).toFixed(1)}회, 레벨 ${(t.level / t.fights).toFixed(1)}, 평균 ${(t.rounds / t.fights).toFixed(1)}턴, 전멸 ${((t.falls / t.fights) * 100).toFixed(1)}%, 남은 체력 ${((t.hpLeft / t.fights) * 100).toFixed(0)}%, 합격기 ${(t.combos / t.fights).toFixed(2)}`;
+  const out: string[] = [`한 직업당 ${N}판, 난이도 ${DIFFICULTY}`];
   for (const cls of CLASS_IDS) {
-    const loops = Array.from({ length: LOOPS }, () => ({ floors: FLOORS.map(zero), boss: zero() }));
-    let coins = 0;
+    const loops = Array.from({ length: LOOPS }, () => ({ floors: FLOORS.map(zero), bosses: FLOORS.map(zero), coins: 0, level: 0, stuck: 0 }));
     for (let s = 1; s <= N; s++) {
-      const run = newRun(cls as ClassId, s * 7919);
-      loops.forEach((t, i) => {
-        if (i > 0) nextLoop(run);
-        playLoop(run, t.floors, t.boss);
-        if (i === 0) coins += run.coins;
-      });
+      const run = newRun(cls, s * 7919, '나', DIFFICULTY);
+      try {
+        loops.forEach((t, i) => {
+          if (i > 0) nextLoop(run);
+          for (let d = 0; d < FLOORS.length; d++) {
+            if (FLOORS[d]!.stage === 0) errands(run);
+            enter(run, d);
+            playFloor(run, t.floors[d]!, t.bosses[d]!);
+          }
+          t.coins += run.coins;
+          t.level += leader(run).level;
+        });
+      } catch (e) {
+        loops[loops.length - 1]!.stuck++;
+        if (loops[loops.length - 1]!.stuck === 1) out.push(`  ! ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
-    out.push(`${CLASSES[cls].name} (첫 바퀴 끝의 돈 ${(coins / N).toFixed(0)})`);
-    loops.forEach((t, i) => out.push(` ${i + 1}바퀴`, ...t.floors.map((f, d) => line(FLOORS[d]!.name, f)), line('구미호', t.boss)));
+    out.push(`${CLASSES[cls].name}`);
+    loops.forEach((t, i) => {
+      out.push(` ${i + 1}바퀴: 끝난 뒤 돈 ${(t.coins / N).toFixed(0)}, 레벨 ${(t.level / N).toFixed(1)}, 막힌 판 ${t.stuck}`);
+      FLOORS.forEach((f, d) => {
+        if (t.floors[d]!.fights) out.push(line(f.id, t.floors[d]!));
+        if (f.last && t.bosses[d]!.fights) out.push(line(`★${REGIONS[f.region].boss}`, t.bosses[d]!));
+      });
+    });
   }
+  out.push(`노리개 ${Object.values(CHARM_OF).length}가지`);
   console.log(out.join('\n'));
 });

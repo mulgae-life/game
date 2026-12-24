@@ -1,4 +1,4 @@
-import { button, el, type Child } from './dom';
+import { button, el, uiSound, type Child } from './dom';
 
 interface Options<T> {
   title: string;
@@ -7,6 +7,8 @@ interface Options<T> {
   /** Esc나 뒤로 가기로 닫을 때의 값. 없으면 닫을 수 없는 창이다 */
   escape?: { value: T };
   cls?: string;
+  /** 여는 소리. 적지 않으면 창 여는 소리가 난다 */
+  sound?: string | null;
 }
 
 /** 창이 뜨기 전부터 연달아 누르던 것이 창의 단추를 누르지 않게 흘려보내는 시간(ms) */
@@ -25,10 +27,18 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       box.remove();
       ok(v);
     };
-    box.append(el('h2', 'window-title', el('span', 'plate', o.title)), el('div', 'window-body', ...o.fill(close)));
+    const body = el('div', 'window-body', ...o.fill(close));
+    box.append(el('h2', 'window-title', el('span', 'plate', o.title)), body);
+    // 아래에 내용이 더 있으면 닫는 단추 위에 표시가 뜬다
+    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 12);
+    body.addEventListener('scroll', hint, { passive: true });
+    new MutationObserver(hint).observe(body, { childList: true, subtree: true });
+    new ResizeObserver(hint).observe(body);
     box.addEventListener('cancel', (e) => {
       e.preventDefault();
-      if (o.escape) close(o.escape.value);
+      if (!o.escape) return;
+      uiSound('close');
+      close(o.escape.value);
     });
     // 브라우저가 강제로 닫아도 답은 받아야 하므로 다시 연다
     box.addEventListener('close', () => {
@@ -36,18 +46,28 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
     });
     document.body.append(box);
     box.showModal();
+    if (o.sound !== null) uiSound(o.sound ?? 'open');
     (box.querySelector<HTMLElement>('[autofocus]') ?? box.querySelector<HTMLElement>('.btn.main'))?.focus();
   });
 }
 
-export function confirmWindow(title: string, text: string, yes: string, no: string): Promise<boolean> {
+/** 창 맨 아래의 닫는 단추 */
+export function closeFoot(close: () => void, label = '닫는다'): HTMLElement {
+  const b = button(label, close, 'btn main');
+  b.dataset.sound = 'close';
+  return el('div', 'window-foot', b);
+}
+
+/** risky는 되돌릴 수 없는 일. 그만두는 쪽을 권한다 */
+export function confirmWindow(title: string, text: string, yes: string, no: string, risky = false): Promise<boolean> {
   return openWindow<boolean>({
     title,
     escape: { value: false },
     fill: (close) => {
-      const stay = button(no, () => close(false));
+      const stay = button(no, () => close(false), risky ? 'btn main' : 'btn');
       stay.autofocus = true;
-      return [el('p', '', text), el('div', 'window-foot', stay, button(yes, () => close(true), 'btn main'))];
+      stay.dataset.sound = 'cancel';
+      return [el('p', '', text), el('div', 'window-foot', stay, button(yes, () => close(true), risky ? 'btn' : 'btn main'))];
     },
   });
 }

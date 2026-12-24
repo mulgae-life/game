@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest';
+import { chooseOrder } from '../src/core/ai';
+import { called, FULL, has, LEANS, living, ready } from '../src/core/battle';
+import { accept, carve, finish, finished, fulfilled, posted, progress, underway } from '../src/core/deeds';
+import type { Spot } from '../src/core/field';
+import { forge } from '../src/core/market';
+import { count, drinkSpring, enter, healAll, leader, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
+import { sceneFor } from '../src/core/story';
+import type { Difficulty, MobId } from '../src/core/types';
+import { FEATS, type FeatId } from '../src/data/feats';
+import { firstFloor, FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
+import { QUEST_LIMIT, QUESTS, questOf, type QuestId } from '../src/data/quests';
+import { comboOf } from '../src/data/skills';
+import { auto, fight, outfit, place, squad, type Choose } from './play';
+
+// ───────── 실제로 하는 일 ─────────
+
+/** 기운을 채워 가며 될 때까지 되풀이한다 */
+function until(run: Run, done: () => boolean, act: () => void, most = 80): void {
+  for (let i = 0; i < most && !done(); i++) {
+    healAll(run);
+    act();
+  }
+}
+
+/** 그 사냥터의 주인과 겨룰 만한 일행 */
+const party = (tier: number, difficulty?: Difficulty): Run => outfit(squad('warrior', REGIONS[REGION_IDS[tier]!].advise + 3, 7, difficulty), tier);
+
+const hunt = (run: Run, mobs: MobId[], choose?: Choose): void => void fight(run, place(run, mobs), choose);
+
+/** 들를 곳을 찾아 층에 다시 들어간다 */
+function visit(run: Run, kind: Spot['kind'], use: (i: number) => void): void {
+  enter(run, run.reached);
+  run.field.spots.forEach((s, i) => s.kind === kind && use(i));
+}
+
+/** 수비가 아니라 반격으로 버틴다 */
+const parry: Choose = (b, u) => (u.cls === 'taoist' ? auto(b, u) : { stance: 'counter', cmd: { kind: 'attack', target: living(b, 'enemy')[0]!.uid } });
+
+/** 기세가 차는 대로 아직 펼치지 않은 합격기를 쓴다 */
+const pairUp = (run: Run): Choose => (b, u) => {
+  if (u.uid !== 'me' || b.momentum < FULL) return auto(b, u);
+  const mates = living(b, 'ally').filter((m) => m.uid !== u.uid && ready(b, u, m));
+  const mate = mates.find((m) => !count(run, `combo:${comboOf(u.cls!, m.cls!).id}`)) ?? mates[0];
+  return mate ? { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid, target: living(b, 'enemy').find((f) => !has(f, 'under'))?.uid } } : auto(b, u);
+};
+
+/** 쏠린 쪽을 보고 이기는 자세를 고른다 */
+const wrestler: Choose = (b, u) => {
+  const boss = living(b, 'enemy').find((f) => f.mob === 'dokkaebi');
+  const caught = boss?.plan?.kind === 'skill' && boss.plan.skill === 'wrestle' && boss.plan.target === u.uid;
+  return caught ? { ...auto(b, u), stance: LEANS[boss.mem.lean!]!.beat } : auto(b, u);
+};
+
+/** 이름이 불리면 대답하지 않는다 */
+const hush: Choose = (b, u) => (called(b, u) ? { stance: 'guard', cmd: { kind: 'rest' } } : chooseOrder(b, u));
+
+/** 모두 웅크린 채 때린다 */
+const brace: Choose = (b) => ({ stance: 'guard', cmd: { kind: 'attack', target: living(b, 'enemy')[0]!.uid } });
+
+/** 의뢰마다 게임 안에서 하는 일. 잡아 오라는 부탁은 그 몹과 싸운다 */
+function labor(run: Run, id: QuestId): void {
+  const { key } = questOf(id).need;
+  if (key.startsWith('kill:')) return hunt(run, [key.slice(5) as MobId, key.slice(5) as MobId]);
+  switch (id) {
+    case 'acorn': return hunt(run, ['squirrel', 'squirrel']);
+    case 'spring': return visit(run, 'spring', (i) => drinkSpring(run, i));
+    case 'cairn': return visit(run, 'cairn', (i) => stackCairn(run, i, 'exp'));
+    case 'counter': return hunt(run, ['fox', 'fox'], parry);
+    case 'combo': return hunt(run, ['onefoot', 'broom'], pairUp(run));
+    case 'mastery': return hunt(run, ['fox', 'firefox']);
+    default: throw new Error(`하는 방법을 적지 않은 의뢰입니다: ${id}`);
+  }
+}
+
+// ───────── 의뢰 ─────────
+
+describe('의뢰', () => {
+  it('한꺼번에 셋까지만 맡는다', () => {
+    const run = squad('warrior', 9);
+    const got = QUESTS.map((q) => accept(run, q.id));
+    expect(got.filter(Boolean)).toHaveLength(QUEST_LIMIT);
+    expect(underway(run)).toHaveLength(QUEST_LIMIT);
+  });
+
+  it('같은 부탁을 두 번 맡지 않는다', () => {
+    const run = squad('warrior', 9);
+    accept(run, 'bat');
+    expect(accept(run, 'bat')).toBe(false);
+  });
+
+  it('맡기 전에 한 일은 세지 않는다', () => {
+    const run = squad('warrior', 9);
+    tally(run, 'kill:bat', 30);
+    accept(run, 'bat');
+    expect(progress(run, 'bat')).toBe(0);
+    tally(run, 'kill:bat', 3);
+    expect(progress(run, 'bat')).toBe(3);
+  });
+
+  it('극의는 기술마다 한 번뿐이라 맡기 전에 이룬 것도 쳐준다', () => {
+    const run = squad('warrior', 9);
+    tally(run, 'mastery4', 2);
+    accept(run, 'mastery');
+    expect(progress(run, 'mastery')).toBe(2);
+  });
+
+  it('도토리는 이미 가진 것도 쳐주고, 끝내면 건네준다', () => {
+    const run = squad('warrior', 9);
+    run.bag.acorn = questOf('acorn').need.n + 3;
+    accept(run, 'acorn');
+    expect(fulfilled(run, 'acorn')).toBe(true);
+    finish(run, 'acorn');
+    expect(run.bag.acorn).toBe(3);
+  });
+
+  it('도토리 부탁은 맡기 전에도 가진 개수를 보여 준다', () => {
+    const run = squad('warrior', 5);
+    run.bag.acorn = 5;
+    expect(progress(run, 'acorn')).toBe(5);
+    expect(fulfilled(run, 'acorn')).toBe(false);
+    run.bag.acorn = questOf('acorn').need.n;
+    // 맡지 않은 부탁은 다 모았어도 끝낼 수 없다
+    expect(fulfilled(run, 'acorn')).toBe(false);
+    expect(() => finish(run, 'acorn')).toThrow();
+  });
+
+  it('다 하지 않았거나 이미 끝낸 부탁은 끝낼 수 없다', () => {
+    const run = squad('warrior', 9);
+    accept(run, 'bat');
+    expect(() => finish(run, 'bat')).toThrow();
+    tally(run, 'kill:bat', 8);
+    finish(run, 'bat');
+    expect(() => finish(run, 'bat')).toThrow();
+  });
+
+  it('끝내면 적힌 보상을 받고 게시판에서 내려간다', () => {
+    const run = squad('warrior', 9);
+    accept(run, 'pheasant');
+    tally(run, 'kill:pheasant', 5);
+    finish(run, 'pheasant');
+    expect([run.coins, run.bag.meat]).toEqual([90, 6]);
+    expect(posted(run, 6).some((q) => q.id === 'pheasant')).toBe(false);
+    expect([underway(run), finished(run).map((q) => q.id)]).toEqual([[], ['pheasant']]);
+  });
+
+  it('사냥터가 열리는 만큼 부탁이 붙고 마지막에는 모두 붙는다', () => {
+    const run = squad('warrior', 9);
+    const seen = REGION_IDS.map((_, tier) => posted(run, tier).length);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen[0]).toBeGreaterThan(0);
+    expect(seen.at(-1)).toBe(QUESTS.length);
+  });
+
+  it('잡아 달라는 몹은 부탁이 붙을 때 이미 갈 수 있는 사냥터에 산다', () => {
+    for (const q of QUESTS.filter((x) => x.need.key.startsWith('kill:'))) {
+      const homes = FLOORS.filter((d) => d.groups.flat().includes(q.need.key.slice(5) as MobId)).map((d) => REGIONS[d.region].tier);
+      expect(Math.min(...homes), q.title).toBeLessThanOrEqual(q.tier);
+    }
+  });
+
+  it.each(QUESTS)('$title: 실제로 해서 끝낼 수 있다', ({ id, tier }) => {
+    const run = party(tier);
+    enter(run, firstFloor(REGION_IDS[tier]!));
+    accept(run, id);
+    until(run, () => fulfilled(run, id), () => labor(run, id));
+    finish(run, id);
+    expect(run.quests[id]!.done).toBe(true);
+  });
+});
+
+// ───────── 기록 ─────────
+
+/** 기록마다 게임 안에서 이루는 방법 */
+const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => void }> = {
+  first: { tier: 0, act: (r) => hunt(r, ['squirrel']) },
+  stuck: { tier: 0, act: (r) => hunt(r, ['tusk'], brace) },
+  face: { tier: 1, act: (r) => hunt(r, ['ratlord']) },
+  foxform: { tier: 2, act: (r) => hunt(r, ['gumiho']) },
+  wrestle: { tier: 3, act: (r) => hunt(r, ['dokkaebi'], wrestler) },
+  silent: { tier: 4, act: (r) => hunt(r, ['reaper'], hush) },
+  orb: { tier: 5, act: (r) => hunt(r, ['imugi', 'orb']) },
+  dragon: {
+    tier: 5,
+    act: (r) => {
+      r.beaten.push('imugi');
+      const asks = sceneFor(r, { at: 'after', boss: 'imugi' })!.steps.flatMap((s) => (s.t === 'ask' ? s.options : []));
+      raiseFlag(r, asks.find((o) => o.text.includes('용이다'))!.flag!);
+    },
+  },
+  zero: { tier: 6, act: (r) => hunt(r, ['bulgasari']) },
+  reply10: { tier: 0, act: (r) => letters(r, 10) },
+  reply21: { tier: 0, act: (r) => letters(r, 21) },
+  combo6: { tier: 3, act: (r) => hunt(r, ['onefoot', 'broom'], pairUp(r)) },
+  mastery: { tier: 2, act: (r) => hunt(r, ['fox', 'firefox']) },
+  counter: { tier: 2, act: (r) => hunt(r, ['fox', 'fox'], parry) },
+  forge: {
+    tier: 6,
+    act: (r) => {
+      enter(r, FLOORS.length - 1);
+      r.coins = 5000;
+      while (forge(r, leader(r), 'weapon'));
+    },
+  },
+  quests: {
+    tier: 6,
+    act: (r) => {
+      for (const q of QUESTS) {
+        accept(r, q.id);
+        if (q.need.key === 'acorn') r.bag.acorn += q.need.n;
+        else tally(r, q.need.key, q.need.n);
+        finish(r, q.id);
+      }
+    },
+  },
+  level: { tier: 5, act: (r) => hunt(r, ['drowned', 'drowned']) },
+  spicy: { tier: 6, spicy: true, act: (r) => hunt(r, ['bulgasari']) },
+};
+
+function letters(run: Run, n: number): void {
+  for (let round = 0; run.replied.length < n; round++) {
+    enter(run, firstFloor(REGION_IDS[round % REGION_IDS.length]!));
+    run.field.spots.forEach((_, i) => {
+      const id = pickNote(run, i);
+      if (id && run.replied.length < n) replyNote(run, id);
+    });
+  }
+}
+
+describe('기록', () => {
+  it('아무것도 하지 않았으면 새기지 않는다', () => {
+    expect(carve(squad('warrior', 9))).toEqual([]);
+  });
+
+  it.each(FEATS)('$name: $desc', ({ id }) => {
+    const run = party(HOW[id].tier, HOW[id].spicy ? 'spicy' : 'normal');
+    until(run, () => carve(run).includes(id), () => HOW[id].act(run));
+    expect(run.feats).toContain(id);
+  });
+
+  it('이미 새긴 기록은 다시 새기지 않는다', () => {
+    const run = squad('warrior', 9);
+    hunt(run, ['squirrel']);
+    expect(carve(run)).toEqual(['first']);
+    expect(carve(run)).toEqual([]);
+  });
+
+  it('보통 난이도로 불가살이를 잡으면 매운맛은 새기지 않는다', () => {
+    const run = party(6);
+    until(run, () => count(run, 'kill:bulgasari') > 0, () => hunt(run, ['bulgasari']));
+    expect(carve(run)).not.toContain('spicy');
+  });
+
+  it('내가 대답하지 않았으면 동료가 적혔어도 부재중을 새긴다', () => {
+    const run = party(4);
+    /** 주인공만 이름이 불리면 입을 다물고, 동료는 꼭 대답한다 */
+    const loud: Choose = (b, u) => (u.uid === 'me' ? hush(b, u) : called(b, u) ? brace(b, u) : chooseOrder(b, u));
+    until(run, () => count(run, 'kill:reaper') > 0, () => hunt(run, ['reaper'], loud));
+    expect(carve(run)).toContain('silent');
+  });
+
+  it('한 번이라도 대답하고 저승사자를 이기면 부재중은 새기지 않는다', () => {
+    const run = party(4);
+    until(run, () => count(run, 'kill:reaper') > 0, () => hunt(run, ['reaper']));
+    expect(count(run, 'kill:reaper')).toBe(1);
+    expect(carve(run)).not.toContain('silent');
+  });
+});

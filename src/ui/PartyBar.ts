@@ -1,12 +1,12 @@
-import { HERO_ROW } from '../assets';
-import { statsOf } from '../core/party';
-import type { ClassId, Hero, StatusId, Unit } from '../core/types';
-import { CLASSES } from '../data/classes';
+import { statsOf, titleOf } from '../core/party';
+import type { ClassId, Hero, Rank, StatusId, Unit } from '../core/types';
 import { button, el, icon } from './dom';
+import { face } from './sprite';
 
 export interface Vital {
   uid: string;
   cls: ClassId;
+  rank: Rank;
   name: string;
   level: number;
   exp: number;
@@ -15,20 +15,24 @@ export interface Vital {
   mp: number;
   maxMp: number;
   status: StatusId[];
+  /** 저승 명부에 적힌 획 */
+  named: number;
 }
 
 export function heroVital(h: Hero): Vital {
   const s = statsOf(h);
-  return { uid: h.uid, cls: h.cls, name: h.name, level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [] };
+  return { uid: h.uid, cls: h.cls, rank: h.rank, name: h.name, level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], named: 0 };
 }
 
 export function unitVital(u: Unit): Vital {
-  return { uid: u.uid, cls: u.cls!, name: u.name, level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status: Object.keys(u.status) as StatusId[] };
+  return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status: Object.keys(u.status) as StatusId[], named: u.mem.named ?? 0 };
 }
 
-export const face = (cls: ClassId): HTMLElement => el('i', { class: 'face', style: { '--row': String(HERO_ROW[cls]) }, attrs: { 'aria-hidden': 'true' } });
-
-const MARKS: Partial<Record<StatusId, string>> = { double: 's_double', hide: 's_hide', curse: 's_curse', stun: 's_stun', poison: 's_poison', vajra: 's_vajra', charm: 's_charm' };
+/** 상태마다의 작은 그림. 버티는 중처럼 보여 주지 않는 것은 뺀다 */
+export const STATUS_ICON: Partial<Record<StatusId, string>> = {
+  double: 's_double', hide: 's_hide', curse: 's_curse', stun: 's_stun', poison: 's_poison', vajra: 's_vajra', charm: 's_charm', burn: 's_burn', frost: 's_frost', taunt: 's_taunt', dodge: 's_dodge',
+  vamp: 's_vamp', venom: 's_venom', echo: 's_echo', might: 's_might', fear: 's_fear', dragged: 's_dragged', eaten: 's_eaten', ward: 's_ward', broken: 's_broken',
+};
 
 interface Cell {
   root: HTMLButtonElement;
@@ -49,7 +53,7 @@ export class PartyBar {
   constructor(private readonly onTap: (uid: string) => void) {}
 
   set(list: Vital[]): void {
-    const same = list.length === this.cells.size && list.every((v) => this.cells.has(v.uid));
+    const same = list.length === this.cells.size && list.every((v) => this.cells.get(v.uid)?.v.rank === v.rank);
     if (!same) {
       this.cells.clear();
       this.root.replaceChildren(...list.map((v) => this.build(v)));
@@ -70,8 +74,12 @@ export class PartyBar {
     c.exp.style.width = share(v.exp, 100);
     c.root.classList.toggle('low', v.hp > 0 && v.hp < v.maxHp * 0.3);
     c.root.classList.toggle('down', v.hp <= 0);
-    c.root.setAttribute('aria-label', `${v.name}, ${CLASSES[v.cls].name} ${v.level}레벨, 체력 ${v.hp}/${v.maxHp}, 마력 ${v.mp}/${v.maxMp}`);
-    if (part.status) c.marks.replaceChildren(...v.status.flatMap((s) => (MARKS[s] ? [icon(MARKS[s])] : [])));
+    c.root.setAttribute('aria-label', `${v.name}, ${titleOf(v)} ${v.level}레벨, 체력 ${v.hp}/${v.maxHp}, 마력 ${v.mp}/${v.maxMp}`);
+    if (part.status || part.named !== undefined) {
+      const marks = v.status.flatMap((s) => STATUS_ICON[s] ?? []);
+      if (v.named > 0) marks.push(v.named > 1 ? 's_named2' : 's_named1');
+      c.marks.replaceChildren(...marks.slice(0, 6).map((m) => icon(m)));
+    }
   }
 
   status(uid: string): StatusId[] {
@@ -100,7 +108,7 @@ export class PartyBar {
     const marks = el('span', 'marks');
     const root = button(
       [
-        face(v.cls),
+        face(v.cls, v.rank),
         el('span', 'mate-top', el('span', 'mate-name', v.name), level, hpText),
         el('span', 'bar bar-hp', hp),
         el('span', 'bar bar-mp', mp),

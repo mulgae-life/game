@@ -1,0 +1,68 @@
+import { resolveRound, startBattle, unitOf, type BattleSetup } from '../src/core/battle';
+import { makeHero } from '../src/core/party';
+import { makeRng } from '../src/core/rng';
+import type { Battle, BattleEvent, BossId, ClassId, Command, Hero, MobId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+
+// 전투 테스트가 함께 쓰는 도구
+
+export type Of<T extends BattleEvent['t']> = Extract<BattleEvent, { t: T }>;
+
+export interface Scene {
+  heroes: ClassId[];
+  mobs: MobId[];
+  level?: number;
+  seed?: number;
+  boss?: BossId;
+  /** 싸우기 전에 사람을 손본다 */
+  ready?(h: Hero): void;
+  more?: Partial<BattleSetup>;
+}
+
+export function stage(s: Scene): Battle {
+  const heroes = s.heroes.map((c) => makeHero(c, c, s.level ?? 22));
+  if (s.ready) heroes.forEach(s.ready);
+  return startBattle({ rng: makeRng(s.seed ?? 7), floor: 'void1', heroes, mobs: s.mobs, bag: { meat: 2, wine: 2, ginseng: 1, talisman: 1, acorn: 0 }, boss: s.boss ?? null, ...s.more });
+}
+
+export const foes = (b: Battle): Unit[] => b.units.filter((u) => u.side === 'enemy');
+export const foe = (b: Battle, i = 0): Unit => foes(b)[i]!;
+export const hero = (b: Battle, cls: ClassId): Unit => unitOf(b, cls);
+
+/** 맞아도 끄떡없고 가만히 있는 적으로 바꾼다. 치명타와 회피도 없앤다 */
+export function calm(b: Battle, hp = 1_000_000): void {
+  for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 0, def: 0, evade: 0, crit: 0, stance: 'normal', plan: { kind: 'idle' }, tell: null });
+  for (const u of b.units) if (u.side === 'ally') Object.assign(u, { crit: 0, evade: 0 });
+}
+
+export const does = (cmd: Command, stance: StanceId = 'normal'): Order => ({ stance, cmd });
+export const REST = does({ kind: 'rest' });
+export const hit = (to: Unit, stance: StanceId = 'normal'): Order => does({ kind: 'attack', target: to.uid }, stance);
+
+/** 적힌 사람만 움직이고 나머지는 쉰다 */
+export function turn(b: Battle, orders: Partial<Record<ClassId, Order>> = {}): BattleEvent[] {
+  const all = Object.fromEntries(b.units.filter((u) => u.side === 'ally').map((u) => [u.uid, orders[u.cls!] ?? REST]));
+  return resolveRound(b, all);
+}
+
+/** 적을 다시 가만히 세워 두고 한 턴을 보낸다. 적은 턴마다 자세를 새로 잡기 때문이다 */
+export function still(b: Battle, orders: Partial<Record<ClassId, Order>> = {}): BattleEvent[] {
+  for (const u of foes(b)) Object.assign(u, { stance: 'normal', plan: { kind: 'idle' } });
+  return turn(b, orders);
+}
+
+/** 그 기술을 끼우고 쓴다. 숙련은 오르지 않게 묶는다 */
+export function cast(u: Unit, skill: SkillId, target?: Unit, lv = 1, stance: StanceId = 'normal'): Order {
+  if (!u.slots.includes(skill)) u.slots[0] = skill;
+  u.mastery[skill] = { lv, tries: -99 };
+  return does({ kind: 'skill', skill, target: target?.uid }, stance);
+}
+
+export const all = <T extends BattleEvent['t']>(ev: BattleEvent[], t: T): Of<T>[] => ev.filter((e): e is Of<T> => e.t === t);
+export const damage = (ev: BattleEvent[], u: Unit, kind?: Of<'damage'>['kind']): number[] =>
+  all(ev, 'damage').flatMap((e) => (e.uid === u.uid && (!kind || e.kind === kind) ? [e.amount] : []));
+export const sum = (list: number[]): number => list.reduce((a, c) => a + c, 0);
+/** 사건이 처음 나온 자리. 없으면 -1 */
+export const at = (ev: BattleEvent[], want: Partial<BattleEvent>): number =>
+  ev.findIndex((e) => Object.entries(want).every(([k, v]) => (e as unknown as Record<string, unknown>)[k] === v));
+/** 피해의 운(±7%) 안에 드는지 견줄 때 쓰는 비율의 범위 */
+export const near = (x: number, want: number, slack = 0.16): boolean => Math.abs(x / want - 1) <= slack;

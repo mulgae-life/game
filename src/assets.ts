@@ -1,44 +1,82 @@
-import type { ClassId, Dir, MobId } from './core/types';
+import raw from './atlas.json';
+import type { ClassId, Dir, MobId, Rank, RegionId } from './core/types';
 
-/** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다 */
+/** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
 export interface Rect {
   x: number;
   y: number;
   w: number;
   h: number;
 }
-export interface FxStrip extends Rect {
+export interface Piece extends Rect {
+  sheet: string;
+}
+export interface FxStrip extends Piece {
   frames: number;
   fps: number;
 }
-export interface Atlas {
-  tiles: Record<string, Rect>;
-  props: Record<string, Rect>;
-  icons: Record<string, Rect>;
-  fx: Record<string, FxStrip>;
+/** 전투에 서는 것의 규격. oy는 바닥선, tall은 바닥선에서 잰 키 */
+export interface MobSheet {
+  sheet: string;
+  fw: number;
+  fh: number;
+  row: number;
+  oy: number;
+  tall: number;
+}
+export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'crack' | `glow${number}`;
+export interface BossSheet {
+  fw: number;
+  fh: number;
+  ox: number;
+  oy: number;
+  tall: number;
+  /** 변신 단계마다 한 줄. 자세 이름과 칸 번호 */
+  rows: Partial<Record<BossPose, number>>[];
 }
 
+export interface Atlas {
+  tiles: Record<string, Piece>;
+  props: Record<string, Piece>;
+  icons: Record<string, Piece>;
+  fx: Record<string, FxStrip>;
+  mobs: Record<string, MobSheet>;
+  bosses: Record<string, BossSheet>;
+  /** 얼굴마다 표정의 차례 */
+  faces: Record<string, string[]>;
+  npcs: Record<string, number>;
+  /** 돌아온 이용자의 생김새. 줄 번호 */
+  users: Record<string, number>;
+  worldmap: Record<string, [number, number]>;
+  /** 아이콘 그림 전체의 폭 */
+  iconWidth: Record<string, number>;
+}
+
+export const ATLAS = raw as unknown as Atlas;
 export const TILE = 24;
 export const assetUrl = (name: string): string => `${import.meta.env.BASE_URL}assets/${name}`;
 
-async function json<T>(name: string): Promise<T> {
-  const res = await fetch(assetUrl(name), { signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`그림 정보를 불러오지 못했습니다: ${name} (${res.status})`);
-  return (await res.json()) as T;
-}
-
-export async function loadAtlas(): Promise<Atlas> {
-  const [tiles, props, icons, fx] = await Promise.all([
-    json<Atlas['tiles']>('tiles.json'), json<Atlas['props']>('props.json'), json<Atlas['icons']>('icons.json'), json<Atlas['fx']>('fx.json'),
-  ]);
-  return { tiles, props, icons, fx };
-}
-
 export const HERO_ROW: Record<ClassId, number> = { warrior: 0, rogue: 1, mage: 2, taoist: 3 };
-export const MOB_ROW: Record<Exclude<MobId, 'gumiho'>, number> = { squirrel: 0, rabbit: 1, rat: 2, bat: 3, snake: 4, fox: 5, firefox: 6 };
 export const POSE = { idle: 0, breathe: 1, ready: 2, strike: 3, cast: 4, hurt: 5, down: 6, win: 7 } as const;
 export const MOB_POSE = { idle: 0, breathe: 1, move: 2, strike: 3, hurt: 4 } as const;
-export const BOSS_POSE = { idle: 0, breathe: 1, cast: 2, strike: 3, hurt: 4 } as const;
+
+/** 승급하면 옷이 바뀐다 */
+export const costume = (sheet: 'heroes_battle' | 'heroes_field', rank: Rank): string => (rank === 0 ? sheet : `${sheet}${rank + 1}`);
+
+/** 전투 배경. 앞의 세 사냥터는 먼저 그린 그림을 쓴다 */
+export const BACKDROP: Record<RegionId, string> = { meadow: 'bg_field', ratden: 'bg_cave', foxden: 'bg_den', goblin: 'bg_goblin', haunt: 'bg_haunt', lake: 'bg_lake', void: 'bg_void' };
+
+export function mobSheet(mob: MobId): MobSheet {
+  const m = ATLAS.mobs[mob];
+  if (!m) throw new Error(`몹 그림이 없습니다: ${mob}`);
+  return m;
+}
+
+export function bossSheet(id: string): BossSheet {
+  const b = ATLAS.bosses[id];
+  if (!b) throw new Error(`주인 그림이 없습니다: ${id}`);
+  return b;
+}
 
 /** 사냥터 캐릭터의 프레임 번호. 왼쪽은 오른쪽 그림을 뒤집어 쓴다 */
 export function fieldFrame(cls: ClassId, dir: Dir, step: 0 | 1 | 2): number {

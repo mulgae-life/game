@@ -1,0 +1,8 @@
+{
+ "guard": 0,
+ "jumo": 1,
+ "smith": 2,
+ "teacher": 3,
+ "gm": 4,
+ "peddler": 5
+}

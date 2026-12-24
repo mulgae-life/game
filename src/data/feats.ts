@@ -1,0 +1,32 @@
+export type FeatId =
+  | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
+  | 'reply10' | 'reply21' | 'combo6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy';
+
+export interface FeatDef {
+  id: FeatId;
+  name: string;
+  desc: string;
+  icon: string;
+}
+
+/** 비석에 새겨지는 기록 */
+export const FEATS: FeatDef[] = [
+  { id: 'first', name: '첫 사냥', desc: '싸움에서 처음 이겼다', icon: 'cmd_attack' },
+  { id: 'stuck', name: '버티면 박힌다', desc: '외엄니의 돌진을 수비로 받아 냈다', icon: 'ch_tusk' },
+  { id: 'face', name: '내 얼굴 내놔', desc: '얼굴을 뺏긴 사람이 가짜를 세 번 때렸다', icon: 'ch_gat' },
+  { id: 'foxform', name: '구백구십구 일째', desc: '구미호의 본모습을 이겼다', icon: 'ch_foxbead' },
+  { id: 'wrestle', name: '천하장사', desc: '도깨비 대장을 세 번 넘어뜨렸다', icon: 'ch_gamtu' },
+  { id: 'silent', name: '부재중', desc: '내 이름은 한 획도 적히지 않고 저승사자를 보냈다', icon: 'ch_deathcoin' },
+  { id: 'orb', name: '깨진 구슬', desc: '여의주를 두 번 깨뜨렸다', icon: 'ch_pearl' },
+  { id: 'dragon', name: '용이다!', desc: '이무기를 용이라고 불러 주었다', icon: 'ch_pearl' },
+  { id: 'zero', name: '0 하나', desc: '26년 만에 불가살이를 잡았다', icon: 'ch_ironscale' },
+  { id: 'reply10', name: '우체부', desc: '쪽지 열 장에 답장했다', icon: 'note' },
+  { id: 'reply21', name: '모두 돌아왔다', desc: '스물한 장 모두에 답장했다', icon: 'note' },
+  { id: 'combo6', name: '누구와도 한 몸', desc: '합격기 세 가지를 펼쳤다', icon: 'cb_cross' },
+  { id: 'mastery', name: '극의', desc: '기술 하나를 끝까지 갈고닦았다', icon: 'sk_double' },
+  { id: 'counter', name: '맞아 줄 줄 알고', desc: '서른 번 되받아쳤다', icon: 'st_counter' },
+  { id: 'forge', name: '대장장이의 자랑', desc: '장비 자리를 끝까지 벼렸다', icon: 'it_sword' },
+  { id: 'quests', name: '묵은 부탁', desc: '게시판의 부탁을 모두 들어주었다', icon: 'note' },
+  { id: 'level', name: '만렙은 멀다', desc: '25레벨이 되었다', icon: 'sk_might' },
+  { id: 'spicy', name: '매운맛', desc: '매운맛으로 불가살이를 잡았다', icon: 'sk_hell' },
+];

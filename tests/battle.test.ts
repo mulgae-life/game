@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { blockedBy, forecast, living, resolveRound, startBattle, unitOf } from '../src/core/battle';
-import { chooseOrder } from '../src/core/ai';
-import { makeHero } from '../src/core/party';
-import { makeRng } from '../src/core/rng';
-import type { Battle, BattleEvent, ClassId, Command, MobId, Order, StanceId, Unit } from '../src/core/types';
+import { chooseCombo, chooseItem, chooseOrder } from '../src/core/ai';
+import { makeHero, suggest } from '../src/core/party';
+import { chance, int, makeRng, pick, shuffle, type Rng } from '../src/core/rng';
+import { CLASS_IDS } from '../src/data/classes';
+import { DIFFICULTY_IDS } from '../src/data/difficulty';
+import { FLOORS, REGIONS } from '../src/data/floors';
+import { CHARMS } from '../src/data/gear';
+import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
+import { comboOf, STANCE_IDS } from '../src/data/skills';
+import type { Battle, BattleEvent, BossId, CharmId, ClassId, Command, FloorId, MobId, Order, Rank, StanceId, Unit } from '../src/core/types';
 
-const bag = () => ({ meat: 2, wine: 2, acorn: 0 });
+const bag = () => ({ meat: 2, wine: 2, ginseng: 1, talisman: 1, acorn: 0 });
 
-function setup(classes: ClassId[], mobs: MobId[], level = 9, seed = 7, boss = false): Battle {
-  return startBattle({ rng: makeRng(seed), floor: 'meadow', heroes: classes.map((c) => makeHero(c, c, level)), mobs, bag: bag(), boss });
+function setup(classes: ClassId[], mobs: MobId[], level = 9, seed = 7, boss: BossId | null = null): Battle {
+  return startBattle({ rng: makeRng(seed), floor: 'meadow1', heroes: classes.map((c) => makeHero(c, c, level)), mobs, bag: bag(), boss });
 }
 const order = (cmd: Command, stance: StanceId = 'normal'): Order => ({ stance, cmd });
 const rest = order({ kind: 'rest' }, 'normal');
@@ -134,7 +140,7 @@ describe('줄과 자세', () => {
   it('뒤를 잡힌 적은 첫 턴에 반격 자세를 잡지 못한다', () => {
     const stances = (ambush: boolean): Set<StanceId> => {
       const seen = new Set<StanceId>();
-      for (let seed = 1; seed <= 60; seed++) seen.add(foe(startBattle({ rng: makeRng(seed), floor: 'ratden', heroes: [makeHero('warrior', 'warrior', 9)], mobs: ['snake'], bag: bag(), ambush })).stance);
+      for (let seed = 1; seed <= 60; seed++) seen.add(foe(startBattle({ rng: makeRng(seed), floor: 'ratden1', heroes: [makeHero('warrior', 'warrior', 9)], mobs: ['snake'], bag: bag(), ambush })).stance);
       return seen;
     };
     expect(stances(false)).toContain('counter');
@@ -155,7 +161,7 @@ describe('상태와 보조', () => {
 
   it('투명한 사람은 한 명을 노리는 공격은 피하지만 여럿을 때리는 기술에는 맞는다', () => {
     const targets = (skill: 'liver' | 'sweep'): string[] => {
-      const b = setup(['rogue', 'warrior'], ['gumiho'], 12, 3, true);
+      const b = setup(['rogue', 'warrior'], ['gumiho'], 12, 3, 'gumiho');
       Object.assign(foe(b), { form: 0, plan: { kind: 'skill', skill }, stance: 'normal' });
       ally(b, 'rogue').status.hide = 3;
       return resolveRound(b, { rogue: rest, warrior: rest }).flatMap((e) => (e.t === 'mobskill' ? e.targets : []));
@@ -209,9 +215,9 @@ describe('상태와 보조', () => {
   });
 
   it('마비는 기를 모으는 보스를 끊는다', () => {
-    const b = setup(['mage'], ['gumiho'], 12, 3, true);
+    const b = setup(['mage'], ['gumiho'], 12, 3, 'gumiho');
     const boss = foe(b);
-    Object.assign(boss, { form: 1, charging: 'foxstorm', plan: { kind: 'skill', skill: 'foxstorm' }, spd: 1 });
+    Object.assign(boss, { form: 1, charging: { skill: 'foxstorm' }, plan: { kind: 'skill', skill: 'foxstorm' }, spd: 1 });
     const ev = resolveRound(b, { mage: order({ kind: 'skill', skill: 'shock', target: boss.uid }, 'first') });
     expect(ev.some((e) => e.t === 'mobskill' && e.skill === 'foxstorm')).toBe(false);
     expect(boss.charging).toBeNull();
@@ -230,10 +236,10 @@ describe('상태와 보조', () => {
     expect(u.hp).toBeLessThanOrEqual(u.maxHp * 2);
   });
 
-  it('흡기공이 막힌 까닭을 구미호와 멀쩡한 적으로 나누어 알려 준다', () => {
-    const boss = setup(['rogue'], ['gumiho'], 12, 3, true);
+  it('흡기공이 막힌 까닭을 주인과 멀쩡한 적으로 나누어 알려 준다', () => {
+    const boss = setup(['rogue'], ['gumiho'], 12, 3, 'gumiho');
     foe(boss).hp = 10;
-    expect(blockedBy(boss, ally(boss, 'rogue'), 'drain')).toMatch(/구미호/);
+    expect(blockedBy(boss, ally(boss, 'rogue'), 'drain')).toMatch(/주인/);
     const b = setup(['rogue'], ['rat']);
     expect(blockedBy(b, ally(b, 'rogue'), 'drain')).toMatch(/약해진 적/);
   });
@@ -288,7 +294,7 @@ describe('명령판의 예상치', () => {
 });
 
 describe('여러 바퀴', () => {
-  const meet = (mob: MobId, loop: number): Battle => startBattle({ rng: makeRng(5), floor: 'foxden', heroes: [makeHero('taoist', 'taoist', 12)], mobs: [mob], bag: bag(), boss: mob === 'gumiho', loop });
+  const meet = (mob: MobId, loop: number): Battle => startBattle({ rng: makeRng(5), floor: 'foxden1', heroes: [makeHero('taoist', 'taoist', 12)], mobs: [mob], bag: bag(), boss: mob === 'gumiho' ? mob : null, loop });
 
   it('두 바퀴째의 가장 약한 몹도 첫 바퀴 마지막 사냥터의 몹보다 세다', () => {
     const [weak, strong] = [foe(meet('squirrel', 1)), foe(meet('fox', 0))];
@@ -351,5 +357,209 @@ describe('성장과 진행', () => {
   it('명령이 빠진 아군이 있으면 알려 준다', () => {
     const b = setup(['warrior', 'mage'], ['rat']);
     expect(() => resolveRound(b, { warrior: rest })).toThrow(/명령이 빠졌습니다/);
+  });
+});
+
+describe('화면에 재생되는 사건', () => {
+  /** 사건만 보고 따라 그린 한 사람의 모습 */
+  interface Shown {
+    hp: number;
+    maxHp: number;
+    mp: number;
+    maxMp: number;
+    level: number;
+    exp: number;
+    row: number;
+    lane: number;
+    form: number;
+    look: ClassId | null;
+    named: number;
+    status: string;
+    charging: string | null;
+    gone: boolean;
+  }
+  /** 버티는 중인지는 화면에 보이지 않는다 */
+  const statusOf = (u: Unit): string[] => Object.keys(u.status).filter((s) => s !== 'steady');
+  const shown = (u: Unit): Shown => ({
+    hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, level: u.level, exp: u.exp, row: u.row, lane: u.lane, form: u.form, look: u.look,
+    named: u.hp > 0 ? (u.mem.named ?? 0) : 0, status: u.gone ? '' : statusOf(u).sort().join(),
+    // 쓰러진 적은 이미 화면에 없으므로 떠났는지 따지지 않는다
+    charging: u.gone ? null : (u.charging?.skill ?? null), gone: u.gone && u.hp > 0,
+  });
+
+  /** 사건을 차례로 따라가며 말이 되는지 본다. 어긋난 것을 글로 돌려준다 */
+  function replay(before: Unit[], ev: BattleEvent[]): { view: Map<string, Shown>; wrong: string[] } {
+    const view = new Map(before.map((u) => [u.uid, shown(u)]));
+    const wrong: string[] = [];
+    ev.forEach((e, i) => {
+      const say = (why: string): void => void wrong.push(`${i}번째 ${JSON.stringify(e)}: ${why}`);
+      if (e.t === 'join') {
+        if (view.has(e.unit.uid)) say('이미 있는 적');
+        view.set(e.unit.uid, shown(e.unit));
+        return;
+      }
+      if (!('uid' in e)) return;
+      const v = view.get(e.uid);
+      if (!v) return say('없는 사람');
+      const up = v.hp > 0 && !v.gone;
+      const lit = new Set(v.status.split(',').filter(Boolean));
+      switch (e.t) {
+        case 'damage': {
+          if (!up) say('쓰러진 사람이 다친다');
+          // 넘치는 피해는 숫자만 크게 보인다. 아군은 독과 화상으로 1 아래로 내려가지 않는다
+          const floor = e.kind === 'poison' || e.kind === 'burn' ? 1 : 0;
+          if (e.hp !== v.hp - e.amount && !(e.hp <= floor && e.amount >= v.hp - e.hp)) say(`체력 ${v.hp}에서 ${e.amount}만큼 다쳤는데 ${e.hp}`);
+          v.hp = e.hp;
+          return;
+        }
+        case 'heal':
+          if (!up) say('쓰러진 사람을 고친다');
+          if (e.hp !== v.hp + e.amount) say(`체력 ${v.hp}에서 ${e.amount}만큼 나았는데 ${e.hp}`);
+          v.hp = e.hp;
+          return;
+        case 'mp':
+          if (e.gain > 0 && e.mp !== v.mp + e.gain) say(`마력 ${v.mp}에서 ${e.gain}만큼 찼는데 ${e.mp}`);
+          v.mp = e.mp;
+          return;
+        case 'down':
+          if (v.gone) say('떠난 사람이 쓰러진다');
+          Object.assign(v, { hp: 0, status: '', named: 0, charging: null });
+          return;
+        case 'revive':
+          if (v.hp > 0) say('서 있는 사람을 일으킨다');
+          v.hp = e.hp;
+          return;
+        case 'leave':
+          Object.assign(v, { gone: true, status: '', charging: null });
+          return;
+        case 'status':
+          // 끌려 나왔던 사람은 쓰러지는 길에 제자리로 돌아간다
+          if (e.on && !up) say('쓰러진 사람에게 상태를 건다');
+          if (e.on) lit.add(e.status);
+          else if (!lit.delete(e.status)) say('걸리지 않은 상태가 풀린다');
+          v.status = [...lit].sort().join();
+          return;
+        case 'level':
+          Object.assign(v, { level: e.level, hp: e.hp, maxHp: e.maxHp, mp: e.mp, maxMp: e.maxMp });
+          return;
+        case 'exp':
+          v.exp = e.exp;
+          return;
+        case 'maxhp':
+          Object.assign(v, { hp: e.hp, maxHp: e.maxHp });
+          return;
+        case 'row':
+          Object.assign(v, { row: e.row, lane: e.lane });
+          return;
+        case 'form':
+          v.form = e.form;
+          return;
+        case 'look':
+          v.look = e.look;
+          return;
+        case 'named':
+          v.named = e.count;
+          return;
+        case 'charge':
+          v.charging = e.skill;
+          return;
+        case 'interrupt':
+          v.charging = null;
+          return;
+        case 'mobskill':
+          if (!up) say('쓰러진 적이 기술을 쓴다');
+          v.charging = null;
+          return;
+        case 'skill':
+          // 별똥별은 부른 사람이 쓰러져도 떨어진다
+          if (!up && !e.echo) say('쓰러진 사람이 기술을 쓴다');
+          return;
+        case 'act':
+        case 'melee':
+        case 'say':
+          if (!up) say('쓰러진 사람이 움직인다');
+      }
+    });
+    return { view, wrong };
+  }
+
+  it('싸움이 끝났다는 사건 뒤에는 아무 사건도 없다', () => {
+    const b = setup(['warrior'], ['rat']);
+    dummy(b, 10);
+    b.pending.push({ from: 'warrior', skill: 'meteor', round: 1, base: 1000 });
+    expect(resolveRound(b, { warrior: rest }).at(-1)).toEqual({ t: 'over', result: 'win' });
+  });
+
+  interface Match {
+    floor: FloorId;
+    mobs: MobId[];
+    boss: BossId | null;
+  }
+  const lords: Match[] = BOSS_IDS.map((boss) => ({ floor: FLOORS.findLast((f) => REGIONS[f.region].boss === boss)!.id, mobs: boss === 'imugi' ? ['imugi', 'orb'] : [boss], boss }));
+  const packs: Match[] = FLOORS.flatMap((f) => f.groups.map((mobs) => ({ floor: f.id, mobs, boss: null })));
+
+  /** 아무 명령이나 고른다. 막힌 기술과 없는 물건도 섞는다 */
+  function anything(r: Rng, b: Battle, u: Unit): Order {
+    const mate = pick(r, living(b, 'ally'));
+    const whom = pick(r, b.units).uid;
+    const cmds: Command[] = [
+      { kind: 'attack', target: whom }, { kind: 'attack', target: whom },
+      { kind: 'skill', skill: pick(r, u.slots), target: whom }, { kind: 'skill', skill: pick(r, u.slots), target: whom }, { kind: 'skill', skill: pick(r, u.slots) },
+      { kind: 'item', item: pick(r, ['meat', 'wine', 'ginseng', 'talisman'] as const), target: whom },
+      { kind: 'rest' },
+      ...(mate.cls && mate.cls !== u.cls ? [{ kind: 'combo', combo: comboOf(u.cls!, mate.cls).id, mate: mate.uid, target: whom } as const] : []),
+      ...(chance(r, 0.1) ? [{ kind: 'flee' } as const] : []),
+    ];
+    return { stance: pick(r, STANCE_IDS), cmd: pick(r, cmds) };
+  }
+
+  /** 한 판을 끝까지 치르고 어긋난 것을 모은다 */
+  function fight(m: Match, seed: number, loop: number, difficulty: (typeof DIFFICULTY_IDS)[number], wild: number): { b: Battle; wrong: string[] } {
+    // 명령을 고르는 주사위는 전투의 주사위와 따로 굴린다
+    const r = makeRng(seed * 7919);
+    const level = Math.max(5, MOBS[m.mobs[0]!].level + int(r, -1, 2)) + loop * LOOP_LEVELS;
+    const charms = shuffle(r, Object.keys(CHARMS) as CharmId[]);
+    const heroes = shuffle(r, [...CLASS_IDS]).slice(0, int(r, 2, 4)).map((c, i) => {
+      const h = makeHero(c, c, level);
+      const rank = (level >= 20 ? 2 : level >= 12 ? 1 : 0) as Rank;
+      Object.assign(h, { rank, charm: charms[i]!, forge: { weapon: loop * 7, armor: loop * 7 }, exp: int(r, 0, 99), slots: chance(r, 0.5) ? suggest(c, level) : shuffle(r, h.slots) });
+      return h;
+    });
+    const b = startBattle({ rng: makeRng(seed), floor: m.floor, heroes, mobs: m.mobs, bag: bag(), boss: m.boss, loop, difficulty, ambush: m.boss === null && chance(r, 0.2), momentum: int(r, 0, 100), helpers: int(r, 0, 21) });
+    const wrong: string[] = [];
+    while (!b.over && b.round < 200 && wrong.length === 0) {
+      const { round } = b;
+      const before = structuredClone(b.units);
+      const lead = living(b, 'ally')[0]!;
+      const orders = Object.fromEntries(living(b, 'ally').map((u) => [u.uid, chance(r, wild) ? anything(r, b, u) : ((u === lead ? (chooseItem(b, u) ?? chooseCombo(b, u)) : null) ?? chooseOrder(b, u))]));
+      const { view, wrong: odd } = replay(before, resolveRound(b, orders));
+      for (const u of b.units) {
+        const [want, got] = [JSON.stringify(shown(u)), JSON.stringify(view.get(u.uid))];
+        if (want !== got) odd.push(`${u.name}: 사건으로는 ${got}, 실제로는 ${want}`);
+      }
+      wrong.push(...odd.map((x) => `${m.floor} ${m.mobs.join()} 시드 ${seed} ${round}턴: ${x}`));
+    }
+    if (!b.over && wrong.length === 0) wrong.push(`${m.floor} ${m.mobs.join()} 시드 ${seed}: 200턴이 지나도 끝나지 않는다`);
+    return { b, wrong };
+  }
+
+  it('어떤 싸움을 아무렇게나 치러도 끝이 나고, 사건을 따라 그린 모습이 실제와 같다', () => {
+    const ends = new Map<string, number>();
+    const wrong: string[] = [];
+    let seed = 0;
+    // 주인은 난이도 셋과 두 바퀴를 모두, 무리는 돌아가며 겪는다
+    const plan = [
+      ...lords.flatMap((m) => DIFFICULTY_IDS.flatMap((d) => [0, 1].flatMap((loop) => [0, 0.3, 0.6].map((wild) => ({ m, d, loop, wild }))))),
+      ...packs.flatMap((m, i) => [0, 1, 2].map((k) => ({ m, d: DIFFICULTY_IDS[(i + k) % 3]!, loop: (i + k) % 2, wild: [0.2, 0.6, 1][k]! }))),
+    ];
+    for (const { m, d, loop, wild } of plan) {
+      const r = fight(m, ++seed, loop, d, wild);
+      wrong.push(...r.wrong);
+      const key = `${m.boss ? '주인' : '무리'} ${r.b.over}`;
+      ends.set(key, (ends.get(key) ?? 0) + 1);
+    }
+    expect(wrong.slice(0, 10)).toEqual([]);
+    // 한쪽으로만 끝나면 볼 것을 다 보지 못한다
+    for (const key of ['주인 win', '주인 lose', '무리 win', '무리 lose', '무리 flee']) expect(ends.get(key) ?? 0, key).toBeGreaterThan(5);
   });
 });

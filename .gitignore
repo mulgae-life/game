@@ -2,6 +2,7 @@ node_modules/
 dist/
 .visual-check/
 .archive/
+.work/
 __pycache__/
 *.log
 .env*
