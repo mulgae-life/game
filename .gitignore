@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.visual-check/
+.archive/
+__pycache__/
+*.log
+.env*

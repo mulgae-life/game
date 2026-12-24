@@ -1,0 +1,1056 @@
+/*
+ * 옛 PC 게임의 창: 옻칠한 나무 틀에 한지 명령판을 끼웠다.
+ * --u 창틀 도트 하나, --v 첫 화면 도트 하나, --fs/--ff 또렷하게 보이는 글자 크기와 글꼴 (모두 main.ts에서 정한다)
+ */
+:root {
+  --lacquer-deep: #3c1410;
+  --lacquer: #80301c;
+  --brass: #d0a838;
+  --brass-light: #f0d870;
+  --hanji: #d8c090;
+  --hanji-light: #ecdcb4;
+  --hanji-dark: #b89868;
+  --ink: #181010;
+  --ink-soft: #4a3020;
+  --moss: #3c4c20;
+  --hp: #c83c2c;
+  --mp: #38549c;
+  --warn: #8c1c14;
+  --u: 1px;
+  --v: 1px;
+  --fs: 16px;
+  --fs-s: 13px;
+  --fs-l: 28px;
+  --ff: Galmuri11;
+  --ff-s: Galmuri11;
+  --ff-l: Galmuri11;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--lacquer-deep);
+  color: var(--ink);
+  font-family: var(--ff), 'Galmuri11', sans-serif;
+  font-size: var(--fs);
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  user-select: none;
+  -webkit-user-select: none;
+  image-rendering: pixelated;
+}
+
+h1,
+h2,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+b,
+h1,
+h2,
+dt {
+  font-weight: normal;
+}
+small,
+.gear-sub,
+.info-desc,
+.info-note {
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+button {
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: calc(2 * var(--u)) solid var(--brass-light);
+  outline-offset: calc(-2 * var(--u));
+}
+
+.loading {
+  padding: 24px;
+  color: var(--hanji-light);
+}
+
+/* ───────── 뼈대 ───────── */
+
+#app,
+.shell {
+  height: 100vh;
+  height: 100dvh;
+}
+.shell {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.view {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ink);
+}
+.stage-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.stage-box canvas {
+  display: block;
+}
+.board {
+  position: relative;
+  min-width: 0;
+  border: calc(16 * var(--u)) solid transparent;
+  border-image: url('/assets/ui_panel.png') 16 fill / calc(16 * var(--u)) repeat;
+  padding: 2px 2px max(2px, calc(env(safe-area-inset-bottom) - 16 * var(--u)));
+}
+.shell[data-mode='title'] > .view,
+.shell[data-mode='title'] > .board {
+  visibility: hidden;
+}
+.shell[data-mode='field'] .fight-box,
+.shell[data-mode='battle'] .walk {
+  visibility: hidden;
+}
+
+/* 걷기 판과 전투 판은 같은 자리에 겹쳐 두어 바뀔 때 지도 크기가 흔들리지 않는다 */
+.shell > .board {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+}
+.walk,
+.fight-box {
+  grid-area: 2 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ───────── 지도 위에 얹는 것 ───────── */
+
+.over {
+  position: absolute;
+  inset: 0;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.plate {
+  width: max-content;
+  border: solid transparent;
+  border-width: calc(8 * var(--u)) calc(20 * var(--u));
+  border-image: url('/assets/ui_plate.png') 8 20 fill / calc(8 * var(--u)) calc(20 * var(--u)) stretch;
+  color: var(--hanji-light);
+  line-height: 1;
+  white-space: nowrap;
+}
+.place {
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.purse-top {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--hanji-light);
+  text-shadow: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink);
+}
+.purse-top .icon {
+  margin-left: 4px;
+}
+.minimap {
+  position: absolute;
+  top: calc(max(6px, env(safe-area-inset-top)) + 28 * var(--u));
+  right: max(8px, env(safe-area-inset-right));
+  width: calc(var(--mw, 32) * 1.5 * var(--u));
+  height: calc(var(--mh, 30) * 1.5 * var(--u));
+  background: rgb(24 16 16 / 55%);
+}
+/* 전투 중에는 돈이 바뀌지 않는다. 적의 머리 위 글자를 덮지 않게 숨긴다 */
+.shell[data-mode='battle'] :is(.minimap, .purse-top) {
+  display: none;
+}
+/* 피해 숫자를 가리지 않게 위 끝 가운데에 띄운다 */
+.banner {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline: auto;
+  opacity: 0;
+}
+.banner b {
+  color: var(--brass-light);
+}
+.banner span {
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+
+/* ───────── 파티 상태 ───────── */
+
+.party {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.mate {
+  position: relative;
+  display: grid;
+  grid-template: auto auto auto auto / calc(24 * var(--u)) minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: calc(4 * var(--u));
+  row-gap: 1px;
+  min-height: 44px;
+  padding: calc(2 * var(--u));
+  border: 0;
+  background: none;
+}
+.face {
+  display: block;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  background: url('/assets/heroes_field.png') calc(-12 * var(--u)) calc((var(--row) * -144 - 3) * var(--u)) / calc(144 * var(--u)) auto no-repeat;
+}
+.mate .face {
+  grid-area: 1 / 1 / 5 / 2;
+}
+.mate-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+/* 좁으면 이름이 줄고 숫자는 언제나 다 보인다 */
+.mate-name {
+  min-width: 0;
+  overflow: hidden;
+}
+.mate-lv,
+.mate-hp {
+  flex: none;
+}
+.mate-lv {
+  color: var(--lacquer);
+}
+.mate-hp {
+  margin-left: auto;
+}
+.marks {
+  position: absolute;
+  bottom: calc(2 * var(--u));
+  left: calc(2 * var(--u));
+  display: flex;
+  flex-wrap: wrap-reverse;
+  width: calc(24 * var(--u));
+}
+.bar {
+  display: block;
+  height: calc(6 * var(--u));
+  border: var(--u) solid var(--ink);
+  background: #401818;
+}
+.bar-mp {
+  height: calc(5 * var(--u));
+  background: #1c2440;
+}
+.bar-exp {
+  height: calc(3 * var(--u));
+  background: var(--ink-soft);
+}
+.fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--hp);
+  transition: width 160ms linear;
+}
+.bar-mp .fill {
+  background: #5878c8;
+}
+.bar-exp .fill {
+  background: var(--brass);
+}
+.mate.low .mate-hp {
+  color: var(--warn);
+}
+.mate.down {
+  opacity: 0.55;
+}
+.mate.turn {
+  background: var(--hanji-light);
+  box-shadow: inset 0 0 0 var(--u) var(--ink-soft);
+}
+.mate.can {
+  box-shadow: inset 0 0 0 var(--u) var(--moss);
+}
+.mate.aimed {
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--moss);
+}
+
+/* ───────── 아이콘과 단추 ───────── */
+
+.icon {
+  --s: var(--u);
+  display: inline-block;
+  flex: none;
+  width: calc(var(--w) * var(--s));
+  height: calc(var(--h) * var(--s));
+  background: url('/assets/icons.png') calc(var(--x) * -1 * var(--s)) calc(var(--y) * -1 * var(--s)) / calc(var(--icons-w) * var(--s)) auto no-repeat;
+}
+.icon.big {
+  --s: calc(2 * var(--u));
+}
+
+.btn {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--hanji-light);
+  text-align: center;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: calc(8 * var(--u)) solid transparent;
+  border-image: url('/assets/ui_button.png') 8 fill / calc(8 * var(--u)) stretch;
+}
+.btn.main::before,
+.btn[aria-pressed='true']::before {
+  border-image-source: url('/assets/ui_button_on.png');
+}
+.btn:active:not(:disabled, [aria-disabled='true'])::before {
+  border-image-source: url('/assets/ui_button_down.png');
+}
+.btn:disabled {
+  color: var(--hanji-dark);
+}
+.btn .icon {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.tool {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--lacquer-deep);
+  color: var(--hanji-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-align: center;
+}
+.tool[aria-pressed='true'] {
+  background: var(--brass);
+  color: var(--ink);
+}
+.tool:active:not(:disabled) {
+  background: var(--ink);
+  color: var(--brass-light);
+}
+.tool:disabled {
+  color: #a07858;
+}
+.tools {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+}
+
+/* ───────── 걷기 판 ───────── */
+
+.walk {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+.walk-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+  min-height: 0;
+}
+.pad {
+  position: relative;
+  align-self: center;
+  width: 176px;
+  height: 176px;
+  touch-action: none;
+}
+.arm {
+  position: absolute;
+  width: 34%;
+  height: 34%;
+  border: calc(8 * var(--u)) solid transparent;
+  border-image: url('/assets/ui_button.png') 8 fill / calc(8 * var(--u)) stretch;
+}
+.arm::after {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  background: var(--brass);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.arm-up {
+  top: 0;
+  left: 33%;
+}
+.arm-down {
+  bottom: 0;
+  left: 33%;
+}
+.arm-left {
+  top: 33%;
+  left: 0;
+}
+.arm-right {
+  top: 33%;
+  right: 0;
+}
+.arm-down::after {
+  transform: rotate(180deg);
+}
+.arm-left::after {
+  transform: rotate(-90deg);
+}
+.arm-right::after {
+  transform: rotate(90deg);
+}
+.pad::before {
+  content: '';
+  position: absolute;
+  inset: 32%;
+  background: #4a2c14;
+}
+.pad[data-dir='up'] .arm-up,
+.pad[data-dir='down'] .arm-down,
+.pad[data-dir='left'] .arm-left,
+.pad[data-dir='right'] .arm-right {
+  border-image-source: url('/assets/ui_button_down.png');
+}
+
+/* ───────── 기록 ───────── */
+
+.record {
+  position: relative;
+  min-height: 0;
+}
+.log {
+  position: absolute;
+  inset: auto 0 0;
+  height: 100%;
+  /* 맨 윗줄이 반쯤 잘려 보이지 않게 줄 높이의 배수로 맞춘다. round()를 모르는 브라우저는 위의 값을 쓴다 */
+  height: round(down, 100%, 1.45em);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  line-height: 1.45;
+}
+.tone-good {
+  color: #24501c;
+}
+.tone-bad {
+  color: var(--warn);
+}
+.tone-gold {
+  color: #6c3c00;
+}
+.tone-chat {
+  color: #283c78;
+}
+
+/* ───────── 전투 판 ───────── */
+
+.fight {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+  height: 100%;
+}
+.fight-main {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+.orders,
+.fight .record {
+  grid-area: 1 / 1;
+}
+.orders {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 6px;
+}
+.fight[data-state='watch'] .orders,
+.fight[data-state='ask'] .record {
+  visibility: hidden;
+}
+.info {
+  min-height: calc(var(--fs) * 1.4 + var(--fs-s) * 2.7);
+}
+.info-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.info-note {
+  color: var(--ink-soft);
+}
+.info-sum {
+  margin-left: auto;
+}
+.info-why {
+  margin-left: auto;
+  color: var(--warn);
+}
+.info-desc {
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+/* 자세와 명령은 첫 전투 전에는 비어 있다. 그때도 자리를 잡아 두어 지도 크기가 바뀌지 않게 한다 */
+.stances {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-height: 44px;
+  background: var(--hanji-dark);
+}
+.stance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.stance[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--brass-light);
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  min-height: 66px;
+}
+.act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 66px;
+  padding: 4px 0;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1;
+}
+.act .icon {
+  margin: 0;
+}
+.act-cost {
+  position: absolute;
+  top: calc(3 * var(--u));
+  right: calc(3 * var(--u));
+  padding: 1px 2px;
+  background: #1c2440;
+  color: #b8d0f8;
+}
+.act-wait {
+  position: absolute;
+  top: calc(8 * var(--u));
+  color: var(--brass-light);
+  font-family: var(--ff-l);
+  font-size: var(--fs-l);
+}
+.act[aria-disabled='true'] .icon {
+  opacity: 0.35;
+}
+.act[aria-disabled='true'] {
+  color: var(--hanji-dark);
+}
+
+/* ───────── 창 ───────── */
+
+.window {
+  width: min(calc(270 * var(--u) + 40px), calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: calc(16 * var(--u)) solid transparent;
+  border-image: url('/assets/ui_panel.png') 16 fill / calc(16 * var(--u)) repeat;
+  background: none;
+  color: var(--ink);
+}
+.window::backdrop {
+  background: rgb(24 16 16 / 62%);
+}
+.window-title {
+  position: absolute;
+  top: calc(-21 * var(--u));
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  font-size: var(--fs);
+}
+.window-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-height: calc(100dvh - 24px - 32 * var(--u));
+  padding: calc(8 * var(--u)) 4px 2px;
+  /* 그림의 투명한 여백이 창 밖으로 나가도 가로로 밀리지 않게 한다 */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.window-foot {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+/* 내용이 길어 스크롤이 생겨도 닫는 단추는 늘 보인다 */
+.window-body > .window-foot:last-child {
+  position: sticky;
+  bottom: -2px;
+  padding: 4px 0 2px;
+  background: var(--hanji);
+}
+.gear,
+.gear-who,
+.meet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gear-sub {
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+.r1 {
+  color: #283c78;
+}
+.r2 {
+  color: #6c3c00;
+}
+.r3 {
+  color: var(--warn);
+}
+.diff,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 18px;
+}
+.diff li,
+.stats li {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: var(--u) solid var(--hanji-dark);
+}
+.up b {
+  color: #24501c;
+}
+.down b {
+  color: var(--warn);
+}
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inn-goods {
+  display: grid;
+  gap: 4px;
+}
+.goods {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 9em);
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.goods .btn {
+  padding: 6px 4px;
+}
+.inn-say {
+  color: #283c78;
+}
+.roads {
+  display: grid;
+  gap: 4px;
+}
+.road {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+}
+.road small {
+  color: var(--hanji);
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tab {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--hanji-dark);
+}
+.tab[aria-selected='true'] {
+  background: var(--lacquer-deep);
+}
+.hero-body,
+.hero-gear,
+.skills {
+  display: grid;
+  gap: 8px;
+}
+.hero-name b {
+  margin-right: 8px;
+}
+.skills li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.skills .info-note {
+  margin-left: 8px;
+}
+.skills .locked .icon {
+  opacity: 0.4;
+}
+.keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+}
+.keys dt {
+  color: var(--lacquer);
+}
+.window.help {
+  width: min(calc(380 * var(--u) + 40px), calc(100vw - 16px));
+}
+.help a {
+  display: inline-block;
+  padding: 6px 4px;
+  color: #283c78;
+}
+
+/* ───────── 첫 화면 ───────── */
+
+.title {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.title-view {
+  container-type: size;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #acbcc4 url('/assets/bg_field.png') center bottom / calc(480 * var(--v)) auto no-repeat;
+}
+.title-name {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.emblem {
+  width: calc(160 * var(--u));
+  height: calc(64 * var(--u));
+}
+/* 키가 작은 휴대폰에서는 제목이 캐릭터와 겹치지 않게 문장을 뺀다 */
+@container (max-height: 300px) {
+  .emblem {
+    display: none;
+  }
+}
+.logo {
+  display: block;
+  width: calc(233 * var(--u));
+  height: calc(44 * var(--u));
+}
+.lineup {
+  display: flex;
+  justify-content: center;
+}
+.title .lineup {
+  position: absolute;
+  right: 0;
+  bottom: calc(14 * var(--v));
+  left: 0;
+  padding-right: calc(8 * var(--v));
+}
+.lineup.small {
+  --v: var(--u);
+}
+.lineup.small .hero-sprite {
+  margin-inline: calc(-7 * var(--u));
+}
+.pick {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(calc(56 * var(--v)), 25%);
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  color: var(--hanji-light);
+}
+.hero-sprite {
+  --col: 0;
+  display: block;
+  flex: none;
+  width: calc(64 * var(--v));
+  height: calc(64 * var(--v));
+  background: url('/assets/heroes_battle.png') calc(var(--col) * -64 * var(--v)) calc(var(--row) * -64 * var(--v)) / calc(512 * var(--v)) auto no-repeat;
+}
+.meet .hero-sprite {
+  --v: calc(1.5 * var(--u));
+}
+.pick .hero-sprite {
+  animation: breathe 1000ms steps(1) infinite;
+  filter: brightness(0.62) saturate(0.7);
+}
+.pick[aria-checked='true'] .hero-sprite {
+  --col: 2;
+  animation: none;
+  filter: none;
+}
+.pick-name {
+  padding: 2px 8px;
+  background: var(--ink);
+  line-height: 1.2;
+  opacity: 0.8;
+}
+.pick[aria-checked='true'] .pick-name {
+  background: var(--brass);
+  color: var(--ink);
+  opacity: 1;
+}
+@keyframes breathe {
+  50% {
+    background-position-x: calc(-64 * var(--v));
+  }
+}
+.title-board {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.title-info {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 176px;
+}
+.title-info h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-family: var(--ff-l);
+  font-size: var(--fs-l);
+  line-height: 1.1;
+}
+.title-info h2 span {
+  font-family: var(--ff);
+  font-size: var(--fs);
+}
+.title-skills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.title-skills li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.title-desc {
+  display: none;
+}
+.title-foot {
+  display: grid;
+  gap: 6px;
+}
+
+/* ───────── 멈췄을 때 ───────── */
+
+.crash {
+  position: fixed;
+  inset: auto 8px 8px;
+  z-index: 9;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--hanji-light);
+}
+.crash-why {
+  color: var(--warn);
+}
+
+/* ───────── 넓은 화면: 왼쪽 지도, 오른쪽 명령판 ───────── */
+
+/* 비율 조건(aspect-ratio: 1/1)은 묶을 때 1로 줄어 사파리 16.3 이하가 읽지 못한다. 방향으로 나눈다 */
+@media (orientation: landscape) {
+  :root {
+    /* 휴대폰을 눕혔을 때 카메라 구멍이 명령판을 파고드는 폭 */
+    --notch: max(0px, calc(env(safe-area-inset-right) - 16 * var(--u)));
+  }
+  .shell,
+  .title {
+    /* 명령판 안의 아이콘과 글자가 모두 도트 크기를 따라가므로 폭도 같이 정한다 */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) calc(256 * var(--u) + 40px + var(--notch));
+  }
+  .board {
+    padding-right: calc(2px + var(--notch));
+  }
+  .purse-top,
+  .minimap {
+    right: 8px;
+  }
+}
+/* 명령판이 세로로 넉넉하면 기록과 명령을 함께 보여 준다 */
+@media (orientation: landscape) and (min-height: 600px) {
+  .fight-main {
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .orders {
+    grid-area: 2 / 1;
+  }
+  .fight[data-state='ask'] .record {
+    visibility: visible;
+  }
+  .title-skills {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .title-skills li {
+    grid-template: auto auto / auto minmax(0, 1fr);
+    justify-items: start;
+    gap: 0 12px;
+    font-family: var(--ff);
+    font-size: var(--fs);
+  }
+  .title-skills .icon {
+    grid-row: 1 / 3;
+  }
+  .title-desc {
+    display: block;
+    color: var(--ink-soft);
+  }
+}
+/* 키가 작은 휴대폰에서는 셋 이상 모인 파티를 한 줄로 줄여 지도를 넓힌다 */
+@media (orientation: portrait) and (max-height: 600px) {
+  .party[data-count='3'],
+  .party[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .party:is([data-count='3'], [data-count='4']) :is(.mate-name, .mate-lv) {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .meet .hero-sprite {
+    --v: var(--u);
+  }
+  .window-body {
+    gap: 6px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .pad {
+    display: none;
+  }
+  .walk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .btn:hover:not(:disabled, [aria-disabled='true'])::before {
+    border-image-source: url('/assets/ui_button_on.png');
+  }
+  .tool:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--lacquer);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pick .hero-sprite {
+    animation: none;
+  }
+  .fill {
+    transition: none;
+  }
+}
