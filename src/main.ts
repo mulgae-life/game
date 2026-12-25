@@ -1,7 +1,8 @@
 import { Game } from './app/Game';
-import { addFonts, loadFonts, stack } from './fonts';
-import { chrome, fit } from './scale';
+import { addFonts, loadFonts } from './fonts';
+import { loadSettings } from './settings';
 import { el } from './ui/dom';
+import { dress, facesInUse } from './ui/dress';
 import { warmPictures } from './ui/sprite';
 import './ui/style/index.css';
 
@@ -11,20 +12,6 @@ const FONT_WAIT = 900;
 const FONT_LIMIT = 12_000;
 
 const within = (work: Promise<unknown>, ms: number): Promise<unknown> => Promise.race([work, new Promise((ok) => setTimeout(ok, ms))]);
-
-/** 글자와 창틀의 배율을 기기에 맞춘다 */
-function applyScale(app: HTMLElement): void {
-  const dpr = window.devicePixelRatio || 1;
-  const set = (k: string, v: string): void => document.documentElement.style.setProperty(k, v);
-  const c = chrome(window.innerWidth, window.innerHeight, dpr);
-  set('--u', `${c.unit}px`);
-  for (const [tail, face] of [['', c.body], ['-s', c.small], ['-l', c.large]] as const) {
-    set(`--ff${tail}`, stack(face.family));
-    set(`--fs${tail}`, `${face.size}px`);
-  }
-  const view = app.querySelector('.view');
-  if (view) set('--v', `${fit(Math.max(1, view.clientWidth), Math.max(1, view.clientHeight), dpr).zoom}px`);
-}
 
 function crash(app: HTMLElement, e: unknown): void {
   console.error(e);
@@ -36,16 +23,13 @@ function crash(app: HTMLElement, e: unknown): void {
 
 async function main(app: HTMLElement): Promise<void> {
   addFonts();
-  applyScale(app);
-  // 캔버스의 글자는 언제나 Galmuri11과 Galmuri9다
-  const need = new Set(['Galmuri11', 'Galmuri9', ...['--ff', '--ff-s', '--ff-l'].map((k) => document.documentElement.style.getPropertyValue(k).split(',')[0]!)]);
-  const fonts = loadFonts(need);
+  dress(loadSettings());
+  // 캔버스의 글자는 언제나 Galmuri11이다
+  const fonts = loadFonts(new Set(['Galmuri11', ...facesInUse()]));
   // 느린 회선에서는 글꼴을 다 받기 전에 첫 화면부터 연다
   await within(fonts, FONT_WAIT);
 
   const game = new Game(app, within(fonts, FONT_LIMIT));
-  applyScale(app);
-  window.addEventListener('resize', () => applyScale(app));
   // 소리는 없어도 할 수 있으므로 기다리지 않는다
   const sound = game.sound.prepare().catch((e: unknown) => console.warn('소리를 준비하지 못했습니다', e));
   // 자동 검사에서 상태를 들여다보는 손잡이. 배포본에는 들어가지 않는다

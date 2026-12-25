@@ -1,4 +1,4 @@
-/* 뼈대: 위(왼쪽)는 지도, 아래(오른쪽)는 명령판 */
+/* 뼈대. 걸을 때는 지도가 화면을 다 쓰고, 싸울 때는 아래에 명령판이 붙는다 */
 #app,
 .shell {
   height: 100vh;
@@ -10,6 +10,12 @@
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   /* 명령판에서 두 손가락이 벌어져 화면이 커지면 지도 위에서는 되돌릴 수 없다. 창은 이 밖에 있어 키워 볼 수 있다 */
   touch-action: pan-x pan-y;
+}
+/* 긴 화면에서는 싸움터의 위쪽이 비지 않게 높이를 묶고, 남는 자리는 명령판이 기록으로 채운다 */
+@media (orientation: portrait) {
+  .shell[data-mode='battle'] {
+    grid-template-rows: minmax(0, 122vw) minmax(min-content, 1fr);
+  }
 }
 .view {
   grid-area: 1 / 1;
@@ -27,6 +33,54 @@
 .stage-box canvas {
   display: block;
 }
+/* 지도의 이름과 말. 자리는 view/Captions.ts가 옮긴다 */
+.captions {
+  position: absolute;
+  inset: 0 auto auto 0;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--hanji-light);
+  pointer-events: none;
+  will-change: translate;
+}
+.captions > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.captions > .name {
+  text-shadow: var(--rimmed), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink);
+}
+.captions > .say {
+  --tail: calc(4 * var(--u));
+  z-index: 1;
+  padding-bottom: calc(var(--tail) + var(--u));
+  color: var(--ink);
+}
+.captions > .say span {
+  display: block;
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
+  background: var(--hanji-light);
+  box-shadow: var(--rimmed);
+}
+.captions > .say::before,
+.captions > .say::after {
+  content: '';
+  position: absolute;
+  left: var(--tip, 50%);
+  bottom: 0;
+  width: calc(2 * var(--tail));
+  height: var(--tail);
+  translate: -50%;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.captions > .say::after {
+  bottom: calc(2 * var(--u));
+  background: var(--hanji-light);
+}
 .veil {
   position: absolute;
   inset: 0;
@@ -35,32 +89,14 @@
   pointer-events: none;
 }
 .board {
-  position: relative;
-  min-width: 0;
-  border: calc(16 * var(--u)) solid transparent;
-  border-image: url('/assets/ui_panel.png') 16 fill / calc(16 * var(--u)) repeat;
-  padding: 2px 2px max(2px, calc(env(safe-area-inset-bottom) - 16 * var(--u)));
-}
-.shell[data-mode='title'] > :is(.view, .board) {
-  visibility: hidden;
-}
-.shell:not([data-mode='battle']) .fight-box,
-.shell[data-mode='battle'] .walk {
-  visibility: hidden;
-}
-
-/* 걷기 판과 전투 판은 같은 자리에 겹쳐 두어 바뀔 때 지도 크기가 흔들리지 않는다 */
-.shell > .board {
-  grid-area: 2 / 1;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 6px;
-}
-.walk,
-.fight-box {
   grid-area: 2 / 1;
   min-width: 0;
-  min-height: 0;
+}
+.shell:not([data-mode='battle']) .board {
+  display: none;
+}
+.shell[data-mode='title'] > .view {
+  visibility: hidden;
 }
 
 /* 이야기 속 어둠. 대화만 남는다 */
@@ -71,10 +107,11 @@
   visibility: hidden;
 }
 
-/* ───────── 지도 위에 얹는 것 ───────── */
-
+/* 지도와 싸움터 위에 얹는 것 */
 .over {
-  --edge: max(6px, env(safe-area-inset-top));
+  --edge: max(8px, env(safe-area-inset-top));
+  --left: max(8px, env(safe-area-inset-left));
+  --right: max(8px, env(safe-area-inset-right));
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -89,143 +126,32 @@
   line-height: 1;
   white-space: nowrap;
 }
-.where {
-  position: absolute;
-  top: var(--edge);
-  left: max(6px, env(safe-area-inset-left));
-  display: grid;
-  gap: 2px;
-  max-width: calc(100% - 100px);
-  font-family: var(--ff-s);
-  font-size: var(--fs-s);
-}
-.clock,
-.goal,
-.purse-top {
-  color: var(--hanji-light);
-  text-shadow: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink);
-}
-.clock {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
-  padding: 4px 6px;
-  background: rgb(24 16 16 / 72%);
-  line-height: 1;
-}
-.clock .icon {
-  --s: calc(0.75 * var(--u));
-  margin-left: 4px;
-}
-.goal {
-  position: relative;
-  width: fit-content;
-  padding: 3px 6px;
-  border: 0;
-  background: rgb(24 16 16 / 72%);
-  color: var(--brass-light);
-  line-height: 1.25;
-}
-.goal:empty {
-  display: none;
-}
-/* 누르면 그쪽으로 걸어간다 */
-.goal:enabled {
-  padding-right: calc(6px + 9 * var(--u));
-  pointer-events: auto;
-}
-.goal:enabled::before {
-  content: '';
-  position: absolute;
-  inset: -4px -12px -14px -6px;
-}
-.goal:enabled::after {
-  content: '';
-  position: absolute;
-  top: calc(50% - 4 * var(--u));
-  right: 6px;
-  width: calc(5 * var(--u));
-  height: calc(8 * var(--u));
-  background: currentcolor;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-.goal:enabled:active {
-  background: var(--ink);
-}
-.purse-top {
-  position: absolute;
-  top: var(--edge);
-  right: max(8px, env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-right: 6px;
-  background: rgb(24 16 16 / 72%);
-}
-.purse-top .icon {
-  margin-left: 4px;
-}
-.acorns {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.minimap {
-  position: absolute;
-  top: calc(var(--edge) + 26 * var(--u));
-  right: max(8px, env(safe-area-inset-right));
-  width: calc(var(--mw, 32) * 1.5 * var(--u));
-  height: calc(var(--mh, 30) * 1.5 * var(--u));
-  background: rgb(24 16 16 / 72%);
-}
-/* 전투 중에는 돈도 시각도 바뀌지 않는다. 적의 머리 위 글자를 덮지 않게 숨긴다 */
-.shell[data-mode='battle'] :is(.minimap, .purse-top, .clock, .goal) {
-  display: none;
-}
-/* 자정을 기다리는 동안에는 시각만 남긴다 */
-.shell.last :is(.minimap, .purse-top, .goal) {
-  display: none;
-}
-.act-here {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  min-width: calc(96 * var(--u));
-  transform: translateX(-50%);
-  pointer-events: auto;
-}
-
-/* 작은 지도 밑에 선 사람의 이름이 가리지 않게 한다 */
-.shell.talking :is(.act-here, .minimap) {
-  visibility: hidden;
-}
 
 /* 모두에게 외치는 말. 대화 상자가 지도를 덮으면 그만큼 올라간다 */
 .cheers {
   position: absolute;
   bottom: calc(8px + var(--cover, 0px));
-  left: max(6px, env(safe-area-inset-left));
+  left: var(--left);
   display: grid;
   gap: 2px;
   justify-items: start;
-  max-width: calc(100% - 12px);
+  max-width: calc(100% - 16px);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
 /* 싸우는 동안에는 우리 편과 합격기 단추를 덮지 않게 적의 발치에 쓴다 */
 .shell[data-mode='battle'] .cheers {
-  right: 6px;
-  bottom: calc(44 * var(--u));
+  right: var(--right);
+  bottom: calc(var(--tap) + 14 * var(--u));
   left: auto;
   justify-items: end;
 }
 /* 와 준 사람들을 비추는 동안에는 그 얼굴이 가리지 않게 하늘 쪽에 쓴다 */
 .shell.watching .cheers {
-  top: 8px;
+  top: var(--edge);
   right: auto;
   bottom: auto;
-  left: max(6px, env(safe-area-inset-left));
+  left: var(--left);
   justify-items: start;
 }
 .watching .cheers p:nth-last-child(n + 4) {
@@ -233,7 +159,7 @@
 }
 .cheers p {
   padding: 3px 6px;
-  background: rgb(24 16 16 / 78%);
+  background: var(--glass);
   color: #a8dcf0;
   line-height: 1.25;
 }
@@ -268,17 +194,25 @@
 }
 .numeral b {
   font-family: var(--ff-l);
-  font-size: calc(3 * var(--fs-l));
+  font-size: calc(4 * var(--fs-l));
   font-weight: 400;
 }
-.numeral[data-kind='stamp'] b {
-  font-size: calc(5 * var(--fs-l));
-}
-/* 세로 화면에서는 외치는 사람들을 가리지 않게 아래의 한지에 찍는다 */
-@media (orientation: portrait) {
-  .numeral[data-kind='stamp'] {
-    display: none;
-  }
+
+/* 잠깐 알리는 한 줄. 첫 화면과 지도 어디서나 맨 위에 뜬다 */
+.snack {
+  position: fixed;
+  z-index: 8;
+  bottom: calc(24 * var(--u) + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: calc(7 * var(--u)) calc(14 * var(--u));
+  background: rgb(22 13 11 / 90%);
+  box-shadow: inset 0 0 0 var(--u) var(--brass);
+  clip-path: var(--cut);
+  color: var(--hanji-light);
+  translate: -50%;
+  pointer-events: none;
 }
 
 /* 새 기록과 새 물건 */
@@ -286,8 +220,8 @@
   position: absolute;
   z-index: 2;
   top: var(--edge);
-  right: 6px;
-  left: 6px;
+  right: var(--right);
+  left: var(--left);
   display: grid;
   justify-items: center;
 }
@@ -295,7 +229,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(260 * var(--u));
+  max-width: calc(320 * var(--u));
   border: calc(12 * var(--u)) solid transparent;
   border-image: url('/assets/ui_dark.png') 12 fill / calc(12 * var(--u)) stretch;
   color: var(--hanji-light);
@@ -310,253 +244,39 @@
   font-size: var(--fs-s);
 }
 
-/* ───────── 일행 ───────── */
-
-.party {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 8px;
-}
-.mate {
-  position: relative;
-  display: grid;
-  grid-template: auto auto auto auto / calc(24 * var(--u)) minmax(0, 1fr);
-  align-content: center;
-  align-items: center;
-  column-gap: calc(4 * var(--u));
-  row-gap: 1px;
-  min-height: var(--tap);
-  padding: calc(2 * var(--u));
-  border: 0;
-  background: none;
-}
-.mate .face {
-  grid-area: 1 / 1 / 5 / 2;
-}
-.mate-top {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  font-family: var(--ff-s);
-  font-size: var(--fs-s);
-  line-height: 1.15;
-  white-space: nowrap;
-}
-/* 좁으면 이름이 줄고 숫자는 언제나 다 보인다 */
-.mate-name {
-  min-width: 0;
-  overflow: hidden;
-}
-.mate-lv,
-.mate-hp {
-  flex: none;
-}
-.mate-lv {
-  color: var(--lacquer);
-}
-.mate-hp {
-  margin-left: auto;
-}
-.mate-mp {
-  flex: none;
-  color: var(--letter);
-}
-.mate-mp,
-.mate-max {
-  display: none;
-}
-.marks {
-  position: absolute;
-  bottom: calc(2 * var(--u));
-  left: calc(2 * var(--u));
-  display: flex;
-  flex-wrap: wrap-reverse;
-  width: calc(24 * var(--u));
-}
-.mate.low .mate-hp {
-  color: var(--warn);
-}
-.mate.down {
-  opacity: 0.55;
-}
-.mate.turn {
-  background: var(--hanji-light);
-  box-shadow: inset 0 0 0 var(--u) var(--ink-soft);
-}
-.mate.can {
-  box-shadow: inset 0 0 0 var(--u) var(--moss);
-}
-.mate.aimed {
-  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--moss);
-}
-
-/* ───────── 걷기 판 ───────── */
-
-.walk {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-}
-.walk-side {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 6px;
-  min-height: 0;
-}
-.pad {
-  position: relative;
-  align-self: center;
-  width: 176px;
-  height: 176px;
-  touch-action: none;
-}
-.arm {
-  position: absolute;
-  width: 34%;
-  height: 34%;
-  border: calc(8 * var(--u)) solid transparent;
-  border-image: url('/assets/ui_button.png') 8 fill / calc(8 * var(--u)) stretch;
-}
-.arm::after {
-  content: '';
-  position: absolute;
-  inset: 14%;
-  background: var(--brass);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-.arm-up {
-  top: 0;
-  left: 33%;
-}
-.arm-down {
-  bottom: 0;
-  left: 33%;
-}
-.arm-left {
-  top: 33%;
-  left: 0;
-}
-.arm-right {
-  top: 33%;
-  right: 0;
-}
-.arm-down::after {
-  transform: rotate(180deg);
-}
-.arm-left::after {
-  transform: rotate(-90deg);
-}
-.arm-right::after {
-  transform: rotate(90deg);
-}
-.pad::before {
-  content: '';
-  position: absolute;
-  inset: 32%;
-  background: #4a2c14;
-}
-.pad[data-dir='up'] .arm-up,
-.pad[data-dir='down'] .arm-down,
-.pad[data-dir='left'] .arm-left,
-.pad[data-dir='right'] .arm-right {
-  border-image-source: url('/assets/ui_button_down.png');
-}
-
 /* ───────── 기록 ───────── */
 
+/* 걸을 때는 지도 위에, 싸우는 모습을 볼 때는 명령판에 뜬다. 어느 쪽이나 바탕이 어둡다 */
 .record {
   position: relative;
   min-height: 0;
+  color: var(--hanji-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
 }
 .log {
   position: absolute;
   inset: auto 0 0;
   height: 100%;
   /* 맨 윗줄이 반쯤 잘려 보이지 않게 줄 높이의 배수로 맞춘다. round()를 모르는 브라우저는 위의 값을 쓴다 */
-  height: round(down, 100%, 1.45em);
+  height: round(down, 100% + 1px, var(--line));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  line-height: 1.45;
+  line-height: var(--line);
 }
 .tone-good {
-  color: var(--good);
+  color: #a8d878;
 }
 .tone-bad {
-  color: var(--warn);
+  color: #ff9c80;
 }
 .tone-gold {
-  color: var(--gold);
+  color: var(--brass-light);
 }
 .tone-chat {
-  color: var(--letter);
+  color: #a8dcf0;
 }
-
-/* ───────── 화면 모양에 따라 ───────── */
-
-/* 비율 조건(aspect-ratio: 1/1)은 묶을 때 1로 줄어 사파리 16.3 이하가 읽지 못한다. 방향으로 나눈다 */
-@media (orientation: landscape) {
-  :root {
-    /* 휴대폰을 눕혔을 때 카메라 구멍이 명령판을 파고드는 폭 */
-    --notch: max(0px, calc(env(safe-area-inset-right) - 16 * var(--u)));
-  }
-  .shell {
-    /* 명령판 안의 아이콘과 글자가 모두 도트 크기를 따라가므로 폭도 같이 정한다 */
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr) calc(256 * var(--u) + 40px + var(--notch));
-  }
-  .shell > .board {
-    grid-area: 1 / 2;
-  }
-  .board {
-    padding-right: calc(2px + var(--notch));
-  }
-  .purse-top,
-  .minimap {
-    right: 8px;
-  }
-}
-/* 키가 작은 휴대폰에서는 셋 이상 모인 파티를 한 줄로 줄여 지도와 명령을 넓힌다 */
-@media (orientation: portrait) and (max-height: 600px), (orientation: landscape) and (max-height: 370px) {
-  .party:is([data-count='3'], [data-count='4']) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2px;
-  }
-  .party:is([data-count='3'], [data-count='4']) :is(.mate-name, .mate-lv) {
-    display: none;
-  }
-}
-/* 가로로 짧은 화면은 지도 칸이 좁다. 명령판을 줄이고, 장소 이름과 한 줄에 서게 돈만 남긴다 */
-@media (orientation: landscape) and (max-width: 740px) {
-  .shell {
-    grid-template-columns: minmax(0, 1fr) calc(224 * var(--u) + 40px + var(--notch));
-  }
-  .acorns {
-    display: none;
-  }
-}
-/* 키가 큰 가로 화면은 명령판에 자리가 남는다. 한 줄에 한 사람씩 세워 이름과 숫자를 다 보인다 */
-@media (orientation: landscape) and (min-height: 600px) {
-  .party {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .mate-top {
-    gap: 6px;
-  }
-  .mate-mp,
-  .mate-max {
-    display: inline;
-  }
-  .minimap {
-    width: calc(var(--mw, 32) * 3 * var(--u));
-    height: calc(var(--mh, 30) * 3 * var(--u));
-  }
-}
-@media (hover: hover) and (pointer: fine) {
-  .pad {
-    display: none;
-  }
-  .walk {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.tone-server {
+  color: #d0b0f0;
 }

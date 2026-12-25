@@ -1,53 +1,82 @@
-/* 대화 상자. 세로 화면에서는 명령판 자리를, 가로 화면에서는 지도 아래쪽을 쓴다 */
+/* 대화 상자. 걸을 때는 지도 아래쪽에 떠서 얼굴이 그 위에 선다. 세로 화면에서 싸울 때는 명령판을 덮는다.
+   싸울 때와 높이가 낮은 화면에서는 얼굴을 상자 안에 넣는다 */
 .talk {
-  grid-area: 2 / 1;
+  --rim: calc(10 * var(--u));
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: end;
+  justify-self: center;
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* 높이를 묶은 화면에서는 글이 든 쪽이 줄어들어 그 안에서 굴러간다 */
+  grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
   align-content: start;
   gap: 0 10px;
-  /* 말이 길어져도 지도 크기를 밀지 않는다 */
-  height: 0;
-  min-height: 100%;
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  border: calc(16 * var(--u)) solid transparent;
-  border-image: url('/assets/ui_panel.png') 16 fill / calc(16 * var(--u)) repeat;
-  padding: 4px 4px max(4px, calc(env(safe-area-inset-bottom) - 16 * var(--u)));
+  width: min(calc(100% - 12px), calc(30 * var(--fs)));
+  margin-bottom: max(6px, env(safe-area-inset-bottom));
+  border: var(--rim) solid transparent;
+  border-image: url('/assets/ui_panel.png') 10 / var(--rim) stretch;
+  background: var(--hanji) padding-box;
+  color: var(--ink);
+  padding: calc(7 * var(--u)) 5px 4px;
   cursor: pointer;
-}
-.talk-face {
-  align-self: start;
 }
 .talk-face:empty {
   display: none;
 }
+.talk-face:empty + .talk-body {
+  grid-column: 1 / -1;
+}
 .talk-face .bust {
+  margin: calc(3 * var(--u));
   background-color: var(--hanji-dark);
   box-shadow: 0 0 0 var(--u) var(--ink-soft), 0 0 0 calc(2 * var(--u)) var(--hanji-light), 0 0 0 calc(3 * var(--u)) var(--ink-soft);
-  margin: calc(3 * var(--u));
+}
+/* 얼굴을 상자 위에 세운다 */
+@media (min-height: 400px) {
+  .shell:not([data-mode='battle']) .talk-face {
+    position: absolute;
+    bottom: calc(100% + var(--rim));
+    left: calc(2 * var(--u));
+  }
+  .shell:not([data-mode='battle']) .talk-face .bust {
+    margin: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
+  .shell:not([data-mode='battle']) .talk-body {
+    grid-column: 1 / -1;
+  }
+  .shell:not([data-mode='battle']) .talk-face:not(:empty) + .talk-body .talk-name {
+    left: calc(74 * var(--pic));
+  }
 }
 .talk-body {
   display: grid;
   gap: 6px;
   align-content: start;
   min-width: 0;
-  padding-top: 2px;
 }
-.talk-face:empty + .talk-body {
-  grid-column: 1 / -1;
-}
+/* 이름표는 상자의 위쪽 테에 걸친다 */
 .talk-name {
-  color: var(--lacquer);
-  line-height: 1.2;
+  position: absolute;
+  bottom: calc(100% + 1 * var(--u));
+  left: calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(9 * var(--u));
+  background: var(--lacquer-deep);
+  box-shadow: inset 0 0 0 var(--u) var(--ink), inset 0 0 0 calc(2 * var(--u)) var(--brass);
+  clip-path: var(--cut);
+  color: var(--brass-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.1;
+  white-space: nowrap;
 }
 .talk-name:empty {
   display: none;
 }
 .talk-text {
-  min-height: 4.5em;
+  min-height: 3em;
   line-height: 1.5;
   white-space: pre-line;
 }
@@ -56,15 +85,15 @@
 }
 .talk-picks {
   display: grid;
-  gap: 6px;
+  gap: 5px;
 }
 .talk-picks .btn {
   text-align: left;
 }
 .talk-next {
   position: absolute;
-  right: calc(4 * var(--u));
-  bottom: calc(4 * var(--u) + env(safe-area-inset-bottom));
+  right: calc(1 * var(--u));
+  bottom: 0;
   width: calc(9 * var(--u));
   height: calc(6 * var(--u));
   background: var(--lacquer);
@@ -82,36 +111,39 @@
 }
 .talk-skip {
   position: absolute;
-  /* 상자 밖으로 내리면 짧은 말에도 스크롤이 생긴다. 글자만 아래로 붙인다 */
-  bottom: env(safe-area-inset-bottom);
-  left: calc(-4 * var(--u));
-  min-height: var(--tap);
-  padding: calc(10 * var(--u)) 12px 0;
+  right: 0;
+  bottom: calc(100% + var(--rim));
+  min-height: 34px;
+  padding: 0 10px;
   border: 0;
-  background: none;
-  color: var(--ink-soft);
+  background: var(--glass);
+  clip-path: var(--cut);
+  color: var(--hanji);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
 
-/* 연출이 나오는 동안에는 빈 상자만 남긴다 */
-.talk.bare > * {
+/* 연출이 나오는 동안에는 상자째 감춘다. 자정까지 남은 초만 그 자리의 한지에 찍는다 */
+.talk.bare {
   visibility: hidden;
 }
-
-.talk.bare > .talk-stamp {
-  visibility: visible;
-}
 .talk-stamp {
+  /* 숫자가 큰 글자의 몇 배인지 */
+  --times: 6;
   position: absolute;
-  inset: 0;
+  inset: auto calc(-1 * var(--rim)) calc(-1 * var(--rim));
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: calc(6 * var(--u));
+  gap: calc(4 * var(--u));
+  min-height: max(calc(100% + 2 * var(--rim)), calc(1.5 * var(--times) * var(--fs-l)));
+  border: var(--rim) solid transparent;
+  border-image: url('/assets/ui_panel.png') 10 / var(--rim) stretch;
+  background: var(--hanji) padding-box;
   color: var(--ink-soft);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+  visibility: visible;
 }
 .talk-stamp[hidden] {
   display: none;
@@ -119,101 +151,111 @@
 .talk-stamp b {
   color: var(--ink);
   font-family: var(--ff-l);
-  font-size: calc(9 * var(--fs-l));
+  font-size: calc(var(--times) * var(--fs-l));
   font-weight: 400;
   line-height: 1;
+}
+@media (max-height: 480px) {
+  .talk-stamp {
+    --times: 3;
+  }
 }
 
 /* 누가 하는 말인지에 따라 */
 /* 지문은 말하는 사람이 없으므로 가운데에 놓는다 */
 .talk[data-kind='tell'] {
   align-content: center;
-  padding-bottom: calc(18 * var(--u));
 }
 .talk[data-kind='tell'] .talk-text {
-  min-height: 0;
+  min-height: 1.5em;
+  padding-block: calc(4 * var(--u));
   color: var(--ink-soft);
   text-align: center;
 }
-.talk[data-kind='whisper'] :is(.talk-name, .talk-text) {
+.talk[data-kind='whisper'] .talk-text {
   color: #5c2c74;
 }
-.talk[data-kind='notice'] .talk-name {
-  color: var(--warn);
+.talk[data-kind='whisper'] .talk-name {
+  background: #2c1838;
+  color: #e0c0f0;
 }
 .talk[data-kind='notice'] .talk-text {
   color: var(--warn);
 }
-.talk[data-kind='shout'] :is(.talk-name, .talk-text) {
+.talk[data-kind='notice'] .talk-name {
+  background: #601818;
+  color: #fff0a0;
+}
+.talk[data-kind='shout'] .talk-text {
   color: var(--letter);
+}
+.talk[data-kind='shout'] .talk-name {
+  background: #182044;
+  color: #a8dcf0;
 }
 .talk[data-kind='ask'] .talk-text {
   min-height: 0;
 }
 
+/* 세로 화면에서 싸울 때는 명령판의 자리를 그대로 쓴다 */
+@media (orientation: portrait) {
+  .shell[data-mode='battle'] .talk {
+    grid-area: 2 / 1;
+    align-self: stretch;
+    /* 말이 길어져도 싸움터의 크기를 밀지 않는다 */
+    height: 0;
+    min-height: 100%;
+    width: 100%;
+    margin: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .shell[data-mode='battle'] .talk-name {
+    position: static;
+    justify-self: start;
+  }
+  .shell[data-mode='battle'] .talk-skip {
+    right: 0;
+    bottom: 0;
+    background: none;
+    color: var(--ink-soft);
+  }
+  /* 상자가 사라졌다 나타나면 밑의 명령판이 비쳐 어수선하다. 빈 상자를 남긴다 */
+  .shell[data-mode='battle'] .talk.bare {
+    visibility: visible;
+  }
+  .shell[data-mode='battle'] .talk.bare > * {
+    visibility: hidden;
+  }
+}
+
 /* 어둠 속에서는 창틀 없이 글만 뜬다 */
 .shell.dark .talk {
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: center;
   border-image: none;
+  background: none;
   color: var(--hanji-light);
 }
-.shell.dark .talk :is(.talk-text, .talk-skip) {
+.shell.dark .talk-text {
   color: var(--hanji);
-}
-.shell.dark .talk .talk-name {
-  color: var(--brass);
 }
 .shell.dark .talk-next {
   background: var(--brass);
 }
 
-@media (orientation: landscape) {
-  .talk.bare {
-    visibility: hidden;
-  }
+/* 높이가 낮으면 가로로 넓게 펴고, 고를 말이 많아 넘치면 굴린다 */
+@media (max-height: 400px) {
   .talk {
-    grid-area: 1 / 1;
-    align-self: end;
-    justify-self: center;
-    width: min(calc(100% - 24px), calc(420 * var(--u)));
-    height: auto;
-    min-height: calc(110 * var(--u));
-    max-height: 100%;
-    margin-bottom: 10px;
-  }
-  /* 낮은 상자에서는 얼굴 아래에 자리가 없어 이름 줄 오른쪽에 둔다 */
-  .talk-skip {
-    top: 0;
-    right: 0;
-    min-height: 32px;
-    padding: 0 12px;
-    bottom: auto;
-    left: auto;
-  }
-  /* '건너뛴다'가 이름이나 첫 줄을 덮지 않게 자리를 비운다 */
-  .talk-name {
-    padding-right: 5.5em;
-  }
-  .talk:is([data-kind='tell'], [data-kind='ask']) .talk-body {
-    padding-top: 24px;
-  }
-  .shell.dark .talk {
-    grid-area: 1 / 1 / 2 / 3;
-    align-self: center;
-  }
-}
-@media (orientation: landscape) and (max-height: 480px) {
-  .talk {
-    min-height: calc(104 * var(--u));
+    width: min(calc(100% - 24px), calc(40 * var(--fs)));
+    /* 상자 위에 얹힌 건너뛰는 단추까지 화면 안에 들어온다 */
+    max-height: calc(100dvh - 40px);
     margin-bottom: 4px;
+    padding-top: calc(4 * var(--u));
   }
-  .talk-text {
-    min-height: 3em;
-  }
-}
-/* 지도 칸이 좁으면 얼굴과 말이 나란히 들어가지 않는다. 명령판 위까지 넓게 쓴다 */
-@media (orientation: landscape) and (max-width: 740px) {
-  .talk {
-    grid-area: 1 / 1 / 2 / 3;
-    width: min(calc(100% - 24px), 560px);
+  .talk-body {
+    overflow-y: auto;
+    scrollbar-width: none;
   }
 }

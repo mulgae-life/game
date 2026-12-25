@@ -53,9 +53,9 @@
 }
 .title-menu {
   position: absolute;
-  right: 0;
+  right: max(8px, env(safe-area-inset-right));
   bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
-  left: 0;
+  left: max(8px, env(safe-area-inset-left));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, max(146px, 73 * var(--u))));
   justify-content: center;
@@ -271,6 +271,7 @@ input[type='text'] {
 
 .window.oldpc {
   --grey: #c0c0c0;
+  --sheet: var(--grey);
   width: min(max(calc(230 * var(--u) + 24px), 304px), calc(100vw - 24px));
   padding: calc(3 * var(--u));
   border: 0;
@@ -296,12 +297,6 @@ input[type='text'] {
   gap: 10px;
   max-height: calc(100dvh - max(60px, 30 * var(--u)));
   padding: 14px 10px 8px;
-}
-.oldpc .window-body > .window-foot:last-child {
-  background: var(--grey);
-}
-.window.oldpc.more .window-body > .window-foot:last-child::before {
-  background: linear-gradient(transparent, var(--grey) 80%);
 }
 .window.oldpc.more .window-body > .window-foot:last-child::after {
   background: #000;

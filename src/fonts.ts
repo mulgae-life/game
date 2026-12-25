@@ -33,5 +33,5 @@ function commonHangul(): Set<string> {
 /** 사람이 지은 이름에 드문 글자가 있으면 원래 글꼴까지 받는다. 캔버스의 글자는 한 번 그리면 나중에 바뀌지 않는다 */
 export async function fontsFor(name: string): Promise<void> {
   common ??= commonHangul();
-  if ([...name].some((c) => c > '~' && !common!.has(c))) await loadFonts(['Galmuri11All', 'Galmuri9All']);
+  if ([...name].some((c) => c > '~' && !common!.has(c))) await loadFonts(['Galmuri11All']);
 }

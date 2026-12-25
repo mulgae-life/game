@@ -11,7 +11,7 @@ import { NOTES } from '../data/story/notes';
 import { button, el, keepFocus } from './dom';
 import { paper } from './noteWindows';
 import { featList } from './spotWindows';
-import { closeFoot, openWindow } from './window';
+import { openWindow } from './window';
 
 type Tab = 'todo' | 'notes' | 'beasts' | 'feats';
 const TABS: [Tab, string][] = [['todo', '할 일'], ['notes', '쪽지'], ['beasts', '도감'], ['feats', '기록']];
@@ -43,11 +43,11 @@ function portrait(mob: MobId, known: boolean): HTMLElement {
 export function journalWindow(run: Run): Promise<void> {
   return openWindow<void>({
     title: '일지',
-    cls: 'journal',
+    cls: 'journal paged',
     key: 'j',
     sound: 'page',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       let tab: Tab = 'todo';
       let mob: MobId | null = null;
       const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist' } });
@@ -115,7 +115,7 @@ export function journalWindow(run: Run): Promise<void> {
         body.replaceChildren(...(tab === 'todo' ? todo() : tab === 'notes' ? notes() : tab === 'beasts' ? beasts() : [el('p', 'gear-sub', `비석에 새겨진 기록 ${run.feats.length}/${FEATS.length}`), featList(run)]));
       };
       draw();
-      return [tabs, body, closeFoot(() => close(undefined))];
+      return [tabs, body];
     },
   });
 }

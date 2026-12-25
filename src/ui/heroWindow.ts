@@ -8,7 +8,7 @@ import { MASTERY_NAMES, SKILLS } from '../data/skills';
 import { button, el, icon, keepFocus, uiSound } from './dom';
 import { face, heroSprite } from './sprite';
 import { GEAR_ICON, gearStats, josa } from './words';
-import { closeFoot, openWindow } from './window';
+import { openWindow } from './window';
 
 function gearLine(h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
   const g: Gear | null = h[slot];
@@ -23,10 +23,10 @@ const TABS: [Tab, string][] = [['body', '능력'], ['skills', '기술'], ['charm
 export function heroWindow(run: Run, first: string, onChange: () => void, page: Tab = 'body'): Promise<void> {
   return openWindow<void>({
     title: '인물',
-    cls: 'hero-window',
+    cls: 'hero-window paged',
     key: 'i',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       let uid = first;
       let tab: Tab = page;
       /** 갈아 끼우려고 고른 기술 자리 */
@@ -152,7 +152,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         body.replaceChildren(el('div', 'stack', people, card, pages), el('div', 'stack', ...(tab === 'body' ? bodyPage(h) : tab === 'skills' ? skillsPage(h) : charmPage(h))));
       };
       draw();
-      return [body, closeFoot(() => close(undefined))];
+      return [body];
     },
   });
 }

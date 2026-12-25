@@ -3,6 +3,10 @@
 /** 아이폰과 아이패드의 브라우저는 7일 동안 열지 않은 주소의 저장을 지울 수 있다. 홈 화면에 추가해 연 것은 지우지 않는다 */
 export const fleeting = (): boolean => 'standalone' in navigator && navigator.standalone === false;
 
+/** 저장을 보통 브라우저와 따로 두는 앱 안 브라우저의 이름표와 이름. 되는 기능으로는 가려낼 수 없다 */
+const IN_APP: Record<string, string> = { KAKAOTALK: '카카오톡', 'NAVER(inapp': '네이버 앱', DaumApps: '다음 앱', Instagram: '인스타그램', FB_IAB: '페이스북', 'Line/': '라인' };
+export const inApp = (): string | null => Object.entries(IN_APP).find(([mark]) => navigator.userAgent.includes(mark))?.[1] ?? null;
+
 function parse(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;

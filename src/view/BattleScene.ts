@@ -7,6 +7,7 @@ import { MOBS } from '../data/mobs';
 import { STANCES } from '../data/skills';
 import type { Emote, Speaker } from '../data/story/step';
 import { stack } from '../fonts';
+import type { Plate } from '../scale';
 import { Effects } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
 import { bodyOf, Fighter, HUGE, type Body, type Pose, type Spot } from './battle/Fighter';
@@ -32,6 +33,12 @@ const LOOKUP = 100;
 const MASH = 350;
 /** 새로 물은 뒤 누름을 흘려보내는 시간(밀리초). one은 두 번 누르기의 둘째 누름, mash는 재촉하던 손을 거른다 */
 const GUARD = { one: 220, mash: 900 };
+/** 머리 위에 뜨는 글자의 흔한 너비(도트) */
+const WORD = 56;
+/** 맨 앞사람의 발밑에 비워 두는 높이(도트). 체력 막대와 상태 그림이 들어간다 */
+const HEEL = 16;
+/** 발밑에 아무것도 없을 때 앞줄이 화면 아래 끝에서 떨어지는 높이(도트) */
+const FRONT = 26;
 
 export class BattleScene extends Phaser.Scene {
   battle!: Battle;
@@ -69,8 +76,11 @@ export class BattleScene extends Phaser.Scene {
   /** 휴대폰을 눕혔을 때 왼쪽에서 카메라 구멍이 파고든 폭(도트). 뒷줄이 그 밑에 서지 않게 한다 */
   private notch = 0;
 
-  /** 캔버스 왼쪽 위에 얹힌 표시판의 왼쪽 끝과 오른쪽 아래 모서리(CSS 픽셀)를 알려 준다. 글자가 그 밑에 숨지 않게 한다 */
-  plate: () => Spot & { left: number } = () => ({ left: 0, x: 0, y: 0 });
+  /** 캔버스 위쪽에 얹힌 판들을 왼쪽 것부터 알려 준다. 글자가 그 밑에 숨지 않게 한다 */
+  plates: () => Plate[] = () => [];
+
+  /** 캔버스 아래쪽에서 단추가 덮는 높이(CSS 픽셀)를 알려 준다. 사람이 그 위에 선다 */
+  foot: () => number = () => 0;
 
   constructor(sfx: (name: string, o?: Cue) => void) {
     super('battle');
@@ -172,7 +182,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.battle || this.bg.length === 0) return;
     const { width: w, height: h } = this.scale;
     // 표시판은 구멍이 없으면 6px, 있으면 구멍 바로 옆에 붙는다
-    this.notch = Math.max(0, Math.round((this.plate().left - 8) / this.scale.zoom));
+    this.notch = Math.max(0, Math.round(((this.plates()[0]?.left ?? 0) - 8) / this.scale.zoom));
     const side = this.bg[0]!.width;
     const above = h - this.bg[0]!.height;
     // 낮은 화면에서는 볼거리가 있는 위쪽이 보이게 배경을 내린다. 맨 뒷사람의 발은 땅 위에 남긴다
@@ -225,7 +235,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   slot(v: Fighter): Spot {
-    const { width: w, height: h } = this.scale;
+    const { width: w } = this.scale;
+    // 앞줄의 발이 닿는 데까지를 화면의 높이로 친다
+    const h = this.scale.height - Math.max(0, Math.round(this.foot() / this.scale.zoom) + HEEL - FRONT);
     const room = w - this.notch;
     // 뒷줄이 화면 끝에 잘릴 만큼 좁으면 앞뒤 사이를 좁힌다
     const spread = room < 232 ? room / 232 : Math.min(1.25, Math.max(1, room / 260));
@@ -233,7 +245,7 @@ export class BattleScene extends Phaser.Scene {
     // 윗줄의 머리가 주인의 체력 막대 뒤로 들어가지 않는 데까지 올린다
     const top = Math.max(h - Math.min(116, h * 0.56), this.ceiling(0) + 44);
     // 맨 아랫줄의 체력 막대와 상태 그림이 기세 막대에 가리지 않게 띄운다
-    const bottom = h - 26;
+    const bottom = h - FRONT;
     const at = (x: number, y: number): Spot => ({ x: Math.round(x), y: Math.round(y) });
     if (v.boss) {
       const reach = v.sprite.width * (1 - v.sprite.originX);
@@ -250,7 +262,9 @@ export class BattleScene extends Phaser.Scene {
     }
     const lanes = Math.max(...[...this.views.values()].filter((x) => x.side === v.side && x.row === v.row && (!x.down || x.side === 'ally')).map((x) => x.lane), v.lane) + 1;
     const t = lanes === 1 ? (v.row === 0 ? 0.62 : 0.3) : v.lane / (lanes - 1);
-    const dx = (v.row === 0 ? 34 : 86) * spread + (lanes > 1 ? (t - 0.5) * -10 : 0);
+    // 셋 넘게 늘어서면 하나 걸러 뒤로 물려 몸과 예고가 겹치지 않게 한다
+    const aside = lanes > 2 && v.lane % 2 === 1 ? 24 : 0;
+    const dx = (v.row === 0 ? 34 : 86) * spread + (lanes > 1 ? (t - 0.5) * -10 : 0) + aside * (v.row === 0 ? 1 : -1);
     const y = top + (bottom - top) * (lanes === 1 ? t : 0.12 + t * 0.88) - (v.row === 1 ? 10 : 0);
     return at(mid + (v.side === 'ally' ? -dx : dx), y);
   }
@@ -333,8 +347,7 @@ export class BattleScene extends Phaser.Scene {
   /** 왼쪽 끝이 x인 글자가 올라갈 수 있는 가장 높은 자리 */
   private ceiling(x: number): number {
     const { zoom } = this.scale;
-    const plate = this.plate();
-    return x < plate.x / zoom ? plate.y / zoom : 0;
+    return Math.max(0, ...this.plates().filter((p) => p.right / zoom > x && p.left / zoom < x + WORD).map((p) => p.bottom / zoom));
   }
 
   /** 누를 수 있는 대상을 밝히고 첫 대상을 가리킨다. 고를 수 없는 적을 누르면 refuse가 알려 준 까닭을 띄운다 */

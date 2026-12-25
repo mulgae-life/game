@@ -1,4 +1,5 @@
 import type { Dir } from '../core/types';
+import type { Plate } from '../scale';
 import type { Switches } from './BattlePanel';
 import { BattlePanel, type Pointer } from './BattlePanel';
 import { BossBar } from './BossBar';
@@ -9,8 +10,8 @@ import { LogView } from './LogView';
 import { Minimap } from './Minimap';
 import { Momentum } from './Momentum';
 import { Numeral } from './Numeral';
-import { Pad } from './Pad';
 import { PartyBar } from './PartyBar';
+import { Stick } from './Stick';
 import { Talk, type TalkStage } from './Talk';
 import { Toasts } from './Toasts';
 
@@ -18,7 +19,11 @@ export type Mode = 'title' | 'town' | 'field' | 'battle';
 
 export interface ShellHooks {
   onHold(dir: Dir | null): unknown;
+  /** 지도의 한 점을 손가락으로 누름. 지도 칸의 왼쪽 위에서 잰 CSS 픽셀 */
+  onTap(x: number, y: number): void;
   onHero(uid: string): void;
+  /** 전투에 들고 갈 기술을 고르러 감 */
+  onSkills(): void;
   onJournal(): void;
   onMenu(): void;
   /** 지금 서 있는 곳에서 할 수 있는 일을 누름 */
@@ -29,7 +34,7 @@ export interface ShellHooks {
   talk: TalkStage;
 }
 
-/** 화면의 뼈대. 위(왼쪽)는 지도와 전투, 아래(오른쪽)는 명령판이다 */
+/** 화면의 뼈대. 걸을 때는 지도가 화면을 다 쓰고 그 위에 작은 판을 띄운다. 싸울 때는 아래에 명령판이 붙는다 */
 export class Shell {
   readonly root: HTMLElement;
   readonly stageBox = el('div', 'stage-box');
@@ -49,11 +54,20 @@ export class Shell {
   private readonly purse = el('div', 'purse-top');
   private readonly banner = el('div', { class: 'plate banner', attrs: { 'aria-hidden': 'true' } });
   private readonly fieldLog = el('div', 'record');
+  /** 걸을 때 일행이 놓이는 왼쪽 위 */
+  private readonly crew = el('div', 'crew');
+  /** 싸울 때의 맨 윗줄. 주인의 체력이나 턴 수, 켜고 끄는 단추가 놓인다 */
+  private readonly roof = el('div', 'roof', this.boss.root);
+  /** 걸을 때 어디이고 몇 시인지 놓이는 오른쪽 위 */
+  private readonly where = el('div', 'where');
+  /** 싸울 때 일행이 놓이는 명령판 */
+  private readonly board: HTMLElement;
   private readonly act: HTMLButtonElement;
-  private readonly people: HTMLButtonElement;
+  private readonly menu: HTMLElement;
+  private readonly skills: HTMLButtonElement;
   private readonly veil = el('div', { class: 'veil', attrs: { 'aria-hidden': 'true' } });
   private veiling: Animation | null = null;
-  private readonly pad = new Pad((dir) => this.hooks.onHold(dir));
+  private readonly stick: Stick;
   private fightPanel: BattlePanel | null = null;
   private readonly fightBox = el('div', 'fight-box');
   private now: Mode = 'title';
@@ -66,16 +80,36 @@ export class Shell {
     this.momentum = new Momentum(() => this.battle.callCombo());
     this.talk = new Talk(hooks.talk);
     this.talk.root.append(this.numeral.paper);
-    this.act = button('', () => this.hooks.onAct(), 'btn main act-here');
+    this.stick = new Stick(this.stageBox, {
+      hold: (dir) => this.hooks.onHold(dir),
+      tap: (x, y) => this.hooks.onTap(x, y),
+      ready: () => (this.now === 'town' || this.now === 'field') && !this.talk.open,
+    });
+    this.act = button('', () => this.hooks.onAct(), 'act-here');
     this.act.hidden = true;
     this.goal = button('', () => this.hooks.onGoal(), 'goal');
-    this.people = button([keycap('I'), '인물'], () => this.hooks.onHero('me'), 'tool');
-    const tools = el('div', 'tools', this.people, button([keycap('J'), '일지'], () => this.hooks.onJournal(), 'tool'), button([keycap('Esc'), '설정'], () => this.hooks.onMenu(), 'tool'));
+    const tile = (key: string, pic: string, name: string, go: () => void): HTMLButtonElement => button([keycap(key), icon(pic), el('span', '', name)], go, 'tile');
+    this.skills = tile('K', 'mn_skill', '기술', () => this.hooks.onSkills());
+    this.menu = el('nav', { class: 'menu', attrs: { 'aria-label': '메뉴' } }, tile('I', 'mn_hero', '인물', () => this.hooks.onHero('me')), this.skills, tile('J', 'book', '일지', () => this.hooks.onJournal()), tile('Esc', 'mn_gear', '설정', () => this.hooks.onMenu()));
+    this.crew.append(this.party.root, this.goal);
+    this.where.append(this.place, this.clock, this.purse, this.map.root);
+    this.board = el('div', 'board', this.fightBox);
     this.root = el(
       'div',
       { class: 'shell', attrs: { 'data-mode': 'title' } },
-      el('div', 'view', this.stageBox, this.veil, el('div', 'over', this.boss.root, el('div', 'where', this.place, this.clock, this.goal), this.purse, this.map.root, this.banner, this.toasts.root, this.act, this.momentum.root, this.cheers.root, this.numeral.root, this.cutin.root)),
-      el('div', 'board', this.party.root, el('div', 'walk', this.pad.root, el('div', 'walk-side', this.fieldLog, tools)), this.fightBox),
+      el(
+        'div', 'view', this.stageBox, this.veil,
+        el(
+          'div', 'over',
+          el(
+            'div', 'hud',
+            el('div', 'hud-top', this.crew, this.where),
+            el('div', 'hud-foot', this.stick.root, el('div', 'hud-side', this.act, this.menu), this.fieldLog),
+          ),
+          this.roof, this.banner, this.momentum.root, this.cheers.root, this.numeral.root, this.toasts.root, this.cutin.root,
+        ),
+      ),
+      this.board,
       this.talk.root,
     );
     // 대화 중에는 지도를 눌러도 다음 말로 넘어간다
@@ -95,6 +129,7 @@ export class Shell {
   connect(pointer: Pointer, switches: Switches): void {
     this.fightPanel = new BattlePanel(this.log, this.party, this.momentum, pointer, switches, () => this.hooks.onSwitch());
     this.fightBox.replaceChildren(this.fightPanel.root);
+    this.roof.append(this.fightPanel.modes);
   }
 
   setMode(m: Mode): void {
@@ -105,16 +140,27 @@ export class Shell {
     // 주인을 이긴 띠는 싸움판에만 띄운다
     if (this.banner.classList.contains('grand')) this.hush();
     this.setAct(null);
-    if (m === 'battle') this.battle.watch();
-    else {
+    if (m === 'battle') {
+      this.board.prepend(this.party.root);
+      this.boss.root.after(this.place);
+      this.battle.watch();
+    } else {
+      this.crew.prepend(this.party.root);
+      this.where.prepend(this.place);
       this.fieldLog.append(this.log.root);
       this.log.settle();
     }
   }
 
-  /** 방향판을 누르고 있는 쪽 */
+  /** 스틱을 밀고 있는 쪽 */
   get leaning(): Dir | null {
-    return this.pad.held;
+    return this.stick.held;
+  }
+
+  /** 그림 아래쪽에서 떠 있는 단추가 덮는 높이(CSS 픽셀). 그 밑에 사람이 숨지 않게 한다 */
+  footRoom(): number {
+    const floating = this.now === 'battle' ? this.battle.tools : this.menu;
+    return Math.max(0, this.stageBox.getBoundingClientRect().bottom - floating.getBoundingClientRect().top);
   }
 
   setPlace(text: string): void {
@@ -134,10 +180,10 @@ export class Shell {
     this.goal.textContent = text;
   }
 
-  /** 인물 창에서 볼 것이 새로 생겼으면 단추에 점을 찍는다 */
+  /** 아직 끼워 보지 않은 새 기술이 있으면 단추에 점을 찍는다 */
   setNews(on: boolean): void {
-    this.people.classList.toggle('news', on);
-    this.people.setAttribute('aria-label', on ? '인물, 새 기술이 있다' : '인물');
+    this.skills.classList.toggle('news', on);
+    this.skills.setAttribute('aria-label', on ? '기술, 새 기술이 있다' : '기술');
   }
 
   /** 가까이 있는 곳에서 할 수 있는 일. 없으면 단추를 감춘다 */
@@ -146,17 +192,19 @@ export class Shell {
     if (text) this.act.replaceChildren(keycap('Enter'), text);
   }
 
-  /** 지도 위에 얹힌 이름 표시판의 오른쪽 아래 모서리. 지도 칸의 왼쪽 위에서 잰 CSS 픽셀이다 */
-  plateCorner(): { left: number; x: number; y: number } {
+  /** 싸움터 위쪽에 얹힌 판들. 싸움터의 왼쪽 위에서 잰 CSS 픽셀이다 */
+  plates(): Plate[] {
     const box = this.stageBox.getBoundingClientRect();
-    const r = (this.boss.root.hidden ? this.place : this.boss.root).getBoundingClientRect();
-    return { left: r.left - box.left, x: r.right - box.left, y: r.bottom - box.top };
+    return [this.boss.root.hidden ? this.place : this.boss.root, this.battle.modes].map((x) => {
+      const r = x.getBoundingClientRect();
+      return { left: r.left - box.left, right: r.right - box.left, bottom: r.bottom - box.top };
+    });
   }
 
   /** 지난번에 잰 대화 상자가 덮는 높이 */
   private covered = 0;
 
-  /** 대화 상자가 지도 아래쪽을 덮은 높이(CSS 픽셀). 세로 화면에서는 명령판 자리에 떠서 덮지 않는다 */
+  /** 대화 상자가 지도 아래쪽을 덮은 높이(CSS 픽셀). 세로 화면에서 싸울 때는 명령판 자리에 떠서 덮지 않는다 */
   talkCover(): number {
     if (!this.talk.open) return 0;
     const box = this.stageBox.getBoundingClientRect();

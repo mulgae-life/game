@@ -73,7 +73,7 @@ export function roam(box: HTMLElement): void {
 export const hasMouse = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /** 누른 키의 이름. 한글 입력 상태에서는 key가 자모로 오기도 해서 글자는 자판 위치로 읽는다 */
-export const keyOf = (e: KeyboardEvent): string => (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key).toLowerCase();
+export const keyOf = (e: KeyboardEvent): string => (e.code.startsWith('Key') ? e.code.slice('Key'.length) : e.key).toLowerCase();
 
 export function icon(name: string, cls = ''): HTMLElement {
   const r = ATLAS.icons[name];

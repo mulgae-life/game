@@ -1255,6 +1255,145 @@ def _() -> Cv:
     return c
 
 
+# ---------- 화면의 단추 ----------
+
+@icon("mn_hero")
+def _() -> Cv:
+    """호패. 이름과 신분을 새겨 차고 다니던 나무패"""
+    c = Cv(24, 24)
+    d, br, r = P["dirt"], P["brass"], P["red"]
+    # 매듭진 끈
+    c.line([(12, 6), (9, 3), (10, 1), (14, 1), (15, 3), (12, 6)], r[2]).dots([(10, 1), (9, 2)], r[3])
+    c.rect(11, 6, 2, 2, br[2]).px(11, 6, br[3])
+    plate = {(x, y) for y in range(7, 23) for x in range(5, 19)} - {(5, 7), (6, 7), (5, 8), (18, 7), (17, 7), (18, 8), (5, 22), (18, 22)}
+    for x, y in plate:
+        c.px(x, y, d[4] if x < 7 or y == 7 else d[2] if x > 16 or y > 20 else d[3])
+    c.dots([(9, 11), (9, 12), (15, 17), (15, 18), (8, 19)], d[2])
+    # 새긴 글씨
+    put(c, 8, 10, ["i..i...", "iiiiii.", "i..i...", ".......", ".iiii..", "i....i.", ".iiii..", ".......", "..ii...", "..ii..."], {"i": INK})
+    return c.outline()
+
+
+@icon("mn_skill")
+def _() -> Cv:
+    """벤 자리에서 빛이 튀는 칼"""
+    c = Cv(24, 24)
+    sword(c, (3, 20), (20, 3), half=1.7, grip=6, guard=3.4)
+    top = Cv(24, 24)
+    flash(top, 7.0, 7.0, 6.2, ["#ffffff", P["fire"][4], P["fire"][3], P["fire"][2]])
+    flash(top, 18.0, 17.0, 4.6, ["#ffffff", P["foxfire"][3], P["foxfire"][2], P["foxfire"][1]])
+    c.outline()
+    layer(c, top)
+    return c
+
+
+@icon("mn_gear")
+def _() -> Cv:
+    c = Cv(24, 24)
+    s, br = P["steel"], P["brass"]
+
+    def at(x: int, y: int) -> str | None:
+        dx, dy = x - 11.5, y - 11.5
+        r = math.hypot(dx, dy)
+        tooth = math.cos(math.atan2(dy, dx) * 8) > 0.05
+        if r > (10.3 if tooth else 7.9) or r < 2.9:
+            return None
+        lit = (-dx - dy) / max(r, 0.1)
+        if r < 4.3:
+            return br[3 if lit > 0.5 else 1 if lit < -0.5 else 2]
+        if 4.3 <= r < 5.3:
+            return s[1]
+        return s[4] if lit > 0.95 else s[3] if lit > 0 else s[2] if lit > -0.95 else s[1]
+
+    each(c, at)
+    return c.outline()
+
+
+@icon("mn_guide")
+def _() -> Cv:
+    """갈피끈을 끼운 펼친 책"""
+    c = Cv(24, 24)
+    p, iv, b, r = P["paper"], P["ivory"], P["blue"], P["red"]
+    c.rect(1, 6, 22, 14, b[2]).rect(1, 19, 22, 1, b[1]).rect(1, 6, 1, 14, b[3])
+    for x in range(2, 22):
+        side = x - 2 if x < 12 else 21 - x
+        top = 5 - round(2.2 * math.sin(min(1, side / 9) * math.pi * 0.62))
+        col = iv[3] if x < 11 else iv[2] if x in (11, 12) else p[3]
+        c.rect(x, top, 1, 17 - (5 - top) // 2 - top + 1, col)
+    c.rect(11, 4, 1, 15, iv[1]).rect(12, 4, 1, 15, iv[1])
+    for y, w in ((7, 6), (10, 5), (13, 6)):
+        c.rect(4, y, w, 1, P["hair"][2])
+    # 오른쪽 쪽에는 물음표
+    put(c, 14, 7, [".22.", "2..2", "...2", "..2.", "..2.", "....", "..2."], ramp_legend(r))
+    c.rect(19, 3, 2, 8, b[3]).rect(19, 3, 1, 8, b[4])
+    return c.outline()
+
+
+@icon("cmd_rest")
+def _() -> Cv:
+    """초승달과 졸음"""
+    c = Cv(24, 24)
+    g = [P["brass"][1], P["brass"][2], P["brass"][3], P["fire"][4]]
+
+    def at(x: int, y: int) -> str | None:
+        d = math.hypot(x - 9.5, y - 13)
+        if d > 8.6 or math.hypot(x - 14.2, y - 9.8) < 7.6:
+            return None
+        return g[3] if d > 7.4 and x < 8 else g[2] if x < 5 or d > 6.6 else g[1] if x < 9 else g[0]
+
+    each(c, at)
+    f = P["foxfire"]
+    put(c, 12, 9, ["33333", "...3.", "..3..", ".3...", "22222"], ramp_legend(f))
+    put(c, 17, 2, ["3333", "..3.", ".3..", "2222"], ramp_legend(f))
+    return c.outline()
+
+
+@icon("cmd_fast")
+def _() -> Cv:
+    c = Cv(24, 24)
+    f = P["fire"]
+    for x0, ramp in ((2, (f[2], f[1], f[0])), (11, (f[4], f[3], f[2]))):
+        for j in range(16):
+            k = j if j < 8 else 15 - j
+            c.rect(x0 + k, 4 + j, 4, 1, ramp[0] if j < 6 else ramp[1] if j < 11 else ramp[2])
+    return c.outline()
+
+
+@icon("cmd_lead")
+def _() -> Cv:
+    """군사를 부리던 깃발"""
+    c = Cv(24, 24)
+    r, br, d = P["red"], P["brass"], P["dirt"]
+    for j in range(13):
+        for i in range(max(0, round(16 - abs(j - 5) * 1.9))):
+            fold = math.sin(i * 0.62 + j * 0.25)
+            c.px(6 + i, 4 + j, r[3] if fold > 0.55 else r[1] if fold < -0.6 else r[2])
+    put(c, 9, 7, [".333.", "3...3", "3.3.3", "3...3", ".333."], ramp_legend(br))
+    c.rect(4, 3, 2, 20, d[2]).rect(4, 3, 1, 20, d[4])
+    c.rect(3, 1, 4, 3, br[2]).rect(3, 1, 2, 1, br[3]).rect(6, 2, 1, 2, br[1])
+    return c.outline()
+
+
+@icon("cmd_undo")
+def _() -> Cv:
+    """되돌아가는 화살표"""
+    c = Cv(24, 24)
+    t = [P["teal"][1], P["teal"][2], P["teal"][3], P["heal"][3]]
+
+    def at(x: int, y: int) -> str | None:
+        d = math.hypot(x - 13, y - 13)
+        ring = x >= 13 and 4.5 < d < 8.6
+        top = 8 <= x < 13 and 4.4 < y < 8.6
+        low = 6 <= x < 13 and 17.4 < y < 21.6
+        head = 2 <= x < 9 and abs(y - 6.5) <= (x - 2) * 0.85 + 0.3
+        if not (ring or top or low or head):
+            return None
+        return t[3] if (y < 6 and not ring) or (ring and d > 7.5 and y < 11) else t[2] if y < 12 else t[1] if y < 19 else t[0]
+
+    each(c, at)
+    return c.outline()
+
+
 # ---------- 상태와 화면용(12x12) ----------
 
 def small(rows: list[str], legend: dict[str, str]) -> Cv:
@@ -1583,13 +1722,13 @@ NAMES24 = (
     + [f"cb_{n}" for n in "cross flamesword bulwark firedance lifeline stormcall".split()]
     + [f"ch_{n}" for n in "tusk gat foxbead gamtu deathcoin pearl ironscale".split()]
     + "ginseng talisman note letter hammer scroll map book crown stone spring".split()
+    + "mn_hero mn_skill mn_gear mn_guide cmd_rest cmd_fast cmd_lead cmd_undo".split()
 )
 NAMES12 = (
     [f"s_{n}" for n in "frost taunt dodge vamp venom echo might fear dragged eaten ward broken named1 named2".split()]
     + [f"ui_{n}" for n in "sound mute gear user star lock check save".split()]
+    + [f"tell_{n}" for n in "assault guard first counter".split()]
 )
-# 앞의 그림이 자리를 옮기지 않게 마지막 줄 끝에 이어 붙인다
-TELLS = tuple(f"tell_{n}" for n in "assault guard first counter".split())
 
 
 def check(name: str, c: Cv) -> None:
@@ -1608,7 +1747,7 @@ def check(name: str, c: Cv) -> None:
 
 def main() -> None:
     items = {n: fn() for n, fn in ICONS.items()} | {n: small(rows, lg) for n, (rows, lg) in SMALL.items()}
-    names = {*NAMES24, *NAMES12, *TELLS}
+    names = {*NAMES24, *NAMES12}
     assert set(items) == names, f"이름이 어긋난다: {set(items) ^ names}"
     old = json.loads((SHEETS / "icons.json").read_text(encoding="utf-8"))
     assert not (dup := set(items) & set(old)), f"icons.json에 이미 있다: {dup}"
@@ -1617,11 +1756,6 @@ def main() -> None:
     for n, c in items.items():
         check(n, c)
     im, pos = atlas({n: items[n] for n in NAMES24 + NAMES12}, SHEET_W)
-    last = max(pos.values(), key=lambda p: (p["y"], p["x"]))
-    for i, n in enumerate(TELLS, 1):
-        pos[n] = last | {"x": last["x"] + 13 * i}
-        assert pos[n]["x"] + 12 <= SHEET_W, f"마지막 줄에 자리가 없다: {n}"
-        im.alpha_composite(items[n].im, (pos[n]["x"], pos[n]["y"]))
     save(im, "icons2.png", pos)
 
 
@@ -1633,7 +1767,7 @@ def show(items: dict[str, Cv], out: Path) -> None:
             im.alpha_composite(items[n].im, (i % cols * cell + 1, i // cols * cell + 1))
         return im
 
-    big, tiny = lay(NAMES24, 8, 26), lay([*NAMES12, *TELLS], 11, 14)
+    big, tiny = lay(NAMES24, 8, 26), lay(NAMES12, 11, 14)
     for i in range(0, len(NAMES24), 20):
         preview(lay(NAMES24[i:i + 20], 5, 26), out / f"big{i // 20}.png", 10)
     preview(tiny, out / "tiny.png", 11)

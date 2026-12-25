@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { fit, type Fit } from '../scale';
+import { fitBattle, fitField, type Fit } from '../scale';
 import { BattleScene } from './BattleScene';
 import { BootScene } from './BootScene';
 import { FieldScene } from './FieldScene';
@@ -30,8 +30,8 @@ export class Stage {
   readonly battle: BattleScene;
   readonly ready: Promise<void>;
   private readonly game: Phaser.Game;
-  /** 넓은 화면에서 가로로 보일 칸 수. 사냥터는 넓게, 전투는 인물이 크게 보이게 한다 */
-  private wide = 15;
+  /** 지금 보이는 화면에 맞는 배율. 지도는 넓게, 전투는 인물이 크게 보이게 한다 */
+  private fit: (w: number, h: number, dpr: number) => Fit = fitField;
 
   constructor(
     private readonly box: HTMLElement,
@@ -91,7 +91,7 @@ export class Stage {
       if (key === which && asleep) this.game.scene.wake(key);
       if (key !== which && !asleep) this.game.scene.sleep(key);
     }
-    this.wide = which === 'battle' ? 12 : 15;
+    this.fit = which === 'battle' ? (w, h, dpr) => fitBattle(w, h, dpr, this.battle.foot()) : fitField;
     this.resize();
   }
 
@@ -104,7 +104,7 @@ export class Stage {
   }
 
   private measure(): Fit {
-    return fit(Math.max(1, this.box.clientWidth), Math.max(1, this.box.clientHeight), window.devicePixelRatio || 1, this.wide);
+    return this.fit(Math.max(1, this.box.clientWidth), Math.max(1, this.box.clientHeight), window.devicePixelRatio || 1);
   }
 
   private resize(): void {

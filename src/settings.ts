@@ -15,11 +15,15 @@ export interface Settings {
   buzz: boolean;
   /** 화면 흔들림과 번쩍임을 줄인다. 고른 적이 없으면 null이고 기기의 '움직임 줄이기'를 따른다 */
   calm: boolean | null;
+  /** 글자를 크게 */
+  big: boolean;
+  /** 스틱을 오른쪽에, 메뉴를 왼쪽에 */
+  righty: boolean;
 }
 
 const KEY = 'last-night:settings';
 
-const DEFAULTS: Settings = { music: 0.7, sfx: 0.8, mute: false, command: false, fast: false, buzz: true, calm: null };
+const DEFAULTS: Settings = { music: 0.7, sfx: 0.8, mute: false, command: false, fast: false, buzz: true, calm: null, big: false, righty: false };
 
 const share = (x: unknown, or: number): number => (typeof x === 'number' && x >= 0 && x <= 1 ? x : or);
 const flag = (x: unknown, or: boolean): boolean => (typeof x === 'boolean' ? x : or);
@@ -36,6 +40,7 @@ export function loadSettings(): Settings {
   return {
     music: share(d.music, DEFAULTS.music), sfx: share(d.sfx, DEFAULTS.sfx), mute: flag(d.mute, DEFAULTS.mute),
     command: flag(d.command, DEFAULTS.command), fast: flag(d.fast, DEFAULTS.fast), buzz: flag(d.buzz, DEFAULTS.buzz), calm: typeof d.calm === 'boolean' ? d.calm : DEFAULTS.calm,
+    big: flag(d.big, DEFAULTS.big), righty: flag(d.righty, DEFAULTS.righty),
   };
 }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { stack } from '../fonts';
+import type { Caption, Captions } from './Captions';
 
 export interface Look {
   sheet: string;
@@ -11,17 +11,22 @@ export interface Look {
   shadow?: number;
 }
 
+/** 사람이 서는 지도. 이름은 그림 위에 겹친 글자층에 쓴다 */
+export interface Ground extends Phaser.Scene {
+  readonly captions: Captions;
+}
+
 /** 지도 위에 서 있는 것 하나. 그림과 그림자, 이름표를 함께 옮긴다 */
 export class Actor {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Ellipse;
-  private tag: Phaser.GameObjects.Text | null = null;
+  private tag: Caption | null = null;
   private hopping = false;
-  /** 이름표와 말풍선이 뜨는 높이 */
+  /** 발끝에서 머리끝까지. 이름표가 그 위에 뜬다 */
   tall = 42;
 
   constructor(
-    private readonly scene: Phaser.Scene,
+    private readonly scene: Ground,
     private readonly look: Look,
   ) {
     const w = look.shadow ?? 18;
@@ -35,6 +40,10 @@ export class Actor {
   get y(): number {
     return this.sprite.y;
   }
+  /** 이름표까지 더한 높이. 말풍선과 느낌표가 그 위에 뜬다 */
+  get top(): number {
+    return this.tall + (this.tag?.tall ?? 0);
+  }
 
   /** order가 클수록 같은 줄에서 뒤에 그린다 */
   put(x: number, y: number, order = 0): void {
@@ -46,7 +55,7 @@ export class Actor {
   private follow(): void {
     const { x, y } = this.sprite;
     this.shadow.setPosition(x, y).setDepth(y - 0.5);
-    this.tag?.setPosition(Math.round(x), Math.round(y - this.tall));
+    this.tag?.put(x, y - this.tall);
   }
 
   /** 한 칸을 옮겨 간다. up만큼 폴짝 뛰어서 간다 */
@@ -86,14 +95,14 @@ export class Actor {
 
   name(text: string, color = '#f0e8d8'): void {
     this.tag?.destroy();
-    this.tag = this.scene.add.text(0, 0, text, { fontFamily: stack('Galmuri9'), fontSize: '10px', color, stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(8900);
+    this.tag = this.scene.captions.name(text, color);
     this.follow();
   }
 
   show(on: boolean): void {
     this.sprite.setVisible(on);
     this.shadow.setVisible(on);
-    this.tag?.setVisible(on);
+    this.tag?.show(on);
   }
 
   still(): void {

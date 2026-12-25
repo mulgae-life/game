@@ -1,25 +1,28 @@
 /* 가운데에 뜨는 창과 그 안에서 함께 쓰는 것 */
 .window {
+  --rim: calc(10 * var(--u));
+  /* 바탕색. 굴러가는 내용을 가리는 자리에도 쓴다 */
+  --sheet: var(--hanji);
   /* 위로 튀어나온 제목까지 화면 안에 들어오는 여백 */
-  --room: max(24px, calc(12 * var(--u)));
-  /* 도트 배율이 1인 화면에서도 작은 휴대폰보다 좁아지지 않는다 */
-  width: min(max(calc(270 * var(--u) + 40px), 344px), calc(100vw - 16px));
+  --room: calc(28 * var(--u) + 16px);
+  width: min(calc(24 * var(--fs)), calc(100vw - 20px));
   max-width: none;
   max-height: calc(100dvh - var(--room));
   margin: auto;
   padding: 0;
   overflow: visible;
-  border: calc(16 * var(--u)) solid transparent;
-  border-image: url('/assets/ui_panel.png') 16 fill / calc(16 * var(--u)) repeat;
-  background: none;
+  border: var(--rim) solid transparent;
+  /* 한지는 그림이 아니라 색으로 깐다. 브라우저가 어두운 모드를 덮어씌워 글자색을 뒤집어도 바탕이 함께 뒤집혀 읽힌다 */
+  border-image: url('/assets/ui_panel.png') 10 / var(--rim) stretch;
+  background: var(--sheet) padding-box;
   color: var(--ink);
 }
 .window::backdrop {
-  background: rgb(24 16 16 / 62%);
+  background: rgb(16 10 10 / 58%);
 }
 .window-title {
   position: absolute;
-  top: calc(-21 * var(--u));
+  top: calc(-23 * var(--u));
   right: 0;
   left: 0;
   display: flex;
@@ -29,15 +32,25 @@
 .window-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  max-height: calc(100dvh - var(--room) - 32 * var(--u));
+  gap: 9px;
+  max-height: calc(100dvh - var(--room) - 2 * var(--rim));
   /* 위쪽은 제목 판이 창 안으로 내려온 만큼 비운다 */
-  padding: max(calc(11 * var(--u)), 14px) 4px 2px;
+  padding: calc(10 * var(--u)) 5px 2px;
   /* 그림의 투명한 여백이 창 밖으로 나가도 가로로 밀리지 않게 한다 */
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--hanji-dark) transparent;
   scrollbar-width: thin;
+}
+/* 쪽을 넘겨도 창과 단추가 제자리에 있게 높이를 묶는다 */
+.window.paged .window-body {
+  min-height: min(var(--tall, 40em), calc(100dvh - var(--room) - 2 * var(--rim)));
+  align-content: start;
+}
+@media (orientation: landscape) {
+  .window.paged {
+    --tall: 27em;
+  }
 }
 .window-foot {
   display: grid;
@@ -51,29 +64,55 @@
   z-index: 1;
   bottom: -2px;
   padding: 4px 0 2px;
-  background: var(--hanji);
+  background: var(--sheet);
+  /* 소수점 배율에서 단추 밑으로 글이 새어 보이는 틈을 막는다 */
+  box-shadow: 0 4px 0 var(--sheet);
 }
-/* 아래에 내용이 더 있다는 표시 */
+/* 아래에 내용이 더 있다는 표시. 맨 아래에 단추가 붙은 창에서는 그 위에 뜬다 */
+.window.more .window-body::after,
 .window.more .window-body > .window-foot:last-child::before {
+  --half: calc(5 * var(--u)) calc(5 * var(--u)) no-repeat;
   content: '';
+  height: calc(16 * var(--u));
+  background:
+    linear-gradient(to top right, transparent 50%, var(--lacquer) 0) calc(50% - 2.5 * var(--u)) 100% / var(--half),
+    linear-gradient(to top left, transparent 50%, var(--lacquer) 0) calc(50% + 2.5 * var(--u)) 100% / var(--half),
+    linear-gradient(transparent, var(--sheet) 80%);
+  pointer-events: none;
+}
+.window.more .window-body > .window-foot:last-child::before {
   position: absolute;
   right: 0;
   bottom: 100%;
   left: 0;
-  height: calc(16 * var(--u));
-  background: linear-gradient(transparent, var(--hanji) 80%);
-  pointer-events: none;
 }
-.window.more .window-body > .window-foot:last-child::after {
+.window.more .window-body::after {
+  position: sticky;
+  bottom: -2px;
+  margin-top: calc(-16 * var(--u) - 9px);
+}
+.window.footed .window-body::after {
+  display: none;
+}
+/* 닫는 단추. 창틀의 귀퉁이에 걸치고, 보이는 것보다 넓게 눌린다 */
+.window-shut {
+  position: absolute;
+  z-index: 2;
+  top: calc(-1 * var(--rim) - 6 * var(--u));
+  right: calc(-1 * var(--rim) + 2 * var(--u));
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  padding: 0;
+  border: 0;
+  background: url('/assets/ui_shut.png') 0 0 / 100% 100%;
+}
+.window-shut::before {
   content: '';
   position: absolute;
-  bottom: calc(100% + var(--u));
-  left: calc(50% - 5 * var(--u));
-  width: calc(10 * var(--u));
-  height: calc(5 * var(--u));
-  background: var(--lacquer);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  pointer-events: none;
+  inset: -16px -12px -8px -16px;
+}
+.window-shut:active {
+  filter: brightness(0.7);
 }
 .sub-title {
   display: flex;
@@ -97,15 +136,16 @@
 .tab {
   display: grid;
   place-items: center;
-  width: max(48px, 28 * var(--u));
-  min-height: max(var(--tap), 26 * var(--u));
+  width: calc(32 * var(--pic));
+  min-height: max(var(--tap-s), calc(28 * var(--pic)));
   padding: 0;
   border: 0;
   background: var(--hanji-dark);
 }
 .tabs.text .tab {
   flex: 1;
-  min-height: var(--tap);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
 }
 .choice .tab {
   width: auto;
@@ -159,21 +199,65 @@
 
 /* ───────── 설정과 도움말 ───────── */
 
+.settings .stack {
+  gap: 5px;
+}
 .set-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(76px, auto);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 10px;
+  width: 100%;
   min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 1.3;
 }
 label.set-row {
-  grid-template-columns: 4em minmax(0, 1fr) 1.6em;
+  grid-template-columns: 3.4em minmax(0, 1fr) 1.4em;
+  min-height: 0;
 }
 .set-row output {
   text-align: right;
 }
 .set-row.wide {
   grid-template-columns: minmax(0, 1fr);
+}
+/* 켜고 끄는 것. 줄 어디를 눌러도 바뀐다 */
+.switch {
+  position: relative;
+  display: block;
+  width: calc(32 * var(--u));
+  height: calc(17 * var(--u));
+  border: var(--u) solid var(--ink);
+  background: var(--hanji-dark);
+  box-shadow: inset 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 22%);
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(14 * var(--u));
+  height: calc(15 * var(--u));
+  background: linear-gradient(90deg, var(--hanji-light) 0 20%, #c8a878 20% 80%, #8c6c44 80%);
+  box-shadow: var(--u) 0 0 var(--ink);
+  transition: transform 90ms steps(3);
+}
+[aria-pressed='true'] > .switch {
+  background: var(--moss);
+}
+[aria-pressed='true'] > .switch::after {
+  background: linear-gradient(90deg, var(--brass-light) 0 20%, var(--brass) 20% 80%, #986c20 80%);
+  box-shadow: calc(-1 * var(--u)) 0 0 var(--ink);
+  transform: translateX(calc(16 * var(--u)));
+}
+.set-row:focus-visible {
+  outline-color: var(--lacquer);
+}
+.set-row small {
+  display: block;
 }
 .choice {
   justify-content: stretch;
@@ -183,7 +267,7 @@ label.set-row {
 }
 input[type='range'] {
   width: 100%;
-  height: var(--tap);
+  height: var(--tap-s);
   margin: 0;
   background: none;
   -webkit-appearance: none;
@@ -224,7 +308,7 @@ input[type='range']::-moz-range-thumb {
   color: var(--lacquer);
 }
 .window.help {
-  width: min(calc(380 * var(--u) + 40px), calc(100vw - 16px));
+  width: min(calc(30 * var(--fs)), calc(100vw - 20px));
 }
 .help a {
   display: inline-block;

@@ -5,7 +5,7 @@ import { ITEMS, ITEM_IDS } from '../data/items';
 import { QUEST_LIMIT, type QuestDef } from '../data/quests';
 import { POSTS, viewsOf, type PostDef } from '../data/story/board';
 import { button, el, keepFocus, uiSound } from './dom';
-import { closeFoot, openWindow } from './window';
+import { openWindow } from './window';
 
 const rewardText = (q: QuestDef): string => [`${q.reward.coins}전`, ...ITEM_IDS.flatMap((id) => (q.reward.items?.[id] ? `${ITEMS[id].name} ${q.reward.items[id]}개` : []))].join(', ');
 
@@ -18,9 +18,9 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
   const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
   return openWindow<void>({
     title: '버들골 게시판',
-    cls: 'board-window',
+    cls: 'board-window paged',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       let tab: 'quests' | 'free' = 'quests';
       let reading: PostDef | null = null;
       const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist' } });
@@ -102,7 +102,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
         body.replaceChildren(el('p', 'gear-sub', `오래 묵은 부탁이다. 한 번에 ${QUEST_LIMIT}개까지 맡는다.`), ...list.map(questRow));
       };
       draw();
-      return [tabs, body, closeFoot(() => close(undefined))];
+      return [tabs, body];
     },
   });
 }

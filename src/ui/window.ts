@@ -4,7 +4,7 @@ interface Options<T> {
   title: string;
   /** 창 안을 채운다. close를 부르면 창이 닫히고 그 값이 돌아온다 */
   fill: (close: (v: T) => void) => Child[];
-  /** Esc나 뒤로 가기로 닫을 때의 값. 없으면 닫을 수 없는 창이다 */
+  /** 귀퉁이의 단추, 창 바깥, Esc, 뒤로 가기로 닫을 때의 값. 없으면 닫을 수 없는 창이다 */
   escape?: { value: T };
   cls?: string;
   /** 여는 소리. 적지 않으면 창 여는 소리가 난다 */
@@ -29,18 +29,23 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       box.remove();
       ok(v);
     };
-    const body = el('div', 'window-body', ...o.fill(close));
-    box.append(el('h2', 'window-title', el('span', 'plate', o.title)), body);
-    // 아래에 내용이 더 있으면 닫는 단추 위에 표시가 뜬다
-    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 12);
-    body.addEventListener('scroll', hint, { passive: true });
-    new MutationObserver(hint).observe(body, { childList: true, subtree: true });
-    new ResizeObserver(hint).observe(body);
     const leave = (): void => {
       if (!o.escape) return;
       uiSound('close');
       close(o.escape.value);
     };
+    const body = el('div', 'window-body', ...o.fill(close));
+    box.append(el('h2', 'window-title', el('span', 'plate', o.title)), body);
+    box.classList.toggle('footed', body.lastElementChild?.matches('.window-foot') === true);
+    if (o.escape) {
+      box.append(shutButton(leave));
+      leaveOutside(box, leave);
+    }
+    // 아래에 내용이 더 있으면 맨 아래에 표시가 뜬다
+    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 12);
+    body.addEventListener('scroll', hint, { passive: true });
+    new MutationObserver(hint).observe(body, { childList: true, subtree: true });
+    new ResizeObserver(hint).observe(body);
     box.addEventListener('cancel', (e) => {
       e.preventDefault();
       leave();
@@ -59,12 +64,38 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
     document.body.append(box);
     box.showModal();
     if (o.sound !== null) uiSound(o.sound ?? 'open');
-    (box.querySelector<HTMLElement>('[autofocus]') ?? box.querySelector<HTMLElement>('.btn.main'))?.focus();
+    (['[autofocus]', '.btn.main', '.window-shut'].map((q) => box.querySelector<HTMLElement>(q)).find((x) => x) ?? box).focus();
   });
 }
 
-/** 창 맨 아래의 닫는 단추 */
-export function closeFoot(close: () => void, label = '닫는다'): HTMLElement {
+/** 창의 귀퉁이에 놓는 닫는 단추 */
+function shutButton(leave: () => void): HTMLButtonElement {
+  const b = button('', leave, 'window-shut');
+  b.setAttribute('aria-label', '닫는다');
+  b.dataset.sound = 'none';
+  return b;
+}
+
+/** 창 바깥을 누르면 닫는다. 글을 쓰다가 자판을 내리려고 누른 것은 닫지 않는다 */
+function leaveOutside(box: HTMLDialogElement, leave: () => void): void {
+  let from = false;
+  const outside = (e: MouseEvent): boolean => {
+    const r = box.getBoundingClientRect();
+    return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  box.addEventListener('pointerdown', (e) => (from = outside(e) && !box.querySelector(':is(input, textarea):focus')));
+  box.addEventListener('click', (e) => from && outside(e) && leave());
+}
+
+/** 맨 위에 뜬 창에 닫아 달라고 한다. 닫을 수 없는 창이면 그대로 있다. 떠 있는 창이 없으면 false */
+export function dismissTop(): boolean {
+  const top = [...document.querySelectorAll('dialog[open]')].at(-1);
+  top?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  return top !== undefined;
+}
+
+/** 창 맨 아래에서 창을 닫으며 하는 대답. 그저 닫기만 하는 창에는 두지 않는다 */
+export function closeFoot(close: () => void, label: string): HTMLElement {
   const b = button(label, close, 'btn main');
   b.dataset.sound = 'close';
   return el('div', 'window-foot', b);

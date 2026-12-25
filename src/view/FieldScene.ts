@@ -9,10 +9,10 @@ import { CLASSES } from '../data/classes';
 import { MOBS } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
 import { PLACES, type Place } from '../data/town';
-import { stack } from '../fonts';
 import { Actor } from './Actor';
 import { Air } from './Air';
 import { bossTexture, LIVING } from './BootScene';
+import { Captions, type Caption } from './Captions';
 import { breathOf, folkLook, mobLook, NAME_COLOR } from './looks';
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
@@ -121,7 +121,9 @@ export class FieldScene extends Phaser.Scene {
   /** 북쪽 하늘에 열린 하늘문 */
   private rift: Rift | null = null;
   /** 머리 위에 떠 있는 잡담. 한 번에 하나만 띄운다 */
-  private bubble: Phaser.GameObjects.GameObject[] = [];
+  private bubble: Caption | null = null;
+  /** 이름과 말을 쓰는 글자층 */
+  captions!: Captions;
   calm = false;
   buzz = false;
 
@@ -130,17 +132,21 @@ export class FieldScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.captions = new Captions(this);
     this.marker = this.add.graphics().setDepth(5).setVisible(false);
     this.marker.lineStyle(1, 0xf0d870).strokeRect(2, 2, TILE - 4, TILE - 4);
     this.tint = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(8000).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     this.air = new Air(this.add.graphics().setScrollFactor(0).setDepth(8500), () => ({ w: this.scale.width, h: this.scale.height }));
+    // 손가락은 스틱이 먼저 받아 누른 것만 touch로 넘긴다. 여기서는 마우스만 본다
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch) return;
       this.pressing = true;
       this.aim(p, true);
     });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch) return;
       if (this.pressing && p.isDown && this.time.now - this.lastAim > 110) this.aim(p, false);
-      if (!p.wasTouch) this.point(!this.frozen && this.touchable(p));
+      this.point(!this.frozen && this.touchable(p));
     });
     this.input.on(Phaser.Input.Events.POINTER_UP, () => (this.pressing = false));
     this.input.on(Phaser.Input.Events.GAME_OUT, () => (this.pressing = false));
@@ -176,6 +182,15 @@ export class FieldScene extends Phaser.Scene {
     }
     this.held = dir;
   }
+
+  /** 손가락으로 지도의 한 점을 눌렀다. 지도 칸의 왼쪽 위에서 잰 CSS 픽셀 */
+  touch(x: number, y: number): void {
+    this.aim({ x: x / this.scale.zoom, y: y / this.scale.zoom }, true);
+    this.pressing = false;
+  }
+
+  /** 아래쪽에서 기록과 단추가 덮는 높이(CSS 픽셀). 지도 끝에서도 사람이 그 위에 서게 한다 */
+  footRoom: () => number = () => 0;
 
   /** 전투나 창이 끝난 뒤 바뀐 상태를 그림에 맞춘다 */
   sync(): void {
@@ -271,18 +286,16 @@ export class FieldScene extends Phaser.Scene {
     const a = this.find(who);
     if (!a) return;
     this.sfx(kind === 'heart' ? 'heal' : 'ok', { rate: kind === 'alert' ? 1.4 : 1 });
-    this.fx(kind, a.x, a.y - a.tall - 8);
+    this.fx(kind, a.x, a.y - a.top - 8);
   }
 
   /** 머리 위에 떠오르는 말. 마을에서 이용자들이 떠든다 */
   chatter(id: string, text: string): boolean {
     const f = this.folk.find((x) => x.who.id === id);
     if (!f || !this.cameras.main.worldView.contains(f.actor.x, f.actor.y - 20)) return false;
-    this.hushed();
+    this.bubble?.destroy();
     f.actor.sprite.setFrame(f.base + (f.actor.sprite.texture.key === 'users' || f.actor.sprite.texture.key === 'npcs' ? 2 : 0));
-    this.bubble = this.speech(f.actor, text);
-    const mine = this.bubble;
-    this.time.delayedCall(2600, () => this.bubble === mine && this.hushed());
+    this.bubble = this.speech(f.actor, text, 2600);
     return true;
   }
 
@@ -301,28 +314,14 @@ export class FieldScene extends Phaser.Scene {
 
   private cry(a: Actor, text: string, ms: number): void {
     a.hop();
-    const drawn = this.speech(a, text);
-    this.time.delayedCall(ms, () => drawn.forEach((o) => o.destroy()));
+    this.speech(a, text, ms);
   }
 
-  private speech(a: Actor, text: string): Phaser.GameObjects.GameObject[] {
-    const t = this.add.text(0, 0, text, { fontFamily: stack('Galmuri9'), fontSize: '10px', color: '#181010' }).setDepth(9101);
-    const w = t.width + 8;
-    const h = t.height + 4;
-    const view = this.cameras.main.worldView;
-    const tip = Math.round(a.x);
-    const x = Math.round(Phaser.Math.Clamp(a.x - w / 2, view.x + 3, Math.max(view.x + 3, view.right - w - 3)));
-    const y = Math.round(a.y - a.tall - h - 14);
-    const g = this.add.graphics().setDepth(9100);
-    g.fillStyle(0x181010).fillRect(x - 1, y, w + 2, h).fillRect(x, y - 1, w, h + 2).fillTriangle(tip - 4, y + h, tip + 4, y + h, tip, y + h + 5);
-    g.fillStyle(0xf0e8d8).fillRect(x, y, w, h).fillTriangle(tip - 2, y + h - 1, tip + 2, y + h - 1, tip, y + h + 2);
-    t.setPosition(x + 4, y + 2);
-    return [g, t];
-  }
-
-  private hushed(): void {
-    this.bubble.forEach((o) => o.destroy());
-    this.bubble = [];
+  private speech(a: Actor, text: string, ms: number): Caption {
+    const say = this.captions.say(text);
+    say.put(a.x, a.y - a.top);
+    this.time.delayedCall(ms, () => say.destroy());
+    return say;
   }
 
   /** 이야기에 나오는 주인을 잠깐 세운다 */
@@ -465,7 +464,7 @@ export class FieldScene extends Phaser.Scene {
     this.stuff.forEach((o) => o.destroy());
     for (const a of [...this.heroes, ...this.packs.flatMap((p) => p.members), ...this.folk.map((f) => f.actor), this.mate, this.pet]) a?.destroy();
     this.dismiss();
-    this.hushed();
+    this.captions.clear();
     this.stuff = [];
     this.lamps = [];
     this.rift = null;
@@ -557,7 +556,8 @@ export class FieldScene extends Phaser.Scene {
     const h = this.run.field.h * TILE;
     const px = Math.max(0, Math.floor((cam.width - w) / 2));
     const py = Math.max(0, Math.floor((cam.height - h) / 2));
-    cam.setBounds(-px, -py, Math.max(w, cam.width), Math.max(h, cam.height) + this.raised);
+    const foot = Math.max(this.raised, Math.round(this.footRoom() / this.scale.zoom));
+    cam.setBounds(-px, -py, Math.max(w, cam.width), Math.max(h, cam.height) + foot);
   }
 
   private paintMap(f: Field): void {
@@ -711,7 +711,7 @@ export class FieldScene extends Phaser.Scene {
   // ───────── 움직이기 ─────────
 
   /** 화면의 한 점이 가리키는 칸과 거기에 있는 것 */
-  private under(p: Phaser.Input.Pointer): { to: Pt; foe: MobGroup | undefined; someone: Pt | undefined; place: Place | null; thing: Pt | undefined } {
+  private under(p: Pt): { to: Pt; foe: MobGroup | undefined; someone: Pt | undefined; place: Place | null; thing: Pt | undefined } {
     const w = this.cameras.main.getWorldPoint(p.x, p.y);
     const to = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
     const f = this.run.field;
@@ -728,7 +728,7 @@ export class FieldScene extends Phaser.Scene {
   }
 
   /** 누르면 쫓아가거나 들르거나 말을 거는 것이 있는지 */
-  private touchable(p: Phaser.Input.Pointer): boolean {
+  private touchable(p: Pt): boolean {
     const { foe, place, thing } = this.under(p);
     return Boolean(foe ?? place ?? thing);
   }
@@ -737,7 +737,7 @@ export class FieldScene extends Phaser.Scene {
     this.game.canvas.style.cursor = on ? 'pointer' : '';
   }
 
-  private aim(p: Phaser.Input.Pointer, fresh: boolean): void {
+  private aim(p: Pt, fresh: boolean): void {
     if (this.frozen || !this.run) return;
     this.lastAim = this.time.now;
     const { to, foe, someone, place, thing = null } = this.under(p);
@@ -994,6 +994,7 @@ export class FieldScene extends Phaser.Scene {
   async swallow(): Promise<void> {
     this.sfx('encounter');
     if (this.calm) return;
+    this.captions.hide();
     const { width: w, height: h } = this.scale;
     const n = 9;
     const bars = Array.from({ length: n }, (_, i) => {

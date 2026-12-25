@@ -7,7 +7,7 @@ import { ITEMS } from '../data/items';
 import { button, el, icon, keepFocus, uiSound } from './dom';
 import { face } from './sprite';
 import { GEAR_ICON } from './words';
-import { closeFoot, openWindow } from './window';
+import { openWindow } from './window';
 
 /** 돈이 오가는 창이 함께 쓰는 것 */
 interface Trade {
@@ -39,7 +39,7 @@ export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '주막',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const say = el('p', 'npc-say', `“${greeting}”`);
       const body = el('div', 'stack');
       const draw = (): void => {
@@ -71,7 +71,7 @@ export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
         keepFocus(draw);
       };
       draw();
-      return [say, body, closeFoot(() => close(undefined))];
+      return [say, body];
     },
   });
 }
@@ -82,7 +82,7 @@ export function peddlerWindow(run: Run, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '떠돌이 장수',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const body = el('div', 'stack');
       const draw = (): void => {
         const redraw = (): void => {
@@ -92,7 +92,7 @@ export function peddlerWindow(run: Run, t: Trade): Promise<void> {
         body.replaceChildren(purse(run), ...(['meat', 'wine', 'talisman', 'ginseng'] as const).map((id) => buyRow(run, id, MARKUP, redraw)));
       };
       draw();
-      return [el('p', 'npc-say', '“여기까지 온 값이 붙었소. 그래도 죽는 것보다 싸지.”'), body, closeFoot(() => close(undefined))];
+      return [el('p', 'npc-say', '“여기까지 온 값이 붙었소. 그래도 죽는 것보다 싸지.”'), body];
     },
   });
 }
@@ -103,7 +103,7 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
     title: '대장간',
     cls: 'smithy',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const say = el('p', 'npc-say', `“${greeting}”`);
       const body = el('div', 'stack');
       const row = (h: Hero, slot: SlotId): HTMLElement => {
@@ -128,7 +128,7 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
       const draw = (): void =>
         body.replaceChildren(purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, h.rank), el('span', '', h.name), el('small', '', titleOf(h))), row(h, 'weapon'), row(h, 'armor'))));
       draw();
-      return [say, body, closeFoot(() => close(undefined))];
+      return [say, body];
     },
   });
 }

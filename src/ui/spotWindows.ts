@@ -57,7 +57,7 @@ export function wellWindow(run: Run, onChange: () => void): Promise<void> {
   return openWindow<void>({
     title: '우물',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const body = el('div', 'stack');
       let drawn: [string, string] | null = null;
       const draw = (): void => {
@@ -78,7 +78,7 @@ export function wellWindow(run: Run, onChange: () => void): Promise<void> {
         );
       };
       draw();
-      return [body, closeFoot(() => close(undefined))];
+      return [body];
     },
   });
 }

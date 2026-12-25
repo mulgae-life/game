@@ -32,6 +32,12 @@ const trimEngine: Plugin = {
   },
 };
 
+/** 언제 올린 무슨 판인지. 설정 창 맨 아래에 나온다 */
+function edition(): string {
+  const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date());
+  return [day, process.env.GITHUB_SHA?.slice(0, 7)].filter(Boolean).join(', ');
+}
+
 export default defineConfig(({ command }) => {
   const marks = command === 'build' ? stamps() : {};
   // 게임이 부르는 주소와 글자까지 같아야 두 번 받지 않는다
@@ -39,7 +45,7 @@ export default defineConfig(({ command }) => {
   return {
     // GitHub Pages는 /<레포 이름>/ 아래에서 열리므로 상대 경로로 묶는다
     base: './',
-    define: { __STAMPS__: JSON.stringify(marks) },
+    define: { __STAMPS__: JSON.stringify(marks), __EDITION__: JSON.stringify(command === 'build' ? edition() : '만드는 중') },
     // 컨테이너 쿼리를 쓰므로 그것을 아는 브라우저부터 지원한다
     build: {
       target: ['safari16', 'chrome111', 'firefox115'],

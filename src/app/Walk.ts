@@ -35,7 +35,7 @@ import { anyOf, type Host } from './host';
 interface Desk extends Host {
   readonly fight: Fight;
   readonly ending: Ending;
-  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 방향판을 누르고 있던 쪽으로 이어 걷는다 */
+  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */
   during(work: () => Promise<void>, onward?: boolean): void;
 }
 

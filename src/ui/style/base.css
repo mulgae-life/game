@@ -1,5 +1,7 @@
 /* 색과 글자, 어디서나 쓰는 작은 부품 */
 :root {
+  /* 어두운 모드를 켠 브라우저가 색을 제멋대로 뒤집지 않게, 이미 어두운 화면이라고 알린다 */
+  color-scheme: only dark;
   --lacquer-deep: #3c1410;
   --lacquer: #80301c;
   --brass: #d0a838;
@@ -16,16 +18,27 @@
   --good: #24501c;
   --gold: #6c3c00;
   --letter: #283c78;
+  /* 지도 위에 얹는 판의 바탕과 테 */
+  --glass: rgb(22 13 11 / 72%);
+  --glass-line: rgb(208 168 56 / 46%);
   --u: 1px;
-  --v: 1px;
-  --fs: 16px;
-  --fs-s: 13px;
-  --fs-l: 28px;
+  --pic: 1px;
+  --grip: 1.6px;
+  --fs: 15px;
+  --fs-s: 12px;
+  --fs-l: 21px;
   --ff: Galmuri11, sans-serif;
   --ff-s: Galmuri11, sans-serif;
   --ff-l: Galmuri11, sans-serif;
-  /* 손가락으로 누를 수 있는 높이. 아주 큰 화면에서는 도트 크기를 따라 커진다 */
-  --tap: max(44px, calc(22 * var(--u)));
+  /* 손가락으로 누를 수 있는 크기. 여럿이 한 줄에 붙는 것은 작은 쪽을 쓴다. 아주 큰 화면에서는 도트 크기를 따라 커진다 */
+  --tap: max(40px, calc(20 * var(--u)));
+  --tap-s: max(32px, calc(16 * var(--u)));
+  /* 기록 한 줄의 높이 */
+  --line: 1.45em;
+  /* 지도 위의 글자에 두르는 검은 테 */
+  --rimmed: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink);
+  /* 네 귀를 도트 하나씩 깎은 네모 */
+  --cut: polygon(0 var(--u), var(--u) var(--u), var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)));
 }
 
 *,
@@ -119,7 +132,7 @@ button:disabled {
   outline: none;
 }
 /* 어두운 바탕에서는 놋쇠색이라야 보인다 */
-:is(.btn, .tool, .pick, .map-spot):focus-visible,
+:is(.btn, .tile, .pick, .map-spot, .act, .stance, .mate, .goal, .act-here):focus-visible,
 :is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true']):focus-visible {
   outline-color: var(--brass-light);
 }
@@ -137,18 +150,18 @@ button:disabled {
 kbd {
   display: none;
   margin-inline: 6px;
-  padding: calc(1 * var(--u)) calc(2 * var(--u));
+  padding: 2px 4px;
   background: rgb(24 16 16 / 72%);
   color: var(--hanji);
-  font-family: Galmuri9, monospace;
-  font-size: calc(10 * var(--u));
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
   line-height: 1;
 }
 @media (hover: hover) and (pointer: fine) and (min-height: 600px) {
   kbd {
     display: inline-block;
   }
-  :is(.act, .tool, .stance, .combo-call) > kbd {
+  :is(.act, .tile, .stance, .combo-call) > kbd {
     position: absolute;
     z-index: 1;
     top: 0;
@@ -192,7 +205,7 @@ kbd {
 /* ───────── 그림 ───────── */
 
 .icon {
-  --s: var(--u);
+  --s: var(--pic);
   display: inline-block;
   flex: none;
   width: calc(var(--w) * var(--s));
@@ -202,20 +215,20 @@ kbd {
   background-size: calc(var(--sheet-w) * var(--s)) auto;
 }
 .icon.big {
-  --s: calc(2 * var(--u));
+  --s: calc(2 * var(--pic));
 }
 /* 지도 그림에서 얼굴만 잘라 쓴다 */
 .face {
   display: block;
   flex: none;
-  width: calc(24 * var(--u));
-  height: calc(24 * var(--u));
+  width: calc(24 * var(--pic));
+  height: calc(24 * var(--pic));
   background-repeat: no-repeat;
-  background-position: calc(-12 * var(--u)) calc((var(--row) * -144 - 3) * var(--u));
-  background-size: calc(144 * var(--u)) auto;
+  background-position: calc(-12 * var(--pic)) calc((var(--row) * -144 - 3) * var(--pic));
+  background-size: calc(144 * var(--pic)) auto;
 }
 .hero-sprite {
-  --p: var(--u);
+  --p: var(--pic);
   display: block;
   flex: none;
   /* 그림의 투명한 여백이 옆 단추를 덮는다 */
@@ -229,14 +242,14 @@ kbd {
 .figure {
   display: block;
   flex: none;
-  width: calc(var(--w) * var(--u));
-  height: calc(var(--h) * var(--u));
+  width: calc(var(--w) * var(--pic));
+  height: calc(var(--h) * var(--pic));
   background-repeat: no-repeat;
-  background-position: calc(var(--col) * var(--w) * -1 * var(--u)) calc(var(--row) * var(--h) * -1 * var(--u));
-  background-size: calc(var(--wide) * var(--u)) auto;
+  background-position: calc(var(--col) * var(--w) * -1 * var(--pic)) calc(var(--row) * var(--h) * -1 * var(--pic));
+  background-size: calc(var(--wide) * var(--pic)) auto;
 }
 .bust {
-  --p: var(--u);
+  --p: var(--pic);
   display: block;
   flex: none;
   width: calc(72 * var(--p));
@@ -253,7 +266,7 @@ kbd {
   isolation: isolate;
   min-width: 0;
   min-height: var(--tap);
-  padding: 6px 12px;
+  padding: 5px 12px;
   border: 0;
   background: none;
   color: var(--hanji-light);
@@ -289,48 +302,55 @@ kbd {
 .btn:disabled small {
   color: var(--hanji-dark);
 }
-.tool {
+/* 그림과 이름이 든 작은 칸. 지도 위와 명령판에서 함께 쓴다 */
+.tile {
   position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(2 * var(--u));
   min-width: 0;
-  min-height: var(--tap);
   padding: 0;
   border: 0;
-  background: var(--lacquer-deep);
+  background: var(--glass);
+  box-shadow: inset 0 0 0 var(--u) var(--glass-line);
+  clip-path: var(--cut);
   color: var(--hanji-light);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+  line-height: 1;
   text-align: center;
+  white-space: nowrap;
 }
-.tool[aria-pressed='true'] {
+.tile[aria-pressed='true'] {
   background: var(--brass);
+  box-shadow: inset 0 0 0 var(--u) var(--brass-light);
   color: var(--ink);
 }
-.tool:active:not(:disabled) {
+.tile:active:not(:disabled) {
   background: var(--ink);
   color: var(--brass-light);
 }
-.tool.news::after {
+/* 새로 볼 것이 있다는 점 */
+.tile.news::after {
   content: '';
   position: absolute;
   top: calc(3 * var(--u));
   right: calc(3 * var(--u));
-  width: calc(4 * var(--u));
-  height: calc(4 * var(--u));
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
   background: #f07c18;
   box-shadow: 0 0 0 var(--u) var(--ink);
 }
-.tool:disabled {
+.tile:disabled {
   color: #a07858;
 }
-.tools {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 2px;
+.tile:disabled .icon {
+  opacity: 0.4;
 }
 .bar {
   display: block;
-  height: calc(6 * var(--u));
+  height: calc(7 * var(--u));
   border: var(--u) solid var(--ink);
   background: #401818;
 }
@@ -360,7 +380,7 @@ kbd {
   .btn:hover:not(:disabled, [aria-disabled='true'])::before {
     border-image-source: url('/assets/ui_button_on.png');
   }
-  .tool:hover:not(:disabled, [aria-pressed='true']) {
+  .tile:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--lacquer);
   }
 }

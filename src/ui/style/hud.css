@@ -1,0 +1,342 @@
+/* 걸을 때 지도 위에 띄우는 작은 판들. 위에는 일행과 작은 지도, 아래에는 스틱과 기록과 단추.
+   자리는 모두 grid가 정한다. 크기를 바꾸려면 아래 변수만 고친다 */
+.hud {
+  /* 판 사이의 간격 */
+  --gap: calc(4 * var(--u));
+  /* 한꺼번에 보이는 기록의 줄 수 */
+  --lines: 2;
+  /* 화면 끝에서 쓸면 뒤로 가기가 되는 휴대폰이 많아, 스틱은 끝에서 이만큼 더 떨어진다 */
+  --thumb: 18px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--edge) var(--right) max(4px, env(safe-area-inset-bottom)) var(--left);
+}
+.hud-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+.hud-foot {
+  display: grid;
+  grid-template:
+    'stick side' auto
+    'log log' auto / auto minmax(0, 1fr);
+  align-items: end;
+  gap: var(--gap);
+}
+.shell[data-mode='battle'] .hud,
+/* 자정을 기다리는 동안에는 시각만 남긴다 */
+.shell.last :is(.crew, .purse-top, .minimap, .menu) {
+  display: none;
+}
+/* 대화 상자가 아래를 덮는다 */
+.shell.talking .hud-foot {
+  visibility: hidden;
+}
+
+/* ───────── 일행과 할 일 ───────── */
+
+.crew {
+  display: grid;
+  gap: var(--gap);
+  justify-items: start;
+  min-width: 0;
+}
+.crew .party {
+  display: flex;
+  padding: calc(3 * var(--u));
+  background: var(--glass);
+  box-shadow: inset 0 0 0 var(--u) var(--glass-line);
+  clip-path: var(--cut);
+}
+.crew .mate {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: calc(1 * var(--u));
+  padding: calc(1 * var(--u));
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+/* 이름과 숫자는 인물 창에서 본다. 레벨만 얼굴 귀퉁이에 새긴다 */
+.crew .mate :is(.face, .mate-top) {
+  grid-area: 1 / 1;
+}
+.crew .mate-top {
+  align-self: end;
+  justify-self: end;
+  line-height: 1;
+}
+.crew :is(.mate-name, .mate-hp, .mate-mp, .marks) {
+  display: none;
+}
+.mate-lv {
+  color: var(--brass-light);
+}
+.crew .mate-lv {
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-shadow: var(--rimmed);
+}
+.crew .bar {
+  width: 100%;
+  height: calc(6 * var(--u));
+}
+.crew .bar ~ .bar {
+  height: calc(5 * var(--u));
+  /* 테두리끼리 겹쳐 한 묶음으로 보이게 한다 */
+  margin-top: calc(-2 * var(--u));
+}
+.crew .bar-exp {
+  height: calc(3 * var(--u));
+}
+.mate.low .face {
+  animation: danger 600ms steps(2) infinite alternate;
+}
+@keyframes danger {
+  to {
+    filter: sepia(1) saturate(6) hue-rotate(-40deg) brightness(0.9);
+  }
+}
+.mate.down {
+  opacity: 0.55;
+}
+
+.goal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  max-width: 100%;
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  border: 0;
+  background: var(--glass);
+  box-shadow: inset calc(2 * var(--u)) 0 0 var(--brass);
+  color: var(--brass-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.goal:empty {
+  display: none;
+}
+/* 누르면 그쪽으로 걸어간다. 보이는 것보다 넓게 눌린다 */
+.goal:enabled {
+  pointer-events: auto;
+}
+.goal:enabled::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--gap)) calc(-2 * var(--gap)) calc(-3 * var(--gap));
+}
+.goal:enabled::after {
+  content: '';
+  flex: none;
+  width: calc(5 * var(--u));
+  height: calc(8 * var(--u));
+  background: currentcolor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.goal:enabled:active {
+  background: var(--ink);
+}
+
+/* ───────── 어디이고 몇 시인지 ───────── */
+
+.where {
+  display: grid;
+  flex: none;
+  /* 일행이 비켜 서도 제자리에 있다 */
+  margin-left: auto;
+  grid-template:
+    'place place' auto
+    'clock map' auto
+    'purse map' 1fr / auto auto;
+  gap: calc(3 * var(--u)) calc(6 * var(--u));
+  justify-items: end;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.place {
+  grid-area: place;
+}
+.minimap {
+  grid-area: map;
+}
+.clock {
+  grid-area: clock;
+}
+.purse-top {
+  grid-area: purse;
+  align-self: start;
+}
+.clock,
+.purse-top,
+.acorns {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  color: var(--hanji-light);
+  line-height: 1;
+}
+.clock,
+.purse-top {
+  text-shadow: var(--rimmed);
+}
+.clock .icon {
+  --s: var(--u);
+  margin-left: calc(2 * var(--u));
+}
+.purse-top .icon {
+  --s: calc(0.66 * var(--u));
+}
+.minimap {
+  width: calc(var(--mw, 32) * 2 * var(--u));
+  height: calc(var(--mh, 30) * 2 * var(--u));
+  background: var(--glass);
+  outline: var(--u) solid var(--glass-line);
+}
+
+/* ───────── 스틱 ───────── */
+
+/* 그림의 너비는 바탕이 도트 64개, 손잡이가 30개다 */
+.stick {
+  grid-area: stick;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(64 * var(--grip));
+  height: calc(64 * var(--grip));
+  margin-bottom: var(--gap);
+  margin-inline-start: var(--thumb);
+  opacity: 0.62;
+  transition: opacity 160ms;
+}
+.stick.on {
+  opacity: 1;
+}
+.stick-base,
+.stick-knob {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url('/assets/ui_stick.png') 0 0 / 100% 100% no-repeat;
+}
+.stick-knob {
+  width: calc(30 * var(--grip));
+  height: calc(30 * var(--grip));
+  background-image: url('/assets/ui_knob.png');
+}
+
+/* ───────── 할 수 있는 일과 메뉴 ───────── */
+
+.hud-side {
+  grid-area: side;
+  justify-self: end;
+  display: grid;
+  gap: calc(2 * var(--gap));
+  justify-items: end;
+}
+.menu {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--gap);
+}
+.menu .tile {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: calc(4 * var(--u)) calc(5 * var(--u));
+  pointer-events: auto;
+}
+.menu .icon {
+  --s: var(--u);
+}
+/* 곁에 있는 곳에서 할 수 있는 일 */
+.act-here {
+  min-height: var(--tap);
+  padding: 0 calc(14 * var(--u));
+  border: 0;
+  background: linear-gradient(#a04824, #80301c 45%, #5c2018);
+  box-shadow: inset 0 0 0 var(--u) var(--ink), inset 0 0 0 calc(2 * var(--u)) var(--brass-light);
+  clip-path: var(--cut);
+  color: #fff4d0;
+  font-size: var(--fs);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.act-here:active {
+  background: var(--lacquer-deep);
+}
+
+/* ───────── 기록 ───────── */
+
+.hud .record {
+  grid-area: log;
+  height: calc(var(--lines) * var(--line));
+  text-shadow: var(--rimmed);
+}
+
+/* ───────── 화면 모양에 따라 ───────── */
+
+/* 스틱을 오른쪽에 두면 아랫줄의 좌우가 통째로 뒤집힌다 */
+.righty .hud-foot {
+  direction: rtl;
+}
+.righty .hud-foot > :not(.stick) {
+  direction: ltr;
+}
+
+/* 손가락으로 쓰는 화면에서는 읽을 만큼 지난 기록을 지워 지도를 비운다. 싸우고 돌아오면 마지막 기록이 다시 보인다 */
+@media not ((hover: hover) and (pointer: fine)) {
+  .hud .log p {
+    animation: wane 1.4s 9s both;
+  }
+}
+@keyframes wane {
+  to {
+    opacity: 0;
+  }
+}
+/* 가로로 넓으면 기록을 스틱과 단추 사이에 둔다 */
+@media (orientation: landscape) {
+  .hud-foot {
+    grid-template: 'stick log side' auto / auto minmax(0, 1fr) auto;
+    column-gap: calc(4 * var(--gap));
+  }
+}
+/* 마우스를 쓰는 화면. 기록을 옛 온라인 게임의 대화 창처럼 길게 두고, 스틱은 손가락으로 끌 때만 나온다 */
+@media (hover: hover) and (pointer: fine) {
+  .hud {
+    --lines: 7;
+  }
+  .hud-foot {
+    grid-template: 'log side' auto / minmax(0, 34em) auto;
+  }
+  /* 적힌 만큼만 판을 편다 */
+  .hud .log:not(:empty) {
+    box-sizing: content-box;
+    height: auto;
+    max-height: 100%;
+    border: calc(5 * var(--u)) solid transparent;
+    background: var(--glass) border-box;
+    outline: var(--u) solid var(--glass-line);
+    outline-offset: calc(-1 * var(--u));
+  }
+  .stick {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+  }
+  .stick:not(.on) {
+    opacity: 0;
+  }
+}

@@ -4,7 +4,7 @@ import { ITEMS, ITEM_IDS } from '../data/items';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
 import { advice, breaks, COWED, readStance, shatter, urge } from './advice';
-import { button, el, icon, keycap, keyOf } from './dom';
+import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
 import type { PartyBar } from './PartyBar';
@@ -57,14 +57,17 @@ const BOLTS: SkillId[] = ['fire', 'ember', 'frost', 'thunder'];
  */
 export class BattlePanel {
   readonly root: HTMLElement;
+  /** 언제나 고를 수 있는 명령. 세로 화면에서는 싸움터의 바닥 위에 뜬다 */
+  readonly tools: HTMLElement;
+  /** 켜고 끄는 것. 싸움터의 위쪽에 놓는다 */
+  readonly modes: HTMLElement;
   private readonly info = el('div', { class: 'info', attrs: { 'aria-live': 'polite' } });
   private readonly stances = el('div', { class: 'stances', attrs: { role: 'group', 'aria-label': '자세' } });
   private readonly actions = el('div', { class: 'actions', attrs: { role: 'group', 'aria-label': '명령' } });
-  private readonly orders = el('div', 'orders', this.info, this.stances, this.actions);
   private readonly record = el('div', 'record');
-  private readonly tools: Record<'bag' | 'rest' | 'flee' | 'command' | 'auto' | 'fast', HTMLButtonElement>;
-  /** 도망 단추의 글. 동료 차례에는 무르기가 된다 */
-  private readonly away = el('span', '', '도망');
+  private readonly keys: Record<'bag' | 'rest' | 'flee' | keyof Switches, HTMLButtonElement>;
+  /** 도망 단추의 그림과 글. 동료 차례에는 무르기가 된다 */
+  private readonly away = el('span', 'away');
   private readonly lastStance = new Map<string, StanceId>();
   private readonly lastTarget = new Map<string, string>();
   private turn: Turn | null = null;
@@ -87,15 +90,19 @@ export class BattlePanel {
     private readonly switches: Switches,
     private readonly onSwitch: () => void,
   ) {
-    this.tools = {
-      bag: button([keycap('B'), '가방'], () => this.flipPage('bag'), 'tool'),
-      rest: button([keycap('Z'), '쉬기'], () => this.choose({ kind: 'rest' }), 'tool'),
-      flee: button([keycap('X'), this.away], () => (this.turn?.undo ? this.finish({ kind: 'undo' }) : this.choose({ kind: 'flee' })), 'tool'),
-      command: button([keycap('V'), '지휘'], () => this.flip('command'), 'tool'),
-      auto: button([keycap('A'), '자동'], () => this.flip('auto'), 'tool'),
-      fast: button([keycap('F'), '빠르게'], () => this.flip('fast'), 'tool'),
+    const tool = (key: string, face: Child[], go: () => void): HTMLButtonElement => button([keycap(key), ...face], go, 'tile');
+    this.keys = {
+      bag: tool('B', [icon('cmd_item'), '가방'], () => this.flipPage('bag')),
+      rest: tool('Z', [icon('cmd_rest'), '쉬기'], () => this.choose({ kind: 'rest' })),
+      flee: tool('X', [this.away], () => (this.turn?.undo ? this.finish({ kind: 'undo' }) : this.choose({ kind: 'flee' }))),
+      command: tool('V', [icon('cmd_lead'), '지휘'], () => this.flip('command')),
+      auto: tool('A', [icon('cmd_auto'), '자동'], () => this.flip('auto')),
+      fast: tool('F', [icon('cmd_fast'), '배속'], () => this.flip('fast')),
     };
-    this.root = el('div', 'fight', el('div', 'fight-main', this.orders, this.record), el('div', { class: 'tools', attrs: { role: 'group', 'aria-label': '전투 도구' } }, ...Object.values(this.tools)));
+    const { bag, rest, flee, command, auto, fast } = this.keys;
+    this.tools = el('div', { class: 'tools', attrs: { role: 'group', 'aria-label': '다른 명령' } }, bag, rest, flee);
+    this.modes = el('div', { class: 'modes', attrs: { role: 'group', 'aria-label': '싸우는 방식' } }, command, auto, fast);
+    this.root = el('div', 'fight', this.info, this.stances, this.actions, this.record, this.tools);
     this.watch();
   }
 
@@ -171,7 +178,7 @@ export class BattlePanel {
     else if (!this.turn) return false;
     else if (k === 'escape' || k === 'backspace') return this.stepBack();
     else if (k === 'z') this.choose({ kind: 'rest' });
-    else if (k === 'x') this.tools.flee.click();
+    else if (k === 'x') this.keys.flee.click();
     else if (k === 'v') this.flip('command');
     else if (k >= '1' && k <= '5') this.actions.querySelectorAll('button')[Number(k) - 1]?.click();
     else if ('qwert'.includes(k) && k.length === 1) this.setStance(STANCE_IDS['qwert'.indexOf(k)]!);
@@ -185,7 +192,7 @@ export class BattlePanel {
   }
 
   /** 펼친 칸을 접거나 앞사람에게 돌아간다. 돌아갈 데가 없으면 false */
-  private stepBack(): boolean {
+  stepBack(): boolean {
     if (this.page !== 'skills') this.flipPage(this.page);
     else if (this.turn?.undo) this.finish({ kind: 'undo' });
     else return false;
@@ -461,13 +468,13 @@ export class BattlePanel {
   /** why는 못 쓰는 까닭, desc는 원래 설명 대신 보여 줄 글 */
   private describe(a: Action, why: string | null, desc?: string): void {
     const { b, u } = this.turn!;
-    const text = ((): { name: string; note: string; desc: string; mp?: boolean } => {
+    const text = ((): { name: string; note: string; desc: string; mp?: number } => {
       switch (a.kind) {
         case 'attack':
           return { name: '공격', note: '', desc: this.attackDesc(b, u) };
         case 'skill': {
           const lv = u.mastery[a.skill]?.lv ?? 1;
-          return { name: SKILLS[a.skill].name, note: MASTERY_NAMES[lv as 1 | 2 | 3 | 4] ?? '', mp: mpCost(u, a.skill) > 0, desc: this.skillDesc(a.skill) };
+          return { name: SKILLS[a.skill].name, note: MASTERY_NAMES[lv as 1 | 2 | 3 | 4] ?? '', mp: mpCost(u, a.skill), desc: this.skillDesc(a.skill) };
         }
         case 'combo':
           return { name: COMBOS[a.combo].name, note: `${josa(unitOf(b, a.mate).name, '과', '와')} 함께`, desc: called(b, unitOf(b, a.mate)) ? `이름이 불린 사람이다. 함께 나서면 대답한 것이 된다` : COMBOS[a.combo].desc };
@@ -482,7 +489,7 @@ export class BattlePanel {
     // 겨눈 대상은 그림 위의 화살표로만 보이므로 낭독기에는 이름으로 알린다
     const target = this.aimed && !this.wide(a) && a.kind !== 'rest' && a.kind !== 'flee' ? unitOf(b, this.aimed).name : null;
     this.info.replaceChildren(
-      el('p', 'info-head', el('b', '', text.name), target && el('span', 'aloud', `${target}에게`), text.note && el('span', 'info-note', text.note), text.mp && el('span', 'info-mp', `마력 ${u.mp}`), why ? el('span', 'info-why', why) : same(a, this.action) && this.sum()),
+      el('p', 'info-head', el('b', '', text.name), target && el('span', 'aloud', `${target}에게`), text.note && el('span', 'info-note', text.note), !!text.mp && el('span', 'info-mp', `마력 ${text.mp}/${u.mp}`), why ? el('span', 'info-why', why) : same(a, this.action) && this.sum()),
       el('p', 'info-desc', desc ?? (this.opening && a.kind !== 'attack' ? this.guide(b, u) : null) ?? text.desc),
     );
   }
@@ -509,9 +516,9 @@ export class BattlePanel {
   /** 설정 창에서 바꾼 것도 여기에 옮긴다 */
   drawTools(): void {
     const on = this.turn !== null;
-    const t = this.tools;
+    const t = this.keys;
     for (const b of [t.bag, t.rest, t.flee]) b.disabled = !on;
-    this.away.textContent = this.turn?.undo ? '무르기' : '도망';
+    this.away.replaceChildren(...(this.turn?.undo ? [icon('cmd_undo'), '무르기'] : [icon('cmd_flee'), '도망']));
     t.bag.setAttribute('aria-pressed', String(on && this.page === 'bag'));
     t.rest.setAttribute('aria-pressed', String(on && this.action.kind === 'rest'));
     if (!this.turn?.undo) t.flee.setAttribute('aria-pressed', String(on && this.action.kind === 'flee'));

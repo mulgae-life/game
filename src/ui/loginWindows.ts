@@ -8,7 +8,7 @@ import { button, el, icon, keepFocus, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { saveLine } from './transferWindows';
 import { josa } from './words';
-import { closeFoot, confirmWindow, openWindow } from './window';
+import { confirmWindow, openWindow } from './window';
 
 export interface NewHero {
   cls: ClassId;
@@ -160,7 +160,6 @@ export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
           saveLine(run),
           el('div', 'save-acts', button('이어서', () => close({ kind: 'resume', slot }), 'btn main'), el('div', 'save-more', button('옮긴다', () => close({ kind: 'send', slot }), 'btn minor'), erase)));
       }),
-      closeFoot(() => close(null)),
     ],
   });
 }

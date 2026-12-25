@@ -216,10 +216,10 @@
   text-align: left;
 }
 
-/* 눕힌 휴대폰에서는 사람과 내용을 나란히 둔다 */
-@media (orientation: landscape) and (max-height: 480px) {
+/* 눕힌 휴대폰과 PC에서는 사람과 내용을 나란히 둔다 */
+@media (min-width: 600px) and (orientation: landscape) {
   .window.hero-window {
-    width: min(620px, calc(100vw - 16px));
+    width: min(calc(42 * var(--fs)), calc(100vw - 16px));
   }
   .hero-window .window-body > .stack {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);

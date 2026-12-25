@@ -1134,39 +1134,28 @@ def nail(c: Cv, x: int, y: int) -> None:
 
 
 def ui_panel() -> Cv:
-    c = Cv(48, 48)
+    """한지를 끼운 창틀. 휴대폰에서 자리를 덜 먹게 나무를 얇게 두른다"""
+    c = Cv(32, 32)
     lq, br, pp = P["lacquer"], P["brass"], P["paper"]
-    c.rect(0, 0, 48, 48, INK)
+    c.rect(0, 0, 32, 32, INK)
     ring_rect(c, 1, lq[4], lq[2])
-    ring_rect(c, 2, lq[3], lq[2])
-    ring_rect(c, 3, lq[3], lq[2])
-    ring_rect(c, 4, lq[2], lq[1])
-    ring_rect(c, 5, lq[1], lq[1])
-    ring_rect(c, 6, lq[3], lq[3])
-    ring_rect(c, 7, lq[2], lq[2])
-    ring_rect(c, 8, lq[1], lq[1])
-    ring_rect(c, 9, INK)
-    ring_rect(c, 10, br[1], br[2])
-    ring_rect(c, 11, INK)
-    c.rect(12, 12, 24, 24, pp[2])
-    ring_rect(c, 12, pp[0], pp[1])
-    ring_rect(c, 13, pp[1], pp[2])
-    # 나뭇결. 변의 가운데 16px 안에서 끝나 반복해도 이어진다
-    for a, i, b in ((17, 3, 12), (20, 4, 9)):
-        c.rect(a, i, b, 1, lq[2 if i == 3 else 1]).rect(a, 48 - i, b, 1, lq[1])
-        c.rect(i, a, 1, b, lq[2 if i == 3 else 1]).rect(48 - i, a, 1, b, lq[1])
+    ring_rect(c, 2, lq[3], lq[1])
+    ring_rect(c, 3, lq[2], lq[1])
+    ring_rect(c, 4, INK)
+    ring_rect(c, 5, br[2], br[1])
+    ring_rect(c, 6, INK)
+    c.rect(7, 7, 18, 18, pp[2])
+    ring_rect(c, 7, pp[0], pp[2])
+    ring_rect(c, 8, pp[1], pp[2])
     # 한지 섬유. 글자를 가리지 않게 드물게 둔다
-    c.dots([(18, 20), (19, 20), (20, 19)], pp[3]).dots([(27, 27), (28, 28)], pp[3])
-    plate = {(x, y) for y in range(1, 9) for x in range(1, 15)} | {(x, y) for y in range(1, 15) for x in range(1, 9)}
-    plate -= {(14, 1), (14, 8), (13, 8), (1, 14), (8, 14), (8, 13), (14, 7), (7, 14), (14, 2), (2, 14)}
-    plate |= {(9, 9), (9, 10), (10, 9)}
-    for m in four(plate, 48, 48):
-        edge = {(x + i, y + j) for x, y in m for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} - m
-        c.dots(edge, INK)
+    c.dots([(13, 14), (14, 14), (15, 13)], pp[3]).dots([(20, 20), (21, 21)], pp[3])
+    plate = {(x, y) for y in range(1, 6) for x in range(1, 9)} | {(x, y) for y in range(1, 9) for x in range(1, 6)}
+    plate -= {(8, 1), (8, 5), (1, 8), (5, 8), (7, 5), (5, 7)}
+    plate |= {(6, 6)}
+    for m in four(plate, 32, 32):
+        c.dots({(x + i, y + j) for x, y in m for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} - m, INK)
         bevel(c, m, br[3], br[2], br[1])
-    for x, y in ((4, 4), (41, 4), (4, 41), (41, 41)):
-        nail(c, x, y)
-    for x, y in ((11, 4), (35, 4), (11, 42), (35, 42), (4, 11), (4, 35), (42, 11), (42, 35)):
+    for x, y in ((2, 2), (28, 2), (2, 28), (28, 28)):
         c.rect(x, y, 2, 2, br[0]).px(x, y, br[3])
     return c
 
@@ -1254,6 +1243,80 @@ def ui_bar() -> Cv:
     return c
 
 
+# ---------- 떠 있는 스틱 ----------
+
+# 바탕의 너비(도트). src/scale.ts의 grip과 곱해 화면의 크기가 된다
+STICK = 64
+
+
+def ui_shut() -> Cv:
+    """창 귀퉁이의 닫는 단추. 옻칠한 판에 놋쇠 가위표를 새긴다"""
+    n = 20
+    c, lq, br = Cv(n, n), P["lacquer"], P["brass"]
+    c.rect(1, 0, n - 2, n, INK).rect(0, 1, n, n - 2, INK)
+    for i, (lit, dim) in enumerate(((br[3], br[1]), (INK, INK), (lq[3], lq[1]))):
+        ring_rect(c, i + 1, lit, dim)
+    c.rect(4, 4, n - 8, n - 8, lq[2])
+    for k in range(8):
+        for x in (6 + k, n - 8 - k):
+            c.rect(x, 6 + k, 2, 1, br[3] if k < 4 else br[2])
+    return c
+
+
+def fade(c: Cv, x: int, y: int, col: str, a: int) -> None:
+    c.px(x, y, (*(int(col[i:i + 2], 16) for i in (1, 3, 5)), a))
+
+
+def ui_stick() -> Cv:
+    """스틱의 바탕. 지도가 비치는 먹빛 둥근 판에 놋쇠 테와 네 방향의 눈금을 둔다"""
+    n = STICK
+    c, mid, br = Cv(n, n), (n - 1) / 2, P["brass"]
+    for y in range(n):
+        for x in range(n):
+            r = math.hypot(x - mid, y - mid)
+            # 바깥에서부터 먹선, 놋쇠 테, 먹선, 속이 비치는 판
+            deep = n / 2 - r
+            if deep < -0.1:
+                continue
+            if deep < 1.1 or 2.6 <= deep < 3.6:
+                fade(c, x, y, INK, 150)
+            elif deep < 2.6:
+                lit = (n - 1 - x - y) / n
+                fade(c, x, y, br[3 if lit > 0.12 else 2 if lit > -0.2 else 1], 215)
+            else:
+                fade(c, x, y, INK, 86 if r > n / 4 else 58)
+    for k in range(4):
+        for d in range(-k, k + 2):
+            for x, y in ((n // 2 - 1 + d, 6 + k), (n // 2 - 1 + d, n - 7 - k), (6 + k, n // 2 - 1 + d), (n - 7 - k, n // 2 - 1 + d)):
+                fade(c, x, y, br[3], 225)
+    return c
+
+
+def ui_knob() -> Cv:
+    """스틱의 손잡이. 가운데에 네모난 구멍이 난 엽전"""
+    n = 30
+    c, mid, br = Cv(n, n), (n - 1) / 2, P["brass"]
+    for y in range(n):
+        for x in range(n):
+            r = math.hypot(x - mid, y - mid)
+            lit = (n - 1 - x - y) / max(r, 0.1)
+            if r > 14.7:
+                continue
+            if r > 13.6:
+                c.px(x, y, INK)
+            elif r > 11.2:
+                c.px(x, y, br[3] if lit > 0.6 else br[1] if lit < -0.6 else br[2])
+            elif r > 10.3:
+                c.px(x, y, br[0] if lit > 0 else br[3])
+            else:
+                c.px(x, y, br[2])
+    c.rect(10, 10, 10, 10, br[3]).rect(11, 11, 9, 9, br[1]).rect(11, 11, 8, 8, INK).rect(12, 12, 6, 6, P["rock"][0])
+    # 네 쪽에 새긴 글자
+    for x, y, rows in ((13, 5, ["####", ".##.", "####"]), (13, 22, ["#..#", ".##.", "#..#"]), (5, 13, ["#.#", "###", "#.#", "###"]), (22, 13, ["###", "#.#", "###", ".#."])):
+        c.grid(x, y, rows, {"#": br[0]})
+    return c
+
+
 # ---------- 실행 ----------
 
 def build() -> dict[str, tuple[Image.Image, dict | None]]:
@@ -1261,7 +1324,7 @@ def build() -> dict[str, tuple[Image.Image, dict | None]]:
     im, pos = atlas(cells, width=264, pad=1)
     out: dict[str, tuple[Image.Image, dict | None]] = {"icons.png": (im, pos)}
     parts = {"ui_panel": ui_panel(), "ui_dark": ui_dark(), "ui_button": button("normal"), "ui_button_on": button("on"),
-             "ui_button_down": button("down"), "ui_plate": ui_plate(), "ui_bar": ui_bar()}
+             "ui_button_down": button("down"), "ui_plate": ui_plate(), "ui_bar": ui_bar(), "ui_shut": ui_shut(), "ui_stick": ui_stick(), "ui_knob": ui_knob()}
     return out | {f"{n}.png": (cv.im, None) for n, cv in parts.items()}
 
 
@@ -1295,7 +1358,7 @@ def make_previews(done: dict[str, tuple[Image.Image, dict | None]], folder: Path
     preview(im, folder / "ui_icons_x1.png", 1)
     f = {n: done[f"{n}.png"][0] for n in ("ui_panel", "ui_dark", "ui_button", "ui_button_on", "ui_button_down", "ui_plate", "ui_bar")}
     s = Image.new("RGBA", (420, 252), (0, 0, 0, 0))
-    s.alpha_composite(nine(f["ui_panel"], 200, 120, 16, 16), (4, 4))
+    s.alpha_composite(nine(f["ui_panel"], 200, 120, 10, 10), (4, 4))
     s.alpha_composite(nine(f["ui_dark"], 200, 120, 12, 12), (212, 4))
     for i, n in enumerate(("ui_button", "ui_button_on", "ui_button_down")):
         s.alpha_composite(nine(f[n], 72, 28, 8, 8), (4 + i * 80, 132))
@@ -1308,11 +1371,15 @@ def make_previews(done: dict[str, tuple[Image.Image, dict | None]], folder: Path
     preview(s, folder / "ui_frames.png", 3)
 
 
+# 뒤의 지도가 비쳐야 하는 그림
+GLASS = {"ui_stick.png"}
+
+
 def main() -> None:
     done = build()
     for name, (im, meta) in done.items():
         assert not off_palette(im), f"{name}: 공용 색에 없는 색 {off_palette(im)}"
-        assert set(im.getchannel("A").tobytes()) <= {0, 255}, f"{name}: 반투명 픽셀"
+        assert name in GLASS or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{name}: 반투명 픽셀"
         save(im, name, meta)
     if "--preview" in sys.argv:
         make_previews(done, Path(sys.argv[sys.argv.index("--preview") + 1]))

@@ -7,7 +7,7 @@ import { FEATS } from '../data/feats';
 import { FLOORS } from '../data/floors';
 import { fontsFor } from '../fonts';
 import { isCalm, loadSettings, onStill, saveSettings } from '../settings';
-import { fleeting } from '../store';
+import { fleeting, inApp } from '../store';
 import type { Switches } from '../ui/BattlePanel';
 import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { heroWindow } from '../ui/heroWindow';
@@ -19,8 +19,12 @@ import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
 import { TitleScreen, type TitlePick } from '../ui/titleScreen';
 import { receiveWindow, sendWindow } from '../ui/transferWindows';
-import { haltWindow } from '../ui/window';
+import { dress } from '../ui/dress';
+import { snack } from '../ui/snack';
+import { dismissTop, haltWindow } from '../ui/window';
 import { Stage } from '../view/Stage';
+import { stayAwake } from './awake';
+import { guardBack } from './back';
 import { Ending } from './Ending';
 import { Fight } from './Fight';
 import type { Host } from './host';
@@ -61,7 +65,9 @@ export class Game implements Host {
     this.story = new Story(this);
     this.shell = new Shell({
       onHold: (dir) => !this.busy && this.stage.field.hold(dir),
+      onTap: (x, y) => !this.busy && this.stage.field.touch(x, y),
       onHero: (uid) => this.people(uid),
+      onSkills: () => this.people('me', 'skills'),
       onJournal: () => this.during(() => journalWindow(this.run)),
       onMenu: () => this.menu(),
       onAct: () => this.walk.act(),
@@ -72,7 +78,8 @@ export class Game implements Host {
     app.replaceChildren(this.shell.root);
     this.stage = new Stage(this.shell.stageBox, { sfx: (name, o) => this.sound.play(name, o), onProgress: (share, cut) => (this.loaded = { share, cut }), onLost: () => this.blackout(), fonts });
     this.shell.connect(this.stage.battle, this.switches);
-    this.stage.battle.plate = () => this.shell.plateCorner();
+    this.stage.battle.plates = () => this.shell.plates();
+    this.stage.battle.foot = this.stage.field.footRoom = () => this.shell.footRoom();
     this.fight = new Fight(this, this.switches);
     this.walk = new Walk(this);
     this.ending = new Ending(this);
@@ -80,6 +87,7 @@ export class Game implements Host {
     window.addEventListener('keydown', (e) => this.onKey(e));
     window.addEventListener('keyup', (e) => this.onKeyUp(e));
     window.addEventListener('blur', () => this.releaseKeys());
+    window.addEventListener('resize', () => dress(this.settings));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && !this.fight.live) this.save();
     });
@@ -87,6 +95,8 @@ export class Game implements Host {
     window.addEventListener('storage', () => this.yields());
     window.setInterval(() => this.second(), 1000);
     onStill(() => this.settle());
+    guardBack({ undo: () => dismissTop() || (this.fight.live && this.shell.battle.asking && this.shell.battle.stepBack()), warn: (ms) => this.warn(ms) });
+    stayAwake();
     this.settle();
   }
 
@@ -101,9 +111,10 @@ export class Game implements Host {
     this.title?.close();
     this.title = new TitleScreen(isCalm(this.settings), (p) => void this.choose(p));
     const saves = loadRuns();
+    const app = inApp();
     const warn = !canSave() ? '이 창에서는 저장이 되지 않는다. 이어서 하려면 보통 창으로 연다.'
       : hasShelved() ? '전에 하던 캐릭터는 지금 판과 맞지 않아 열 수 없다. 따로 보관해 두었다.'
-      : /KAKAOTALK/i.test(navigator.userAgent) ? '카카오톡 안에서 열었다. 저장이 따로 남으니 브라우저로 여는 편이 낫다.'
+      : app ? `${app} 안에서 열었다. 저장이 따로 남으니 브라우저로 여는 편이 낫다.`
       : fleeting() && saves.some((s) => s !== null && s.beaten.length > 0) ? '이 기기는 7일 동안 열지 않은 저장을 지울 수 있다. 막는 법은 설정에 있다.'
       : '';
     this.title.open(this.shell.root, saves, recentSlot(), warn);
@@ -192,7 +203,7 @@ export class Game implements Host {
       this.sound.preload('battle');
       await lift();
       await this.walk.resume();
-      if (hero) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다' : '지도를 누르거나 방향판으로 걷는다', 'good');
+      if (hero) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다' : '지도를 누르거나, 누른 채 끌어서 걷는다', 'good');
     });
   }
 
@@ -207,7 +218,7 @@ export class Game implements Host {
     this.walk.show();
   }
 
-  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 방향판을 누르고 있던 쪽으로 이어 걷는다 */
+  /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */
   during(work: () => Promise<void>, onward = false): void {
     if (this.busy || !this.now) return;
     const run = this.now;
@@ -239,12 +250,11 @@ export class Game implements Host {
     shell.map.draw(run);
   }
 
-  /** 인물 창. 미뤄 둔 새 기술이 있으면 주인공의 기술부터 보여 준다 */
-  private people(uid: string): void {
+  /** 인물 창. 기술 쪽을 열면 미뤄 둔 새 기술의 표시를 거둔다 */
+  private people(uid: string, page: 'body' | 'skills' = 'body'): void {
     this.during(() => {
-      const news = uid === 'me' && flagged(this.run, 'skill-later');
-      if (news) lowerFlag(this.run, 'skill-later');
-      return heroWindow(this.run, uid, () => this.refresh(), news ? 'skills' : 'body');
+      if (page === 'skills') lowerFlag(this.run, 'skill-later');
+      return heroWindow(this.run, uid, () => this.refresh(), page);
     });
   }
 
@@ -287,6 +297,12 @@ export class Game implements Host {
     this.halt('화면이 꺼졌다', this.fight.live ? '기기가 그림을 거둬 갔다. 다시 열면 이 싸움을 시작하기 전으로 돌아간다.' : '기기가 그림을 거둬 갔다. 하던 곳은 저장해 두었다.');
   }
 
+  /** 뒤로 가기를 눌렀다. 나가더라도 잃는 것이 없게 저장해 둔다 */
+  private warn(ms: number): void {
+    if (this.now && !this.fight.live) this.save();
+    snack(this.now && this.fight.live ? '한 번 더 누르면 싸움을 버리고 나간다' : '한 번 더 누르면 게임에서 나간다', ms);
+  }
+
   private second(): void {
     if (!this.now || document.hidden) return;
     this.now.seconds += 1;
@@ -324,6 +340,7 @@ export class Game implements Host {
     this.shell.cutin.calm = calm;
     this.shell.numeral.calm = calm;
     document.documentElement.classList.toggle('calm', calm);
+    dress(s);
     saveSettings(s);
   }
 
@@ -359,6 +376,7 @@ export class Game implements Host {
     }
     if (e.repeat || (on && (k === 'enter' || k === ' '))) return;
     if (k === 'i') this.people('me');
+    else if (k === 'k') this.people('me', 'skills');
     else if (k === 'j') this.during(() => journalWindow(this.run));
     else if (k === 'escape') this.menu();
     else if (k === 'enter' || k === ' ' || k === 'z') this.walk.act();

@@ -65,7 +65,7 @@ export class TitleScreen {
   private fit(): void {
     const { clientWidth: w, clientHeight: h } = this.root;
     if (w === 0 || h === 0) return;
-    const { logo } = this.art.fit(w, h);
+    const { logo } = this.art.fit(w, h, h - this.menu.offsetTop);
     this.logo.style.width = `${logo.w}px`;
     this.logo.style.height = `${logo.h}px`;
     const head = this.note.parentElement!;

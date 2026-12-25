@@ -33,7 +33,7 @@ export async function willowWindow(run: Run, t: { onChange(): void }): Promise<s
     title: '버드나무 아래',
     cls: 'letter',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const body = el('div', 'stack');
       let last = 0;
       const draw = (): void => {
@@ -62,7 +62,7 @@ export async function willowWindow(run: Run, t: { onChange(): void }): Promise<s
         );
       };
       draw();
-      return [body, closeFoot(() => close(undefined))];
+      return [body];
     },
   });
   return sent;

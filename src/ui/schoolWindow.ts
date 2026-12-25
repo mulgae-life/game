@@ -39,7 +39,7 @@ export function schoolWindow(run: Run, greeting: string, t: { onChange(): void; 
   return openWindow<void>({
     title: '서당',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const body = el('div', 'stack');
       const row = (h: Hero): HTMLElement => {
         const next = h.rank < 2 ? CLASSES[h.cls].ranks[h.rank as 0 | 1] : null;
@@ -60,7 +60,6 @@ export function schoolWindow(run: Run, greeting: string, t: { onChange(): void; 
         el('p', 'npc-say', `“${greeting}”`), body,
         el('h3', 'sub-title', '싸움의 이치'),
         el('div', 'lessons', ...LESSONS.map(([title, text]) => el('details', '', el('summary', '', title), el('p', 'gear-sub', text)))),
-        closeFoot(() => close(undefined)),
       ];
     },
   });

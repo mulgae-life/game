@@ -73,6 +73,7 @@ game/
 - 판 안에서는 `Walk`가 걷기를, `Fight`가 싸움을, `Story`가 장면을, `Ending`이 결말을 이끈다. 이들은 `core`의 함수로 `Run`과 `Battle`을 바꾼다
 - 싸움은 `resolveRound`가 한 턴의 사건(`BattleEvent[]`)을 돌려주면 `view/battle/Replay.ts`가 화면으로 옮긴다
 - 창은 `ui`의 함수가 띄우고 고른 값을 Promise로 돌려준다
+- 크기는 기기마다 나누지 않는다. `scale.ts`의 표가 폭, 높이, 화소 밀도에서 도트와 글자의 크기를 정하고, `ui/dress.ts`가 CSS 변수로 넣고, 스타일은 그 변수와 grid로 자리를 잡는다
 
 | 영역 | 파일 | 역할 | 등급 |
 |------|------|------|------|
@@ -80,6 +81,7 @@ game/
 | 흐름 | `src/app/Game.ts` | 판 고르기, 저장, 입력 나누기, 설정 | 골격 |
 | 흐름 | `src/app/host.ts` | 흐름 파일들이 함께 쓰는 것의 모양 | 골격 |
 | 흐름 | `src/app/Fight.ts` | 싸움 한 번의 시작부터 보상까지 | 골격 |
+| 흐름 | `src/app/{back,awake}.ts` | 휴대폰의 뒤로 가기, 하는 동안 화면 켜 두기 | 영역 |
 | 상태 | `src/core/types.ts` | 규칙과 자료가 함께 쓰는 타입. 직업, 기술, 인물, 싸움, 명령, 사건 | 골격 |
 | 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
@@ -91,7 +93,8 @@ game/
 | 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
 | 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 대본 | 영역 |
 | 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |
-| 화면 바탕 | `src/view/{Stage,BootScene}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록 | 영역 |
+| 화면 바탕 | `src/view/{Stage,BootScene,Captions}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록, 지도 위의 이름과 말 | 영역 |
+| 화면 바탕 | `src/ui/{dress,Stick}.ts` | 화면과 설정에 맞춰 도트와 글자 크기를 CSS 변수로 넣기, 방향 스틱 | 영역 |
 | 첫 화면 | `src/ui/{titleScreen,TitleArt}.ts` | 첫 화면의 단추와 배경 그림 | 영역 |
 | 전투 화면 | `src/view/BattleScene.ts`, `src/view/battle/` | 사건 재생, 인물, 효과 | 영역 |
 | 전투 화면 | `src/ui/{BattlePanel,advice,Momentum,BossBar,PartyBar}.ts` | 명령판, 귀띔, 기세, 체력 표시 | 영역 |
@@ -99,7 +102,7 @@ game/
 | 저장 | `src/app/{storage,transfer}.ts`, `src/{store,settings}.ts` | 저장본 검사, 글로 옮기기, 브라우저 저장소, 설정 | 영역 |
 | 소리 | `src/audio/Sound.ts` | 곡과 효과음 | 영역 |
 | 자료 | `src/data/*.ts` | 직업, 기술, 몹, 층, 장비, 의뢰의 이름과 수치 | 영역 |
-| 바탕 | `src/{scale,assets,fonts}.ts`, `src/atlas.json` | 도트 배율, 그림 좌표, 글꼴 | 영역 |
+| 바탕 | `src/{scale,assets,fonts}.ts`, `src/atlas.json` | 도트와 글자의 크기, 그림 좌표, 글꼴 | 영역 |
 
 ---
 

@@ -4,7 +4,9 @@ import { isCalm, type Settings } from '../settings';
 import { fleeting } from '../store';
 import { button, el, hasMouse, keepFocus, uiSound } from './dom';
 import { inviteButton } from './invite';
-import { closeFoot, confirmWindow, openWindow } from './window';
+import { confirmWindow, openWindow } from './window';
+
+declare const __EDITION__: string;
 
 /** 소리 크기 하나 */
 function slider(name: string, value: number, onInput: (v: number) => void, onDone: () => void): HTMLElement {
@@ -21,11 +23,11 @@ function slider(name: string, value: number, onInput: (v: number) => void, onDon
 
 /** 켜고 끄는 것 하나 */
 function toggle(name: string, desc: string, on: boolean, flip: () => void): HTMLElement {
-  const b = button(on ? '켬' : '끔', flip);
+  const b = button([el('span', '', name, el('small', 'gear-sub', desc)), el('i', 'switch')], flip, 'set-row');
   b.setAttribute('aria-pressed', String(on));
   b.setAttribute('aria-label', name);
   b.dataset.sound = 'move';
-  return el('div', 'set-row', el('div', '', el('p', '', name), el('p', 'gear-sub', desc)), b);
+  return b;
 }
 
 /** 전체 화면이 켜지거나 꺼지면 다시 그리는 창을 연다. open은 그리는 함수를 live에 넘긴다 */
@@ -57,17 +59,17 @@ export function settingRows(s: Settings, onChange: () => void, redraw: () => voi
     onChange();
     redraw();
   };
-  const flip = (key: 'mute' | 'fast' | 'command' | 'buzz') => put(() => (s[key] = !s[key]));
+  const flip = (key: 'mute' | 'big' | 'righty' | 'buzz') => put(() => (s[key] = !s[key]));
   return [
     slider('음악', s.music, (v) => { s.music = v; onChange(); }, () => {}),
     slider('효과음', s.sfx, (v) => { s.sfx = v; onChange(); }, () => uiSound('coin')),
     toggle('소리 모두 끄기', '크기는 그대로 두고 잠깐 끈다', s.mute, flip('mute')),
+    toggle('글자 크게', '그림은 두고 글자만 키운다', s.big, flip('big')),
     toggle('차분한 화면', '흔들림과 번쩍임을 줄인다', isCalm(s), put(() => (s.calm = !isCalm(s)))),
     // 차분한 화면에서는 흔들리지 않으므로 떨지도 않는다
     !hasMouse() && !isCalm(s) && 'vibrate' in navigator ? toggle('떨림', '크게 때리고 맞을 때 휴대폰이 떤다', s.buzz, flip('buzz')) : null,
+    hasMouse() ? null : toggle('스틱을 오른쪽에', '메뉴는 왼쪽으로 간다', s.righty, flip('righty')),
     wholeScreen(),
-    toggle('빠른 전투', '전투를 두 배로 빠르게 보여 준다', s.fast, flip('fast')),
-    toggle('직접 지휘', '동료의 명령도 하나씩 고른다', s.command, flip('command')),
   ].filter((x) => x !== null);
 }
 
@@ -103,9 +105,10 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, o
             : [bring]),
           ...(fleeting() ? [el('p', 'gear-sub', "이 기기의 브라우저는 7일 동안 열지 않은 저장을 지울 수 있다. 공유 단추에서 '홈 화면에 추가'를 누르고 그 아이콘으로 열면 지우지 않고, 주소창도 사라진다. 하던 캐릭터는 '옮긴다'로 데려간다.")] : []),
           el('div', 'window-foot', button('도움말', () => void helpWindow()), run ? button('첫 화면으로', () => close('title')) : inviteButton('친구를 부른다')),
+          el('p', 'gear-sub center', `${__EDITION__} 판`),
         );
       live(draw);
-      return [body, closeFoot(() => close(null))];
+      return [body];
     },
   }));
   if (pick !== 'title') return pick;
@@ -119,11 +122,11 @@ export function tuneWindow(s: Settings, onChange: () => void): Promise<void> {
     title: '설정',
     cls: 'settings',
     escape: { value: undefined },
-    fill: (close) => {
+    fill: () => {
       const body = el('div', 'stack');
       const draw = (): void => body.replaceChildren(...settingRows(s, onChange, () => keepFocus(draw)), el('div', 'window-foot', button('도움말', () => void helpWindow())));
       live(draw);
-      return [body, closeFoot(() => close(undefined))];
+      return [body];
     },
   }));
 }
@@ -135,9 +138,9 @@ export function helpWindow(): Promise<void> {
     title: '도움말',
     cls: 'help',
     escape: { value: undefined },
-    fill: (close) => [
+    fill: () => [
       el('dl', 'keys',
-        el('dt', '', '걷기'), el('dd', '', mouse ? '가고 싶은 곳을 누르거나, 방향키나 WASD로 걷는다. 사람에게 부딪히면 말을 걸고, 문에 부딪히면 들어간다.' : '가고 싶은 곳을 누르거나, 방향판을 누른 채로 걷는다. 사람이나 문은 눌러도 된다.'),
+        el('dt', '', '걷기'), el('dd', '', mouse ? '가고 싶은 곳을 누르거나, 방향키나 WASD로 걷는다. 사람에게 부딪히면 말을 걸고, 문에 부딪히면 들어간다.' : '가고 싶은 곳을 누르거나, 지도를 누른 채 끌어서 걷는다. 사람이나 문은 눌러도 된다.'),
         el('dt', '', '싸우기'), el('dd', '', '몹에게 부딪히면 싸운다. 들키지 않고 등 뒤에서 부딪히면 적은 첫 턴을 쉰다.'),
         el('dt', '', '명령'), el('dd', '', '적을 누르면 때린다. 기술은 한 번 눌러 고르고, 대상을 누르거나 한 번 더 누르면 쓴다. 싸우는 모습을 볼 때 화면을 누르면 빨리 지나간다.'),
         el('dt', '', '예고'), el('dd', '', '적의 머리 위 글자가 이번 턴에 할 일이다. 붉은 느낌표가 뜬 사람을 노린다. 그 글자를 보고 자세를 고른다.'),
@@ -145,10 +148,9 @@ export function helpWindow(): Promise<void> {
         el('dt', '', '기세'), el('dd', '', '때리고 맞을 때마다 찬다. 가득 차면 둘이 함께 합격기를 쓴다. 짝에 따라 기술이 다르다.'),
         el('dt', '', '앞뒤 줄'), el('dd', '', '앞줄이 살아 있으면 칼은 뒷줄에 닿지 않는다. 월영보와 불, 벼락은 닿는다.'),
         el('dt', '', '마을'), el('dd', '', '서낭당에 부딪히면 쉬거나 마을로 돌아간다. 주막에서 쉬고, 대장간에서 벼리고, 서당에서 승급한다.'),
-        mouse && el('dt', '', '단축키'), mouse && el('dd', '', '싸울 때는 1~5 명령, Q W E R T 자세, 방향키 대상, Enter 실행, C 합격기, B 가방, Z 쉬기, X 도망, V 지휘, A 자동, F 빠르게, Esc 되돌리기와 설정. 걸을 때는 I 인물, J 일지, Enter 들르기. 이야기는 Enter로 넘기고 Esc로 건너뛴다.'),
+        mouse && el('dt', '', '단축키'), mouse && el('dd', '', '싸울 때는 1~5 명령, Q W E R T 자세, 방향키 대상, Enter 실행, C 합격기, B 가방, Z 쉬기, X 도망, V 지휘, A 자동, F 배속, Esc 되돌리기와 설정. 걸을 때는 I 인물, K 기술, J 일지, Enter 들르기. 이야기는 Enter로 넘기고 Esc로 건너뛴다.'),
       ),
       el('p', 'gear-sub', '여기 나오는 온라인 게임과 사람들은 모두 지어낸 것이다. 그림과 소리는 모두 새로 만들었다. 글꼴 갈무리와 엔진 Phaser의 ', el('a', { attrs: { href: `${import.meta.env.BASE_URL}licenses.txt`, target: '_blank', rel: 'noopener' } }, '라이선스')),
-      closeFoot(() => close(undefined)),
     ],
   });
 }
