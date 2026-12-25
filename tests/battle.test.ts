@@ -195,6 +195,30 @@ describe('상태와 보조', () => {
     expect(picked()).toBe('dance');
   });
 
+  it('동료 전사는 주인을 끝낼 수 있을 때만 동귀어진을 쓴다', () => {
+    const picked = (mobs: MobId[], hp: number, boss: BossId | null = null): string => {
+      const b = setup(['warrior', 'taoist'], mobs, 9, 7, boss);
+      const u = ally(b, 'warrior');
+      expect(u.slots).toContain('last');
+      foe(b).hp = hp;
+      return ((o) => (o.cmd.kind === 'skill' ? o.cmd.skill : o.cmd.kind))(chooseOrder(b, u));
+    };
+    expect(picked(['ratlord'], 500, 'ratlord')).toBe('last');
+    // 한 방에 끝나지 않거나 졸개가 남으면 그 뒤에 바로 쓰러진다
+    expect(picked(['ratlord'], 5000, 'ratlord')).not.toBe('last');
+    expect(picked(['ratlord', 'rat'], 500, 'ratlord')).not.toBe('last');
+    // 무리를 잡고 나면 다친 채 다음 싸움을 한다
+    expect(picked(['rat'], 460)).not.toBe('last');
+    expect(picked(['rat', 'bat'], 460)).not.toBe('last');
+  });
+
+  it('많이 다친 동료 전사는 막으면서 연타를 준비한다', () => {
+    const b = setup(['warrior', 'taoist'], ['rat', 'bat'], 9);
+    const u = ally(b, 'warrior');
+    u.hp = Math.round(u.maxHp * 0.3);
+    expect(chooseOrder(b, u)).toEqual({ stance: 'guard', cmd: { kind: 'skill', skill: 'double' } });
+  });
+
   it('마력이 들지 않는 운기는 숙련될수록 체력을 덜 쓴다', () => {
     const cost = (lv: number): number => {
       const b = setup(['mage'], ['rat']);

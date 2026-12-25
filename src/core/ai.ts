@@ -111,13 +111,17 @@ function think(b: Battle, u: Unit, omen: Omen): Order {
       const stance: StanceId = ratio(u) < 0.35 ? 'guard' : ratio(u) > 0.7 ? 'assault' : 'normal';
       const prey = near.length > 0 ? toughest(near) : null;
       if (can('roar') && wounded.length >= 2 && ratio(u) > 0.5) return cast('roar', undefined, 'guard');
-      if (prey && can('last') && u.hp * 1.5 > prey.hp && prey.hp > u.hp * 0.9 && ratio(u) > 0.6) return cast('last', prey);
+      if (prey && can('last') && b.boss !== null && foes.length === 1 && prey.hp > u.atk * 3) {
+        // 체력을 10만 남긴다. 걸어서는 잘 낫지 않아 다음 싸움에서 쓰러지므로 주인을 끝낼 때만 쓴다
+        const all = cast('last', prey);
+        if (forecast(b, u, all)! * 0.85 >= prey.hp) return all;
+      }
       if (prey && can('skysplit') && prey.hp > u.maxHp * 0.5) return cast('skysplit', prey, stance);
       if (can('quake') && foes.length >= 3) return cast('quake', undefined, stance);
       if (prey && can('pierce') && ratio(u) > 0.65 && (prey.hp > u.hp * 0.5 || foes.some((f) => f.row === 1)) && prey.hp > u.hp * 0.3) return cast('pierce', prey, stance);
       if (prey && can('taegeuk') && ratio(u) > 0.65 && prey.hp > u.hp * 0.45) return cast('taegeuk', prey, stance);
       if (can('oath') && !has(u, 'vamp') && hoard > u.maxHp * 3 && ratio(u) > 0.6) return cast('oath');
-      if (can('double') && !has(u, 'double') && hoard > u.atk * 6) return cast('double');
+      if (can('double') && !has(u, 'double') && hoard > u.atk * 6) return cast('double', undefined, stance === 'guard' ? 'guard' : 'normal');
       if (near.length >= 2 && ratio(u) > 0.45 && ratio(u) <= 0.7 && !has(u, 'double')) return { stance: 'counter', cmd: { kind: 'attack', target: near[0]!.uid } };
       return strike(stance);
     }
