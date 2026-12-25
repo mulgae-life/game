@@ -1,7 +1,9 @@
 # 섭종전야
 
 26년 된 온라인 게임이 오늘 밤 12시에 문을 닫는다. 마지막 접속자는 네 명.
-브라우저에서 바로 하는 도트 턴제 RPG. 휴대폰과 PC에서 모두 된다.
+설치 없이 브라우저에서 바로 하는 무료 도트 턴제 RPG. 휴대폰과 PC에서 모두 된다.
+
+여기 나오는 온라인 게임과 사람들은 모두 지어낸 것이다.
 
 **[지금 하기](https://mulgae-life.github.io/game/)**
 
@@ -47,7 +49,7 @@ npm run sim      # 자동 전투로 난이도 재기. 예: VITE_SIM_N=60 VITE_SI
 | `tools/art`, `tools/audio` | 그림과 소리를 만드는 스크립트 |
 | `tools/font` | 글꼴에서 자주 쓰는 글자만 추리는 스크립트 |
 
-의존은 `app → ui, view, audio → core → data` 한 방향이다.
+의존은 `app → ui, view, audio → core → data` 한 방향이다. `data`는 `core/types.ts`의 타입만 가져다 쓴다.
 
 ### 그림과 소리
 
@@ -58,7 +60,7 @@ python3 tools/art/<이름>.py      # 그림을 다시 그린다
 python3 tools/art/pack.py        # 좌표를 src/atlas.json으로 묶는다
 python3 tools/art/squeeze.py     # PNG 용량을 줄인다. 픽셀은 바뀌지 않는다
 python3 tools/audio/build.py     # 곡과 효과음을 다시 만든다
-python3 tools/font/subset.py     # 첫 화면에 쓸 글꼴을 추린다. fonttools와 brotli가 더 필요하다
+python3 tools/font/subset.py     # 글꼴에서 자주 쓰는 글자만 추린다. fonttools와 brotli가 더 필요하다
 ```
 
 ## 쓴 것

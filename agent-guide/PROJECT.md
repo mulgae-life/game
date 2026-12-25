@@ -1,0 +1,133 @@
+---
+name: project
+description: 섭종전야 프로젝트 핵심 요약. 프로젝트 구조와 기술 스택 파악용.
+last-updated: 2026-12-25
+---
+
+# 프로젝트 개요
+
+> 브라우저에서 바로 하는 도트 턴제 RPG. 문을 닫는 온라인 게임의 마지막 밤, 남은 네 사람이 26년 동안 아무도 못 잡은 보스를 잡으러 간다.
+
+---
+
+## TL;DR
+
+| 항목 | 내용 |
+|------|------|
+| **프로젝트** | 섭종전야 (레포 `game`) |
+| **목적** | 2000년 앞뒤 한국 온라인 게임의 정서와 옆 시점 턴제 전투를 휴대폰과 PC 브라우저에서 즐기게 한다 |
+| **기술 스택** | TypeScript, Phaser 4, Vite, Vitest, GitHub Pages |
+| **MVP 기능** | 네 직업과 동료, 턴제 전투와 합격기, 사냥터 7곳과 보스, 장비와 승급, 이야기와 결말, 저장 (모두 구현) |
+| **공개 범위** | 무료 웹 공개. 광고와 결제 없음. 붙이려면 게임물 등급분류 대상인지 먼저 확인 |
+| **작업 관리** | [SESSION.md](SESSION.md)의 "다음 작업" 표 |
+
+---
+
+## 프로젝트 구조
+
+```
+game/
+├── index.html          # 머리글과 소개, 게임을 열지 못했을 때의 안내
+├── vite.config.ts      # 묶는 법, 엔진에서 빼는 코드
+├── src/
+│   ├── main.ts         # 진입점
+│   ├── *.ts            # 여러 층이 함께 쓰는 것. 도트 배율, 그림 좌표, 글꼴, 저장소, 설정
+│   ├── app/            # 흐름과 저장본
+│   ├── core/           # 규칙. 화면을 모른다
+│   │   └── battle/     # 턴 진행, 피해, 기술, 합격기, 주인별 규칙(bosses/)
+│   ├── data/           # 수치, 이름, 대본(story/)
+│   ├── view/           # 지도와 전투 화면(Phaser)
+│   ├── ui/             # 창과 단추(DOM), 모양(style/)
+│   ├── audio/          # 음악과 효과음
+│   └── fonts/          # 자주 쓰는 글자만 추린 글꼴
+├── public/             # 그림, 소리, 라이선스 원문, 웹 앱 매니페스트
+├── tests/              # 규칙·자료·대본 검사, 난이도 측정, 옛 저장본(saves/)
+├── tools/              # 그림(art), 소리(audio), 글꼴(font)을 만드는 Python 스크립트
+└── .github/            # 검사 → 빌드 → GitHub Pages 배포, README의 화면 사진
+```
+
+---
+
+## 기술 스택
+
+| 영역 | 기술 |
+|------|------|
+| 언어 | TypeScript 7 (strict) |
+| 지도와 전투 화면 | Phaser 4 |
+| 창과 단추 | 프레임워크 없이 DOM과 CSS |
+| 빌드 | Vite 8. 지원 브라우저는 Safari 16, Chrome 111, Firefox 115부터 |
+| 시험 | Vitest 5 |
+| 저장 | 브라우저 localStorage. 서버 없음 |
+| 글꼴 | 갈무리 (SIL OFL 1.1) |
+| 그림과 소리 제작 | Python 3.12, numpy, scipy, Pillow, ffmpeg |
+| 배포 | GitHub Actions, GitHub Pages |
+
+---
+
+## 코드 지도
+
+> `/start`가 세션 시작 시 읽는 파일 목록. 골격은 항상, 영역은 다음 작업과 관련될 때만 읽는다.
+
+- `main.ts`가 글꼴과 배율을 맞추고 `Game`을 연다
+- `Game`은 첫 화면에서 판(`Run`)을 고르고 저장과 입력을 맡는다
+- 판 안에서는 `Walk`가 걷기를, `Fight`가 싸움을, `Story`가 장면을, `Ending`이 결말을 이끈다. 이들은 `core`의 함수로 `Run`과 `Battle`을 바꾼다
+- 싸움은 `resolveRound`가 한 턴의 사건(`BattleEvent[]`)을 돌려주면 `view/battle/Replay.ts`가 화면으로 옮긴다
+- 창은 `ui`의 함수가 띄우고 고른 값을 Promise로 돌려준다
+
+| 영역 | 파일 | 역할 | 등급 |
+|------|------|------|------|
+| 진입 | `src/main.ts` | 글꼴과 배율, 게임 열기, 멈췄을 때의 안내 | 골격 |
+| 흐름 | `src/app/Game.ts` | 판 고르기, 저장, 입력 나누기, 설정 | 골격 |
+| 흐름 | `src/app/host.ts` | 흐름 파일들이 함께 쓰는 것의 모양 | 골격 |
+| 흐름 | `src/app/Fight.ts` | 싸움 한 번의 시작부터 보상까지 | 골격 |
+| 상태 | `src/core/types.ts` | 규칙과 자료가 함께 쓰는 타입. 직업, 기술, 인물, 싸움, 명령, 사건 | 골격 |
+| 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
+| 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
+| 전투 규칙 | `src/core/battle/{state,damage,skills,heroes,foes,combos}.ts` | 상태와 대상, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기 | 영역 |
+| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙. 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/ai.ts` | 동료와 자동 전투의 판단 | 영역 |
+| 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
+| 지도 | `src/app/Walk.ts`, `src/view/FieldScene.ts` | 부딪히거나 누른 것마다 할 일, 지도 그리기 | 영역 |
+| 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
+| 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 대본 | 영역 |
+| 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |
+| 화면 바탕 | `src/view/{Stage,BootScene}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록 | 영역 |
+| 첫 화면 | `src/ui/{titleScreen,TitleArt}.ts` | 첫 화면의 단추와 배경 그림 | 영역 |
+| 전투 화면 | `src/view/BattleScene.ts`, `src/view/battle/` | 사건 재생, 인물, 효과 | 영역 |
+| 전투 화면 | `src/ui/{BattlePanel,advice,Momentum,BossBar,PartyBar}.ts` | 명령판, 귀띔, 기세, 체력 표시 | 영역 |
+| 창 | `src/ui/{Shell,window,dom}.ts`, `src/ui/*Window*.ts`, `src/ui/style/` | 화면 뼈대, 창과 단추의 공통 동작, 창마다의 내용 | 영역 |
+| 저장 | `src/app/{storage,transfer}.ts`, `src/{store,settings}.ts` | 저장본 검사, 글로 옮기기, 브라우저 저장소, 설정 | 영역 |
+| 소리 | `src/audio/Sound.ts` | 곡과 효과음 | 영역 |
+| 자료 | `src/data/*.ts` | 직업, 기술, 몹, 층, 장비, 의뢰의 이름과 수치 | 영역 |
+| 바탕 | `src/{scale,assets,fonts}.ts`, `src/atlas.json` | 도트 배율, 그림 좌표, 글꼴 | 영역 |
+
+---
+
+## 빠른 시작
+
+```bash
+# 의존성 설치 (Node 26)
+npm ci
+# 개발 서버
+npm run dev
+# 규칙·자료·대본 검사
+npm test
+# 타입 검사와 배포본
+npm run build
+# 자동 전투로 난이도 재기 (story, normal, spicy). LOOPS는 잴 바퀴 수
+VITE_SIM_N=60 VITE_SIM_DIFFICULTY=normal VITE_SIM_LOOPS=2 npm run sim
+```
+
+- `main`에 푸시하면 검사를 거쳐 https://mulgae-life.github.io/game/ 에 배포된다
+- 개발 서버에서는 `window.__game`으로 상태를 들여다본다. 배포본에는 없다
+
+---
+
+## 상세 참조
+
+| 문서 | 내용 |
+|------|------|
+| [SESSION.md](SESSION.md) | 현재 상태, 세션 로그 |
+| [GUIDE.md](GUIDE.md) | 작업 원칙, MCP 도구 |
+| [README.md](../README.md) | 하는 법, 그림과 소리 만드는 법 |
+| `.work/` (이 컴퓨터에만 있음) | 이야기와 전투 설계, 그림·소리 규격, 결정 기록 |
