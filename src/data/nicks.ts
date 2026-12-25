@@ -17,9 +17,9 @@ const TAKEN = new Set([...Object.values(CLASSES).map((c) => c.nick), ...NOTES.ma
 export function nickProblem(raw: string): string | null {
   const name = raw.trim();
   const size = [...name].length;
-  if (size === 0) return '별명을 적어 주세요';
-  if (size > NICK_MAX) return `별명은 ${NICK_MAX}자까지입니다`;
-  if (/[{}<>\n\r\t]/.test(name)) return '쓸 수 없는 글자가 있습니다';
-  if (TAKEN.has(name)) return '이미 누가 쓰고 있는 별명입니다';
+  if (size === 0) return '별명을 적는다';
+  if (size > NICK_MAX) return `별명은 ${NICK_MAX}자까지 적는다`;
+  if (/[{}<>\n\r\t]/.test(name)) return '쓸 수 없는 글자가 들어 있다';
+  if (TAKEN.has(name)) return '이미 누가 쓰는 별명이다';
   return null;
 }

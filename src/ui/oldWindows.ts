@@ -41,12 +41,12 @@ export const noticeWindow = (): Promise<boolean> =>
 export const cutOffWindow = (): Promise<void> =>
   oldWindow<void>({ title: '버들 서버', sound: null, lines: ['서버와 연결이 끊어졌습니다.', '이용해 주셔서 고맙습니다.'], picks: [['확인', undefined, true]] });
 
-/** 다시 접속할지 묻는다. 아니오를 고르면 한 번 더 묻고, 그래도 아니면 처음부터 다시 묻는다 */
+/** 다시 접속할지 묻는다. 아니요를 고르면 한 번 더 묻고, 그래도 아니면 처음부터 다시 묻는다 */
 export async function againWindow(): Promise<void> {
   const ask = (line: string, no: string): Promise<boolean> => oldWindow<boolean>({ title: '버들 서버', lines: [line], picks: [[no, false], ['다시 접속한다', true, true]] });
-  if (await ask('다시 접속하시겠습니까?', '아니오')) return;
+  if (await ask('다시 접속하시겠습니까?', '아니요')) return;
   if (await ask('정말요?', '……')) return;
-  while (!(await ask('사람들이 아직 안 나갔습니다. 다시 접속하시겠습니까?', '아니오')));
+  while (!(await ask('사람들이 아직 안 나갔습니다. 다시 접속하시겠습니까?', '아니요')));
 }
 
 /** 접속 대기열. 26년 만에 줄을 선다 */

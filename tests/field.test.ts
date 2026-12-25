@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLOORS, REGIONS, type FloorDef } from '../src/data/floors';
-import { at, covered, detour, DIRS, dist, endOf, flood, makeField, pathTo, stepMobs, walkable, type Field } from '../src/core/field';
+import { at, covered, detour, DIRS, dist, endOf, flood, makeField, pathTo, pursue, stepMobs, walkable, type Field } from '../src/core/field';
 import { makeRng } from '../src/core/rng';
 import type { FloorId, Pt } from '../src/core/types';
 
@@ -156,6 +156,24 @@ describe('몹을 돌아가는 길', () => {
     f.block.fill(0);
     f.groups = [{ id: 1, x: 5, y: 5, mobs: ['rabbit'], boss: false, dir: 'down', chasing: false, calm: 0 }];
     expect(detour(f, { x: 2, y: 5 }, { x: 8, y: 5 })).toEqual(Array.from({ length: 6 }, () => 'right'));
+  });
+
+  it('무리를 쫓을 때 고르지 않은 주인에게 부딪히거나 문을 밟지 않는다', () => {
+    let near = 0;
+    for (const d of FLOORS) {
+      each(d, (f, _, seed) => {
+        if (seed > 40) return;
+        const lord = f.groups.find((g) => g.boss);
+        for (const g of f.groups) {
+          const met = steps(f.start, pursue(f, f.start, g));
+          for (const p of [lord, f.exit]) if (p && (p.x !== g.x || p.y !== g.y)) expect(met.some((q) => q.x === p.x && q.y === p.y), `${d.id} 시드 ${seed}`).toBe(false);
+          if (endOf(f.start, pursue(f, f.start, g)).x === g.x && endOf(f.start, pursue(f, f.start, g)).y === g.y) near += 1;
+        }
+        // 주인을 고르면 주인에게 간다
+        if (lord) expect(endOf(f.start, pursue(f, f.start, lord))).toEqual({ x: lord.x, y: lord.y });
+      });
+    }
+    expect(near).toBeGreaterThan(1000);
   });
 });
 

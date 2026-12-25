@@ -8,7 +8,8 @@ import { castCombo, ready } from './combos';
 import { hurt, kindling, lose, mend, raise, refill, wishedAtk } from './damage';
 import { foeAct, planFoe } from './foes';
 import { attack, charmed, heroAct } from './heroes';
-import { bossUnit, clearStatus, fallen, freeLane, has, living, mobUnit, ratio, spend, unitOf } from './state';
+import { emberTick } from './skills';
+import { bossUnit, clearStatus, fallen, freeLane, has, living, mobUnit, ratio, spend, sting, unitOf } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
@@ -77,7 +78,7 @@ function beginRound(b: Battle, ev: BattleEvent[]): void {
     if (has(u, 'stun')) {
       u.plan = { kind: 'idle' };
       u.stance = 'normal';
-      u.tell = { text: '움직이지 못한다', tone: 'info' };
+      u.tell = { text: u.mob === 'orb' ? '빛이 멎었다' : '움직이지 못한다', tone: 'info' };
       continue;
     }
     const rule = ruleOf(u);
@@ -264,7 +265,10 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
     const targets = living(b, 'enemy').filter((x) => !has(x, 'under'));
     if (targets.length === 0) continue;
     ev.push({ t: 'skill', uid: from.uid, skill: p.skill, targets: targets.map((x) => x.uid), lv: 1, echo: true });
-    for (const x of targets) hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw: true, sure: true, fire: true });
+    for (const x of targets) {
+      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw: true, sure: true, fire: true });
+      if (dealt > 0 && x.hp > 0 && from.arts.includes('ember')) sting(ev, x, 'burn', 2, emberTick(from) * 0.5);
+    }
   }
 }
 

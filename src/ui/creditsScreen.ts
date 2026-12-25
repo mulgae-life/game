@@ -7,6 +7,7 @@ import { NOTES, NOTE_LOOK, noteOf } from '../data/story/notes';
 import { NPCS } from '../data/town';
 import { assetUrl } from '../assets';
 import { button, el, icon, keyOf } from './dom';
+import { inviteButton } from './invite';
 import { playTime } from './journalWindow';
 import { heroSprite, lordFigure, npcFigure, userFigure } from './sprite';
 import { TitleArt } from './TitleArt';
@@ -14,6 +15,8 @@ import { TitleArt } from './TitleArt';
 export interface CreditsOptions {
   calm: boolean;
   sfx(name: string): void;
+  /** 이 화면이 마을을 다 가렸다. 그동안 마을을 그리지 않게 한다 */
+  covered(on: boolean): void;
   /** 비석에서 다시 보는 중 */
   again: boolean;
 }
@@ -66,12 +69,14 @@ export async function creditsScreen(parent: HTMLElement, run: Run, o: CreditsOpt
   );
   let done!: () => void;
   const finished = new Promise<void>((ok) => (done = ok));
-  const next = button(o.again ? '닫는다' : long ? '다음 날 아침으로' : '다음 날로', () => done(), 'btn main');
-  next.dataset.sound = o.again ? 'close' : 'gate';
+  const away = o.again ? '닫는다' : long ? '다음 날 아침으로' : '다음 날로';
+  const next = button(away, () => (below() ? view.scrollBy({ top: view.clientHeight * 0.8 }) : done()), 'btn main');
+  const invite = inviteButton('친구를 부른다', 'credits-invite');
+  invite.hidden = true;
   const skip = button('건너뛴다', () => done(), 'credits-skip');
   skip.dataset.sound = 'close';
   skip.hidden = true;
-  const root = el('section', { class: `credits ${long ? 'long' : ''}`, attrs: { 'aria-label': '만든 이야기' } }, art.root, el('i', 'credits-shade'), el('div', 'credits-view', roll), next, skip);
+  const root = el('section', { class: `credits ${long ? 'long' : ''}`, attrs: { 'aria-label': '함께한 사람들' } }, art.root, el('i', 'credits-shade'), el('div', 'credits-view', roll), invite, next, skip);
   parent.append(root);
   const fit = (): void => void art.fit(root.clientWidth, root.clientHeight);
   const sizer = new ResizeObserver(fit);
@@ -81,17 +86,33 @@ export async function creditsScreen(parent: HTMLElement, run: Run, o: CreditsOpt
   const view = roll.parentElement!;
   const rolling = long && !o.calm;
   next.hidden = rolling;
-  if (!rolling) view.classList.add('still');
+  /** 손으로 내려 보는 화면에서 아래에 글이 더 남았는지 */
+  const below = (): boolean => !rolling && view.scrollHeight - view.scrollTop - view.clientHeight > 12;
+  const label = (): void => {
+    const more = below();
+    next.textContent = more ? '아래로 더 본다' : away;
+    next.dataset.sound = more ? 'move' : o.again ? 'close' : 'gate';
+    if (rolling) return;
+    skip.hidden = !more;
+    invite.hidden = more || !long;
+  };
+  if (!rolling) {
+    view.classList.add('still');
+    view.addEventListener('scroll', label);
+  }
+  label();
   const stop = rolling ? ascend(view, roll, skip, () => {
     skip.hidden = true;
-    next.hidden = false;
-    next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 });
+    next.hidden = invite.hidden = false;
+    for (const b of [next, invite]) b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 });
     next.focus({ preventScroll: true });
   }) : () => undefined;
   await root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900 }).finished;
   if (!rolling) next.focus({ preventScroll: true });
+  o.covered(true);
   await finished;
   stop();
+  o.covered(false);
   await root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).finished;
   sizer.disconnect();
   art.stop();

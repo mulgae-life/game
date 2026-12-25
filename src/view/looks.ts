@@ -17,8 +17,9 @@ export type Guise = [Look, tall: number, color: string];
 /** 선 자세에서 숨 쉬는 자세까지의 칸 차이. 사냥터용 영웅 그림에는 숨 쉬는 칸이 없다 */
 export const breathOf = (l: Look): number => (l.sheet.startsWith('heroes_field') ? 0 : 1);
 
-/** 돌아온 이용자. id는 쪽지 번호나 손님 이름 */
+/** 돌아온 이용자. id는 쪽지 번호나 손님 이름, 마을에 남은 사람이면 직업 */
 export function userLook(id: string): Guise {
+  if (id in HERO_ROW) return [{ sheet: 'heroes_field', frame: HERO_ROW[id as ClassId] * 9, oy: 45 / 48 }, 44, NAME_COLOR.user];
   const look = NOTE_LOOK[id] ?? guestOf(id)?.look;
   if (!look) throw new Error(`생김새가 정해지지 않은 사람입니다: ${id}`);
   if (look === 'gm') return [{ sheet: 'npcs', frame: ATLAS.npcs.gm! * 3, oy: 45 / 48 }, 44, NAME_COLOR.npc];
@@ -35,8 +36,7 @@ export function lordLook(id: BossId | 'dragon'): Guise {
 
 export function folkLook(f: Folk): Guise {
   if (f.kind === 'npc') return [{ sheet: 'npcs', frame: ATLAS.npcs[f.id]! * 3, oy: 45 / 48 }, 44, NAME_COLOR.npc];
-  if (f.kind === 'stay') return [{ sheet: 'heroes_field', frame: HERO_ROW[f.id] * 9, oy: 45 / 48 }, 44, NAME_COLOR.user];
-  return f.kind === 'user' ? userLook(f.id) : lordLook(f.id);
+  return f.kind === 'lord' ? lordLook(f.id) : userLook(f.id);
 }
 
 export function mobLook(mob: MobId): { look: Look; tall: number; breathe: number } {

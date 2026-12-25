@@ -1,7 +1,7 @@
 """첫 화면 그림 묶음: 겹친 배경 네 장, 제목 글씨, 사냥터 지도, 링크 미리보기, 상징.
 
 실행: python3 tools/art/title_scene.py [--preview 폴더]
-결과: public/assets/title_*.png, worldmap.png/json, og.png, favicon2.png, icon2-180.png
+결과: public/assets/title_*.png, worldmap.png/json, og.png, favicon2.png, icon2-180·192·512.png
 - 배경 네 장은 640x440. 아래 끝을 맞춰 겹친다. 가운데 190px(x 225~415), 아래 280px 안에 볼거리를 모았다
 - 빛은 달(MOON)에서 온다. 달보다 오른쪽 물건은 왼쪽이, 왼쪽 물건은 오른쪽이 밝다
 """
@@ -1603,8 +1603,9 @@ def grow(im: Image.Image, k: int) -> Image.Image:
 SIZES = {
     "title_sky.png": (640, 440), "title_far.png": (640, 440), "title_mid.png": (640, 440), "title_near.png": (640, 440),
     "title_logo.png": (LW, LH), "worldmap.png": (288, 300), "og.png": (1200, 630), "favicon2.png": (48, 48), "icon2-180.png": (180, 180),
+    "icon2-192.png": (192, 192), "icon2-512.png": (512, 512),
 }
-OPAQUE = {"title_sky.png", "og.png", "icon2-180.png"}
+OPAQUE = {"title_sky.png", "og.png", "icon2-180.png", "icon2-192.png", "icon2-512.png"}
 
 
 def check(name: str, im: Image.Image) -> None:
@@ -1633,6 +1634,7 @@ def main() -> None:
     made = {f"{k}.png": v.im for k, v in layers.items()} | {
         "title_logo.png": logo.im, "worldmap.png": worldmap().im, "og.png": og(layers, logo),
         "favicon2.png": symbol(48, True).im, "icon2-180.png": grow(symbol(60, False).im, 3),
+        "icon2-192.png": grow(symbol(64, False).im, 3), "icon2-512.png": grow(symbol(64, False).im, 8),
     }
     check_map()
     for name, im in made.items():

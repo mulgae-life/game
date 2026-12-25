@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { has, living } from '../src/core/battle';
+import { forecast, has, living } from '../src/core/battle';
 import { artsOf, heroUnit, makeHero } from '../src/core/party';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { COMBOS, comboOf } from '../src/data/skills';
@@ -46,16 +46,51 @@ describe('합격기', () => {
   it('십자베기는 수비와 방어도를 무시한다', () => {
     const b = yard(['warrior', 'rogue']);
     Object.assign(foe(b), { stance: 'guard', def: 5000 });
-    expect(near(damage(join(b, 'cross', 0, foe(b)), foe(b))[0]!, force(b, 'cross') * 6)).toBe(true);
+    expect(near(damage(join(b, 'cross', 0, foe(b)), foe(b))[0]!, force(b, 'cross') * 9)).toBe(true);
+  });
+
+  it('명령판의 예상치가 자세까지 셈한 실제 피해와 맞는다', () => {
+    for (const id of ['cross', 'flamesword', 'firedance', 'stormcall'] as const) {
+      for (const stance of ['normal', 'assault', 'guard'] as const) {
+        const b = yard([...COMBOS[id].pair]);
+        const u = hero(b, COMBOS[id].pair[0]);
+        const o = does({ kind: 'combo', combo: id, mate: COMBOS[id].pair[1], target: foe(b).uid }, stance);
+        const guess = forecast(b, u, o)!;
+        b.momentum = 100;
+        expect(near(sum(damage(turn(b, { [u.uid]: o }), foe(b), 'skill')), guess)).toBe(true);
+      }
+    }
+    const b = yard(['warrior', 'taoist']);
+    expect(forecast(b, hero(b, 'warrior'), does({ kind: 'combo', combo: 'bulwark', mate: 'taoist', target: 'warrior' }))).toBeNull();
+  });
+
+  it('적이 여럿이면 예상치는 겨눈 적 하나에게 들어가는 몫이다', () => {
+    for (const id of ['flamesword', 'firedance', 'stormcall'] as const) {
+      const hits: number[] = [];
+      let guess = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const b = yard([...COMBOS[id].pair], [FRONT, FRONT, BACK], { seed });
+        const o = does({ kind: 'combo', combo: id, mate: COMBOS[id].pair[1], target: foe(b).uid });
+        guess = forecast(b, hero(b, COMBOS[id].pair[0]), o)!;
+        b.momentum = 100;
+        hits.push(sum(damage(turn(b, { [COMBOS[id].pair[0]]: o }), foe(b), 'skill')));
+      }
+      expect(near(sum(hits) / hits.length, guess), id).toBe(true);
+    }
   });
 
   it('불칼은 뒷줄까지 휩쓸고 화상을 남긴다', () => {
     const b = yard(['warrior', 'mage'], [FRONT, BACK]);
     const ev = join(b, 'flamesword');
     for (const f of foes(b)) {
-      expect(near(damage(ev, f, 'skill')[0]!, force(b, 'flamesword') * 2.6)).toBe(true);
+      expect(near(damage(ev, f, 'skill')[0]!, force(b, 'flamesword') * 2.8 * 1.5)).toBe(true);
       expect(has(f, 'burn')).toBe(true);
     }
+  });
+
+  it('적 모두를 치는 합격기는 적이 하나뿐이면 두 배로 몰린다', () => {
+    const b = yard(['warrior', 'mage']);
+    expect(near(damage(join(b, 'flamesword'), foe(b), 'skill')[0]!, force(b, 'flamesword') * 2.8 * 2)).toBe(true);
   });
 
   it('철옹성은 모두 절반을 채우고 3턴 동안 절반만 다치게 한다', () => {

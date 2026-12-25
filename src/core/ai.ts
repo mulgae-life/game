@@ -1,5 +1,5 @@
 import { COMBOS, comboOf } from '../data/skills';
-import { FULL, LEANS, NAMED_MAX, blockedBy, called, fallen, has, living, ratio, reachable, ready, skillTargets, tainted } from './battle';
+import { FULL, LEANS, NAMED_MAX, blockedBy, called, fallen, forecast, has, living, ratio, reachable, ready, skillTargets, tainted } from './battle';
 import { chance } from './rng';
 import type { Battle, ItemId, Order, SkillId, StanceId, Unit } from './types';
 
@@ -22,7 +22,8 @@ interface Omen {
 const WIDE = new Set(['foxstorm', 'tidal', 'inferno', 'surge']);
 
 function read(b: Battle, u: Unit): Omen {
-  const o: Omen = { storm: false, mark: false, lean: null, hush: called(b, u) && (u.mem.named ?? 0) >= NAMED_MAX - 2 };
+  // 동료는 이름이 불리면 언제나 조용히 넘긴다. 자동으로 싸우는 주인공은 한 번 대답해 본 뒤에야 안다
+  const o: Omen = { storm: false, mark: false, lean: null, hush: called(b, u) && (u.uid !== 'me' || (u.mem.named ?? 0) >= NAMED_MAX - 2) };
   for (const f of living(b, 'enemy')) {
     if (f.plan?.kind !== 'skill') continue;
     if (WIDE.has(f.plan.skill)) o.storm = true;
@@ -103,6 +104,7 @@ function think(b: Battle, u: Unit, omen: Omen): Order {
       if (can('ember') && !has(big, 'burn') && big.hp > u.maxHp * 1.5) return cast('ember', big);
       if (can('frost') && !has(big, 'frost') && big.hp > u.maxHp) return cast('frost', big);
       if (can('fire')) return cast('fire', orb ?? weakest(skillTargets(b, u, 'fire')));
+      if (can('thunder')) return cast('thunder');
       return REST;
     }
     case 'warrior': {
@@ -126,7 +128,12 @@ function think(b: Battle, u: Unit, omen: Omen): Order {
       const prey = near.length > 0 ? toughest(near) : null;
       if (can('smoke') && foes.length >= 3) return cast('smoke');
       if (can('shadow') && !has(u, 'echo') && hoard > u.maxHp * 3) return cast('shadow');
-      if (prey && can('dance') && !has(u, 'hide') && ratio(u) > 0.65 && prey.hp > (u.hp + u.mp) * 0.5) return cast('dance', prey, 'assault');
+      if (prey && can('dance') && !has(u, 'hide')) {
+        const all = cast('dance', prey, 'assault');
+        // 체력 절반과 마력을 모두 쏟는다. 숨어서 벨 수 있으면 마무리할 때까지 아껴 둔다
+        const kills = forecast(b, u, all)! * 0.85 >= prey.hp;
+        if (kills ? prey.hp > u.atk * 2 : !u.slots.includes('hide') && ratio(u) > 0.65 && prey.hp > (u.hp + u.mp) * 0.5) return all;
+      }
       if (can('venom') && !has(u, 'venom') && hoard > u.atk * 10) return cast('venom');
       if (can('hide') && !has(u, 'hide') && hoard > u.atk * 7) return cast('hide');
       if (can('vital') && hoard > u.atk * 4) return cast('vital', orb ?? toughest(skillTargets(b, u, 'vital')), stance);

@@ -180,6 +180,21 @@ describe('상태와 보조', () => {
     }
   });
 
+  it('동료 도적은 투명을 끼웠으면 회심검무를 아껴 두었다가 마무리에 쓴다', () => {
+    const b = setup(['rogue', 'taoist'], ['tusk'], 7, 3, 'tusk');
+    dummy(b);
+    const [u, t] = [ally(b, 'rogue'), foe(b)];
+    const picked = (): string => ((o) => (o.cmd.kind === 'skill' ? o.cmd.skill : o.cmd.kind))(chooseOrder(b, u));
+    expect(u.slots).toContain('dance');
+    expect(picked()).toBe('hide');
+    t.hp = 260;
+    expect(picked()).toBe('dance');
+    // 숨을 수 없으면 처음부터 쏟는다
+    t.hp = t.maxHp;
+    u.slots = ['backstab', 'dance'];
+    expect(picked()).toBe('dance');
+  });
+
   it('마력이 들지 않는 운기는 숙련될수록 체력을 덜 쓴다', () => {
     const cost = (lv: number): number => {
       const b = setup(['mage'], ['rat']);

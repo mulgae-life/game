@@ -15,7 +15,7 @@ export function saveLine(run: Run): HTMLElement {
   return el('div', '', el('p', '', el('b', '', h.name)), el('p', 'gear-sub', `${titleOf(h)} ${h.level}레벨, ${where}`), el('p', 'gear-sub', `${run.loop > 0 ? `${run.loop + 1}일째, ` : ''}${playTime(run.seconds)}, ${TOGETHER[run.party.length - 1]}`));
 }
 
-/** 판을 글로 바꾼 것을 보여 주고 베끼게 한다 */
+/** 판을 글로 바꾼 것을 보여 주고 복사하게 한다 */
 export function sendWindow(run: Run, code: string): Promise<void> {
   return openWindow<void>({
     title: '다른 기기로',
@@ -25,20 +25,20 @@ export function sendWindow(run: Run, code: string): Promise<void> {
       const box = el('textarea', { class: 'code', attrs: { readonly: '', rows: '4', 'aria-label': '옮기기 글' } });
       box.value = code;
       const say = el('p', { class: 'gear-sub why', attrs: { 'aria-live': 'polite' } });
-      const copy = button('베낀다', () => {
-        // 앱 안 브라우저 가운데는 베끼기가 막힌 것도 있다. 그때는 손으로 베끼게 골라 둔다
+      const copy = button('복사한다', () => {
+        // 앱 안 브라우저 가운데는 복사가 막힌 것도 있다. 그때는 손으로 복사하게 골라 둔다
         const hand = (): void => {
           box.focus();
           box.select();
-          say.textContent = '여기서는 저절로 베끼지 못한다. 위의 글을 길게 눌러 베낀다.';
+          say.textContent = '여기서는 저절로 복사되지 않는다. 위의 글을 길게 눌러 복사한다.';
         };
         if (!navigator.clipboard) return hand();
-        navigator.clipboard.writeText(code).then(() => (say.textContent = '베꼈다. 나에게 보내 두고 다른 기기에서 붙여 넣는다.'), hand);
+        navigator.clipboard.writeText(code).then(() => (say.textContent = '복사했다. 나에게 보내 두고 다른 기기에서 붙여 넣는다.'), hand);
       }, 'btn main');
       const share = typeof navigator.share === 'function' && button('보낸다', () => {
         navigator.share({ text: code }).catch((e: unknown) => {
           // 보내기 창을 그냥 닫은 것은 잘못이 아니다
-          if (!(e instanceof DOMException && e.name === 'AbortError')) say.textContent = '보내지 못했다. 베껴서 옮긴다.';
+          if (!(e instanceof DOMException && e.name === 'AbortError')) say.textContent = '보내지 못했다. 복사해서 옮긴다.';
         });
       });
       const back = button('닫는다', () => close(undefined));
@@ -77,7 +77,7 @@ export function receiveWindow(open: (text: string) => Promise<Run | null>, keep:
         go.disabled = !run;
         who.hidden = !run;
         say.classList.toggle('bad', !run && text.trim() !== '');
-        say.textContent = run || !text.trim() ? '' : '옮기기 글이 아니거나 글자가 빠졌다. 처음부터 끝까지 다시 베낀다.';
+        say.textContent = run || !text.trim() ? '' : '옮기기 글이 아니거나 글자가 빠졌다. 처음부터 끝까지 다시 복사한다.';
         if (run) who.replaceChildren(heroSprite(run.party[0]!.cls, 'idle', run.party[0]!.rank), saveLine(run));
       };
       box.addEventListener('input', () => void read());

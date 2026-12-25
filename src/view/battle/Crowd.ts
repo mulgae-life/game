@@ -7,8 +7,8 @@ import { glide } from '../glide';
 import { breathOf, lordLook, userLook, type Guise } from '../looks';
 import type { Spot } from './Fighter';
 
-/** 이름이 불려 온 네 사람. 맨 앞줄에 띄엄띄엄 선다 */
-const FRONT = 4;
+/** 마을에서 따라나선 사람과 이름이 불려 온 네 사람. 맨 앞줄에 띄엄띄엄 선다 */
+const FRONT = 5;
 /** 뒤에 설 수 있는 사람 수와 그 사이(도트) */
 const MOST = 26;
 const GAP = 15;
@@ -227,6 +227,12 @@ export class Crowd {
     });
   }
 
+  /** 말하는 사람이 가볍게 뛴다 */
+  bob(id: string): void {
+    const s = this.list.find((x) => x.id === id)?.sprite;
+    if (s) this.scene.tweens.add({ targets: s, y: s.y - 5, duration: 90, yoyo: true });
+  }
+
   /** 용이 싸움터 위를 왼쪽에서 오른쪽으로 가로지른다 */
   async pass(ms: number): Promise<void> {
     const b = bossSheet('dragon');
@@ -251,6 +257,7 @@ export class Crowd {
       this.hop(2);
       await glide(this.scene, { targets: s, x, y, duration: 1300, ease: 'Cubic.easeOut' });
     }
-    this.scene.tweens.add({ targets: s, y: y - 5, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // 화면을 돌려도 새 높이에서 까딱이게 땅에서부터 잰다
+    this.scene.tweens.addCounter({ from: 0, to: 5, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onUpdate: (t) => s.active && s.setY(this.land.y() - ALOFT - (t.getValue() ?? 0)) });
   }
 }

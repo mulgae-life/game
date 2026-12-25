@@ -11,9 +11,10 @@ import * as village from '../data/story/village';
 import { CLASS_IDS } from '../data/classes';
 import type { PlaceId } from '../data/town';
 import { fulfilled, underway } from './deeds';
+import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
 import { canRank } from './market';
-import { beaten, cleared, flagged, floorOf, leader, raiseFlag, regionOf, returned, type Run } from './run';
+import { beaten, cleared, count, flagged, floorOf, leader, raiseFlag, regionOf, returned, type Run } from './run';
 import type { BossId, ClassId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
@@ -213,6 +214,25 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   return next && !cleared(run) ? { at: 'gate', text: `성문을 나가 ${josa(next.name, '으로', '로')} 간다` } : null;
 }
 
+/** 이 층에서 이만큼은 자라고 지나가는 편이 좋다 */
+const ripeAt = (run: Run): number => (floorOf(run).last ? MOBS[regionOf(run).boss].level - 1 : regionOf(run).advise + 1);
+
+/** 아직 덜 자란 사람에게 권하는 가장 가까운 무리. 할 일만 따라가도 맨몸으로 주인 앞에 서지 않게 한다 */
+export function quarryOf(run: Run): MobGroup | null {
+  if (run.place !== 'field' || run.loop > 0 || beaten(run, regionOf(run).id)) return null;
+  const wild = run.field.groups.filter((g) => !g.boss);
+  // 맨 첫 층에서는 두 번만 싸워 보고 지나간다
+  if (run.depth === 0 ? floorOf(run).count - wild.length >= 2 : leader(run).level >= ripeAt(run)) return null;
+  const steps = new Map(wild.map((g) => [g, pathTo(run.field, run.pos, g).length]));
+  return wild.sort((a, c) => steps.get(a)! - steps.get(c)!)[0] ?? null;
+}
+
+/** 바로 앞에 있는 이 사냥터의 주인 */
+export function lordAhead(run: Run): MobGroup | null {
+  const lord = run.place === 'field' && run.field.groups.find((g) => g.boss);
+  return lord && dist(run.pos, lord) <= 3 ? lord : null;
+}
+
 /** 화면 위에 한 줄로 적는 다음 할 일 */
 export function goalOf(run: Run): string {
   if (run.place === 'town') return errandOf(run)?.text ?? '';
@@ -222,6 +242,9 @@ export function goalOf(run: Run): string {
   const here = regionOf(run);
   if (beaten(run, here.id)) return '성황당에서 마을로 돌아간다';
   if (run.field.mate) return '근처에 누가 있다';
+  const prey = quarryOf(run);
+  if (prey) return run.depth === 0 && count(run, 'kill') === 0 ? `${MOBS[prey.mobs[0]!].name}부터 잡아 본다` : '무리를 잡아 힘을 기른다';
+  if (lordAhead(run)) return `${boss}에게 덤빈다`;
   return floorOf(run).last ? `${josa(boss, '을', '를')} 찾는다` : '안쪽으로 가는 문을 찾는다';
 }
 

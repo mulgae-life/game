@@ -18,6 +18,7 @@ interface Picking {
   uids: string[];
   done: (uid: string) => void;
   refuse: (uid: string) => string | null;
+  hover: (uid: string) => void;
   wide: boolean;
 }
 const FONT = stack('Galmuri11');
@@ -65,8 +66,11 @@ export class BattleScene extends Phaser.Scene {
   /** 하늘에 뜬 용을 올려다보는 중 */
   private skyward = false;
 
-  /** 캔버스 왼쪽 위에 얹힌 표시판의 오른쪽 아래 모서리(CSS 픽셀)를 알려 준다. 글자가 그 밑에 숨지 않게 한다 */
-  plate: () => Spot = () => ({ x: 0, y: 0 });
+  /** 휴대폰을 눕혔을 때 왼쪽에서 카메라 구멍이 파고든 폭(도트). 뒷줄이 그 밑에 서지 않게 한다 */
+  private notch = 0;
+
+  /** 캔버스 왼쪽 위에 얹힌 표시판의 왼쪽 끝과 오른쪽 아래 모서리(CSS 픽셀)를 알려 준다. 글자가 그 밑에 숨지 않게 한다 */
+  plate: () => Spot & { left: number } = () => ({ left: 0, x: 0, y: 0 });
 
   constructor(sfx: (name: string, o?: Cue) => void) {
     super('battle');
@@ -80,6 +84,7 @@ export class BattleScene extends Phaser.Scene {
     this.leaderMark = arrow('#98d0b8', 9400);
     this.warnings = Array.from({ length: 4 }, () => this.add.text(0, 0, '!', { fontFamily: FONT, fontSize: '12px', color: '#fff', backgroundColor: '#c83c2c', padding: { x: 4, y: 0 } }).setOrigin(0.5, 1).setDepth(9300).setVisible(false));
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => this.tap(p));
+    this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => this.hover(p));
     this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout, this);
     this.events.on(Phaser.Scenes.Events.SLEEP, () => this.fx.resume());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.relayout, this));
@@ -123,6 +128,7 @@ export class BattleScene extends Phaser.Scene {
     this.time.removeAllEvents();
     this.fx.reset();
     this.replay.reset();
+    this.fx.rush = false;
     this.crowd.reset();
     this.watching = null;
     this.skyward = false;
@@ -165,6 +171,8 @@ export class BattleScene extends Phaser.Scene {
   private relayout(): void {
     if (!this.battle || this.bg.length === 0) return;
     const { width: w, height: h } = this.scale;
+    // 표시판은 구멍이 없으면 6px, 있으면 구멍 바로 옆에 붙는다
+    this.notch = Math.max(0, Math.round((this.plate().left - 8) / this.scale.zoom));
     const side = this.bg[0]!.width;
     const above = h - this.bg[0]!.height;
     // 낮은 화면에서는 볼거리가 있는 위쪽이 보이게 배경을 내린다. 맨 뒷사람의 발은 땅 위에 남긴다
@@ -206,15 +214,22 @@ export class BattleScene extends Phaser.Scene {
   }
 
   rehome(v: Fighter): void {
+    const from = v.home;
     v.home = this.slot(v);
-    if (!v.busy) v.settle();
+    if (!v.busy) return v.settle();
+    // 움직이는 중이면 다음 되돌아가기가 새 자리로 데려간다
+    if (v.stop) return;
+    // 이긴 자세나 기술을 쓰는 중이면 자세는 두고 자리만 함께 옮긴다
+    const [dx, dy] = [v.home.x - from.x, v.home.y - from.y];
+    for (const o of [v.sprite, v.shadow]) o.setPosition(o.x + dx, o.y + dy).setDepth(o.depth + dy);
   }
 
   slot(v: Fighter): Spot {
     const { width: w, height: h } = this.scale;
+    const room = w - this.notch;
     // 뒷줄이 화면 끝에 잘릴 만큼 좁으면 앞뒤 사이를 좁힌다
-    const spread = w < 232 ? w / 232 : Math.min(1.25, Math.max(1, w / 260));
-    const mid = w / 2;
+    const spread = room < 232 ? room / 232 : Math.min(1.25, Math.max(1, room / 260));
+    const mid = this.notch + room / 2;
     // 윗줄의 머리가 주인의 체력 막대 뒤로 들어가지 않는 데까지 올린다
     const top = Math.max(h - Math.min(116, h * 0.56), this.ceiling(0) + 44);
     // 맨 아랫줄의 체력 막대와 상태 그림이 기세 막대에 가리지 않게 띄운다
@@ -323,10 +338,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 누를 수 있는 대상을 밝히고 첫 대상을 가리킨다. 고를 수 없는 적을 누르면 refuse가 알려 준 까닭을 띄운다 */
-  pick(uids: string[], done: (uid: string) => void, refuse: (uid: string) => string | null, wide: boolean): void {
+  pick(uids: string[], on: Omit<Picking, 'uids' | 'wide'>, wide: boolean): void {
     this.cancelPick();
     if (uids.length === 0) return;
-    this.picking = { uids: [...uids], done, refuse, wide };
+    this.picking = { uids: [...uids], ...on, wide };
     // 같은 편인데 닿지 않는 대상만 흐리게 한다
     const side = this.views.get(uids[0]!)?.side;
     for (const [id, v] of this.views) if (!v.down && !v.hidden && v.side === side && !uids.includes(id)) v.sprite.setAlpha(v.shade * 0.55);
@@ -343,6 +358,7 @@ export class BattleScene extends Phaser.Scene {
 
   cancelPick(): void {
     this.picking = null;
+    this.game.canvas.style.cursor = '';
     for (const c of [this.cursor, ...this.more]) {
       c?.setVisible(false);
       if (c) this.tweens.killTweensOf(c);
@@ -378,7 +394,8 @@ export class BattleScene extends Phaser.Scene {
     const often = now - this.lastTap < MASH;
     this.lastTap = now;
     if (this.playing) {
-      this.fx.rush = true;
+      // 대화를 넘기느라 싸움터를 누르는 것은 재촉이 아니다
+      this.fx.rush = !this.replay.telling;
       this.mashing = true;
       return;
     }
@@ -393,6 +410,14 @@ export class BattleScene extends Phaser.Scene {
     const other = this.nearest(p, [...this.views.values()].filter((v) => v.side === 'enemy' && !v.down).map((v) => v.uid));
     const why = other && refuse(other.uid);
     if (why) this.fx.pop(other, why, '#ccc4b4', 0, other.tag.text ? -14 : 0);
+  }
+
+  /** 마우스를 올린 대상을 겨눈다 */
+  private hover(p: Phaser.Input.Pointer): void {
+    if (p.wasTouch) return;
+    const v = this.picking && this.nearest(p, this.picking.uids);
+    this.game.canvas.style.cursor = v ? 'pointer' : '';
+    if (v) this.picking!.hover(v.uid);
   }
 
   /** 누른 자리에서 가장 가까운 대상. 너무 멀면 null */
@@ -423,8 +448,15 @@ export class BattleScene extends Phaser.Scene {
 
   hop(who: Speaker | null): void {
     const v = who ? this.find(who) : null;
+    if (who && !v) this.crowd.bob(who);
     if (!v || v.busy || v.down) return;
     this.tweens.add({ targets: v.sprite, y: v.home.y - 5, duration: 90, yoyo: true, onComplete: () => !v.busy && v.settle() });
+  }
+
+  /** 머리 위에 말을 띄운다 */
+  shoutOut(who: Speaker, text: string): void {
+    const v = this.find(who);
+    if (v) this.fx.bubble(v, text);
   }
 
   emote(who: Speaker, kind: Emote): void {

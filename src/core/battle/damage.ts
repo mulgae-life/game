@@ -1,5 +1,5 @@
 import { HURT_LINES } from '../../data/lines';
-import { MOBS } from '../../data/mobs';
+import { MOBS, isBoss } from '../../data/mobs';
 import { SLOTS } from '../../data/classes';
 import { SKILLS, STANCES } from '../../data/skills';
 import { derive, knownSkills } from '../party';
@@ -167,9 +167,9 @@ export function fall(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (m.exp > 0) gainExp(b, ev, u, m.exp * (b.wish === 'exp' ? 1 + WISH : 1));
 }
 
-/** 적을 쓰러뜨린 즉시 경험치가 들어온다. 레벨이 오르면 체력과 마력이 가득 찬다 */
+/** 적을 쓰러뜨린 즉시 경험치가 들어온다. 레벨이 오르면 체력과 마력이 가득 찬다. 주인을 이긴 경험은 쓰러져 있던 사람도 얻는다 */
 function gainExp(b: Battle, ev: BattleEvent[], from: Unit, base: number): void {
-  for (const u of living(b, 'ally')) {
+  for (const u of isBoss(from.mob) ? b.units.filter((x) => x.side === 'ally') : living(b, 'ally')) {
     const gap = from.level - u.level;
     const gain = Math.max(1, Math.round(base * Math.max(0.2, Math.min(1.6, 1 + gap * (gap >= 0 ? 0.12 : 0.16)))));
     u.exp += gain;
@@ -180,9 +180,9 @@ function gainExp(b: Battle, ev: BattleEvent[], from: Unit, base: number): void {
       const g = b.growth[u.uid];
       if (!g) throw new Error(`성장에 필요한 정보가 없습니다: ${u.uid}`);
       const s = derive(g, u.level);
-      Object.assign(u, { maxHp: s.maxHp, maxMp: s.maxMp, atk: wishedAtk(b, s.atk), def: s.def, spd: s.spd, hp: Math.max(u.hp, s.maxHp), mp: s.maxMp });
+      Object.assign(u, { maxHp: s.maxHp, maxMp: s.maxMp, atk: wishedAtk(b, s.atk), def: s.def, spd: s.spd, hp: u.hp > 0 ? Math.max(u.hp, s.maxHp) : 0, mp: s.maxMp });
       ev.push({ t: 'level', uid: u.uid, level: u.level, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp });
-      ev.push({ t: 'log', text: `${u.name}, ${u.level}레벨이 되었다. 체력과 마력이 가득 찼다`, tone: 'gold' });
+      ev.push({ t: 'log', text: `${u.name}, ${u.level}레벨이 되었다${u.hp > 0 ? '. 체력과 마력이 가득 찼다' : ''}`, tone: 'gold' });
       for (const id of knownSkills(u.cls!, u.level)) {
         if (known.includes(id)) continue;
         if (u.slots.length < SLOTS) u.slots.push(id);

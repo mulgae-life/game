@@ -1,5 +1,5 @@
 import { flagged, folkOf, leader, raiseFlag, returned } from '../core/run';
-import { clockOf, markSeen, onlineOf, sceneFor, type Moment } from '../core/story';
+import { clockOf, markSeen, onlineOf, sceneFor, stayer, type Moment } from '../core/story';
 import type { Rank } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
@@ -30,11 +30,16 @@ export class Story implements TalkStage {
     const { run, shell } = this.h;
     const scene = sceneFor(run, m);
     if (!scene) return false;
-    if (scene.steps.length > 0) await shell.talk.play(scene.steps, leader(run), (f) => raiseFlag(run, f));
+    // 보다가 닫으면 처음부터 다시 묻는다. 먼저 고른 답이 남지 않게 끝까지 본 뒤에 적는다
+    const picked: string[] = [];
+    if (scene.steps.length > 0) await shell.talk.play(scene.steps, leader(run), (f) => picked.push(f));
+    picked.forEach((f) => raiseFlag(run, f));
     // 다 이긴 뒤에는 돌아갈 싸움판이 없다
-    if (this.fighting && this.h.stage.battle.battle.over === null) await this.watch(false);
+    const midway = this.fighting && this.h.stage.battle.battle.over === null;
+    if (midway) await this.watch(false);
     markSeen(run, scene);
-    this.h.save();
+    // 싸우다 닫으면 싸움을 처음부터 다시 하므로 장면도 다시 나와야 한다. 다 고친 뒤부터는 거기서 잇는다
+    if (!midway || scene.id === 'void-go') this.h.save();
     return true;
   }
 
@@ -114,6 +119,12 @@ export class Story implements TalkStage {
       sound.play('login', { volume: 0.5, rate: 1.1 });
       await wait(150);
     }
+  }
+
+  /** 마을에서 따라나선 사람은 마지막 싸움이 열릴 때부터 뒤에 서 있다 */
+  follow(): void {
+    const id = stayer(this.h.run);
+    if (id) void this.h.stage.battle.arrive(id, '', true);
   }
 
   /** 이미 다 모인 뒤에 다시 싸울 때. 처음부터 뒤에 서 있고, 그 모습을 먼저 비춘다 */
@@ -198,6 +209,13 @@ export class Story implements TalkStage {
     shell.root.style.setProperty('--cover', `${px}px`);
     stage.field.lift(px);
     if (on && this.fighting) stage.battle.shade(px);
+  }
+
+  /** 고른 말이 내 머리 위에 뜬다. 괄호로 적은 것은 몸짓이다 */
+  reply(text: string): void {
+    const { field, battle } = this.h.stage;
+    if (text.startsWith('(')) (this.fighting ? battle : field).hop('me');
+    else (this.fighting ? battle : field).shoutOut('me', text.replace(/[“”]/g, ''), 1300);
   }
 
   rankOf(who: Speaker): Rank {

@@ -45,9 +45,9 @@ export class Ending {
   }
 
   private async credits(again: boolean): Promise<void> {
-    const { run, shell, sound, settings } = this.h;
+    const { run, shell, sound, settings, stage } = this.h;
     sound.music('ending');
-    await creditsScreen(shell.root, run, { calm: isCalm(settings), sfx: (n) => sound.play(n), again });
+    await creditsScreen(shell.root, run, { calm: isCalm(settings), sfx: (n) => sound.play(n), covered: (on) => stage.show(on ? 'none' : 'field'), again });
   }
 
   private async midnight(run: Run): Promise<void> {

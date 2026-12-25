@@ -20,7 +20,7 @@ export interface QuestDef {
 
 export const QUESTS: QuestDef[] = [
   { id: 'acorn', title: '도토리 삽니다', who: '묵장수', day: '2001.3.2', text: '도토리 여덟 개 삽니다. 많이 드립니다. 늦어도 됩니다.', need: { key: 'acorn', n: 8, label: '도토리' }, reward: { coins: 160 }, thanks: '많이 늦으셨네요. 괜찮아요, 묵은 원래 기다렸다 먹는 거예요.', tier: 0 },
-  { id: 'pheasant', title: '꿩 때문에 못 자겠어요', who: '밤샘금지', day: '2002.5.8', text: '장끼 두 마리만 잡아 주세요. 스피커를 끄면 되는데 그럼 재미가 없어요.', need: { key: 'kill:pheasant', n: 2, label: '장끼' }, reward: { coins: 90, items: { meat: 3 } }, thanks: '덕분에 20년 넘게 잘 잤습니다. 고맙습니다.', tier: 0 },
+  { id: 'pheasant', title: '꿩 때문에 못 자겠어요', who: '밤샘금지', day: '2002.5.8', text: '장끼 두 마리만 잡아 주세요. 스피커를 끄면 되는데 그럼 재미가 없어요.', need: { key: 'kill:pheasant', n: 2, label: '장끼' }, reward: { coins: 90, items: { meat: 3 } }, thanks: '스무 해 만에 조용하네요. 막상 조용하니 좀 서운합니다.', tier: 0 },
   { id: 'spring', title: '물맛 비교', who: '물맛감별사', day: '2000.9.1', text: '사냥터마다 샘물 맛이 다르다는데 사실인가요? 세 군데만 마셔 봐 주세요.', need: { key: 'spring', n: 3, label: '마신 샘' }, reward: { coins: 160, items: { wine: 2 } }, thanks: '다 똑같죠? 역시. 그래도 듣고 싶었어요.', tier: 0 },
   { id: 'bat', title: '박쥐가 제 짚신을', who: '맨발의검객', day: '2001.12.11', text: '박쥐가 짚신 한 짝을 물고 갔습니다. 여섯 마리쯤 잡으면 나오겠죠.', need: { key: 'kill:bat', n: 6, label: '박쥐' }, reward: { coins: 200, items: { talisman: 1 } }, thanks: '안 나왔다고요? 어, 저 지금 두 짝 다 신고 있네요.', tier: 1 },
   { id: 'cairn', title: '돌 하나만 얹어 주세요', who: '첫사랑이름', day: '2003.6.21', text: '걔랑 같이 쌓던 돌탑인데 이제 혼자 쌓기가 좀 그래요. 세 군데만 얹어 주세요.', need: { key: 'cairn', n: 3, label: '얹은 돌' }, reward: { coins: 240 }, thanks: '고마워요. 걔한테 연락 왔어요. 잘 산대요. 저도 잘 산다고 했어요.', tier: 1 },

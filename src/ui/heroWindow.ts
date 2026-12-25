@@ -24,6 +24,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
   return openWindow<void>({
     title: '인물',
     cls: 'hero-window',
+    key: 'i',
     escape: { value: undefined },
     fill: (close) => {
       let uid = first;

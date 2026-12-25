@@ -2,9 +2,9 @@ import { fulfilled, underway } from '../core/deeds';
 import { endOf, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import {
-  CHARM_OF, beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
+  beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, lowerFlag, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
 } from '../core/run';
-import { errandOf, onlineOf, songOf } from '../core/story';
+import { errandOf, lordAhead, onlineOf, quarryOf, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { BossId, CharmId } from '../core/types';
 import { CHARMS } from '../data/gear';
@@ -73,11 +73,12 @@ export class Walk implements FieldHooks {
     const { run } = this.h;
     this.told.clear();
     for (const q of underway(run)) if (fulfilled(run, q.id)) this.told.add(q.id);
-    if (!cleared(run)) await this.spoils();
     // 물러난 주인은 주인공이 바라보던 앞 칸에 있었다
     if (run.place === 'field' && floorOf(run).last && beaten(run, regionOf(run).id)) await this.aftermath(regionOf(run).boss, endOf(run.pos, [run.facing]));
     // 만든 사람들까지 보아야 바퀴가 넘어간다. 도중에 닫았으면 거기서부터 잇는다
     if (cleared(run)) return this.finale();
+    await this.spoils();
+    await this.owed();
     await this.arrive();
   }
 
@@ -141,8 +142,13 @@ export class Walk implements FieldHooks {
   errand(): void {
     const { run, stage } = this.h;
     if (run.place === 'field') {
-      const boss = beaten(run, regionOf(run).id) ? undefined : run.field.groups.find((g) => g.boss);
-      stage.field.head(run.field.mate ?? run.field.exit ?? boss ?? run.field.start, run.field.mate !== null);
+      const done = beaten(run, regionOf(run).id);
+      const shrine = run.field.props.find((p) => p.kind === 'shrine0');
+      if (done && shrine) return stage.field.head(shrine, true);
+      const boss = done ? undefined : run.field.groups.find((g) => g.boss);
+      const prey = run.field.mate ? null : (quarryOf(run) ?? lordAhead(run));
+      if (prey) stage.field.hunt(prey);
+      else stage.field.head(run.field.mate ?? run.field.exit ?? boss ?? run.field.start, run.field.mate !== null);
       return;
     }
     const at = errandOf(run)?.at;
@@ -159,7 +165,8 @@ export class Walk implements FieldHooks {
     if (crowd.length === 0) return;
     const who = anyOf(crowd);
     // 남아 있는 이용자는 저마다 제 말투가 있다
-    const lines = who.kind === 'stay' ? STAY_CHATTER[who.id] : TOWN_CHATTER;
+    const when = run.loop > 0 ? 'later' : 'eve';
+    const lines = who.kind === 'stay' ? STAY_CHATTER[when][who.id] : TOWN_CHATTER[when];
     const left = this.unsaid.get(lines)?.length ? this.unsaid.get(lines)! : [...lines].sort(() => Math.random() - 0.5);
     this.unsaid.set(lines, left);
     const text = left.at(-1)!;
@@ -178,10 +185,9 @@ export class Walk implements FieldHooks {
     const { run, story } = this.h;
     const boss = g.boss ? regionOf(run).boss : null;
     const spot = { x: g.x, y: g.y };
-    const charms = run.charms.length;
-    const notes = run.notes.length;
     if (boss) await story.play({ at: 'before', boss });
-    const { result, spoils } = await this.h.fight.run(g, ambush);
+    const { result, spoils, again } = await this.h.fight.run(g, ambush);
+    if (again) return this.meet(g, false);
     if (result === 'win' && boss === 'bulgasari') {
       await this.aftermath(boss, spot);
       await this.finale();
@@ -189,14 +195,11 @@ export class Walk implements FieldHooks {
     }
     this.h.sound.music(songOf(run));
     if (result !== 'win') return false;
-    // 얻은 것을 먼저 챙기고 이야기를 듣는다. 이무기는 싸움이 끝나자마자 할 일이 있다
-    if (boss === 'imugi') await this.aftermath(boss, spot);
-    else if (boss && this.unheard(boss)) this.h.stage.field.invite(boss, spot);
+    // 물러난 주인의 이야기를 먼저 듣고 얻은 것을 챙긴다. 이긴 흥이 창을 닫는 사이에 식지 않게 한다
+    if (boss) await this.aftermath(boss, spot);
     this.tell('이겼다', spoils!);
     await this.spoils();
-    if (boss && run.charms.length > charms) await this.charm(CHARM_OF[boss]);
-    if (run.notes.length > notes) await this.note(run.notes.at(-1)!, '주인이 앉았던 자리에 쪽지가 한 장 있었다');
-    if (boss && boss !== 'imugi') await this.aftermath(boss, spot);
+    await this.owed();
     this.remind();
     if (boss && (await confirmWindow('마을로 돌아갈까', `${regionOf(run).name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.`, '돌아간다', '더 둘러본다'))) await this.home();
     return true;
@@ -221,11 +224,19 @@ export class Walk implements FieldHooks {
 
   /** 마지막 주인을 이긴 뒤. 끝까지 보고 나서 그 싸움에서 얻은 것을 챙긴다 */
   private async finale(): Promise<void> {
-    const { run } = this.h;
     await this.h.ending.run();
     await this.spoils();
-    const id = CHARM_OF.bulgasari;
-    if (run.loop === 1 && !run.party.some((h) => h.charm === id)) await this.charm(id);
+    await this.owed();
+  }
+
+  /** 주인에게서 얻었지만 아직 보지 못한 것. 누가 달지 묻지 않은 노리개와 읽지 않은 쪽지 */
+  private async owed(): Promise<void> {
+    const { run } = this.h;
+    for (const id of run.charms.filter((c) => flagged(run, `owe:${c}`))) await this.charm(id);
+    for (const id of run.notes.filter((n) => flagged(run, `owe:${n}`))) {
+      await this.note(id, '주인이 앉았던 자리에 쪽지가 한 장 있었다');
+      lowerFlag(run, `owe:${id}`);
+    }
   }
 
   /** 싸워서 얻은 장비와 기술 */
@@ -252,12 +263,12 @@ export class Walk implements FieldHooks {
     const show = fresh.length <= 2;
     let later = false;
     for (const id of fresh) {
+      const worn = me.slots.includes(id);
+      if (worn && show) await learnedWindow(id);
+      const at = !worn && show ? await skillWindow(me, id) : null;
+      // 창을 보다가 닫으면 이어서 할 때 다시 묻는다
       raiseFlag(run, `skill:${id}`);
-      if (me.slots.includes(id)) {
-        if (show) await learnedWindow(id);
-        continue;
-      }
-      const at = show ? await skillWindow(me, id) : null;
+      if (worn) continue;
       if (at === null) later = true;
       else {
         slotSkill(me, at, id);
@@ -284,6 +295,7 @@ export class Walk implements FieldHooks {
     const { shell, sound, run } = this.h;
     sound.jingle('item');
     const uid = await charmWindow(run, id);
+    lowerFlag(run, `owe:${id}`);
     if (!uid) return;
     wearCharm(run, uid, id);
     shell.log.add(`${josa(run.party.find((h) => h.uid === uid)!.name, '이', '가')} ${josa(CHARMS[id].name, '을', '를')} 달았다`, 'good');

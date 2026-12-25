@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
 import { stack } from '../../fonts';
+import { thump } from '../thump';
 import { GROUNDED } from './acts';
 
 const FONT = stack('Galmuri11');
@@ -30,6 +31,8 @@ export class Effects {
   /** 화면을 두드려 넘기는 동안 */
   rush = false;
   calm = false;
+  /** 화면이 흔들릴 때 휴대폰도 떤다 */
+  buzz = false;
   /** 머리 위에 떠 있는 숫자들이 차지한 자리. 다음 숫자는 빈 자리에 띄운다 */
   private readonly floats = new Set<Phaser.Geom.Rectangle>();
   private veil: Phaser.GameObjects.Rectangle | null = null;
@@ -65,7 +68,9 @@ export class Effects {
   // ───────── 화면 ─────────
 
   shake(ms: number, strength: number): void {
-    if (!this.calm) this.scene.cameras.main.shake(Math.max(Math.min(ms, LEAST.shake), this.ms(ms)), strength, true);
+    if (this.calm) return;
+    this.scene.cameras.main.shake(Math.max(Math.min(ms, LEAST.shake), this.ms(ms)), strength, true);
+    if (this.buzz) thump(strength);
   }
 
   /** strength는 처음의 짙기. 맞는 순간에는 그림이 비쳐 보이게 옅게 건다 */
@@ -170,7 +175,7 @@ export class Effects {
 
   bubble(v: Anchor, text: string): void {
     const { scene } = this;
-    const t = scene.add.text(0, 0, text, { fontFamily: FONT, fontSize: '12px', color: '#f0e8d8', wordWrap: { width: 110, useAdvancedWrap: true } }).setDepth(9701);
+    const t = scene.add.text(0, 0, text, { fontFamily: FONT, fontSize: '12px', color: '#f0e8d8', wordWrap: { width: 132, useAdvancedWrap: true } }).setDepth(9701);
     const w = t.width + 10;
     const h = t.height + 6;
     const x = Phaser.Math.Clamp(Math.round(v.home.x - w / 2), 2, scene.scale.width - w - 2);

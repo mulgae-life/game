@@ -35,13 +35,18 @@ export function characterWindow(first: ClassId): Promise<ClassId | null> {
         return b;
       });
       row.append(...picks);
-      row.addEventListener('keydown', (e) => {
+      // 접속 단추에 초점이 있을 때도 직업을 바꾼다. 그대로 Enter를 누르면 접속한다
+      const turn = (e: KeyboardEvent): void => {
         const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!step) return;
+        e.preventDefault();
         const i = (CLASS_IDS.indexOf(cls) + step + CLASS_IDS.length) % CLASS_IDS.length;
         choose(CLASS_IDS[i]!);
-        picks[i]!.focus();
-      });
+        uiSound('move');
+        if (e.currentTarget === row) picks[i]!.focus();
+      };
+      row.addEventListener('keydown', turn);
+      go.addEventListener('keydown', turn);
       const choose = (id: ClassId): void => {
         cls = id;
         const c = CLASSES[id];

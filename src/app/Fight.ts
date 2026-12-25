@@ -3,6 +3,7 @@ import { bossUnit, canAct, FULL, has, living, resolveRound } from '../core/battl
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
 import { closeBattle, count, flagged, leader, openBattle, raiseFlag, regionOf, revive, type Spoils } from '../core/run';
+import { quarryOf } from '../core/story';
 import type { Battle, BattleEvent, BattleResult, ClassId, MobId, Order, Rank, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { WIN_LINES } from '../data/lines';
@@ -11,7 +12,7 @@ import { COMBOS, MOB_SKILLS, SKILLS, STANCES } from '../data/skills';
 import type { Switches } from '../ui/BattlePanel';
 import type { Star } from '../ui/CutIn';
 import { unitVital } from '../ui/PartyBar';
-import { fallWindow } from '../ui/spotWindows';
+import { fallWindow, onceMoreWindow } from '../ui/spotWindows';
 import { josa, subject } from '../ui/words';
 import { anyOf, type Host } from './host';
 
@@ -28,7 +29,7 @@ const LESSONS: { id: string; text(b: Battle, cls: ClassId): string | null }[] = 
       return f ? `${f.name} 머리 위에 ${josa(STANCES[f.stance].name, '이', '가')} 떴다. 이번 턴에 할 일이다. 보고 자세를 고른다` : null;
     },
   },
-  { id: 'combo', text: (b) => (b.momentum >= FULL && living(b, 'ally').length > 1 ? '기세가 가득 찼다. 가운데 합격기를 누르면 둘이 함께 나선다' : null) },
+  { id: 'combo', text: (b) => (b.momentum >= FULL && living(b, 'ally').length > 1 ? '기세가 가득 찼다. 합격기를 누르고 한 번 더 누르면 둘이 함께 나선다' : null) },
   { id: 'stance', text: (b) => (b.round > 1 ? '수비는 절반만 맞고, 반격은 다가와서 때리는 적을 되받아친다' : null) },
   { id: 'rush', text: (b) => (b.round > 2 ? '싸우는 모습을 볼 때 화면을 누르면 빨리 지나간다' : null) },
 ];
@@ -37,13 +38,15 @@ const OWN_WAY: Record<ClassId, string> = {
   warrior: '크게 맞을 턴에는 수비로 받고, 무너졌을 때 건곤일척을 먹인다.',
   rogue: '크게 맞을 턴에는 수비로 받고, 무너졌을 때 월영보를 먹인다.',
   mage: '화염부로 때린다. 기를 모으면 선공 자세로 마비를 걸어 끊는다.',
-  taoist: '기원으로 앞사람부터 살린다. 쇠약부를 걸어 두면 모두의 한 방이 커진다.',
+  taoist: '기원으로 앞줄부터 살린다. 쇠약부를 걸어 두면 모두의 한 방이 커진다.',
 };
 const REST: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 
 export interface Outcome {
   result: BattleResult;
   spoils: Spoils | null;
+  /** 졌지만 그 자리에서 다시 붙기로 했다 */
+  again?: boolean;
 }
 
 /** 싸움 한 번의 흐름. 여는 것부터 결과를 돌려주기까지 */
@@ -74,7 +77,12 @@ export class Fight {
     const boss = bossUnit(b);
     // 고친 뒤에 다시 싸울 때는 와 준 사람들이 처음부터 뒤에 서 있다
     const joined = boss?.mob === 'bulgasari' && boss.form > 0;
-    await stage.battle.open(b, () => joined && this.h.story.muster());
+    // 주인의 체력은 이름을 알린 뒤에 떠오른다
+    shell.root.classList.toggle('entering', boss !== null);
+    await stage.battle.open(b, () => {
+      if (boss?.mob === 'bulgasari') this.h.story.follow();
+      if (joined) this.h.story.muster();
+    });
     if (joined) {
       stage.battle.cheer();
       await pause(900);
@@ -84,6 +92,7 @@ export class Fight {
       sound.play('bossname');
       const { bossTitle, bossAgain } = regionOf(run);
       await shell.cutin.lord(boss.name, (run.loop > 0 && bossAgain) || bossTitle);
+      shell.root.classList.remove('entering');
     }
     this.live = true;
     this.gained = 0;
@@ -152,7 +161,9 @@ export class Fight {
     tallyBattle(run, b);
     const spoils = closeBattle(run, b, g);
     const fallen = result === 'lose' ? killerOf(b) : null;
-    const lost = result === 'lose' ? revive(run) : 0;
+    // 사람들이 모두 와 준 뒤의 마지막 싸움에서는 혼자 성황당으로 돌려보내지 않는다
+    const held = b.boss === 'bulgasari' && flagged(run, 'void-fixed');
+    const lost = result === 'lose' ? revive(run, held) : 0;
     this.h.save();
     if (result === 'win' && b.boss === 'bulgasari') await this.triumph(spoils!);
     else if (result === 'win') {
@@ -164,12 +175,15 @@ export class Fight {
       }
       const lord = bossUnit(b);
       shell.boss.hide();
-      shell.showBanner(lord ? `${josa(lord.name, '을', '를')} 이겼다!` : '이겼다!', `돈 ${spoils!.coins}전, 경험 ${this.gained}`, lord ? 2600 : 1500);
-      await pause(this.h.settings.fast ? 350 : lord ? 1500 : 700);
+      shell.showBanner(lord ? `${josa(lord.name, '을', '를')} 이겼다!` : '이겼다!', this.reward(spoils!), lord ? 3000 : 1500, lord !== null);
+      await pause(lord ? (this.h.settings.fast ? 1200 : 2100) : this.h.settings.fast ? 350 : 700);
     } else if (result === 'lose') {
       sound.music(null);
       sound.jingle('lose');
       await shell.cover(true, 700);
+      // 지도에 돌아와서도 쓰러진 이름이 줄줄이 남아 있지 않게 한다
+      shell.log.clear();
+      shell.log.add(held ? '누가 손을 잡아 일으켰다' : '성황당 앞에서 눈을 떴다');
     }
     shell.setMode('field');
     stage.show('field');
@@ -178,14 +192,26 @@ export class Fight {
     if (result === 'lose') {
       await shell.cover(false, 300);
       const lord = b.boss && { name: MOBS[b.boss].name, times: count(run, `lose:${b.boss}`) };
-      const tips = [fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null, b.boss && OWN_WAY[leader(run).cls]].filter((x) => x !== null);
-      if (await fallWindow(run, { lost, tips, lord })) {
-        run.difficulty = 'story';
-        shell.log.add('난이도를 이야기로 바꾸었다. 설정에서 되돌린다', 'good');
-        this.h.save();
+      if (held) {
+        const pick = await onceMoreWindow(run, lord!.times);
+        if (pick === 'ease') this.ease();
+        return { result, spoils, again: pick !== 'later' };
       }
+      const tips = [fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null, b.boss && OWN_WAY[leader(run).cls]].filter((x) => x !== null);
+      if (await fallWindow(run, { lost, tips, young: quarryOf(run) !== null, lord })) this.ease();
     }
     return { result, spoils };
+  }
+
+  private ease(): void {
+    this.h.run.difficulty = 'story';
+    this.h.shell.log.add('난이도를 이야기로 바꾸었다. 설정에서 되돌린다', 'good');
+    this.h.save();
+  }
+
+  /** 쓰러져 있어 배운 것이 없으면 돈만 적는다 */
+  private reward(spoils: Spoils): string {
+    return `돈 ${spoils.coins}전${this.gained > 0 ? `, 경험 ${this.gained}` : ''}`;
   }
 
   /** 스물여섯 해 만에 이긴 순간. 곧바로 떠들썩해지지 않고 한참 조용하다 */
@@ -193,7 +219,7 @@ export class Fight {
     const { shell, stage, sound, story } = this.h;
     sound.music(null, 0.3);
     shell.boss.hide();
-    shell.log.add(`불가살이를 이겼다. 돈 ${spoils.coins}전, 경험 ${this.gained}`, 'gold');
+    shell.log.add(`불가살이를 이겼다. ${this.reward(spoils)}`, 'gold');
     await pause(1900);
     if (!(await story.play({ at: 'battle', id: 'void-won' }))) {
       sound.jingle('win');

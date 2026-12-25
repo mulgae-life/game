@@ -50,6 +50,8 @@ export class Stage {
       // 한꺼번에 부탁해 두어야 뒤이어 받는 소리가 앞을 막지 않는다
       loader: { maxParallelDownloads: 100, timeout: 60_000 },
       input: { keyboard: false, gamepad: false },
+      // 엔진은 화면이 돌아온 뒤 120장 동안 시간을 1/60초씩만 센다. 느리게 그리는 기기에서는 기다림만 늘어진다
+      fps: { panicMax: 0 },
       scale: { parent: box, mode: Phaser.Scale.NONE, ...this.measure() },
       scene: [boot],
     });
@@ -76,6 +78,11 @@ export class Stage {
   set calm(on: boolean) {
     this.field.calm = on;
     this.battle.fx.calm = on;
+  }
+
+  set buzz(on: boolean) {
+    this.field.buzz = on;
+    this.battle.fx.buzz = on;
   }
 
   show(which: 'field' | 'battle' | 'none'): void {

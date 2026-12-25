@@ -10,6 +10,7 @@ const DEVICES: [string, number, number, number][] = [
   ['아이패드', 820, 1106, 2],
   ['휴대폰 가로', 844, 390, 3],
   ['노트북', 1440, 900, 1],
+  ['맥북', 1440, 790, 2],
   ['윈도우 125%', 1536, 730, 1.25],
   ['QHD 모니터', 2560, 1300, 1],
   ['4K 모니터', 3840, 2000, 1],
@@ -39,10 +40,10 @@ describe('배율', () => {
     for (const [w, dpr] of [[320, 1], [320, 2], [320, 3], [360, 2], [360, 3], [375, 2], [393, 3]] as const) expect(chrome(w, 640, dpr).unit * 233, `폭 ${w}, 비율 ${dpr}`).toBeLessThanOrEqual(w);
   });
 
-  it('명령판의 폭이 넓은 화면에서는 화면의 절반을 넘지 않고, 아주 큰 화면에서도 5분의 1보다 넓다', () => {
+  it('명령판의 폭이 넓은 화면에서는 화면의 36%를 넘지 않고, 아주 큰 화면에서도 5분의 1보다 넓다', () => {
     for (const [name, w, h, dpr] of DEVICES.slice(6)) {
       const share = (chrome(w, h, dpr).unit * 256 + 40) / w;
-      expect(share, name).toBeLessThan(0.5);
+      expect(share, name).toBeLessThanOrEqual(0.36);
       expect(share, name).toBeGreaterThan(0.2);
     }
   });

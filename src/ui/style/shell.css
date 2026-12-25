@@ -8,6 +8,8 @@
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  /* 명령판에서 두 손가락이 벌어져 화면이 커지면 지도 위에서는 되돌릴 수 없다. 창은 이 밖에 있어 키워 볼 수 있다 */
+  touch-action: pan-x pan-y;
 }
 .view {
   grid-area: 1 / 1;
@@ -194,7 +196,8 @@
   pointer-events: auto;
 }
 
-.shell.talking .act-here {
+/* 작은 지도 밑에 선 사람의 이름이 가리지 않게 한다 */
+.shell.talking :is(.act-here, .minimap) {
   visibility: hidden;
 }
 
@@ -354,6 +357,14 @@
 }
 .mate-hp {
   margin-left: auto;
+}
+.mate-mp {
+  flex: none;
+  color: var(--letter);
+}
+.mate-mp,
+.mate-max {
+  display: none;
 }
 .marks {
   position: absolute;
@@ -522,6 +533,23 @@
   }
   .acorns {
     display: none;
+  }
+}
+/* 키가 큰 가로 화면은 명령판에 자리가 남는다. 한 줄에 한 사람씩 세워 이름과 숫자를 다 보인다 */
+@media (orientation: landscape) and (min-height: 600px) {
+  .party {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mate-top {
+    gap: 6px;
+  }
+  .mate-mp,
+  .mate-max {
+    display: inline;
+  }
+  .minimap {
+    width: calc(var(--mw, 32) * 3 * var(--u));
+    height: calc(var(--mh, 30) * 3 * var(--u));
   }
 }
 @media (hover: hover) and (pointer: fine) {

@@ -44,6 +44,7 @@ export function journalWindow(run: Run): Promise<void> {
   return openWindow<void>({
     title: '일지',
     cls: 'journal',
+    key: 'j',
     sound: 'page',
     escape: { value: undefined },
     fill: (close) => {

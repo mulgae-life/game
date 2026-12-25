@@ -7,7 +7,8 @@ import { stepMobs, type Spot } from '../src/core/field';
 import { gearStep, rollGear, stepOf } from '../src/core/loot';
 import { slotSkill, statsOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, floorOf, freshSkills, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
+import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
+import { markSeen, sceneFor } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { firstFloor, FLOORS, REGION_IDS } from '../src/data/floors';
 import { NOTES, noteOf } from '../src/data/story/notes';
@@ -71,6 +72,8 @@ describe('사냥터를 여는 차례', () => {
       win(enter(run, i), lord(run));
       const got = run.notes.slice(before).map((id) => noteOf(id).region);
       expect(got, d.id).toEqual(d.region === 'void' ? [] : [d.region]);
+      // 읽기 전에 창을 닫아도 이어서 할 때 다시 알린다
+      for (const id of run.notes.slice(before)) expect(flagged(run, `owe:${id}`)).toBe(true);
     });
   });
 
@@ -385,6 +388,19 @@ describe('지거나 달아났을 때', () => {
     expect(openBattle(run, place(run, ['gumiho']), false).tired).toBe(0);
   });
 
+  it('싸우는 동안 쓴 물건은 싸움이 끝나야 줄어든다', () => {
+    const run = enter(squad('warrior', 9), 0);
+    const g = place(run, ['rabbit']);
+    const before = run.bag.meat;
+    const b = openBattle(run, g, false);
+    b.bag.meat -= 1;
+    // 이때 닫으면 싸우기 전으로 돌아간다
+    expect(run.bag.meat).toBe(before);
+    b.over = 'lose';
+    closeBattle(run, b, g);
+    expect(run.bag.meat).toBe(before - 1);
+  });
+
   it('쌓인 기세는 다음 싸움으로 이어진다', () => {
     const run = enter(squad('warrior', 9), 0);
     const g = place(run, ['rabbit']);
@@ -410,6 +426,20 @@ describe('불가살이의 첫 판', () => {
     const next = squad('warrior', 25);
     nextLoop(next);
     expect(openBattle(enter(next, last), lord(next), false).units.find((u) => u.mob === 'bulgasari')!.form).toBe(1);
+  });
+
+  it('고치기 전에 싸우다 닫았으면 사람들이 오는 장면을 처음부터 다시 보여 준다', () => {
+    const run = enter(squad('warrior', 25), last);
+    const names = { at: 'battle', id: 'void-names' } as const;
+    markSeen(run, sceneFor(run, names)!);
+    expect(sceneFor(run, names)).toBeNull();
+    openBattle(run, lord(run), false);
+    expect(sceneFor(run, names)).not.toBeNull();
+    // 다 고친 뒤에 졌을 때는 되풀이하지 않는다
+    markSeen(run, sceneFor(run, names)!);
+    run.flags.push('void-fixed');
+    openBattle(run, lord(run), false);
+    expect(sceneFor(run, names)).toBeNull();
   });
 });
 

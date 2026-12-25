@@ -123,6 +123,14 @@ export function detour(f: Field, from: Pt, to: Pt): Dir[] {
   return dist(endOf(from, around), to) <= dist(endOf(from, straight), to) ? around : straight;
 }
 
+/** 무리를 쫓아가는 길. 고르지 않은 주인에게 부딪히거나 문을 밟고 나가지 않게 비켜 간다. 비켜 갈 데가 없으면 갈 수 있는 데까지만 간다 */
+export function pursue(f: Field, from: Pt, prey: MobGroup): Dir[] {
+  const block = [...f.block];
+  const avoid = [...f.groups.filter((g) => g.boss), ...(f.exit ? [f.exit] : [])].filter((p) => p.x !== prey.x || p.y !== prey.y);
+  for (const p of avoid) block[at(f, p.x, p.y)] = 1;
+  return pathTo({ ...f, block }, from, prey);
+}
+
 // ───────── 지도 만들기 ─────────
 
 function blank(w: number, h: number, wall: number): Field {
@@ -340,7 +348,9 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
     // 이미 나온 무리는 나중에 고른다. 한 층에서 같은 싸움이 되풀이되지 않게 한다
     const times = (mobs: MobId[]): number => f.groups.filter((g) => g.mobs.join() === mobs.join()).length;
     const least = Math.min(...pool.map(times));
-    f.groups.push({ id: i + 1, x: p.x, y: p.y, mobs: [...pick(r, pool.filter((x) => times(x) === least))], boss: false, dir: pick(r, ALL_DIRS), chasing: false, calm: 0 });
+    // 첫 싸움은 두 마리다. 한 턴 만에 끝나면 합격기를 써 볼 틈이 없다
+    const mobs = debut && i === 0 ? d.groups.find((g) => g.length === 2)! : pick(r, pool.filter((x) => times(x) === least));
+    f.groups.push({ id: i + 1, x: p.x, y: p.y, mobs: [...mobs], boss: false, dir: pick(r, ALL_DIRS), chasing: false, calm: 0 });
   }
   for (let i = 0; i < d.chests; i++) {
     const p = claim(4, true, later);

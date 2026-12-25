@@ -114,6 +114,10 @@ button:disabled {
   outline: calc(2 * var(--u)) solid var(--lacquer);
   outline-offset: calc(-2 * var(--u));
 }
+/* 창 자체는 초점을 맡아 두기만 한다 */
+[data-roam]:focus-visible {
+  outline: none;
+}
 /* 어두운 바탕에서는 놋쇠색이라야 보인다 */
 :is(.btn, .tool, .pick, .map-spot):focus-visible,
 :is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true']):focus-visible {
@@ -127,6 +131,30 @@ button:disabled {
 }
 .center {
   text-align: center;
+}
+
+/* 단추에 새긴 글쇠. 자판이 있는 화면에서만 보인다 */
+kbd {
+  display: none;
+  margin-inline: 6px;
+  padding: calc(1 * var(--u)) calc(2 * var(--u));
+  background: rgb(24 16 16 / 72%);
+  color: var(--hanji);
+  font-family: Galmuri9, monospace;
+  font-size: calc(10 * var(--u));
+  line-height: 1;
+}
+@media (hover: hover) and (pointer: fine) and (min-height: 600px) {
+  kbd {
+    display: inline-block;
+  }
+  :is(.act, .tool, .stance, .combo-call) > kbd {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    margin: 0;
+  }
 }
 
 /* 화면에는 보이지 않고 낭독기만 읽는 글 */

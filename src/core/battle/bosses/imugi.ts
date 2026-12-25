@@ -2,7 +2,7 @@ import { weighted } from '../../rng';
 import type { Battle, BattleEvent, MobSkillId, Unit } from '../../types';
 import { mend } from '../damage';
 import { foeAct, foeSkill, takeStance } from '../foes';
-import { clearStatus, living, ratio, setStatus, spend, summon } from '../state';
+import { clearStatus, has, living, ratio, setStatus, spend, summon } from '../state';
 import { intend, type BossRule } from './rule';
 
 /** 여의주에 빛이 다 차는 데 걸리는 턴 */
@@ -37,7 +37,8 @@ export const imugi: BossRule = {
       return;
     }
     const orb = orbOf(b);
-    if (orb && glow(ev, orb) >= ORB_FULL) {
+    // 굳은 여의주에는 빛이 차지 않는다
+    if (orb && !has(orb, 'stun') && glow(ev, orb) >= ORB_FULL) {
       intend(u, 'tidal', undefined, { text: '해일', tone: 'warn' });
       return;
     }

@@ -30,10 +30,10 @@ export async function packRun(run: Run): Promise<string> {
 
 /** 옮기기 글을 판으로 되돌린다. 글자가 빠졌거나 옮기기 글이 아니면 null */
 export async function unpackRun(raw: string): Promise<Run | null> {
-  // 메신저가 줄을 나누기도 한다
-  const text = raw.replace(/\s+/g, '');
+  // 메신저가 줄을 나누거나, 보낸 사람과 따옴표를 붙이기도 한다
+  const text = /SJ[zp]1[\w-]+/.exec(raw.replace(/[\s\u200b-\u200d\ufeff]+/g, ''))?.[0] ?? '';
   const zipped = text.startsWith(HEAD.zip);
-  if (text.length > MAX || !(zipped || text.startsWith(HEAD.plain))) return null;
+  if (text.length > MAX || text === '') return null;
   if (zipped && !canZip()) throw new Error('이 브라우저는 줄인 글을 풀지 못합니다');
   try {
     const bytes = toBytes(text.slice(HEAD.zip.length));

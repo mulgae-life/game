@@ -83,12 +83,12 @@ export interface ComboDef {
 }
 
 export const COMBOS: Record<ComboId, ComboDef> = {
-  cross: { id: 'cross', pair: ['warrior', 'rogue'], name: '십자베기', target: 'enemy', icon: 'cb_cross', desc: '앞뒤에서 함께 베어 적 하나를 크게 가른다. 자세도 방어도 소용없다' },
-  flamesword: { id: 'flamesword', pair: ['warrior', 'mage'], name: '불칼', target: 'foes', icon: 'cb_flamesword', desc: '불붙은 칼로 적 모두를 휩쓸고 화상을 남긴다' },
+  cross: { id: 'cross', pair: ['warrior', 'rogue'], name: '십자베기', target: 'enemy', icon: 'cb_cross', desc: '앞뒤에서 함께 베어 적 하나를 크게 가른다. 적의 자세도 방어도 소용없다' },
+  flamesword: { id: 'flamesword', pair: ['warrior', 'mage'], name: '불칼', target: 'foes', icon: 'cb_flamesword', desc: '불붙은 칼로 적 모두를 휩쓸고 화상을 남긴다. 적이 적을수록 세다' },
   bulwark: { id: 'bulwark', pair: ['warrior', 'taoist'], name: '철옹성', target: 'allies', icon: 'cb_bulwark', desc: '모두 체력을 절반 채우고, 3턴 동안 받는 피해가 절반이 된다' },
   firedance: { id: 'firedance', pair: ['rogue', 'mage'], name: '불꽃놀이', target: 'foes', icon: 'cb_firedance', desc: '적들 사이로 불꽃이 여덟 번 터진다' },
   lifeline: { id: 'lifeline', pair: ['rogue', 'taoist'], name: '명줄잇기', target: 'allies', icon: 'cb_lifeline', desc: '쓰러진 동료를 모두 일으키고, 체력을 채우고, 나쁜 상태를 씻는다' },
-  stormcall: { id: 'stormcall', pair: ['mage', 'taoist'], name: '천둥기도', target: 'foes', icon: 'cb_stormcall', desc: '적 모두에게 벼락을 내리고 쇠약하게 만든다. 모으던 기도 끊는다' },
+  stormcall: { id: 'stormcall', pair: ['mage', 'taoist'], name: '천둥기도', target: 'foes', icon: 'cb_stormcall', desc: '적 모두에게 벼락을 내리고 쇠약하게 만든다. 모으던 기도 끊는다. 적이 적을수록 세다' },
 };
 
 export function comboOf(a: ClassId, b: ClassId): ComboDef {

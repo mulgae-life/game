@@ -37,7 +37,9 @@ export const STATUS_ICON: Partial<Record<StatusId, string>> = {
 interface Cell {
   root: HTMLButtonElement;
   level: HTMLElement;
-  hpText: HTMLElement;
+  /** 지금과 가장 많을 때의 숫자. 넓은 화면에서만 뒤의 것과 마력까지 보인다 */
+  hpText: [HTMLElement, HTMLElement];
+  mpText: [HTMLElement, HTMLElement];
   hp: HTMLElement;
   mp: HTMLElement;
   exp: HTMLElement;
@@ -68,7 +70,10 @@ export class PartyBar {
     const v = Object.assign(c.v, part);
     const share = (now: number, max: number): string => `${Math.max(0, Math.min(100, (now / Math.max(1, max)) * 100))}%`;
     c.level.textContent = String(v.level);
-    c.hpText.textContent = String(v.hp);
+    c.hpText[0].textContent = String(v.hp);
+    c.hpText[1].textContent = `/${v.maxHp}`;
+    c.mpText[0].textContent = String(v.mp);
+    c.mpText[1].textContent = `/${v.maxMp}`;
     c.hp.style.width = share(v.hp, v.maxHp);
     c.mp.style.width = share(v.mp, v.maxMp);
     c.exp.style.width = share(v.exp, 100);
@@ -101,7 +106,9 @@ export class PartyBar {
 
   private build(v: Vital): HTMLElement {
     const level = el('b', 'mate-lv');
-    const hpText = el('span', 'mate-hp');
+    const pair = (): [HTMLElement, HTMLElement] => [el('span'), el('span', 'mate-max')];
+    const hpText = pair();
+    const mpText = pair();
     const hp = el('i', 'fill');
     const mp = el('i', 'fill');
     const exp = el('i', 'fill');
@@ -109,7 +116,7 @@ export class PartyBar {
     const root = button(
       [
         face(v.cls, v.rank),
-        el('span', 'mate-top', el('span', 'mate-name', v.name), level, hpText),
+        el('span', 'mate-top', el('span', 'mate-name', v.name), level, el('span', 'mate-hp', ...hpText), el('span', 'mate-mp', ...mpText)),
         el('span', 'bar bar-hp', hp),
         el('span', 'bar bar-mp', mp),
         el('span', 'bar bar-exp', exp),
@@ -118,7 +125,7 @@ export class PartyBar {
       () => this.onTap(v.uid),
       'mate',
     );
-    this.cells.set(v.uid, { root, level, hpText, hp, mp, exp, marks, v: { ...v } });
+    this.cells.set(v.uid, { root, level, hpText, mpText, hp, mp, exp, marks, v: { ...v } });
     return root;
   }
 }

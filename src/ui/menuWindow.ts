@@ -1,7 +1,9 @@
 import { isCalm, type Settings } from '../app/settings';
+import { fleeting } from '../app/store';
 import type { Run } from '../core/run';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../data/difficulty';
 import { button, el, hasMouse, keepFocus, uiSound } from './dom';
+import { inviteButton } from './invite';
 import { closeFoot, confirmWindow, openWindow } from './window';
 
 /** 소리 크기 하나 */
@@ -26,6 +28,28 @@ function toggle(name: string, desc: string, on: boolean, flip: () => void): HTML
   return el('div', 'set-row', el('div', '', el('p', '', name), el('p', 'gear-sub', desc)), b);
 }
 
+/** 전체 화면이 켜지거나 꺼지면 다시 그리는 창을 연다. open은 그리는 함수를 live에 넘긴다 */
+async function whileWhole<T>(open: (live: (draw: () => void) => void) => Promise<T>): Promise<T> {
+  let again = (): void => {};
+  const onWhole = (): void => keepFocus(again);
+  document.addEventListener('fullscreenchange', onWhole);
+  const v = await open((draw) => {
+    again = draw;
+    draw();
+  });
+  document.removeEventListener('fullscreenchange', onWhole);
+  return v;
+}
+
+/** 전체 화면. 못 하는 브라우저와 이미 주소창 없이 열린 화면에는 두지 않는다 */
+function wholeScreen(): HTMLElement | null {
+  const on = document.fullscreenElement !== null;
+  if (!document.fullscreenEnabled || (!on && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)) return null;
+  return toggle('전체 화면', '주소창을 감추고 크게 본다', on, () => {
+    (on ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch((e: unknown) => console.warn('전체 화면을 바꾸지 못했습니다', e));
+  });
+}
+
 /** 소리와 연출. 첫 화면에서도 연다 */
 export function settingRows(s: Settings, onChange: () => void, redraw: () => void): HTMLElement[] {
   const put = (change: () => void) => (): void => {
@@ -33,22 +57,25 @@ export function settingRows(s: Settings, onChange: () => void, redraw: () => voi
     onChange();
     redraw();
   };
-  const flip = (key: 'mute' | 'fast' | 'command') => put(() => (s[key] = !s[key]));
+  const flip = (key: 'mute' | 'fast' | 'command' | 'buzz') => put(() => (s[key] = !s[key]));
   return [
     slider('음악', s.music, (v) => { s.music = v; onChange(); }, () => {}),
     slider('효과음', s.sfx, (v) => { s.sfx = v; onChange(); }, () => uiSound('coin')),
     toggle('소리 모두 끄기', '크기는 그대로 두고 잠깐 끈다', s.mute, flip('mute')),
     toggle('차분한 화면', '흔들림과 번쩍임을 줄인다', isCalm(s), put(() => (s.calm = !isCalm(s)))),
+    // 차분한 화면에서는 흔들리지 않으므로 떨지도 않는다
+    !hasMouse() && !isCalm(s) && 'vibrate' in navigator ? toggle('떨림', '크게 때리고 맞을 때 휴대폰이 떤다', s.buzz, flip('buzz')) : null,
+    wholeScreen(),
     toggle('빠른 전투', '전투를 두 배로 빠르게 보여 준다', s.fast, flip('fast')),
     toggle('직접 지휘', '동료의 명령도 하나씩 고른다', s.command, flip('command')),
-  ];
+  ].filter((x) => x !== null);
 }
 
 export type MenuPick = 'title' | 'receive' | null;
 
 /** 설정 창. saves는 이 브라우저에 저장할 수 있는지, 첫 화면(run이 없음)에서는 캐릭터를 데려올 빈 칸이 있는지 */
 export async function menuWindow(s: Settings, run: Run | null, saves: boolean, onChange: () => void): Promise<MenuPick> {
-  const pick = await openWindow<MenuPick>({
+  const pick = await whileWhole((live) => openWindow<MenuPick>({
     title: '설정',
     cls: 'settings',
     escape: { value: null },
@@ -74,15 +101,31 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, o
                 el('p', 'gear-sub', saves ? "저절로 저장된다. 이 기기의 이 브라우저에만 남는다. 첫 화면의 캐릭터 창에서 '옮긴다'를 누르면 다른 기기로 옮길 수 있다." : '이 브라우저가 저장을 막고 있어 창을 닫으면 사라진다.'),
               ]
             : [bring]),
-          el('div', 'window-foot', button('도움말', () => void helpWindow()), run && button('첫 화면으로', () => close('title'))),
+          ...(fleeting() ? [el('p', 'gear-sub', "이 기기의 브라우저는 7일 동안 열지 않은 저장을 지울 수 있다. 공유 단추에서 '홈 화면에 추가'를 누르고 그 아이콘으로 열면 지우지 않고, 주소창도 사라진다. 하던 캐릭터는 '옮긴다'로 데려간다.")] : []),
+          el('div', 'window-foot', button('도움말', () => void helpWindow()), run ? button('첫 화면으로', () => close('title')) : inviteButton('친구를 부른다')),
         );
-      draw();
+      live(draw);
       return [body, closeFoot(() => close(null))];
     },
-  });
+  }));
   if (pick !== 'title') return pick;
   const note = saves ? '하던 이야기는 저장해 둔다. 첫 화면에서 이어서 할 수 있다.' : '이 브라우저가 저장을 막고 있어, 나가면 하던 이야기가 사라진다.';
   return (await confirmWindow('첫 화면으로', note, '나간다', '계속한다')) ? 'title' : null;
+}
+
+/** 싸우는 동안에 여는 설정. 소리와 연출만 바꾼다 */
+export function tuneWindow(s: Settings, onChange: () => void): Promise<void> {
+  return whileWhole((live) => openWindow<void>({
+    title: '설정',
+    cls: 'settings',
+    escape: { value: undefined },
+    fill: (close) => {
+      const body = el('div', 'stack');
+      const draw = (): void => body.replaceChildren(...settingRows(s, onChange, () => keepFocus(draw)), el('div', 'window-foot', button('도움말', () => void helpWindow())));
+      live(draw);
+      return [body, closeFoot(() => close(undefined))];
+    },
+  }));
 }
 
 /** 조작과 싸우는 법 */
@@ -102,7 +145,7 @@ export function helpWindow(): Promise<void> {
         el('dt', '', '기세'), el('dd', '', '때리고 맞을 때마다 찬다. 가득 차면 둘이 함께 합격기를 쓴다. 짝에 따라 기술이 다르다.'),
         el('dt', '', '앞뒤 줄'), el('dd', '', '앞줄이 살아 있으면 칼은 뒷줄에 닿지 않는다. 월영보와 불, 벼락은 닿는다.'),
         el('dt', '', '마을'), el('dd', '', '성황당에 부딪히면 쉬거나 마을로 돌아간다. 주막에서 쉬고, 대장간에서 벼리고, 서당에서 승급한다.'),
-        mouse && el('dt', '', '단축키'), mouse && el('dd', '', '1~5 명령, Q W E R T 자세, 방향키 대상, Enter 실행, B 가방, C 합격기, A 자동, F 빠르게. 걸을 때는 I 인물, J 일지, Enter 들르기.'),
+        mouse && el('dt', '', '단축키'), mouse && el('dd', '', '싸울 때는 1~5 명령, Q W E R T 자세, 방향키 대상, Enter 실행, C 합격기, B 가방, Z 쉬기, X 도망, V 지휘, A 자동, F 빠르게, Esc 되돌리기와 설정. 걸을 때는 I 인물, J 일지, Enter 들르기. 이야기는 Enter로 넘기고 Esc로 건너뛴다.'),
       ),
       el('p', 'gear-sub', '그림과 소리는 모두 새로 만들었다. 글꼴 갈무리와 엔진 Phaser의 ', el('a', { attrs: { href: `${import.meta.env.BASE_URL}licenses.txt`, target: '_blank', rel: 'noopener' } }, '라이선스')),
       closeFoot(() => close(undefined)),

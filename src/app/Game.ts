@@ -11,7 +11,7 @@ import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { heroWindow } from '../ui/heroWindow';
 import { journalWindow } from '../ui/journalWindow';
 import { characterWindow, connecting, nameWindow, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
-import { helpWindow, menuWindow } from '../ui/menuWindow';
+import { helpWindow, menuWindow, tuneWindow } from '../ui/menuWindow';
 import { noticeWindow } from '../ui/oldWindows';
 import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
@@ -24,6 +24,7 @@ import { Fight } from './Fight';
 import type { Host } from './host';
 import { isCalm, loadSettings, onStill, saveSettings } from './settings';
 import { canSave, claim, clearRun, hasShelved, loadRuns, markRecent, recentSlot, saveRun, taken } from './storage';
+import { fleeting } from './store';
 import { Story } from './Story';
 import { packRun, unpackRun } from './transfer';
 import { Walk } from './Walk';
@@ -100,7 +101,11 @@ export class Game implements Host {
     this.title?.close();
     this.title = new TitleScreen(isCalm(this.settings), (p) => void this.choose(p));
     const saves = loadRuns();
-    const warn = !canSave() ? '이 창에서는 저장이 되지 않는다. 이어서 하려면 보통 창으로 연다.' : hasShelved() ? '전에 하던 캐릭터는 지금 판과 맞지 않아 열 수 없다. 따로 보관해 두었다.' : '';
+    const warn = !canSave() ? '이 창에서는 저장이 되지 않는다. 이어서 하려면 보통 창으로 연다.'
+      : hasShelved() ? '전에 하던 캐릭터는 지금 판과 맞지 않아 열 수 없다. 따로 보관해 두었다.'
+      : /KAKAOTALK/i.test(navigator.userAgent) ? '카카오톡 안에서 열었다. 저장이 따로 남으니 브라우저로 여는 편이 낫다.'
+      : fleeting() && saves.some((s) => s !== null && s.beaten.length > 0) ? '이 기기는 7일 동안 열지 않은 저장을 지울 수 있다. 막는 법은 설정에 있다.'
+      : '';
     this.title.open(this.shell.root, saves, recentSlot(), warn);
   }
 
@@ -187,7 +192,7 @@ export class Game implements Host {
       this.sound.preload('battle');
       await lift();
       await this.walk.resume();
-      if (hero) this.shell.log.add(`지도를 누르거나 ${hasMouse() ? '방향키로' : '방향판으로'} 걷는다`, 'good');
+      if (hero) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다' : '지도를 누르거나 방향판으로 걷는다', 'good');
     });
   }
 
@@ -310,11 +315,14 @@ export class Game implements Host {
     const s = this.settings;
     this.switches.command = s.command;
     this.switches.fast = s.fast;
+    this.shell.battle.drawTools();
     this.sound.setVolume(s);
     const calm = isCalm(s);
     this.stage.calm = calm;
+    this.stage.buzz = s.buzz;
     this.stage.battle.fx.speed = s.fast ? 2 : 1;
     this.shell.cutin.calm = calm;
+    this.shell.numeral.calm = calm;
     document.documentElement.classList.toggle('calm', calm);
     saveSettings(s);
   }
@@ -330,6 +338,11 @@ export class Game implements Host {
     if (this.fight.live) {
       // 누른 채로 있는 키는 한 번만 받는다. 걷던 A가 자동을 켰다 껐다 하거나 Enter가 턴을 넘기지 않게 한다
       if (e.repeat ? e.key !== 'Tab' : this.shell.battle.key(e)) e.preventDefault();
+      else if (keyOf(e) === 'escape' && this.shell.battle.asking) {
+        // 막지 않으면 같은 Esc가 방금 연 창까지 닫으려 든다
+        e.preventDefault();
+        void tuneWindow(this.settings, () => this.settle());
+      }
       return;
     }
     if (this.busy) return;

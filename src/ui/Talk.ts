@@ -3,7 +3,7 @@ import { MOBS } from '../data/mobs';
 import { NPCS } from '../data/town';
 import type { Emote, Show, Speaker, Step } from '../data/story/step';
 import type { ClassId, Rank } from '../core/types';
-import { button, el, keyOf } from './dom';
+import { button, el, keycap, keyOf } from './dom';
 import { bust } from './sprite';
 
 /** 대화에서 화면과 소리가 맡는 연출 */
@@ -22,6 +22,8 @@ export interface TalkStage {
   arrive(who: string, quick: boolean): Promise<void>;
   /** 여럿이 잇달아 외친다 */
   cheer(lines: { name: string; text: string }[], quick: boolean): Promise<void>;
+  /** 내가 고른 대답 */
+  reply(text: string): void;
   /** 말하는 사람을 알려 준다. 지도에서 그 사람을 돋보이게 한다 */
   speaker(who: Speaker | null): void;
   /** 대화 상자가 나타나거나 사라졌다 */
@@ -68,7 +70,7 @@ export class Talk {
   private readonly aloud = el('p', { class: 'aloud', attrs: { 'aria-live': 'polite' } });
   private readonly picks = el('div', 'talk-picks');
   private readonly next = el('i', { class: 'talk-next', attrs: { 'aria-hidden': 'true' } });
-  private readonly skip = button('건너뛴다', () => this.jump(), 'talk-skip');
+  private readonly skip = button(['건너뛴다', keycap('Esc')], () => this.jump(), 'talk-skip');
   /** 지금 줄을 다 보여 주거나 다음 줄로 넘기는 일 */
   private advance: (() => void) | null = null;
   private skipping = false;
@@ -142,6 +144,8 @@ export class Talk {
       this.jump();
       return true;
     }
+    // Tab으로 고른 단추는 브라우저가 누르게 둔다
+    if (document.activeElement === this.skip && (k === 'enter' || k === ' ')) return false;
     if (this.picks.childElementCount > 0) {
       const all = [...this.picks.querySelectorAll('button')];
       if (k >= '1' && k <= '9') {
@@ -189,9 +193,10 @@ export class Talk {
         case 'ask': {
           const was = this.skipping;
           const picked = await this.choose(s.options.map((o) => o.text));
-          // 건너뛰던 사람은 고른 뒤에도 이어서 건너뛴다
-          this.skipping = was;
+          // 건너뛰던 사람과 고르는 동안 건너뛰기를 누른 사람은 고른 뒤에도 이어서 건너뛴다
+          this.skipping ||= was;
           const o = s.options[picked]!;
+          if (!this.skipping) this.stage.reply(o.text);
           if (o.flag) flag(o.flag);
           if (o.then) await this.run(o.then, me, flag);
           break;

@@ -178,6 +178,28 @@ describe('주술사', () => {
     for (const f of foes(b)) expect(near(damage(ev, f)[0]!, (u.atk + u.maxMp * 0.15) * 4)).toBe(true);
   });
 
+  it('별똥별의 예상치는 서로의 지금 자세와 상관없다', () => {
+    const b = yard(['mage']);
+    const u = hero(b, 'mage');
+    const guess = (['normal', 'assault', 'guard'] as const).map((s) => forecast(b, u, cast(u, 'meteor', foe(b), 1, s)));
+    foe(b).stance = 'guard';
+    guess.push(forecast(b, u, cast(u, 'meteor', foe(b))));
+    foe(b).stance = 'normal';
+    expect(new Set(guess).size).toBe(1);
+    turn(b, { mage: cast(u, 'meteor', undefined, 1, 'guard') });
+    expect(near(damage(still(b), foe(b))[0]!, guess[0]!)).toBe(true);
+  });
+
+  it('불씨를 얻은 주술사의 별똥별은 화상을 남긴다', () => {
+    const b = yard(['mage']);
+    const u = hero(b, 'mage');
+    u.arts = ['ember'];
+    turn(b, { mage: cast(u, 'meteor') });
+    expect(has(foe(b), 'burn')).toBe(false);
+    still(b);
+    expect(has(foe(b), 'burn')).toBe(true);
+  });
+
   it('별똥별은 부른 사람이 쓰러져도 떨어진다', () => {
     const b = yard(['mage', 'warrior']);
     turn(b, { mage: cast(hero(b, 'mage'), 'meteor') });
@@ -282,6 +304,28 @@ describe('상태마다 하는 일', () => {
     Object.assign(u, { hp: 5, status: { burn: 3, poison: 3 }, sting: { burn: 50, poison: 50 } });
     expect(all(turn(b), 'down')).toEqual([]);
     expect(u.hp).toBe(1);
+  });
+
+  it('쓰러져 있던 사람도 주인을 이긴 경험은 얻는다. 일어나지는 않는다', () => {
+    const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['tusk'], boss: 'tusk', level: 5 });
+    const down = hero(b, 'warrior');
+    down.hp = 0;
+    Object.assign(foe(b), { hp: 1, evade: 0 });
+    const ev = turn(b, { rogue: hit(foe(b)) });
+    expect(b.over).toBe('win');
+    expect(all(ev, 'exp').map((e) => e.uid).sort()).toEqual(['rogue', 'warrior']);
+    expect(down.hp).toBe(0);
+    // 레벨이 올라도 누워 있는 사람에게 체력이 찼다고 하지 않는다
+    const grown = all(ev, 'log').map((e) => e.text).filter((t) => t.includes('레벨이 되었다'));
+    expect(grown.map((t) => t.includes('가득 찼다'))).toEqual(grown.map((t) => !t.startsWith(down.name)));
+    expect(grown.some((t) => t.startsWith(down.name))).toBe(true);
+  });
+
+  it('보통 싸움에서는 서 있는 사람만 경험을 얻는다', () => {
+    const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['rabbit'], level: 5 });
+    hero(b, 'warrior').hp = 0;
+    Object.assign(foe(b), { hp: 1, evade: 0 });
+    expect(all(turn(b, { rogue: hit(foe(b)) }), 'exp').map((e) => e.uid)).toEqual(['rogue']);
   });
 
   it('적은 독으로 쓰러지고 경험치도 준다', () => {

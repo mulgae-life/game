@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
-import { enter, folkOf, goTown, newRun, nextLoop, raiseFlag, type Run } from '../src/core/run';
-import { errandOf, goalOf, markSeen, sceneFor } from '../src/core/story';
+import { pathTo, type MobGroup } from '../src/core/field';
+import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, type Run } from '../src/core/run';
+import { errandOf, goalOf, lordAhead, markSeen, quarryOf, sceneFor } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { firstFloor } from '../src/data/floors';
@@ -185,15 +186,44 @@ describe('다음 할 일', () => {
   ] as const;
 
   it.each(CLASS_IDS)('%s: 이야기의 차례대로 갈 곳과 찾을 것을 알려 준다', (cls) => {
+    const hunt = '무리를 잡아 힘을 기른다';
     const want = PATH.flatMap(([to, boss], i) => [
       `성문을 나가 ${to} 간다`,
       ...(i < 3 ? ['근처에 누가 있다'] : []),
-      ...(i < 6 ? ['안쪽으로 가는 문을 찾는다'] : []),
+      ...(i < 6 ? [i === 0 ? '다람쥐부터 잡아 본다' : hunt, '안쪽으로 가는 문을 찾는다'] : []),
+      hunt,
       `${boss} 찾는다`,
       ...(i < 6 ? ['성황당에서 마을로 돌아간다'] : []),
     ]);
     // 결말에는 할 일이 없고, 다음 날에는 처음부터 다시 간다
     expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '성문을 나가 성 밖 풀밭으로 간다']);
+  });
+
+  it('덜 자랐으면 가까운 무리로 이끌고, 충분히 자랐으면 바로 주인을 찾게 한다', () => {
+    const run = enter(newRun('warrior', 3), 1);
+    const path = (g: MobGroup): number => pathTo(run.field, run.pos, g).length;
+    const near = Math.min(...run.field.groups.filter((g) => !g.boss).map(path));
+    expect(path(quarryOf(run)!)).toBe(near);
+    leader(run).level = 7;
+    expect([quarryOf(run), goalOf(run)]).toEqual([null, '외엄니를 찾는다']);
+  });
+
+  it('맨 첫 층에서는 두 무리만 잡으면 문을 찾게 한다', () => {
+    const run = enter(newRun('warrior', 3), 0);
+    joinMate(run);
+    expect(run.field.groups[0]!.mobs).toEqual(['squirrel', 'squirrel']);
+    run.field.groups.shift();
+    expect(quarryOf(run)).not.toBeNull();
+    run.field.groups.shift();
+    expect(goalOf(run)).toBe('안쪽으로 가는 문을 찾는다');
+  });
+
+  it('주인 바로 앞에서는 덤비라고 한다', () => {
+    const run = enter(newRun('warrior', 3), 1);
+    leader(run).level = 7;
+    const lord = run.field.groups.find((g) => g.boss)!;
+    run.pos = { x: lord.x, y: lord.y + 2 };
+    expect([goalOf(run), lordAhead(run)]).toEqual(['외엄니에게 덤빈다', lord]);
   });
 
   it('주인을 못 잡고 돌아오면 같은 곳을 다시 가리킨다', () => {

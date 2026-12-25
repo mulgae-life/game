@@ -1,0 +1,26 @@
+import { button } from './dom';
+
+const LINE = '26년 된 온라인 게임이 오늘 밤 12시에 문을 닫는다. 마지막 접속자는 네 명.';
+/** 단추가 결과를 알리고 제 이름으로 돌아오는 때(ms) */
+const NOTICE = 2200;
+
+/** 친구에게 이 게임의 주소를 보내는 단추. 보내기 창이 없는 기기에서는 주소를 복사한다 */
+export function inviteButton(label: string, cls = 'btn'): HTMLButtonElement {
+  // 다시 열며 붙은 표는 떼고 보낸다
+  const url = new URL('.', location.href).href;
+  const b = button(label, () => {
+    const say = (text: string): void => {
+      b.textContent = text;
+      setTimeout(() => (b.textContent = label), NOTICE);
+    };
+    if (typeof navigator.share === 'function') {
+      navigator.share({ title: '섭종전야', text: LINE, url }).catch((e: unknown) => {
+        // 보내기 창을 그냥 닫은 것은 잘못이 아니다
+        if (!(e instanceof DOMException && e.name === 'AbortError')) say('보내지 못했다');
+      });
+    } else if (navigator.clipboard) navigator.clipboard.writeText(`${LINE} ${url}`).then(() => say('주소를 복사했다'), () => say('복사가 막혀 있다'));
+    else say('복사가 막혀 있다');
+  }, cls);
+  b.setAttribute('aria-live', 'polite');
+  return b;
+}

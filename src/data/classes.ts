@@ -90,7 +90,7 @@ export const CLASS_IDS: ClassId[] = ['warrior', 'rogue', 'mage', 'taoist'];
 
 /** 레벨마다 권하는 네 기술. 동료는 따로 바꿔 주지 않으면 이대로 끼운다 */
 export const LOADOUTS: Record<ClassId, [level: number, slots: SkillId[]][]> = {
-  warrior: [[12, ['taegeuk', 'pierce', 'last', 'roar']], [15, ['taegeuk', 'pierce', 'quake', 'roar']], [23, ['taegeuk', 'skysplit', 'quake', 'roar']]],
+  warrior: [[12, ['taegeuk', 'pierce', 'last', 'roar']], [15, ['taegeuk', 'pierce', 'quake', 'roar']], [23, ['taegeuk', 'skysplit', 'pierce', 'roar']]],
   rogue: [[19, ['backstab', 'dance', 'drain', 'vital']], [23, ['shadow', 'dance', 'drain', 'vital']]],
   mage: [[12, ['thunder', 'shock', 'mana', 'hell']], [23, ['thunder', 'meteor', 'mana', 'hell']]],
   taoist: [[15, ['heal', 'healall', 'vajra', 'revive']], [19, ['healall', 'vajra', 'revive', 'might']], [23, ['healall', 'judge', 'revive', 'might']]],

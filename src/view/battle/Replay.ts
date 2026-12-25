@@ -59,6 +59,8 @@ const LAST: Partial<Record<string, string>> = { tusk: 'slam', ratlord: 'smokescr
 
 /** 규칙이 돌려준 사건을 몸짓, 효과, 소리로 보여 준다 */
 export class Replay {
+  /** 싸움 도중의 이야기를 듣는 동안 */
+  telling = false;
   private weight: Weight = 0;
   /** 첫 타격에 걸 흔들림과 번쩍임. 터뜨리고 나면 비운다 */
   private blow: Pick<Act, 'shake' | 'flash'> | null = null;
@@ -118,6 +120,12 @@ export class Replay {
         ok();
       };
     });
+  }
+
+  /** 새 동작을 시작한다. 되돌아가던 움직임이나 예약이 이 동작을 끊지 않는다 */
+  private engage(v: Fighter): void {
+    v.act += 1;
+    v.busy = true;
   }
 
   /** 그사이 새 동작을 시작하지 않았을 때만 실행한다 */
@@ -333,10 +341,14 @@ export class Replay {
       }
       case 'say':
         if (v) this.fx.bubble(v, e.text);
-        return this.fx.wait(60);
+        // 말한 이의 머리 위에 곧 상태가 뜨면 말부터 읽게 한다
+        return this.fx.wait(next?.t === 'status' && next.uid === e.uid ? 1300 : 60);
       case 'scene':
+        this.fx.rush = false;
         await this.gather();
+        this.telling = true;
         await hooks.onScene(e.id);
+        this.telling = false;
         return;
       case 'over':
         if (e.result !== 'win') return this.fx.wait(300);
@@ -355,7 +367,10 @@ export class Replay {
     if (v.down) return;
     v.busy = true;
     v.pose(v.rest);
+    const { act } = v;
     void this.move(v, v.home.x, v.home.y, 130).then(() => {
+      // 그사이 시작한 새 동작이 잡은 자세를 풀지 않는다
+      if (v.act !== act) return;
       v.busy = false;
       if (v.down) return;
       v.away = false;
@@ -367,8 +382,7 @@ export class Replay {
   /** 때리러 달려든다. behind면 등 뒤로 돌아간다. ram이면 뒤로 당겼다가 들이받는다 */
   private async dash(v: Fighter, to: Fighter, how: 'front' | 'behind' | 'ram' = 'front'): Promise<void> {
     const dir = v.side === 'ally' ? 1 : -1;
-    v.act += 1;
-    v.busy = true;
+    this.engage(v);
     v.away = true;
     v.drawBar();
     if (HUGE.includes(v.mob)) {
@@ -432,8 +446,7 @@ export class Replay {
       if (s.again) this.board.time.delayedCall(this.fx.ms(s.again), () => draw(true));
       await this.fx.wait(at - early);
     } else {
-      v.act += 1;
-      v.busy = true;
+      this.engage(v);
       v.pose('cast');
       const fly = s.how === 'bolt' ? FLIGHT : 0;
       this.cue(s.sfx, { rate, volume: s.volume, at: 110 + fly + at });
@@ -471,7 +484,7 @@ export class Replay {
     if (star && !e.echo) {
       this.begin(1);
       hooks.onBanner(s.name, '다음 턴 끝에 떨어진다');
-      v.busy = true;
+      this.engage(v);
       v.pose('cast');
       this.cue('buff');
       void this.fxOn('might', v);
@@ -485,8 +498,7 @@ export class Replay {
     this.voiced = !hits;
     if (!again) hooks.onBanner(s.name, MASTERY_NAMES[e.lv as 1 | 2 | 3 | 4] ?? '');
     if (!e.echo) {
-      v.act += 1;
-      v.busy = true;
+      this.engage(v);
       v.pose('cast');
     }
     const heavy = this.weight >= 2 && !again;
@@ -553,8 +565,7 @@ export class Replay {
     this.begin(3, act);
     this.voiced = act.at === 'allies';
     for (const v of pair) {
-      v.act += 1;
-      v.busy = true;
+      this.engage(v);
       v.pose('cast');
       void this.fxOn('gather', v, { tint: AURA[v.cls!], flip: false });
     }
@@ -662,8 +673,7 @@ export class Replay {
     hooks.onBanner(s.name, '');
     v.tell('');
     v.rest = 'idle';
-    v.act += 1;
-    v.busy = true;
+    this.engage(v);
     v.pose(act.pose ?? (act.how === 'close' ? 'ready' : 'cast'));
     if (e.skill === 'surge') this.surface(v);
     const heavy = this.weight >= 2;
@@ -868,7 +878,7 @@ export class Replay {
     const t = STATUS_TEXT[s];
     if (!on || !t) return;
     if (s === 'broken') {
-      this.fx.pop(v, t.text, '#f0d870', 1, -10);
+      this.fx.pop(v, v.mob === 'reaper' ? '붓을 놓았다!' : t.text, '#f0d870', 1, -10);
       this.cue('orb_break', { volume: 0.8 });
       this.fx.shake(260, 0.012);
       if (v.side === 'enemy') {
@@ -901,7 +911,7 @@ export class Replay {
     v.row = row;
     v.lane = lane;
     for (const x of this.board.views.values()) if (x.side === v.side) x.home = this.board.slot(x);
-    v.busy = true;
+    this.engage(v);
     await this.move(v, v.home.x, v.home.y, 220);
     v.busy = false;
     for (const x of this.board.views.values()) if (x.side === v.side && !x.busy && !x.down) x.settle();
@@ -911,7 +921,7 @@ export class Replay {
     this.begin(0);
     this.voiced = true;
     v.pose('cast');
-    v.busy = true;
+    this.engage(v);
     const to = this.board.views.get(e.target);
     this.cue(e.item === 'wine' ? 'drink' : e.item === 'talisman' ? 'page' : 'eat');
     if (to) void this.fxOn(e.item === 'wine' ? 'mpup' : e.item === 'talisman' ? 'purify' : e.item === 'ginseng' ? 'revive' : 'heal', to);
@@ -987,6 +997,8 @@ export class Replay {
 
   /** 주인의 마지막. 버티고 서서 떨다가 한꺼번에 터진다 */
   private async showBossDown(v: Fighter): Promise<void> {
+    // 앞서 재촉한 것이 주인의 마지막까지 줄이지 않게 한다. 보다가 누르면 다시 빨라진다
+    this.fx.rush = false;
     v.pose('hurt');
     this.fx.dusk(true, 300);
     const c = this.body(v);
@@ -1013,7 +1025,9 @@ export class Replay {
   }
 
   private async showCharge(v: Fighter, skill: MobSkillId, hooks: PlayHooks): Promise<void> {
-    v.busy = true;
+    this.engage(v);
+    // 방금 맞고 밀려나 있었으면 제자리로 돌아오면서 기를 모은다
+    void this.move(v, v.home.x, v.home.y, 130);
     v.rest = skill === 'rush' || skill === 'stomp' ? 'ready' : 'cast';
     v.pose(v.rest);
     const c = this.body(v);
@@ -1072,8 +1086,7 @@ export class Replay {
     // 구미호와 서생원은 본모습을 드러낸다
     const lord = v.mob as BossId;
     hooks.onBanner(MOBS[lord].name, lord === 'gumiho' ? '본모습' : '둔갑이 풀렸다');
-    v.act += 1;
-    v.busy = true;
+    this.engage(v);
     this.cue(lord === 'gumiho' ? 'foxcry' : 'squeak');
     this.fx.shake(700, 0.01);
     const old = v.body;

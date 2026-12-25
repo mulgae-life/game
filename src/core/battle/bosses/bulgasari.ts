@@ -18,7 +18,7 @@ const FIXED = 5;
 const TALK: Partial<Record<number, string>> = { [CONFESS]: 'void-confess', 3: 'void-names', 4: 'void-lords' };
 /** 버티는 턴이 끝날 때 운영자가 고친 만큼과, 제대로 받아 냈을 때 하는 말 */
 const MENDED: Partial<Record<number, number>> = { [CONFESS]: 0.05, 3: 0.33, 4: 0.67, [FIXED]: 0.99 };
-const PRAISE: Record<number, string> = { 3: '방금 그거 좋았어요! 그 사이에 로그 하나 읽었어요!', 4: '끊었다! 덕분에 시간 벌었어요!', 5: '다 받아 냈어요……! 저장 누릅니다!' };
+const PRAISE: Record<number, string> = { 3: '방금 그거 좋았어요! 그사이에 로그 하나 읽었어요!', 4: '끊었다! 덕분에 시간 벌었어요!', 5: '다 받아 냈어요……! 저장 누릅니다!' };
 /** 제대로 받아 내면 오르는 기세 */
 const NERVE = 15;
 
@@ -66,9 +66,10 @@ function help(b: Battle, ev: BattleEvent[], u: Unit, heal: number, momentum: num
   lose(b, ev, u, u.maxHp * SHARE.arrows, 'hit', false);
 }
 
-/** 앞에 선 한 사람을 골라 밟겠다고 알린다 */
+/** 앞에 선 한 사람을 골라 밟겠다고 알린다. 숨은 사람은 노리지 못한다 */
 function aim(b: Battle, u: Unit): void {
-  const all = living(b, 'ally');
+  const seen = living(b, 'ally').filter((x) => !has(x, 'hide'));
+  const all = seen.length > 0 ? seen : living(b, 'ally');
   const front = all.filter((x) => x.row === 0);
   const to = pick(b.rng, front.length > 0 ? front : all);
   intend(u, 'trample', to.uid, { text: '짓밟기', tone: 'warn', target: to.uid });
@@ -93,7 +94,7 @@ function answered(b: Battle, u: Unit): boolean {
 export const bulgasari: BossRule = {
   begin(_b, u) {
     if (u.form > 0) {
-      u.mem.fixed = 1;
+      Object.assign(u.mem, { fixed: 1, since: 0 });
       return;
     }
     u.maxHp *= EXTRA_ZERO;
@@ -119,15 +120,17 @@ export const bulgasari: BossRule = {
       return;
     }
     const skill = weighted<MobSkillId>(b.rng, { trample: 4, needles: 3, devour: 2 });
-    intend(u, skill, undefined, skill === 'devour' ? { text: '쇠 냄새를 맡는다', tone: 'info' } : null);
+    if (skill === 'trample') aim(b, u);
+    else intend(u, skill, undefined, skill === 'devour' ? { text: '쇠 냄새를 맡는다', tone: 'info' } : null);
   },
 
   act(b, ev, u) {
     const plan = u.plan;
-    u.mem.moved = answered(b, u) ? 2 : 1;
+    // 숨을 뿜기 전에 기를 끊은 것도 받아 낸 것이다
+    u.mem.moved = answered(b, u) || plan?.kind === 'idle' ? 2 : 1;
     if (plan?.kind === 'charge') {
       ev.push({ t: 'act', uid: u.uid });
-      windUp(ev, u, 'inferno', '불가살이의 쇠가죽이 붉게 달아오른다. 다음 턴에 숨을 내뿜는다!');
+      windUp(ev, u, 'inferno', '불가살이의 온몸이 붉게 달아오른다. 다음 턴에 숨을 내뿜는다!');
       u.form = 2;
       ev.push({ t: 'form', uid: u.uid, form: 2 });
       return;
@@ -147,7 +150,7 @@ export const bulgasari: BossRule = {
       // 용이 처음 달아오른 몸을 한 번 식혀 준다
       if (u.charging && b.dragon && spend(u, 'rain')) {
         u.charging = null;
-        ev.push({ t: 'aid', kind: 'rain' }, { t: 'interrupt', uid: u.uid }, { t: 'log', text: '용이 비를 뿌려 달아오른 쇠가죽을 식혔다', tone: 'good' });
+        ev.push({ t: 'aid', kind: 'rain' }, { t: 'interrupt', uid: u.uid }, { t: 'log', text: '용이 비를 뿌려 달아오른 몸을 식혔다', tone: 'good' });
       }
       if (cmd?.kind === 'combo' && b.helpers >= AID_FROM.together && spend(u, 'together')) {
         ev.push({ t: 'aid', kind: 'all' });
@@ -194,7 +197,7 @@ export const bulgasari: BossRule = {
     u.maxHp /= EXTRA_ZERO;
     u.hp = u.maxHp;
     u.form = 1;
-    u.mem.fixed = 1;
+    Object.assign(u.mem, { fixed: 1, since: b.round });
     u.charging = null;
     // 예고를 둘 넘게 받아 냈으면 곧바로 합격기를 쓸 수 있다
     if ((u.mem.good ?? 0) >= 2) rouse(b, 100);

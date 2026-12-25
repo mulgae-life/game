@@ -1,4 +1,4 @@
-import { button, el, uiSound, type Child } from './dom';
+import { button, el, keyOf, roam, uiSound, type Child } from './dom';
 
 interface Options<T> {
   title: string;
@@ -9,6 +9,8 @@ interface Options<T> {
   cls?: string;
   /** 여는 소리. 적지 않으면 창 여는 소리가 난다 */
   sound?: string | null;
+  /** 이 창을 여는 글쇠. 한 번 더 누르면 닫힌다 */
+  key?: string;
 }
 
 /** 창이 뜨기 전부터 연달아 누르던 것이 창의 단추를 누르지 않게 흘려보내는 시간(ms) */
@@ -34,12 +36,22 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
     body.addEventListener('scroll', hint, { passive: true });
     new MutationObserver(hint).observe(body, { childList: true, subtree: true });
     new ResizeObserver(hint).observe(body);
-    box.addEventListener('cancel', (e) => {
-      e.preventDefault();
+    const leave = (): void => {
       if (!o.escape) return;
       uiSound('close');
       close(o.escape.value);
+    };
+    box.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      leave();
     });
+    box.addEventListener('keydown', (e) => {
+      if (!o.key || e.repeat || keyOf(e) !== o.key) return;
+      // 창이 닫힌 뒤에 지도가 같은 글쇠를 받아 다시 열지 않게 한다
+      e.stopPropagation();
+      leave();
+    });
+    roam(box);
     // 브라우저가 강제로 닫아도 답은 받아야 하므로 다시 연다
     box.addEventListener('close', () => {
       if (!done) box.showModal();

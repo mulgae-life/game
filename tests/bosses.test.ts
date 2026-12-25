@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chooseOrder } from '../src/core/ai';
-import { LEANS, ORB_FULL, has, living, resolveRound, skillTargets } from '../src/core/battle';
+import { LEANS, ORB_FULL, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
 import { CLASS_IDS } from '../src/data/classes';
 import { MOBS } from '../src/data/mobs';
 import type { Battle, BattleEvent, BossId, ClassId, Order, StanceId, Unit } from '../src/core/types';
@@ -339,6 +339,52 @@ describe('저승사자', () => {
     expect(all(turn(b, { rogue: does({ kind: 'combo', combo: 'cross', mate: 'warrior', target: foe(b).uid }) }), 'named').map((e) => e.uid)).toEqual(['warrior']);
   });
 
+  it('두 번 이어서 대답이 없으면 붓을 놓고, 그 한 턴은 아무도 부르지 않으며 크게 다친다', () => {
+    const b = meet('reaper', ['warrior', 'rogue']);
+    const before = b.momentum;
+    expect(logs(turn(b))).toContain('대답이 없다');
+    expect(b.momentum).toBeGreaterThan(before);
+    expect(has(foe(b), 'broken')).toBe(false);
+    turn(b);
+    expect(has(foe(b), 'broken')).toBe(true);
+    expect(living(b, 'ally').filter((u) => called(b, u))).toEqual([]);
+    const u = hero(b, 'warrior');
+    expect(near(damage(turn(b, { warrior: hit(foe(b)) }), foe(b))[0]! / (u.atk * ((20 + 4 * u.level) / (20 + 4 * u.level + foe(b).def))), 1.5)).toBe(true);
+    expect(has(foe(b), 'broken')).toBe(false);
+    expect(living(b, 'ally').filter((x) => called(b, x))).toHaveLength(1);
+  });
+
+  it('사이에 한 번이라도 대답하면 처음부터 다시 센다', () => {
+    const b = meet('reaper', ['warrior', 'rogue']);
+    const speak = (): Partial<Record<ClassId, Order>> => ({ [living(b, 'ally').find((u) => called(b, u))!.cls!]: hit(foe(b)) });
+    turn(b);
+    turn(b, speak());
+    turn(b);
+    expect(has(foe(b), 'broken')).toBe(false);
+    turn(b);
+    expect(has(foe(b), 'broken')).toBe(true);
+  });
+
+  it('혼자 남으면 한 턴 걸러 부른다', () => {
+    const b = meet('reaper');
+    const mine: boolean[] = [];
+    for (let i = 0; i < 4; i++) {
+      mine.push(called(b, hero(b, 'warrior')));
+      // 붓을 놓지 않게 불릴 때마다 대답한다
+      turn(b, { warrior: hit(foe(b)) });
+      hero(b, 'warrior').mem.named = 0;
+    }
+    expect(mine).toEqual([true, false, true, false]);
+  });
+
+  it('동료는 이름이 불리면 스스로 조용히 넘긴다', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = meet('reaper', CLASS_IDS, seed);
+      const u = living(b, 'ally').find((x) => called(b, x))!;
+      expect(['rest', 'vajra', 'hide']).toContain(((o) => (o.cmd.kind === 'skill' ? o.cmd.skill : o.cmd.kind))(chooseOrder(b, u)));
+    }
+  });
+
   it('굳어서 합격기에 함께하지 못한 짝에게는 획을 긋지 않는다', () => {
     const b = calledOut(['warrior', 'rogue']);
     b.momentum = 100;
@@ -365,6 +411,16 @@ describe('이무기', () => {
     }
     expect(light).toEqual([1, 2, 3, 4, 5]);
     expect(foe(b).tell?.text).toBe('해일');
+  });
+
+  it('여의주에 마비를 걸면 빛이 한 턴 멎는다', () => {
+    const b = meet('imugi', ['mage']);
+    turn(b);
+    expect(orb(b).mem.light).toBe(2);
+    turn(b, { mage: cast(hero(b, 'mage'), 'shock', orb(b)) });
+    expect([orb(b).mem.light, orb(b).tell?.text]).toEqual([2, '빛이 멎었다']);
+    turn(b);
+    expect(orb(b).mem.light).toBe(3);
   });
 
   it('해일은 모두를 덮치고 상처를 씻고, 빛은 처음부터 다시 찬다', () => {
@@ -553,6 +609,14 @@ describe('불가살이', () => {
       expect(praised(turn(until(5, three), { warrior: guard, mage: does({ kind: 'rest' }), rogue: does({ kind: 'rest' }) }))).toBe(false);
     });
 
+    it('숨을 뿜기 전에 기를 끊어도 받아 낸 것으로 친다', () => {
+      const cut = until(5, ['rogue', 'mage']);
+      expect(praised(turn(cut, { rogue: cast(hero(cut, 'rogue'), 'vital', foe(cut), 1, 'first') }))).toBe(true);
+      const storm = until(5, ['mage', 'taoist']);
+      storm.momentum = 100;
+      expect(praised(turn(storm, { mage: does({ kind: 'combo', combo: 'stormcall', mate: 'taoist' }, 'first') }))).toBe(true);
+    });
+
     it('턴마다 고친 만큼을 알리고, 고친 뒤에는 모두 온전한 몸으로 시작한다', () => {
       const b = meet('bulgasari', party);
       const seen = Array.from({ length: 5 }, () => all(turn(b), 'mend').map((e) => e.share)).flat();
@@ -603,6 +667,17 @@ describe('불가살이', () => {
       expect(aids(turn(b))).not.toContain('rain');
       expect(foe(b).charging).not.toBeNull();
     });
+  });
+
+  it('고친 뒤에도 밟을 사람을 미리 알리고, 숨은 사람은 겨누지 않는다', () => {
+    const b = meet('bulgasari', ['warrior', 'rogue'], 7, { mended: true });
+    for (let i = 0; i < 12; i++) {
+      hero(b, 'warrior').status.hide = 9;
+      const aimed = foe(b).tell?.text === '짓밟기' ? foe(b).tell!.target : null;
+      const trod = all(turn(b), 'mobskill').find((e) => e.skill === 'trample');
+      expect(trod?.targets ?? null).toEqual(aimed ? [aimed] : null);
+      expect(foe(b).tell?.target).not.toBe('warrior');
+    }
   });
 
   it('마지막에는 한 턴에 두 번 움직인다', () => {

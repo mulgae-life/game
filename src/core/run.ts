@@ -173,8 +173,8 @@ export function joinMate(run: Run): Hero | null {
   const h = makeHero(m.cls, `mate-${m.cls}`, leader(run).level);
   run.party.push(h);
   run.field.mate = null;
-  // 첫 동료와의 합격기는 소개한 김에 곧 써 보게 한다
-  if (run.party.length === 2) run.momentum = Math.max(run.momentum, 80);
+  // 첫 동료와의 합격기는 소개한 김에 바로 다음 싸움에서 써 보게 한다
+  if (run.party.length === 2) run.momentum = Math.max(run.momentum, 97);
   return h;
 }
 
@@ -233,11 +233,16 @@ const TIRED = { step: 0.06, most: 0.3 };
 /** 여러 번 진 사람이 막히지 않게 한다. 매운맛에서는 봐주지 않는다 */
 export const tiredOf = (run: Run, boss: BossId): number => (run.difficulty === 'spicy' ? 0 : Math.min(TIRED.most, count(run, `lose:${boss}`) * TIRED.step));
 
+/** 불가살이를 고치기 전에 나오는 장면 */
+const VOID_SCENES = ['void-confess', 'void-names', 'void-lords', 'void-fixed'].map((id) => `scene:${id}`);
+
 export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   tally(run, 'battle');
   const boss = g.boss ? (g.mobs.find(isBoss) ?? null) : null;
+  // 고치기 전에는 지는 일이 없다. 그런데 이미 본 장면이 있으면 싸우다 창을 닫은 것이라 처음부터 다시 보여 준다
+  if (boss === 'bulgasari' && !flagged(run, 'void-fixed')) run.flags = run.flags.filter((f) => !VOID_SCENES.includes(f));
   const b = startBattle({
-    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: run.bag, boss, ambush, loop: run.loop, difficulty: run.difficulty,
+    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: run.loop, difficulty: run.difficulty,
     momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, mended: run.loop > 0 || flagged(run, 'void-fixed'),
   });
   if (run.wish && --run.wish.left <= 0) run.wish = null;
@@ -261,6 +266,8 @@ function pocket(run: Run, got: Spoils): Spoils {
 
 /** 전투 결과를 반영한다. 이겼으면 전리품을 돌려준다 */
 export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
+  // 싸우다 닫으면 처음부터 다시 싸우므로, 쓴 물건은 끝난 뒤에 줄어든다
+  run.bag = b.bag;
   for (const h of run.party) {
     const u = b.units.find((x) => x.uid === h.uid);
     if (!u) continue;
@@ -309,10 +316,16 @@ function beatBoss(run: Run, b: Battle, got: Spoils): void {
   run.loot.push(roll(run, true));
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   const charm = CHARM_OF[b.boss];
-  if (!run.charms.includes(charm)) run.charms.push(charm);
+  if (!run.charms.includes(charm)) {
+    run.charms.push(charm);
+    raiseFlag(run, `owe:${charm}`);
+  }
   // 한 번 훑어서는 두 장까지만 줍는다. 다 끝낸 사냥터에 숙제로 남지 않게 주인 자리에서 한 장을 더 준다
   const note = b.boss === 'bulgasari' ? null : looseNote(run, regionOf(run).id);
-  if (note) run.notes.push(note);
+  if (note) {
+    run.notes.push(note);
+    raiseFlag(run, `owe:${note}`);
+  }
   run.reached = Math.max(run.reached, Math.min(run.depth + 1, FLOORS.length - 1));
 }
 
@@ -435,13 +448,15 @@ export function wearCharm(run: Run, uid: string, id: CharmId | null): void {
 
 // ───────── 쓰러짐과 다음 바퀴 ─────────
 
-/** 모두 쓰러졌을 때. 성황당에서 되살아나고 돈을 조금 잃는다 */
-export function revive(run: Run): number {
-  const lost = Math.floor(run.coins * 0.2);
+/** 모두 쓰러졌을 때. 성황당에서 되살아나고 돈을 조금 잃는다. stay면 잃는 것 없이 쓰러진 자리에서 일어난다 */
+export function revive(run: Run, stay = false): number {
+  const lost = stay ? 0 : Math.floor(run.coins * 0.2);
   run.coins -= lost;
   tally(run, 'fall');
-  run.pos = { ...run.field.start };
-  run.facing = 'down';
+  if (!stay) {
+    run.pos = { ...run.field.start };
+    run.facing = 'down';
+  }
   healAll(run);
   // 되살아난 자리에서 같은 무리에게 바로 다시 붙잡히지 않게 한다
   for (const g of run.field.groups) Object.assign(g, { chasing: false, calm: 8 });

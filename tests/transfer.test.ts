@@ -26,6 +26,12 @@ describe('판을 글로 옮기기', () => {
     expect(await unpackRun(`  ${code.replace(/(.{60})/g, '$1\n')}\n`)).toEqual(run);
   });
 
+  it('메신저가 보낸 사람이나 따옴표, 보이지 않는 글자를 붙여도 읽는다', async () => {
+    const run = newRun('rogue', 3);
+    const code = await packRun(run);
+    for (const [head, tail] of [['[나] [오후 9:12] ', ''], ['“', '”'], ['옮기기 글: ', '.'], ['\u200b', '\ufeff']]) expect(await unpackRun(`${head}${code}${tail}`), head).toEqual(run);
+  });
+
   it('글자가 빠지거나 바뀌거나 옮기기 글이 아니면 받지 않는다', async () => {
     const code = await packRun(newRun('rogue', 3));
     for (const bad of ['', '안녕하세요', code.slice(0, -40), code.slice(3), `${code.slice(0, 200)}${code.slice(260)}`, `SJz1${'!'.repeat(80)}`, 'SJp1e30', 'A'.repeat(70_000)]) expect(await unpackRun(bad), bad.slice(0, 20)).toBeNull();

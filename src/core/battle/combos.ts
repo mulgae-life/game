@@ -3,7 +3,7 @@ import { pick } from '../rng';
 import type { Battle, BattleEvent, ComboId, Unit } from '../types';
 import { hurt, mend, raise } from './damage';
 import { aim, interrupt, unname } from './heroes';
-import { emberTick, healPower, spell } from './skills';
+import { COMBO_BLOWS, comboForce, comboRate, emberTick, healPower } from './skills';
 import { canAct, cleanse, fallen, has, living, reachable, setStatus, sting } from './state';
 
 // 두 사람이 기세를 모두 써서 함께 펼치는 합격기
@@ -13,9 +13,6 @@ export const FULL = 100;
 /** 두 사람이 지금 합격기를 쓸 수 있는지 */
 export const ready = (b: Battle, u: Unit, mate: Unit): boolean =>
   b.momentum >= FULL && u.uid !== mate.uid && [u, mate].every((x) => x.side === 'ally' && canAct(x) && !has(x, 'charm'));
-
-/** 직업이 달라도 힘이 비슷해지도록 술사는 주문의 힘으로 셈한다 */
-const might = (u: Unit): number => (u.cls === 'mage' || u.cls === 'taoist' ? spell(u) : u.atk);
 
 /** 칠 상대가 모두 물속에 있으면 기세를 쓰지 않고 false를 돌려준다 */
 export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, target?: string): boolean {
@@ -31,17 +28,16 @@ export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id:
 }
 
 function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, targets: Unit[]): void {
-  const force = might(u) + might(mate);
-  const hit = (x: Unit, rate: number, more: { pure?: boolean; fire?: boolean } = {}): number =>
-    hurt(b, ev, u, x, force * rate, { kind: 'skill', raw: true, sure: true, ...more });
+  const blow = COMBO_BLOWS[id];
+  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, fire: blow.fire }) : 0);
 
   switch (id) {
     case 'cross':
-      for (const x of targets) hit(x, 6, { pure: true });
+      for (const x of targets) hit(x);
       return;
     case 'flamesword':
       for (const x of targets) {
-        if (hit(x, 2.6, { fire: true }) > 0 && x.hp > 0) sting(ev, x, 'burn', 3, emberTick(u.cls === 'mage' ? u : mate) * 0.8);
+        if (hit(x) > 0 && x.hp > 0) sting(ev, x, 'burn', 3, emberTick(u.cls === 'mage' ? u : mate) * 0.8);
       }
       return;
     case 'bulwark':
@@ -51,10 +47,10 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
       }
       return;
     case 'firedance':
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < (blow?.times ?? 0); i++) {
         const left = reachable(b, u, 'any');
         if (left.length === 0) return;
-        hit(pick(b.rng, left), 0.95, { fire: true });
+        hit(pick(b.rng, left));
       }
       return;
     case 'lifeline':
@@ -67,7 +63,7 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
       return;
     case 'stormcall':
       for (const x of targets) {
-        if (hit(x, 2.1) === 0 || x.hp <= 0) continue;
+        if (hit(x) === 0 || x.hp <= 0) continue;
         interrupt(ev, x);
         setStatus(ev, x, 'curse', 4);
       }

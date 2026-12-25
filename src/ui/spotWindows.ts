@@ -92,7 +92,7 @@ export function steleWindow(run: Run): Promise<boolean> {
     fill: (close) => [
       el('p', 'gear-sub', `새겨진 기록 ${run.feats.length}/${FEATS.length}`),
       featList(run),
-      el('div', 'window-foot', run.loop > 0 && button('만든 이야기 다시 보기', () => close(true)), button('닫는다', () => close(false), 'btn main')),
+      el('div', 'window-foot', run.loop > 0 && button('함께한 사람들 다시 보기', () => close(true)), button('닫는다', () => close(false), 'btn main')),
     ],
   });
 }
@@ -138,18 +138,42 @@ export interface Fall {
   lost: number;
   /** 우리를 쓰러뜨린 적의 약점과 내 직업이 할 수 있는 일 */
   tips: string[];
+  /** 둘레의 무리를 더 잡으면 나아질 만큼 덜 자랐는지 */
+  young: boolean;
   /** 진 주인과 그 주인에게 거듭 진 횟수 */
   lord: { name: string; times: number } | null;
 }
 
+/** 백 번을 지고 돌아온 사람들이라 이번이 몇 번째인지 센다 */
+const TRIES = ['백두', '백세', '백네', '백다섯', '백여섯'];
+
+/** 모두가 와 준 마지막 싸움에서 졌을 때. 그 자리에서 일어나 바로 다시 붙을 수 있다 */
+export function onceMoreWindow(run: Run, times: number): Promise<'again' | 'ease' | 'later'> {
+  const nth = run.loop === 0 && TRIES[times - 1];
+  return openWindow({
+    title: run.loop === 0 ? '아직 자정 전이다' : '아직 끝나지 않았다',
+    sound: null,
+    fill: (close) => [
+      el('p', '', '누가 손을 잡아 일으킨다. 뒤에 선 사람들은 아무도 가지 않았다.'),
+      el('p', '', el('b', '', '돌주먹'), `: 야, 일어나. ${nth ? `${nth} 번째 가자.` : '한 번 더 가자.'}`),
+      run.difficulty !== 'spicy' && el('div', 'gear-sub tip', el('p', '', '불가살이도 조금 지쳤다. 다음에는 체력이 줄어 있다.')),
+      el('div', 'window-foot',
+        button('채비를 하고 온다', () => close('later')),
+        times >= STUCK && run.difficulty !== 'story' && button('이야기 난이도로 붙는다', () => close('ease')),
+        button('다시 붙는다', () => close('again'), 'btn main')),
+    ],
+  });
+}
+
 /** 아직 하지 않은 준비가 있으면 함께 짚어 준다. 이야기 난이도로 바꾸겠다고 하면 true */
-export function fallWindow(run: Run, { lost, tips, lord }: Fall): Promise<boolean> {
+export function fallWindow(run: Run, { lost, tips, young, lord }: Fall): Promise<boolean> {
   const chore = choresOf(run)[0];
   const stuck = lord !== null && lord.times >= STUCK && run.difficulty !== 'story';
   // 준비를 다 했는데도 쓰러졌으면 난이도를 바꿀 수 있다는 것을 알린다
-  const hint = chore ? CHORE_TEXT[chore] : stuck || run.difficulty === 'story' ? null : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
+  const grow = young && lord ? `아직 ${leader(run).level}레벨이다. 둘레의 무리를 잡고 오면 훨씬 수월하다.` : null;
+  const hint = chore ? CHORE_TEXT[chore] : grow || stuck || run.difficulty === 'story' ? null : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
   const worn = lord && run.difficulty !== 'spicy' ? `${lord.name}도 조금 지쳤다. 다음에는 체력이 줄어 있다.` : null;
-  const lines = [...tips, worn, hint].filter((x) => x !== null);
+  const lines = [grow, ...tips, worn, hint].filter((x) => x !== null);
   return openWindow<boolean>({
     title: '모두 쓰러졌다',
     sound: null,

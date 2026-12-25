@@ -17,7 +17,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
   /** 마지막 날에 올라온 글은 다음 날부터 '그날 밤'의 글이다 */
   const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
   return openWindow<void>({
-    title: '버들 게시판',
+    title: '버들골 게시판',
     cls: 'board-window',
     escape: { value: undefined },
     fill: (close) => {

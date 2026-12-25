@@ -9,7 +9,7 @@ import { brew, intend, tick, type BossRule } from './rule';
 export const LEANS: { text: string; beat: StanceId }[] = [
   { text: '앞으로 쏠렸다', beat: 'first' },
   { text: '버티고 섰다', beat: 'assault' },
-  { text: '뒤로 뺐다', beat: 'guard' },
+  { text: '몸을 뒤로 뺐다', beat: 'guard' },
 ];
 
 /** 도깨비 대장. 샅바를 잡고 한 사람과 씨름한다. 몸이 쏠린 쪽을 읽고 맞는 자세를 고르면 넘어간다 */

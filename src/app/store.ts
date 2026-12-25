@@ -1,5 +1,8 @@
 /** 브라우저 저장소에 읽고 쓰는 바닥 함수 */
 
+/** 아이폰과 아이패드의 브라우저는 7일 동안 열지 않은 주소의 저장을 지울 수 있다. 홈 화면에 추가해 연 것은 지우지 않는다 */
+export const fleeting = (): boolean => 'standalone' in navigator && navigator.standalone === false;
+
 function parse(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;

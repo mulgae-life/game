@@ -59,6 +59,9 @@ export function playthrough(cls: ClassId, choice: Choice): Play {
       joinMate(run);
       goal();
     }
+    // 둘레의 무리를 다 잡고 나서 문이나 주인을 찾는다
+    run.field.groups = run.field.groups.filter((g) => g.boss);
+    goal();
     if (depth === 0) see({ at: 'note' }, '첫 쪽지');
     if (!d.last) return;
     if (choice.reply) run.replied.push(...NOTES.filter((n) => n.region === d.region).map((n) => n.id));

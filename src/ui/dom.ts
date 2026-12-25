@@ -27,8 +27,12 @@ export const onUiSound = (fn: typeof play): void => void (play = fn);
 export function button(label: Child | Child[], onClick: () => void, cls = 'btn'): HTMLButtonElement {
   const b = el('button', { class: cls, attrs: { type: 'button' } }, ...(Array.isArray(label) ? label : [label]));
   b.addEventListener('click', (e) => {
-    // 마우스로 누른 단추에 초점이 남으면 다음 Enter가 명령을 실행하지 않고 그 단추를 다시 누른다
-    if (e.detail > 0) b.blur();
+    // 마우스로 누른 단추에 초점이 남으면 다음 Enter가 명령을 실행하지 않고 그 단추를 다시 누른다.
+    // 초점은 그 단추가 든 창에 돌려주어 창을 닫는 글쇠와 방향키가 계속 듣게 한다
+    if (e.detail > 0) {
+      b.blur();
+      b.closest<HTMLElement>('[data-roam]')?.focus({ preventScroll: true });
+    }
     // 저마다 다른 소리를 내는 단추는 data-sound에 이름을 적는다. none이면 소리를 스스로 낸다
     if (b.dataset.sound !== 'none') play(b.dataset.sound ?? 'ok');
     onClick();
@@ -43,6 +47,26 @@ export function keepFocus(draw: () => void): void {
   const i = box ? [...box.querySelectorAll('button')].findIndex((b) => b === now) : -1;
   draw();
   box?.querySelectorAll('button')[i]?.focus();
+}
+
+/** 단추에 새기는 글쇠. 자판과 마우스를 쓰는 화면에서만 보인다 */
+export const keycap = (name: string): HTMLElement => el('kbd', { attrs: { 'aria-hidden': 'true' } }, name);
+
+/** 방향키를 누르면 앞뒤 단추로 초점을 옮긴다. 저마다 방향키를 쓰는 것은 먼저 처리하고 막아 둔다 */
+export function roam(box: HTMLElement): void {
+  box.dataset.roam = '';
+  box.tabIndex = -1;
+  box.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0 || e.defaultPrevented || e.target instanceof HTMLInputElement) return;
+    const all = [...box.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null);
+    // 단추가 하나뿐인 창에서는 방향키가 글을 굴린다
+    if (all.length < 2) return;
+    e.preventDefault();
+    const i = all.indexOf(document.activeElement as HTMLButtonElement);
+    // 아직 고른 단추가 없으면 아래로는 첫 단추, 위로는 끝 단추부터다
+    all[i < 0 ? (step > 0 ? 0 : all.length - 1) : (i + step + all.length) % all.length]!.focus();
+  });
 }
 
 /** 마우스를 쓰는 기기인지. 조작 안내를 고르는 데 쓴다 */

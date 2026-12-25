@@ -86,7 +86,7 @@ export const MOBS: Record<MobId, MobDef> = {
   ratlord: M('ratlord', { name: '서생원', level: 11, hp: 4250, atk: 140, def: 5, spd: 14, exp: 120, coins: [120, 160], row: 0, stances: { normal: 4, first: 2, guard: 2 }, skills: {}, gear: 1 }),
   gumiho: M('gumiho', { name: '구미호', level: 14, hp: 9800, atk: 250, def: 8, spd: 15, exp: 130, coins: [220, 300], row: 0, stances: { normal: 4, assault: 3, first: 2, counter: 1 }, skills: {}, gear: 1 }),
   dokkaebi: M('dokkaebi', { name: '도깨비 대장', level: 17, hp: 16500, atk: 400, def: 12, spd: 12, exp: 130, coins: [320, 420], row: 0, stances: { normal: 5, assault: 3 }, skills: {}, gear: 1 }),
-  reaper: M('reaper', { name: '저승사자', level: 20, hp: 20000, atk: 400, def: 12, spd: 17, exp: 130, coins: [420, 540], row: 0, stances: { normal: 5, first: 2, guard: 1 }, skills: {}, gear: 1 }),
+  reaper: M('reaper', { name: '저승사자', level: 20, hp: 24000, atk: 400, def: 12, spd: 17, exp: 130, coins: [420, 540], row: 0, stances: { normal: 5, first: 2, guard: 1 }, skills: {}, gear: 1 }),
   imugi: M('imugi', { name: '이무기', level: 23, hp: 33000, atk: 645, def: 16, spd: 13, exp: 140, coins: [540, 680], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, gear: 1 }),
   orb: M('orb', { name: '여의주', level: 23, hp: 5600, atk: 0, def: 0, spd: 1, evade: 0, exp: 0, coins: [0, 0], row: 1, stances: { normal: 1 }, skills: {}, still: true, gear: 0 }),
   bulgasari: M('bulgasari', { name: '불가살이', level: 26, hp: 52000, atk: 820, def: 20, spd: 11, exp: 200, coins: [999, 999], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, gear: 1 }),
