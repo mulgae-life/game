@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, TILE } from '../assets';
-import { at, covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
+import { covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
 import { cleared, folkOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
 import { nightOf } from '../core/story';
 import { placeAt, type Folk } from '../core/town';
@@ -9,15 +9,16 @@ import { CLASSES } from '../data/classes';
 import { MOBS } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
 import { PLACES, type Place } from '../data/town';
+import type { Plate } from '../scale';
 import { Actor } from './Actor';
 import { Air } from './Air';
-import { bossTexture, LIVING } from './BootScene';
 import { Captions, type Caption } from './Captions';
-import { breathOf, folkLook, mobLook, NAME_COLOR } from './looks';
+import { beastLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
 import { thump } from './thump';
-import { fieldTile, hash, LOOKS, roadOf, TOWN_BACKDROP, townTile, type Tile } from './ground';
+import { fieldTile, footingOf, hash, LOOKS, roadOf, TOWN_BACKDROP, townFooting, townTile, type Tile } from './ground';
+import { PROP_LOOKS } from './props';
 
 export interface FieldHooks {
   onStep(): void;
@@ -60,16 +61,18 @@ interface Tall {
 type Guest = BossId | 'dragon' | 'small';
 
 const STEP_MS = 165;
+/** 사람 그림에서 얼굴이 차지하는 폭과 높이(도트). 머리끝부터 잰다 */
+const FACE = { w: 18, h: 20 };
+/** 주인의 키에 견준 몸통 너비의 절반 */
+const GIRTH = 0.35;
+/** 지도 바깥이 한 칸 멀어질 때마다 어두워지는 몫과 가장 어두운 정도 */
+const DIM = { step: 0.13, most: 0.72 };
 /** 무리가 뭉쳐 다니되 저마다 무엇인지 보이게 하는 자리 어긋남. 두 마리면 좌우로 나눈다 */
 const HUDDLE = [{ x: 0, y: 0 }, { x: -16, y: -7 }, { x: 16, y: -6 }, { x: 0, y: -15 }];
 const PAIR = [{ x: -8, y: 0 }, { x: 9, y: -5 }];
 const huddle = (g: MobGroup, i: number): Pt => (g.mobs.length === 2 && !g.boss ? PAIR : HUDDLE)[i]!;
 /** 한 칸 옮길 때 뛰는 높이. 적지 않은 것은 2, 떠다니는 것은 0 */
 const BOUNCE: Partial<Record<MobId, number>> = { squirrel: 5, rabbit: 5, xsquirrel: 5, onefoot: 6, broom: 5, pheasant: 3, bat: 0, xbat: 0, dokbul: 0, snake: 0, maiden: 0, egg: 0, shade: 0, drowned: 0, crab: 1, turtle: 0 };
-/** 물 위에 뜨거나 바닥에 깔려 사람보다 아래에 그리는 소품 */
-const FLAT = new Set(['lily0', 'lily1', 'lotus0', 'lotus1', 'bubble']);
-/** 불빛이 번지는 소품과 그 높이 */
-const LIT: Record<string, number> = { torch: 36, lamp: 36, lantern: 32, dokfire: 14, wisp: 14, cursor: 0 };
 
 const cx = (x: number): number => x * TILE + TILE / 2;
 const feet = (y: number): number => y * TILE + TILE - 3;
@@ -79,6 +82,10 @@ export class FieldScene extends Phaser.Scene {
   private run!: Run;
   private hooks!: FieldHooks;
   private map: Phaser.GameObjects.Image[] = [];
+  /** 지도 둘레로 더 그려 둔 칸 수. 아직 그리지 않았으면 -1 */
+  private apron = { side: -1, top: -1, foot: -1 };
+  /** 물결을 번갈아 보여 주는 시계 */
+  private waves: Phaser.Time.TimerEvent | null = null;
   private mapSerial = 0;
   private stuff: Phaser.GameObjects.GameObject[] = [];
   private heroes: Actor[] = [];
@@ -86,11 +93,13 @@ export class FieldScene extends Phaser.Scene {
   private packs: Pack[] = [];
   private chests: Phaser.GameObjects.Image[] = [];
   private spots: (Phaser.GameObjects.Sprite | null)[] = [];
-  private folk: { who: Folk; actor: Actor; base: number }[] = [];
+  private folk: { who: Folk; actor: Actor }[] = [];
   private mate: Actor | null = null;
   /** 이야기 장면 동안 잠깐 서 있는 것 */
   private guest: { id: Guest; actor: Actor } | null = null;
   private talls: Tall[] = [];
+  /** 칸보다 큰 그림 가운데 눌러서 찾아가는 것과 그때 닿을 칸 */
+  private doors: { sprite: Phaser.GameObjects.Sprite; to: Pt }[] = [];
   private marker!: Phaser.GameObjects.Graphics;
   private air!: Air;
   private tint!: Phaser.GameObjects.Rectangle;
@@ -133,6 +142,7 @@ export class FieldScene extends Phaser.Scene {
 
   create(): void {
     this.captions = new Captions(this);
+    this.captions.avoid = () => [...this.lids().map((p) => ({ ...p, top: 0 })), ...this.heroes.map((h) => this.captions.box(h.x - FACE.w / 2, h.y - h.tall, FACE.w, FACE.h))];
     this.marker = this.add.graphics().setDepth(5).setVisible(false);
     this.marker.lineStyle(1, 0xf0d870).strokeRect(2, 2, TILE - 4, TILE - 4);
     this.tint = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(8000).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
@@ -191,6 +201,14 @@ export class FieldScene extends Phaser.Scene {
 
   /** 아래쪽에서 기록과 단추가 덮는 높이(CSS 픽셀). 지도 끝에서도 사람이 그 위에 서게 한다 */
   footRoom: () => number = () => 0;
+  /** 대화하는 동안에도 보이는 위쪽 판이 지도를 덮은 높이(CSS 픽셀) */
+  headCover: () => number = () => 0;
+
+  /** 위쪽에 떠 있는 판들 */
+  lids: () => readonly Plate[] = () => [];
+  /** 판마다 옅게 할지 알린다. 차례는 lids와 같다 */
+  thin: (under: readonly boolean[]) => void = () => {};
+  private thinned = '';
 
   /** 전투나 창이 끝난 뒤 바뀐 상태를 그림에 맞춘다 */
   sync(): void {
@@ -232,15 +250,18 @@ export class FieldScene extends Phaser.Scene {
     return this.packs.find((p) => p.group.boss && p.group.mobs[0] === who)?.members[0] ?? null;
   }
 
-  /** 말하는 사람을 돋보이게 한다. 화면 밖에 있으면 그쪽을 비추고, null이면 주인공에게 돌아온다 */
+  /** 말하는 사람을 돋보이게 한다. 온몸이 보이지 않으면 그쪽을 비추고, null이면 주인공에게 돌아온다 */
   hop(who: Speaker | null): void {
     const cam = this.cameras.main;
     const a = who ? this.find(who) : null;
     if (a) {
       a.hop();
-      const v = cam.worldView;
-      if (a.x > v.x + 24 && a.x < v.right - 24 && a.y > v.y + 40 && a.y < v.bottom - 12 - this.raised) return;
-      cam.stopFollow().pan(a.x, a.y - this.sink, 320, 'Sine.easeInOut', true);
+      const v = this.settled();
+      const head = Math.round(this.headCover() / this.scale.zoom);
+      if (a.x > v.x + 24 && a.x < v.right - 24 && a.y - a.tall > v.y + head && a.y < v.bottom - 12 - this.liftTo) return;
+      // 위쪽 판과 대화 상자 사이의 가운데에 온몸을 놓는다. 다 들어가지 않으면 머리부터 보인다
+      const over = Math.max(4, Math.round((cam.height - head - this.liftTo - a.tall) / 2));
+      cam.stopFollow().pan(a.x, a.y - a.tall - over - head + cam.height / 2, 320, 'Sine.easeInOut', true);
       this.strayed = true;
     } else if (!who && this.strayed) {
       this.strayed = false;
@@ -248,6 +269,16 @@ export class FieldScene extends Phaser.Scene {
       // 돌아오는 동안 걸어도 끝나는 순간에 튀지 않게 닿을 곳을 주인공에게 맞춰 옮긴다
       cam.pan(me.x, me.y - this.sink, 260, 'Sine.easeInOut', true, (_c: unknown, done: number) => (done === 1 ? this.track() : cam.panEffect.destination.set(me.x, me.y - this.sink)));
     }
+  }
+
+  /** 지도가 다 움직인 뒤에 보일 자리. 말이 바뀌는 순간에는 지도가 아직 옮겨 가거나 올라가는 중이다 */
+  private settled(): Phaser.Geom.Rectangle {
+    const cam = this.cameras.main;
+    const me = this.heroes[0]!;
+    const { destination, isRunning } = cam.panEffect;
+    const at = isRunning ? destination : this.strayed ? cam.midPoint : { x: me.x, y: me.y - this.sinkAt(this.liftTo) };
+    const b = this.edges(this.liftTo).box;
+    return new Phaser.Geom.Rectangle(Phaser.Math.Clamp(at.x - cam.width / 2, b.x, b.right - cam.width), Phaser.Math.Clamp(at.y - cam.height / 2, b.y, b.bottom - cam.height), cam.width, cam.height);
   }
 
   /** 크게 보여 줄 것을 화면 한가운데에 놓는다. 장면이 끝나면 주인공에게 돌아온다 */
@@ -263,8 +294,9 @@ export class FieldScene extends Phaser.Scene {
 
   /** 발끝에서 화면 가운데까지의 높이. 아래쪽이 가려지면 남은 자리의 가운데로 올린다 */
   private get sink(): number {
-    return 14 - Math.floor(this.raised / 2);
+    return this.sinkAt(this.raised);
   }
+  private readonly sinkAt = (raised: number): number => 14 - Math.floor(raised / 2);
 
   /** 대화 상자가 아래쪽을 덮으면 그만큼 지도를 올려 사람이 가리지 않게 한다. px는 CSS 픽셀 */
   lift(px: number): void {
@@ -294,7 +326,7 @@ export class FieldScene extends Phaser.Scene {
     const f = this.folk.find((x) => x.who.id === id);
     if (!f || !this.cameras.main.worldView.contains(f.actor.x, f.actor.y - 20)) return false;
     this.bubble?.destroy();
-    f.actor.sprite.setFrame(f.base + (f.actor.sprite.texture.key === 'users' || f.actor.sprite.texture.key === 'npcs' ? 2 : 0));
+    f.actor.speak();
     this.bubble = this.speech(f.actor, text, 2600);
     return true;
   }
@@ -327,12 +359,8 @@ export class FieldScene extends Phaser.Scene {
   /** 이야기에 나오는 주인을 잠깐 세운다 */
   invite(id: Guest, p: Pt): void {
     this.dismiss();
-    if (id === 'small') this.guest = { id, actor: new Actor(this, { sheet: 'mini', frame: 0, oy: 45 / 48, shadow: 18 }) };
-    else {
-      const b = bossSheet(id);
-      this.guest = { id, actor: new Actor(this, { sheet: bossTexture(id), frame: b.rows[0]!.idle ?? 0, ox: b.ox / b.fw, oy: b.oy / b.fh, shadow: Math.round(b.fw * 0.5) }) };
-      this.guest.actor.tall = b.tall;
-    }
+    this.guest = { id, actor: new Actor(this, id === 'small' ? miniLook() : beastLook(id)) };
+    if (id !== 'small') this.guest.actor.tall = bossSheet(id).tall;
     this.guest.actor.put(cx(p.x), feet(p.y));
   }
 
@@ -474,6 +502,7 @@ export class FieldScene extends Phaser.Scene {
     this.spots = [];
     this.folk = [];
     this.talls = [];
+    this.doors = [];
     this.mate = this.pet = null;
     this.trail = [];
     this.queue = [];
@@ -487,26 +516,27 @@ export class FieldScene extends Phaser.Scene {
     this.raised = this.liftTo;
     const f = this.run.field;
     const region = regionOf(this.run).id;
-    this.paintMap(f);
+    this.apron = { side: -1, top: -1, foot: -1 };
     for (const p of f.props) this.addProp(p);
     for (const c of f.chests) this.chests.push(this.thing(c.open ? 'chest1' : 'chest0', c));
     for (const s of f.spots) this.spots.push(this.addSpot(s.kind, s, s.used));
     for (const g of f.groups) this.addPack(g);
     if (this.town) for (const who of folkOf(this.run)) this.addFolk(who);
     if (f.mate) {
-      this.mate = new Actor(this, { sheet: 'heroes_field', frame: fieldFrame(f.mate.cls, 'down', 0), oy: 45 / 48 });
+      this.mate = new Actor(this, heroLook(f.mate.cls));
       this.mate.put(cx(f.mate.x), feet(f.mate.y));
       this.mate.name(CLASSES[f.mate.cls].nick, NAME_COLOR.npc);
       this.time.addEvent({ delay: 2600, startAt: 1800, loop: true, callback: () => this.mate && !this.frozen && this.fx('alert', this.mate.x, this.mate.y - 58) });
     }
     this.run.party.forEach((_, i) => this.addHero(i));
-    if (this.run.loop > 0 || cleared(this.run)) this.pet = new Actor(this, { sheet: 'mini', frame: 0, oy: 45 / 48, shadow: 14 });
+    if (this.run.loop > 0 || cleared(this.run)) this.pet = new Actor(this, miniLook(14));
     this.place();
     this.light();
     if (this.town && lastNight(this.run) && !cleared(this.run)) this.addRift(1);
     this.air.set(this.town ? (nightOf(this.run) > 0.2 ? 'night' : 'day') : region, this.calm);
 
     const cam = this.cameras.main;
+    // 바깥까지 그려 두었으므로 보일 일이 없지만, 그리기 전의 한순간을 위해 깔아 둔다
     cam.setBackgroundColor(this.town ? TOWN_BACKDROP : LOOKS[region].backdrop);
     cam.panEffect.reset();
     this.strayed = false;
@@ -520,20 +550,20 @@ export class FieldScene extends Phaser.Scene {
   /** 해 질 녘과 밤의 빛깔. 마을은 이야기가 나아갈수록 어두워지고 등불이 밝아진다 */
   private light(): void {
     const { run } = this;
+    const look = LOOKS[regionOf(run).id];
     const night = this.town ? nightOf(run) : -1;
     let color = 0xffffff;
     if (this.town && night >= 0) color = Phaser.Display.Color.GetColor(...(night < 0.3 ? ([255, 226, 190] as const) : ([Math.round(214 - 84 * night), Math.round(206 - 66 * night), Math.round(226 - 26 * night)] as const)));
-    else if (!this.town && run.loop === 0 && regionOf(run).id === 'meadow') color = 0xffe0b8;
+    else if (!this.town && run.loop === 0 && look.sunlit) color = 0xffe0b8;
     this.hue = color;
     this.tint.setFillStyle(color).setVisible(color !== 0xffffff);
-    const glow = this.town ? Math.max(0, night) : ['ratden', 'foxden', 'goblin', 'haunt'].includes(regionOf(run).id) ? 0.8 : 0;
+    const glow = this.town ? Math.max(0, night) : look.sunlit ? 0 : 0.8;
     if (glow < 0.2) return;
     for (const p of run.field.props) {
-      const kind = p.kind.replace(/\d$/, '');
-      const up = LIT[kind];
-      if (up === undefined || up === 0) continue;
-      const g = this.add.image(Math.round(p.x * TILE + TILE / 2), feet(p.y) - up, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(8100).setAlpha(glow);
-      if (kind === 'dokfire' || kind === 'wisp') g.setTint(0x70b0e0);
+      const lit = PROP_LOOKS[p.kind]?.light;
+      if (!lit) continue;
+      const g = this.add.image(Math.round(p.x * TILE + TILE / 2), feet(p.y) - lit.up, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(8100).setAlpha(glow);
+      if (lit.tint) g.setTint(lit.tint);
       this.stuff.push(g);
       this.lamps.push(g);
       if (!this.calm) this.tweens.add({ targets: g, alpha: glow * 0.75, duration: 700 + Math.floor(hash(Math.round(p.x), Math.round(p.y)) * 500), yoyo: true, repeat: -1 });
@@ -547,20 +577,35 @@ export class FieldScene extends Phaser.Scene {
     }
   }
 
-  /** 지도가 화면보다 작으면 가운데에 두고, 크면 밖이 보이지 않게 막는다 */
-  private frame(): void {
-    if (!this.run) return;
+  /** 볼 수 있는 끝. 지도가 화면보다 작으면 가운데에 두고, 위아래로는 판과 단추와 대화 상자에 가리는 만큼 더 나가 본다 */
+  private edges(raised: number): { px: number; py: number; above: number; foot: number; box: Phaser.Geom.Rectangle } {
     const cam = this.cameras.main;
-    this.tint.setSize(cam.width, cam.height);
     const w = this.run.field.w * TILE;
     const h = this.run.field.h * TILE;
     const px = Math.max(0, Math.floor((cam.width - w) / 2));
     const py = Math.max(0, Math.floor((cam.height - h) / 2));
-    const foot = Math.max(this.raised, Math.round(this.footRoom() / this.scale.zoom));
-    cam.setBounds(-px, -py, Math.max(w, cam.width), Math.max(h, cam.height) + foot);
+    const foot = Math.max(raised, Math.round(this.footRoom() / this.scale.zoom));
+    const above = Math.max(py, Math.round(Math.max(0, ...this.lids().map((p) => p.bottom)) / this.scale.zoom));
+    return { px, py, above, foot, box: new Phaser.Geom.Rectangle(-px, -above, Math.max(w, cam.width), above - py + Math.max(h, cam.height) + foot) };
   }
 
-  private paintMap(f: Field): void {
+  /** 화면에 지도를 가득 채운다 */
+  frame(): void {
+    if (!this.run) return;
+    const cam = this.cameras.main;
+    this.tint.setSize(cam.width, cam.height);
+    const { px, py, above, foot, box } = this.edges(this.raised);
+    cam.setBounds(box.x, box.y, box.width, box.height);
+    // 화면이 흔들릴 때도 모자라지 않게 한 칸씩 더 그린다. 대화 상자는 오르내릴 때마다 다시 그리지 않게 화면의 반을 덮는다고 친다
+    const tiles = (dots: number): number => Math.ceil(dots / TILE) + 1;
+    const need = { side: tiles(px), top: tiles(above), foot: tiles(py + Math.max(foot, this.liftTo, cam.height / 2)) };
+    const { side, top, foot: under } = this.apron;
+    if (need.side > side || need.top > top || need.foot > under) this.paintMap(this.run.field, need);
+  }
+
+  private paintMap(f: Field, apron: typeof this.apron): void {
+    this.apron = apron;
+    this.waves?.remove();
     for (const m of this.map) {
       const { key } = m.texture;
       m.destroy();
@@ -569,22 +614,25 @@ export class FieldScene extends Phaser.Scene {
     const region = regionOf(this.run).id;
     const boss = f.groups.find((g) => g.boss);
     const road = this.town ? new Set<number>() : roadOf(f, region, f.exit ?? boss ?? null);
+    const { side, top, foot } = apron;
     const tiles: { t: Tile; x: number; y: number }[] = [];
-    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) tiles.push({ t: this.town ? townTile(x, y) : fieldTile(f, region, road, x, y), x, y });
+    for (let y = -top; y < f.h + foot; y++) for (let x = -side; x < f.w + side; x++) tiles.push({ t: this.town ? townTile(x, y) : fieldTile(f, region, road, x, y), x, y });
 
     const sheet = (paint: (put: (name: string, x: number, y: number) => void, g: CanvasRenderingContext2D) => void, depth: number): Phaser.GameObjects.Image => {
       const key = `map-${++this.mapSerial}`;
-      const tex = this.textures.createCanvas(key, f.w * TILE, f.h * TILE);
+      const tex = this.textures.createCanvas(key, (f.w + 2 * side) * TILE, (f.h + top + foot) * TILE);
       if (!tex) throw new Error('지도 그림을 만들지 못했습니다');
       const g = tex.context;
+      g.translate(side * TILE, top * TILE);
       paint((name, x, y) => {
         const r = ATLAS.tiles[name];
         if (!r) throw new Error(`타일이 없습니다: ${name}`);
         g.drawImage(this.textures.get(r.sheet).getSourceImage() as HTMLImageElement, r.x, r.y, r.w, r.h, x * TILE, y * TILE, TILE, TILE);
       }, g);
       tex.refresh();
-      return this.add.image(0, 0, key).setOrigin(0).setDepth(depth);
+      return this.add.image(-side * TILE, -top * TILE, key).setOrigin(0).setDepth(depth);
     };
+    const backdrop = this.town ? TOWN_BACKDROP : LOOKS[region].backdrop;
     this.map = [
       sheet((put, g) => {
         for (const { t, x, y } of tiles) {
@@ -592,30 +640,39 @@ export class FieldScene extends Phaser.Scene {
           g.fillStyle = 'rgba(24,16,16,0.32)';
           if (t.shadeTop) g.fillRect(x * TILE, y * TILE, TILE, 5);
           if (t.shadeLeft) g.fillRect(x * TILE, y * TILE, 2, TILE);
+          // 갈 수 없는 바깥은 멀어질수록 어둠에 잠긴다
+          const far = Math.max(-x, x - f.w + 1, -y, y - f.h + 1);
+          if (far <= 0) continue;
+          g.globalAlpha = Math.min(DIM.most, far * DIM.step);
+          g.fillStyle = backdrop;
+          g.fillRect(x * TILE, y * TILE, TILE, TILE);
+          g.globalAlpha = 1;
         }
       }, 0),
     ];
+    this.waves = null;
     const waves = tiles.filter((c) => c.t.next);
     if (waves.length === 0) return;
     // 물결은 그림 두 장을 번갈아 보여 준다
     const second = sheet((put) => waves.forEach((c) => put(c.t.next!, c.x, c.y)), 1).setVisible(false);
     this.map.push(second);
-    this.time.addEvent({ delay: 760, loop: true, callback: () => second.setVisible(!second.visible) });
+    this.waves = this.time.addEvent({ delay: 760, loop: true, callback: () => second.setVisible(!second.visible) });
   }
 
   private addProp(p: Prop): void {
-    const live = LIVING[p.kind];
-    // 햇빛을 받는 곳은 마을과 성 밖 풀밭뿐이다
-    const key = live ? `${p.kind}0` : p.kind === 'shrine0' && !this.town && regionOf(this.run).id !== 'meadow' ? 'shrinenight0' : p.kind;
+    const { moves, flat, floats, dark, wall, leads } = PROP_LOOKS[p.kind] ?? {};
+    const key = moves ? `${p.kind}0` : dark && !this.town && !LOOKS[regionOf(this.run).id].sunlit ? dark : p.kind;
     const piece = ATLAS.props[key];
     if (!piece) throw new Error(`소품 그림이 없습니다: ${key}`);
     const x = Math.round(p.x * TILE + TILE / 2);
     const foot = this.town ? Math.round((p.y + 1) * TILE) + 1 : feet(p.y) + 1;
-    const o = this.add.sprite(x, foot, piece.sheet, key).setOrigin(0.5, 1).setDepth(FLAT.has(p.kind) ? 2 : p.y * TILE + TILE - 3);
-    if (live) o.play({ key: p.kind, startFrame: Math.floor(hash(Math.round(p.x), Math.round(p.y)) * live.order.length) });
-    if (!this.calm && ['wisp', 'dokfire', 'floating0', 'floating1'].includes(p.kind)) this.tweens.add({ targets: o, y: '-=5', duration: p.kind.startsWith('floating') ? 2400 : 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const o = this.add.sprite(x, foot, piece.sheet, key).setOrigin(0.5, 1).setDepth(flat ? 2 : p.y * TILE + TILE - 3);
+    if (moves) o.play({ key: p.kind, startFrame: Math.floor(hash(Math.round(p.x), Math.round(p.y)) * moves.order.length) });
+    if (floats && !this.calm) this.tweens.add({ targets: o, y: '-=5', duration: floats, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.stuff.push(o);
-    if (piece.h >= 60 && !p.kind.startsWith('wall')) this.talls.push({ sprite: o, left: x - piece.w / 2 + 6, right: x + piece.w / 2 - 6, top: foot - piece.h, foot: p.y * TILE + TILE - 3 });
+    const to = leads === 'exit' ? this.run.field.exit : leads && p;
+    if (to) this.doors.push({ sprite: o, to });
+    if (piece.h >= 60 && !wall) this.talls.push({ sprite: o, left: x - piece.w / 2 + 6, right: x + piece.w / 2 - 6, top: foot - piece.h, foot: p.y * TILE + TILE - 3 });
   }
 
   private thing(name: string, p: Pt): Phaser.GameObjects.Sprite {
@@ -647,28 +704,28 @@ export class FieldScene extends Phaser.Scene {
     actor.put(cx(who.x), feet(who.y));
     actor.name(who.name, color);
     if (who.kind !== 'npc' && who.x < 14 && look.sheet !== 'users') actor.sprite.setFlipX(who.kind === 'lord');
-    this.folk.push({ who, actor, base: look.frame });
-    this.time.addEvent({ delay: 480 + Math.floor(hash(who.x, who.y) * 320), loop: true, callback: () => actor.sprite.active && actor.sprite.setFrame(Number(actor.sprite.frame.name) === look.frame ? look.frame + breathOf(look) : look.frame) });
+    this.folk.push({ who, actor });
+    this.time.addEvent({ delay: 480 + Math.floor(hash(who.x, who.y) * 320), loop: true, callback: () => actor.breathe() });
   }
 
   private addHero(i: number): void {
     const h = this.run.party[i]!;
-    const a = new Actor(this, { sheet: costume('heroes_field', h.rank), frame: fieldFrame(h.cls, 'down', 0), oy: 45 / 48 });
+    const a = new Actor(this, heroLook(h.cls, 'down', h.rank));
     // 뒤따르는 동료의 이름까지 띄우면 모인 사람들의 이름과 겹쳐 읽을 수 없다
-    if (this.town && i === 0) a.name(h.name, NAME_COLOR.me);
+    if (this.town && i === 0) a.name(h.name, NAME_COLOR.me, false);
     this.heroes.push(a);
   }
 
   private addPack(g: MobGroup): void {
     const list = g.boss ? g.mobs.slice(0, 1) : g.mobs;
     const members = list.map((mob, i) => {
-      const { look, tall, breathe } = mobLook(mob);
+      const { look, tall } = mobLook(mob);
       const a = new Actor(this, look);
       a.tall = tall;
       a.put(cx(g.x) + huddle(g, i).x, feet(g.y) + huddle(g, i).y, i);
       this.time.addEvent({
         delay: 420 + Math.floor(hash(g.id, i) * 260), loop: true,
-        callback: () => a.sprite.active && !this.tweens.isTweening(a.sprite) && a.sprite.setFrame(Number(a.sprite.frame.name) === look.frame ? look.frame + breathe : look.frame),
+        callback: () => !this.tweens.isTweening(a.sprite) && a.breathe(),
       });
       return a;
     });
@@ -711,19 +768,19 @@ export class FieldScene extends Phaser.Scene {
   // ───────── 움직이기 ─────────
 
   /** 화면의 한 점이 가리키는 칸과 거기에 있는 것 */
-  private under(p: Pt): { to: Pt; foe: MobGroup | undefined; someone: Pt | undefined; place: Place | null; thing: Pt | undefined } {
+  private under(p: Pt): { to: Pt; foe: MobGroup | undefined; place: Place | null; thing: Pt | undefined } {
     const w = this.cameras.main.getWorldPoint(p.x, p.y);
     const to = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
     const f = this.run.field;
     // 캐릭터 그림은 위 칸까지 올라오므로 한 칸 아래에 있는 것도 알아듣는다
     const over = (q: Pt): boolean => q.x === to.x && (q.y === to.y || q.y === to.y + 1);
     const someone = this.folk.find((x) => x.who.kind !== 'npc' && over(x.who))?.who;
-    const things: Pt[] = [...(someone ? [someone] : []), ...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used || s.kind === 'peddler'), ...f.props.filter((q) => q.kind === 'shrine0'), ...(f.mate ? [f.mate] : [])];
+    const things: Pt[] = [...(someone ? [someone] : []), ...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used || s.kind === 'peddler'), ...(f.mate ? [f.mate] : [])];
     return {
-      to, someone,
+      to,
       foe: f.groups.find((g) => over(g) || (g.boss && Math.abs(g.x - to.x) <= 1 && to.y <= g.y && to.y >= g.y - 3)),
       place: this.town && !someone ? placeAt(to) : null,
-      thing: things.find(over),
+      thing: things.find(over) ?? this.doors.find((d) => d.sprite.getBounds().contains(w.x, w.y))?.to,
     };
   }
 
@@ -740,7 +797,7 @@ export class FieldScene extends Phaser.Scene {
   private aim(p: Pt, fresh: boolean): void {
     if (this.frozen || !this.run) return;
     this.lastAim = this.time.now;
-    const { to, foe, someone, place, thing = null } = this.under(p);
+    const { to, foe, place, thing = null } = this.under(p);
     this.held = null;
     this.goal = this.aimed = null;
     const hit = fresh ? foe : undefined;
@@ -754,7 +811,7 @@ export class FieldScene extends Phaser.Scene {
     }
     this.chase = null;
     if (place && fresh) return this.visit(place);
-    this.aimed = { to: someone ?? to, thing };
+    this.aimed = { to: thing ?? to, thing };
     this.queue = this.route(this.aimed);
     this.mark(thing ?? endOf(this.run.pos, this.queue));
   }
@@ -829,6 +886,7 @@ export class FieldScene extends Phaser.Scene {
     this.air.update(delta);
     this.rift?.update(delta);
     this.fade();
+    this.peep();
     if (this.frozen) return;
     let spare = 0;
     if (this.stride) {
@@ -934,11 +992,7 @@ export class FieldScene extends Phaser.Scene {
   }
 
   private footfall(p: Pt): string {
-    if (this.town) return townTile(p.x, p.y).name.startsWith('tgrass') ? 'step_grass' : 'step_stone';
-    const { id } = regionOf(this.run);
-    if (id === 'haunt') return 'step_wood';
-    if (id === 'lake') return this.run.field.water[at(this.run.field, p.x, p.y + 1)] ? 'step_water' : 'step_grass';
-    return id === 'meadow' || id === 'goblin' ? 'step_grass' : 'step_stone';
+    return this.town ? townFooting(p) : footingOf(this.run.field, regionOf(this.run).id, p);
   }
 
   private pose(i: number, dir: Dir | null, step: 0 | 1 | 2): void {
@@ -964,6 +1018,19 @@ export class FieldScene extends Phaser.Scene {
       const a = t.sprite.alpha;
       if (a !== want) t.sprite.setAlpha(now || Math.abs(a - want) < 0.04 ? want : a + (want - a) * 0.18);
     }
+  }
+
+  /** 주인이 위쪽 판 밑에 서면 비쳐 보이게 그 판을 옅게 한다. 눕힌 휴대폰처럼 낮은 화면에서는 지도를 내려도 다 드러나지 않는다 */
+  private peep(): void {
+    const lord = this.guest?.actor ?? this.packs.find((p) => p.group.boss)?.members[0];
+    const { x, y } = this.cameras.main.worldView;
+    const { zoom } = this.scale;
+    const half = (lord?.tall ?? 0) * GIRTH;
+    const under = this.lids().map((p) => lord !== undefined && (lord.x - half - x) * zoom < p.right && (lord.x + half - x) * zoom > p.left && (lord.y - lord.tall - y) * zoom < p.bottom && lord.y > y);
+    const now = under.join();
+    if (now === this.thinned) return;
+    this.thinned = now;
+    this.thin(under);
   }
 
   private mobTick(): void {

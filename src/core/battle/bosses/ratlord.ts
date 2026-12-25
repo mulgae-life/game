@@ -16,7 +16,7 @@ function wear(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (!who) return;
   u.look = who.cls!;
   u.mem.clock = 0;
-  ev.push({ t: 'look', uid: u.uid, look: u.look }, { t: 'log', text: `서생원이 ${who.name}의 얼굴이 되었다. 본인이 때리면 크게 휘청인다`, tone: 'bad' });
+  ev.push({ t: 'look', uid: u.uid, look: u.look }, { t: 'log', text: `서생원이 ${who.name}의 얼굴이 되었다. 본인이 때리면 크게 휘청인다.`, tone: 'bad' });
 }
 
 /** 서생원. 손톱을 먹고 일행의 모습이 되어 그 사람의 기술을 쓴다 */

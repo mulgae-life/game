@@ -1,14 +1,6 @@
 import Phaser from 'phaser';
 import { ATLAS, assetUrl, BACKDROP, type Piece } from '../assets';
-
-/** 소품 가운데 움직이는 것. 프레임 차례와 초당 장수 */
-export const LIVING: Record<string, { order: number[]; fps: number; rest?: number }> = {
-  torch: { order: [0, 1, 2], fps: 7 }, wisp: { order: [0, 1, 2], fps: 7 }, dokfire: { order: [0, 1, 2], fps: 7 }, lantern: { order: [0, 0, 1, 0, 0, 2, 1], fps: 5 }, lamp: { order: [0, 1], fps: 2.4 },
-  bubble: { order: [0, 1, 2], fps: 4.5, rest: 1600 }, cursor: { order: [0, 1, 2], fps: 2.5 }, spring: { order: [0, 1, 2], fps: 4 }, note: { order: [0, 1], fps: 2 },
-};
-
-/** 주인 그림의 이름. 구미호는 먼저 그린 그림이라 이름이 다르다 */
-export const bossTexture = (id: string): string => (id === 'gumiho' ? 'gumiho' : `boss_${id}`);
+import { PROP_LOOKS } from './props';
 
 const sheetsOf = (kind: 'tiles' | 'props' | 'icons' | 'fx'): string[] => [...new Set(Object.values(ATLAS[kind]).map((p: Piece) => p.sheet))];
 
@@ -41,7 +33,7 @@ export class BootScene extends Phaser.Scene {
     for (const n of ['npcs', 'users', 'mini']) sheet(n, 48, 48);
     // 먼저 그린 몹 일곱은 한 장에 모여 있어 한 번만 받는다
     for (const m of new Map(Object.values(ATLAS.mobs).map((x) => [x.sheet, x])).values()) sheet(m.sheet, m.fw, m.fh);
-    for (const [id, b] of Object.entries(ATLAS.bosses)) sheet(bossTexture(id), b.fw, b.fh);
+    for (const b of Object.values(ATLAS.bosses)) sheet(b.sheet, b.fw, b.fh);
     for (const ask of this.wants.values()) ask();
   }
 
@@ -89,10 +81,11 @@ export class BootScene extends Phaser.Scene {
       });
       this.anims.create({ key: `fx:${name}`, frames, frameRate: r.fps });
     }
-    for (const [name, a] of Object.entries(LIVING)) {
+    for (const [name, { moves }] of Object.entries(PROP_LOOKS)) {
+      if (!moves) continue;
       const first = ATLAS.props[`${name}0`];
       if (!first) throw new Error(`움직이는 소품의 그림이 없습니다: ${name}`);
-      this.anims.create({ key: name, frames: a.order.map((i) => ({ key: first.sheet, frame: `${name}${i}` })), frameRate: a.fps, repeat: -1, repeatDelay: a.rest ?? 0 });
+      this.anims.create({ key: name, frames: moves.order.map((i) => ({ key: first.sheet, frame: `${name}${i}` })), frameRate: moves.fps, repeat: -1, repeatDelay: moves.rest ?? 0 });
     }
     this.glow();
   }

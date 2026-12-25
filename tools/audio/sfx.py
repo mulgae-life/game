@@ -4,7 +4,7 @@
     python3 tools/audio/sfx.py /tmp/내폴더    다른 곳에 만든다
 
 - 소리마다 앞머리(때리는 순간), 몸통, 여운을 따로 만들어 lay()로 쌓는다. lay는 겹마다 최고값을 1로 맞춘 뒤 세기를 곱한다
-- 이름 뒤 _b, _c는 같은 소리의 변주다. 쓰는 쪽에서 있는 것 중 하나를 돌아가며 고른다
+- @make의 셋째 값은 변주의 수다. 쓰는 쪽에서 돌아가며 고른다
 - 음은 D장조 5음(레 미 파# 라 시)에서 고른다. 전투 중에 나는 소리는 레·솔·라만 써서 장조 곡에도 단조 곡에도 어울린다
 - 크기는 가장 큰 0.2초의 K 가중 세기(dB)로 맞춘다. @make의 둘째 값이 목표다
 """
@@ -20,7 +20,7 @@ from kit import (HOP, OUT, SR, Arr, _drift, _smooth, ajaeng, bangul, beomjong, b
                  kkwaenggwari, limit, line, lp, modes, noise, read, reverb, rng_of, tone, yanggeum)
 
 LONGEST = 1.6
-SOUNDS: dict = {}  # 이름 → (만드는 함수, 몇 번째 변주, 목표 크기)
+SOUNDS: dict = {}  # 소리 → (만드는 함수, 몇 번째 변주, 목표 크기, 부르는 이름)
 
 # 목표 크기(dB). 화면 소리는 여리게, 큰 기술과 보스는 조금 세게
 FAINT, SOFT, SCREEN, MID, HIT, HUGE = -31, -25, -21, -18, -15.5, -13.5
@@ -29,7 +29,7 @@ FAINT, SOFT, SCREEN, MID, HIT, HUGE = -31, -25, -21, -18, -15.5, -13.5
 def make(name: str, level: float, takes: int = 1):
     def deco(fn):
         for i in range(takes):
-            SOUNDS[name + ('', '_b', '_c')[i]] = (fn, i, level)
+            SOUNDS[name + ('', '_b', '_c')[i]] = (fn, i, level, name)
         return fn
     return deco
 
@@ -1029,7 +1029,7 @@ def finish(x: Arr, level: float, ceil: float = -3.6) -> Arr:
 
 
 def build() -> dict[str, Arr]:
-    return {k: fn(rng_of('효과음', k), i) for k, (fn, i, _) in SOUNDS.items()}
+    return {k: fn(rng_of('효과음', k), i) for k, (fn, i, *_) in SOUNDS.items()}
 
 
 def decoded(folder: str, table: dict) -> dict[str, Arr]:
@@ -1044,7 +1044,7 @@ if __name__ == '__main__':
     ceil = dict.fromkeys(raw, -3.6)
     made = {k: finish(x, SOUNDS[k][2]) for k, x in raw.items()}
     for _ in range(6):  # 압축하면 최고값이 솟는다. 다시 풀어 재서 넘친 소리만 더 누른다
-        table = export_sfx(made, out)
+        table = export_sfx(made, out, {k: v[3] for k, v in SOUNDS.items()})
         back = decoded(out, table)
         over = {k: 20 * np.log10(np.abs(y).max()) + 3.05 for k, y in back.items()}
         over = {k: v for k, v in over.items() if v > 0}

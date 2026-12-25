@@ -1,6 +1,9 @@
-import type { ArtId, ClassId, SkillId } from '../core/types';
+import type { ArtId, ClassId, SkillId, StanceId } from '../core/types';
+import { fill } from './fill';
+import type { Give } from './skills';
 
-export interface RankDef {
+/** 승급하며 고르는 갈래 하나. 이름과 몸에 배는 재주가 다르다 */
+export interface WayDef {
   name: string;
   art: ArtId;
 }
@@ -15,14 +18,20 @@ export interface ClassDef {
   /** 이 직업으로 접속한 이용자의 별명 */
   nick: string;
   row: 0 | 1;
+  /** 주문으로 싸운다. 무기에 마력이 붙고, 함께 치는 힘을 공격 대신 주문으로 셈한다 */
+  caster?: true;
+  /** 피할 확률 */
+  evade: number;
+  /** 적이 남보다 더 노리는 정도 */
+  draw?: number;
   base: { hp: number; mp: number; atk: number; def: number; spd: number };
   grow: { hp: number; mp: number; atk: number; def: number; spd: number };
   /** 배우는 차례대로 */
   skills: SkillId[];
   /** 함께할 동료가 합류하는 순서 */
   mates: ClassId[];
-  /** 승급 두 번 */
-  ranks: [RankDef, RankDef];
+  /** 승급 두 번. 그때마다 두 갈래 가운데 하나를 고른다 */
+  ranks: [[WayDef, WayDef], [WayDef, WayDef]];
 }
 
 export const START_LEVEL = 5;
@@ -39,11 +48,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     play: '체력이 많을수록 세다. 지금 크게 때릴지, 회복을 기다릴지 고른다.',
     nick: '무쇠주먹',
     row: 0,
+    evade: 0.03,
+    draw: 0.4,
     base: { hp: 250, mp: 44, atk: 31, def: 9, spd: 10 },
     grow: { hp: 36, mp: 5, atk: 4.6, def: 1.7, spd: 0.8 },
     skills: ['taegeuk', 'double', 'pierce', 'last', 'roar', 'quake', 'oath', 'skysplit'],
     mates: ['taoist', 'mage', 'rogue'],
-    ranks: [{ name: '선봉장', art: 'callus' }, { name: '대장군', art: 'unyield' }],
+    ranks: [[{ name: '선봉장', art: 'callus' }, { name: '싸움꾼', art: 'riposte' }], [{ name: '대장군', art: 'unyield' }, { name: '맹장', art: 'laststand' }]],
   },
   rogue: {
     id: 'rogue',
@@ -52,11 +63,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     play: '몸을 숨겨 힘을 모으고 뒷줄부터 끊는다. 체력과 마력을 한꺼번에 터뜨린다.',
     nick: '그림자밟기',
     row: 0,
+    evade: 0.12,
     base: { hp: 200, mp: 72, atk: 28, def: 6, spd: 15 },
     grow: { hp: 28, mp: 9, atk: 4.2, def: 1.2, spd: 1.1 },
     skills: ['backstab', 'hide', 'dance', 'drain', 'venom', 'smoke', 'vital', 'shadow'],
     mates: ['taoist', 'warrior', 'mage'],
-    ranks: [{ name: '의적', art: 'quickfoot' }, { name: '무영객', art: 'keeneye' }],
+    ranks: [[{ name: '의적', art: 'quickfoot' }, { name: '땅꾼', art: 'contagion' }], [{ name: '무영객', art: 'keeneye' }, { name: '밤손님', art: 'vanish' }]],
   },
   mage: {
     id: 'mage',
@@ -65,11 +77,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     play: '적을 묶고, 마력을 다시 채우고, 모아서 한 번에 쏟아붓는다.',
     nick: '불장난금지',
     row: 1,
+    caster: true,
+    evade: 0.03,
     base: { hp: 140, mp: 130, atk: 16, def: 4, spd: 11 },
     grow: { hp: 18, mp: 19, atk: 2.4, def: 0.9, spd: 0.9 },
     skills: ['fire', 'shock', 'mana', 'hell', 'thunder', 'frost', 'ember', 'meteor'],
     mates: ['warrior', 'taoist', 'rogue'],
-    ranks: [{ name: '술법사', art: 'manaflow' }, { name: '대술사', art: 'ember' }],
+    ranks: [[{ name: '술법사', art: 'manaflow' }, { name: '글쟁이', art: 'bloodink' }], [{ name: '대술사', art: 'ember' }, { name: '동장군', art: 'hail' }]],
   },
   taoist: {
     id: 'taoist',
@@ -78,32 +92,83 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     play: '누구를 언제 살릴지 정한다. 적을 쇠약하게 만들면 동료의 한 방이 커진다.',
     nick: '동동주한잔',
     row: 1,
+    caster: true,
+    evade: 0.03,
     base: { hp: 160, mp: 120, atk: 17, def: 6, spd: 9 },
     grow: { hp: 21, mp: 17, atk: 2.4, def: 1.1, spd: 0.8 },
     skills: ['heal', 'curse', 'healall', 'vajra', 'purify', 'revive', 'might', 'judge'],
     mates: ['warrior', 'rogue', 'mage'],
-    ranks: [{ name: '큰도사', art: 'warmth' }, { name: '신선', art: 'care' }],
+    ranks: [[{ name: '큰도사', art: 'warmth' }, { name: '호랑이 훈장', art: 'cower' }], [{ name: '신선', art: 'care' }, { name: '판관', art: 'karma' }]],
   },
 };
 
 export const CLASS_IDS: ClassId[] = ['warrior', 'rogue', 'mage', 'taoist'];
 
-/** 레벨마다 권하는 네 기술. 동료는 따로 바꿔 주지 않으면 이대로 끼운다 */
-export const LOADOUTS: Record<ClassId, [level: number, slots: SkillId[]][]> = {
-  warrior: [[12, ['taegeuk', 'pierce', 'last', 'roar']], [15, ['taegeuk', 'pierce', 'quake', 'roar']], [23, ['taegeuk', 'skysplit', 'pierce', 'roar']]],
-  rogue: [[19, ['backstab', 'dance', 'drain', 'vital']], [23, ['shadow', 'dance', 'drain', 'vital']]],
-  mage: [[12, ['thunder', 'shock', 'mana', 'hell']], [23, ['thunder', 'meteor', 'mana', 'hell']]],
-  taoist: [[15, ['heal', 'healall', 'vajra', 'revive']], [19, ['healall', 'vajra', 'revive', 'might']], [23, ['healall', 'judge', 'revive', 'might']]],
+/** 권하는 짜임 하나. 앞에서부터 배운 것 넷을 끼운다 */
+export interface BuildDef {
+  name: string;
+  desc: string;
+  order: SkillId[];
+}
+const B = (name: string, desc: string, ...order: SkillId[]): BuildDef => ({ name, desc, order });
+
+/**
+ * 직업마다 셋. 첫째가 기본이라 동료는 처음에 이대로 끼운다.
+ * 많은 판을 돌려, 서로 버티는 힘과 빠르기를 맞바꾸되 어느 것도 모두 처지지 않게 골랐다.
+ */
+export const BUILDS: Record<ClassId, [BuildDef, BuildDef, BuildDef]> = {
+  warrior: [
+    B('앞장서기', '적의 눈길을 끌고, 때린 만큼 되찾으며 오래 버틴다', 'roar', 'oath', 'double', 'quake', 'skysplit', 'taegeuk', 'pierce', 'last'),
+    B('한칼에 걸기', '체력을 걸고 크게 벤다. 도사가 받쳐 주면 더 과감해진다.', 'taegeuk', 'skysplit', 'last', 'oath', 'pierce', 'double', 'quake', 'roar'),
+    B('휩쓸기', '앞뒤로 선 적을 한꺼번에 벤다. 주술사가 얼린 적에게 더 세다.', 'quake', 'pierce', 'double', 'oath', 'roar', 'last', 'skysplit', 'taegeuk'),
+  ],
+  rogue: [
+    B('숨어 베기', '숨었다가 등 뒤에서 거듭 벤다. 가장 빨리 끝낸다.', 'backstab', 'hide', 'shadow', 'vital', 'dance', 'venom', 'smoke', 'drain'),
+    B('독 바르기', '독을 묻히고 연막으로 버틴다. 주술사가 태우면 독이 터진다.', 'venom', 'backstab', 'shadow', 'smoke', 'dance', 'drain', 'hide', 'vital'),
+    B('빨아들이기', '약해진 적을 빨아들여 체력을 불리고 앞에서 버틴다', 'drain', 'smoke', 'dance', 'backstab', 'vital', 'hide', 'venom', 'shadow'),
+  ],
+  mage: [
+    B('몰아 태우기', '마력을 한꺼번에 쏟아붓고 다시 채운다', 'hell', 'meteor', 'mana', 'shock', 'thunder', 'fire', 'ember', 'frost'),
+    B('얼려 두기', '묶고 얼려 적의 손발을 늦춘다. 전사가 치면 얼음이 깨진다.', 'frost', 'shock', 'thunder', 'hell', 'fire', 'ember', 'mana', 'meteor'),
+    B('불씨 지키기', '불을 붙여 두고 꺼지지 않게 돌본다. 도사의 천벌과 어울린다.', 'ember', 'fire', 'meteor', 'thunder', 'hell', 'mana', 'shock', 'frost'),
+  ],
+  taoist: [
+    B('살려 내기', '쓰러진 사람을 일으키고 모두를 지킨다. 오래 걸려도 지지 않는다.', 'revive', 'vajra', 'heal', 'healall', 'curse', 'purify', 'might', 'judge'),
+    B('북돋기', '동료에게 신을 내리고 적을 무르게 해 모두를 세게 만든다', 'might', 'curse', 'revive', 'heal', 'healall', 'purify', 'vajra', 'judge'),
+    B('꾸짖기', '천벌로 적의 자세를 무너뜨려 모두가 크게 치게 한다', 'judge', 'curse', 'revive', 'vajra', 'heal', 'purify', 'healall', 'might'),
+  ],
 };
 
+export interface ArtDef {
+  name: string;
+  /** 세기. 뜻은 desc에 적는다 */
+  by?: number;
+  turns?: number;
+  /** 이 자세로 맞을 때 더 막아 내는 몫 */
+  eases?: { stance: StanceId; by: number };
+  /** 함께 거는 상태. 이 기술에 맞은 적이나, 불을 쓰는 기술에 맞은 적(flame), 적을 쓰러뜨린 나(kill)에게 건다 */
+  adds?: { to: SkillId | 'flame' | 'kill'; gives: Give; /** 그 기술의 상태가 이미 걸려 있던 적에게는 덧붙지 않는다 */ fresh?: true };
+  desc: string;
+}
+
+const A = <D extends ArtDef>(d: D): D => ({ ...d, desc: fill(d.desc, { ...d, ease: d.eases?.by, turns: d.turns ?? d.adds?.gives.turns }) });
+
 /** 승급하면 몸에 배는 재주 */
-export const ARTS: Record<ArtId, { name: string; desc: string }> = {
-  callus: { name: '굳은살', desc: '수비 자세로 맞을 때 더 적게 다친다' },
-  unyield: { name: '불굴', desc: '전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다' },
-  quickfoot: { name: '날랜 발', desc: '더 잘 피하고, 전투 첫 턴에 먼저 움직인다' },
-  keeneye: { name: '급소 눈썰미', desc: '치명타가 두 배로 들어간다' },
-  manaflow: { name: '마력 순환', desc: '턴마다 마력이 5% 돌아온다' },
-  ember: { name: '불씨', desc: '불을 쓰는 기술이 화상을 남긴다' },
-  warmth: { name: '온정', desc: '회복량이 20% 늘어난다' },
-  care: { name: '보살핌', desc: '턴이 끝날 때 가장 다친 사람을 조금 고친다' },
-};
+export const ARTS = {
+  callus: A({ name: '굳은살', eases: { stance: 'guard', by: 0.14 }, desc: '수비 자세로 맞을 때 {ease%}를 더 막아 낸다' }),
+  riposte: A({ name: '되갚기', by: 5, eases: { stance: 'counter', by: 0.15 }, desc: '반격 자세로 맞을 때 {ease%}를 더 막아 내고, 한 턴에 {by}번까지 앞줄 모두를 되받아친다' }),
+  unyield: A({ name: '불굴', desc: '전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다' }),
+  laststand: A({ name: '배수진', by: 0.5, desc: '체력을 거는 기술이 다쳐도 약해지지 않고, 오히려 다칠수록 {by%}까지 더 세진다' }),
+  quickfoot: A({ name: '날랜 발', by: 0.08, desc: '{by%} 더 잘 피하고, 전투 첫 턴에 먼저 움직인다' }),
+  contagion: A({ name: '번지는 독', by: 2, turns: 3, desc: '독이 {by}겹까지 쌓이고, 중독된 적이 쓰러지면 남은 적에게 옮는다' }),
+  keeneye: A({ name: '급소 눈썰미', by: 2, desc: '치명타가 {by}배로 들어간다' }),
+  vanish: A({ name: '감쪽같이', adds: { to: 'kill', gives: { status: 'hide', turns: 2 } }, desc: '적을 쓰러뜨리면 {turns}턴 동안 다시 숨는다' }),
+  manaflow: A({ name: '마력 순환', by: 0.05, desc: '턴마다 마력이 {by%} 더 돌아온다' }),
+  bloodink: A({ name: '혈서', by: 2, desc: '마력이 모자라면 모자란 만큼의 {by}배를 체력으로 낸다. 마력을 모두 태우는 기술에는 듣지 않는다.' }),
+  ember: A({ name: '불씨', by: 0.5, adds: { to: 'flame', gives: { status: 'burn', turns: 2 } }, desc: '불을 쓰는 기술이 화상을 남긴다' }),
+  hail: A({ name: '우박', adds: { to: 'thunder', gives: { status: 'frost', turns: 1 } }, desc: '벼락에 맞은 적이 다음 턴까지 언다' }),
+  warmth: A({ name: '온정', by: 0.4, desc: '고치는 양이 {by%} 늘어난다' }),
+  cower: A({ name: '주눅', adds: { to: 'curse', gives: { status: 'fear', turns: 1 }, fresh: true }, desc: '쇠약부에 새로 걸린 적이 다음 턴까지 겁을 먹어 약하게 때린다' }),
+  care: A({ name: '보살핌', by: 0.06, desc: '턴이 끝날 때 가장 다친 사람을 {by%}씩 고친다' }),
+  karma: A({ name: '인과응보', by: 0.5, desc: '고쳐 준 체력의 {by%}만큼 가장 다친 적이 다친다' }),
+} satisfies Record<ArtId, ArtDef>;

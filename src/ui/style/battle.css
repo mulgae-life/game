@@ -26,6 +26,12 @@
 .modes .icon {
   --s: calc(0.6 * var(--pic));
 }
+/* 그림과 이름이 나란하므로 글쇠도 나란히 둔다 */
+.modes .tile > kbd {
+  position: static;
+  padding: 0 calc(1 * var(--u)) 0 0;
+  background: none;
+}
 .shell:not([data-mode='battle']) .modes {
   display: none;
 }
@@ -40,8 +46,11 @@
   right: 0;
   left: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: calc(4 * var(--u)) calc(10 * var(--u));
+  max-width: 100%;
   margin-inline: auto;
   opacity: 0;
 }
@@ -52,12 +61,22 @@
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
-.shell.called :is(.place, .crew, .clock, .purse-top, .minimap) {
+.banner[data-spot='left'] {
+  right: auto;
+  left: var(--left);
+}
+.banner[data-spot='below'] {
+  top: calc(var(--under) + 4 * var(--u));
+}
+.shell.called :is(.place, .crew, .clock, .purse-top, .map-look),
+.shell.acclaim .modes {
   visibility: hidden;
 }
 /* 사냥터의 주인을 이긴 순간. 체력 막대가 있던 자리에 띄워 기뻐하는 일행을 가리지 않는다 */
 .banner.grand {
   top: 0;
+  right: 0;
+  left: 0;
   flex-direction: column;
   gap: calc(5 * var(--u));
   width: 100%;
@@ -102,27 +121,38 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(6 * var(--u));
   margin-bottom: calc(3 * var(--u));
   line-height: 1.1;
 }
 .boss-top b {
   color: var(--brass-light);
 }
+.boss-top > :is(b, .boss-digits),
+.boss-marks .icon {
+  flex: none;
+}
 .boss-marks {
   display: flex;
+  flex: 0 1000 auto;
+  min-width: 0;
 }
-/* 상태 그림 위에 겹쳐 뜬다. 주인의 이름과 숫자는 가리지 않는다 */
+/* 상태 그림 위에 겹쳐 뜬다. 주인의 이름과 숫자는 가리지 않고, 자리가 모자라면 덧붙인 말이 아랫줄로 밀려나 보이지 않는다 */
 .boss-call {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: end;
+  z-index: 1;
+  height: 1.25em;
   margin-left: auto;
   overflow: hidden;
-  background: var(--lacquer);
-  box-shadow: 0 0 0 calc(2 * var(--u)) var(--lacquer);
+  line-height: 1.25;
   opacity: 0;
   white-space: nowrap;
+}
+.boss-call > * {
+  padding-inline: calc(3 * var(--u));
+  background: var(--lacquer);
 }
 .boss-call b {
   color: var(--hanji-light);
@@ -131,9 +161,10 @@
   color: var(--brass-light);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+  line-height: calc(1.25 * var(--fs));
 }
 .boss-digits {
-  margin-left: 4px;
+  margin-left: calc(4 * var(--u));
 }
 .boss-bar .bar {
   position: relative;
@@ -156,7 +187,7 @@
 .boss-mend {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(6 * var(--u));
   margin-top: calc(3 * var(--u));
   color: #a8dcf0;
   font-family: var(--ff-s);
@@ -212,16 +243,36 @@
   background: var(--brass-light);
 }
 
+/* 눕힌 휴대폰처럼 낮은 화면에서는 이름과 숫자를 막대 위에 겹쳐 쓴다. 두 줄로 쌓으면 판이 일행의 머리를 가린다 */
+@media (max-height: 340px) {
+  .boss-bar {
+    display: grid;
+    padding: calc(4 * var(--u));
+  }
+  .boss-bar > :is(.boss-top, .bar) {
+    grid-area: 1 / 1;
+  }
+  .boss-bar > .boss-top {
+    z-index: 1;
+    margin: 0;
+    padding: calc(2 * var(--u)) calc(4 * var(--u));
+    text-shadow: var(--rimmed);
+  }
+  .boss-bar > .bar {
+    height: 100%;
+  }
+}
+
 /* ───────── 기세 ───────── */
 
 /* 앞줄의 적을 가리지 않게 우리 편 발치에 둔다 */
 .momentum {
   position: absolute;
-  bottom: 6px;
+  bottom: calc(6 * var(--u));
   left: var(--left);
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: calc(4 * var(--u));
 }
 /* 와 준 사람들을 비추는 동안에는 싸움의 표시를 비켜 둔다 */
 .momentum,
@@ -234,15 +285,25 @@
   opacity: 0;
 }
 /* 단추가 떴으면 이미 가득 찬 것이다. 막대 자리에 단추를 놓아 발치의 사람을 덜 가린다 */
-.momentum.ready .momentum-bar {
+.momentum.ready .momentum-gauge {
   display: none;
+}
+.momentum-gauge {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  color: var(--brass-light);
+  line-height: 1;
+  text-shadow: var(--rimmed);
 }
 .momentum-bar {
   display: block;
-  width: calc(124 * var(--u));
+  /* 좁은 화면에서는 오른쪽에 떠 있는 가방, 쉬기, 도망의 앞까지만 온다 */
+  width: min(124 * var(--u), 100vw - 3 * var(--tap) - 2 * var(--fs-s) - 36 * var(--u));
   height: calc(11 * var(--u));
   border: calc(3 * var(--u)) solid transparent;
   border-image: url('/assets/ui_bar.png') 3 fill / calc(3 * var(--u)) stretch;
+  background: var(--bed-dark);
 }
 .momentum .fill {
   background: linear-gradient(var(--brass-light) 0 25%, var(--brass) 25% 75%, #986c20 75%);
@@ -259,10 +320,10 @@
   position: relative;
   min-width: calc(92 * var(--u));
   min-height: var(--tap);
-  padding: 0 10px;
+  padding: 0 calc(10 * var(--u));
   border: calc(8 * var(--u)) solid transparent;
   border-image: url('/assets/ui_button_on.png') 8 fill / calc(8 * var(--u)) stretch;
-  background: none;
+  background: var(--bed);
   color: var(--brass-light);
   line-height: 1;
   text-align: center;
@@ -389,7 +450,7 @@
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   gap: calc(5 * var(--u));
-  padding: calc(9 * var(--u)) max(6px, env(safe-area-inset-right)) max(calc(6 * var(--u)), env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  padding: calc(9 * var(--u)) max(6 * var(--u), env(safe-area-inset-right)) max(calc(6 * var(--u)), env(safe-area-inset-bottom)) max(6 * var(--u), env(safe-area-inset-left));
   background:
     linear-gradient(var(--ink) 0 calc(1 * var(--u)), #f0d870 0 calc(2 * var(--u)), #d0a838 0 calc(3 * var(--u)), #6c4c14 0 calc(4 * var(--u)), var(--ink) 0 calc(5 * var(--u)), transparent 0) no-repeat,
     linear-gradient(#3a1a12, #1e0e0b);
@@ -418,23 +479,18 @@
   grid-area: 1 / 1 / 5 / 2;
   align-self: center;
 }
+/* 칸이 좁으면 체력 숫자가 얼굴 위로 겹쳐 뜬다 */
 .board .mate-top {
   display: flex;
-  gap: calc(4 * var(--u));
-  overflow: hidden;
+  justify-content: end;
   font-family: var(--ff-s);
   font-size: var(--fs-s);
   line-height: 1.1;
+  text-shadow: var(--rimmed);
   white-space: nowrap;
 }
 .board :is(.mate-name, .mate-lv, .mate-mp, .mate-max) {
   display: none;
-}
-.board .mate-hp {
-  margin-left: auto;
-}
-.board .mate-mp {
-  color: #a8c0f4;
 }
 .board .mate .bar {
   height: calc(5 * var(--u));
@@ -497,8 +553,8 @@
 /* 다른 명령은 싸움터의 바닥 위에 띄운다. 걸을 때의 메뉴와 같은 자리다 */
 .fight .tools {
   position: absolute;
-  right: max(8px, env(safe-area-inset-right));
-  bottom: calc(100% + 6px);
+  right: max(8 * var(--u), env(safe-area-inset-right));
+  bottom: calc(100% + 6 * var(--u));
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
@@ -507,10 +563,16 @@
 .fight .tile {
   min-width: var(--tap);
   min-height: var(--tap);
-  padding: calc(4 * var(--u)) calc(5 * var(--u));
+  padding: calc(4 * var(--u) + var(--key)) calc(5 * var(--u)) calc(4 * var(--u));
 }
 .fight .tile .icon {
   --s: var(--u);
+}
+/* 네 글자 이름이 단추 귀퉁이의 못에 닿지 않게 한다 */
+@media (max-width: 339.98px), (max-width: 620px) and (orientation: landscape) {
+  .act-name {
+    letter-spacing: -1px;
+  }
 }
 /* 싸우는 모습을 볼 때는 명령 자리에 기록을 보여 준다. 명령을 받을 때는 긴 화면에서 남는 자리에만 보인다 */
 .fight .record {
@@ -592,6 +654,10 @@
   flex: 0 1 auto;
   min-width: 0;
 }
+/* 고르지 않은 자세에는 테가 없어, 글쇠를 귀퉁이에 두면 옆 자세의 것으로 보인다 */
+.stance > kbd {
+  position: static;
+}
 .stance[aria-pressed='true'] {
   background: linear-gradient(var(--brass-light), var(--brass) 40%, #a07820);
   clip-path: var(--cut);
@@ -656,6 +722,16 @@
   font-size: var(--fs-l);
   text-shadow: var(--rimmed);
 }
+/* 앞사람이 걸어 둔 것과 이어지는 기술 */
+.act-link {
+  position: absolute;
+  top: calc(20 * var(--pic));
+  left: calc(50% - 14 * var(--pic));
+  line-height: 0;
+}
+.act-link .icon {
+  --s: var(--u);
+}
 /* 지금 쓰면 좋은 기술 */
 .act.nudge::after {
   content: '';
@@ -704,12 +780,18 @@
   }
   .fight .tools {
     position: static;
-    gap: calc(2 * var(--u));
   }
   .fight .tile {
-    min-width: calc(24 * var(--u));
+    min-width: var(--tap-s);
     min-height: 0;
     padding: 0 calc(2 * var(--u));
+    font-size: 0;
+  }
+  /* 두 줄로 쌓이면 싸움터를 다 덮으므로 주인의 체력과 한 줄에 놓는다 */
+  .boss-bar {
+    flex-basis: calc(120 * var(--u));
+  }
+  .boss-bar:not([hidden]) ~ .modes .tile {
     font-size: 0;
   }
   .info {
@@ -720,6 +802,13 @@
     min-height: 0;
     text-shadow: var(--rimmed);
     white-space: nowrap;
+  }
+  /* 왼쪽에 두면 기세 막대의 이름처럼 읽힌다 */
+  .info-head {
+    justify-content: end;
+  }
+  .info :is(.info-sum, .info-why) {
+    margin-left: 0;
   }
   .info-desc {
     display: none;

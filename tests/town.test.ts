@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ATLAS, TILE } from '../src/assets';
 import { at, DIRS, flood, type Field } from '../src/core/field';
 import { enter, folkOf, goTown, newRun, nextLoop, pickNote, replyNote, resettle, type Run } from '../src/core/run';
 import { NOBODY, placeAt, townField, townFolk, type Crowd, type Folk } from '../src/core/town';
@@ -7,7 +8,7 @@ import { CLASSES } from '../src/data/classes';
 import { FLOORS } from '../src/data/floors';
 import { BOSS_IDS, MOBS } from '../src/data/mobs';
 import { NOTES } from '../src/data/story/notes';
-import { NPCS, PLACES, TOWN_START, TOWN_STALLS } from '../src/data/town';
+import { BENCH, NPCS, PLACES, TOWN_START, TOWN_STALLS } from '../src/data/town';
 import { squad, win } from './play';
 
 const LORDS: Crowd['lords'] = BOSS_IDS.map((id) => ({ id, name: MOBS[id].name }));
@@ -65,6 +66,22 @@ describe('버들골의 길', () => {
       // 이무기는 못에 몸을 담그고 있다
       for (const p of folk.filter((x) => x.id !== 'imugi')) expect(taken.has(at(bare, p.x, p.y)), `${label} ${p.name}`).toBe(false);
     });
+  });
+
+  it('사람이 나무나 집에 가려 이름만 남지 않는다', () => {
+    /** 서 있는 사람의 크기와, 소품 그림에서 끝의 빈 곳을 뺀 몫 */
+    const [wide, tall, solid] = [18, 40, 0.9];
+    const across = (a: number, b: number, c: number, d: number): number => Math.max(0, Math.min(b, d) - Math.max(a, c));
+    const f = townField(crowd(NOTES.length, false, false));
+    for (const p of [...BENCH, ...Object.values(NPCS)]) {
+      const [x, foot] = [(p.x + 0.5) * TILE, (p.y + 1) * TILE];
+      for (const o of f.props.filter((q) => q.y > p.y)) {
+        const pic = ATLAS.props[o.kind] ?? ATLAS.props[`${o.kind}0`]!;
+        const [mid, base, half] = [(o.x + 0.5) * TILE, (o.y + 1) * TILE, (pic.w * solid) / 2];
+        const hidden = across(x - wide / 2, x + wide / 2, mid - half, mid + half) * across(foot - tall, foot, base - pic.h, base);
+        expect(hidden / (wide * tall), `(${p.x}, ${p.y})의 사람이 ${o.kind}에 가린다`).toBeLessThan(0.5);
+      }
+    }
   });
 
   it('마을 밖으로 걸어 나갈 수 없다', () => {

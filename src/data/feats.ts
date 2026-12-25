@@ -1,6 +1,6 @@
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
-  | 'reply10' | 'reply21' | 'combo6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy';
+  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy';
 
 export interface FeatDef {
   id: FeatId;
@@ -23,6 +23,7 @@ export const FEATS: FeatDef[] = [
   { id: 'reply10', name: '우체부', desc: '쪽지 열 장에 답장했다', icon: 'note' },
   { id: 'reply21', name: '모두 돌아왔다', desc: '스물한 장 모두에 답장했다', icon: 'note' },
   { id: 'combo6', name: '누구와도 한 몸', desc: '합격기 세 가지를 펼쳤다', icon: 'cb_cross' },
+  { id: 'link6', name: '척하면 척', desc: '연계를 한 가지씩 모두 터뜨렸다', icon: 'cb_lifeline' },
   { id: 'mastery', name: '극의', desc: '기술 하나를 끝까지 갈고닦았다', icon: 'sk_double' },
   { id: 'counter', name: '때릴 줄 알았다', desc: '서른 번 되받아쳤다', icon: 'st_counter' },
   { id: 'forge', name: '대장장이의 자랑', desc: '장비 자리를 끝까지 벼렸다', icon: 'it_sword' },

@@ -1,8 +1,11 @@
 import { weighted } from '../../rng';
-import type { MobSkillId } from '../../types';
-import { foeAct, strike, takeStance, windUp } from '../foes';
+import type { MobSkillId, Unit } from '../../types';
+import { again, foeAct, takeStance, windUp } from '../foes';
 import { clearStatus, living, ratio, spend, summon, BAD } from '../state';
 import { brew, intend, type BossRule } from './rule';
+
+/** 본모습은 여우불을 모으거나 터뜨리는 턴이 아니면 두 번 움직인다 */
+const twofold = (u: Unit): number => (u.form === 1 && u.plan?.kind !== 'charge' && !(u.plan?.kind === 'skill' && u.plan.skill === 'foxstorm') ? 0.8 : 0);
 
 /** 구미호. 홀리고 여우를 부르다가, 본모습이 되면 두 번 움직이고 여우불을 모은다 */
 export const gumiho: BossRule = {
@@ -38,10 +41,10 @@ export const gumiho: BossRule = {
       return;
     }
     foeAct(b, ev, u);
-    // 본모습은 한 턴에 두 번 움직인다
-    const storm = plan?.kind === 'skill' && plan.skill === 'foxstorm';
-    if (u.form === 1 && u.hp > 0 && !storm && living(b, 'ally').length > 0) strike(b, ev, u, 0.8);
+    again(b, ev, u, twofold(u));
   },
+
+  again: twofold,
 
   after(b, ev, u) {
     if (u.hp <= 0 || ratio(u) > 0.55 || !spend(u, 'beast')) return;

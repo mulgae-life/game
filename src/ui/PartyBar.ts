@@ -1,6 +1,7 @@
-import { STATUS_ICON } from '../assets';
-import { statsOf, titleOf } from '../core/party';
+import { EXP_PER_LEVEL } from '../core/battle';
+import { nameByArt, statsOf, titleOf, type Flags } from '../core/party';
 import type { ClassId, Hero, Rank, StatusId, Unit } from '../core/types';
+import { statusOf } from '../data/status';
 import { button, el, icon } from './dom';
 import { face } from './sprite';
 
@@ -9,6 +10,8 @@ export interface Vital {
   cls: ClassId;
   rank: Rank;
   name: string;
+  /** 승급에 따라 달라지는 직업 이름 */
+  title: string;
   level: number;
   exp: number;
   hp: number;
@@ -20,13 +23,13 @@ export interface Vital {
   named: number;
 }
 
-export function heroVital(h: Hero): Vital {
+export function heroVital(h: Hero, flags: Flags): Vital {
   const s = statsOf(h);
-  return { uid: h.uid, cls: h.cls, rank: h.rank, name: h.name, level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], named: 0 };
+  return { uid: h.uid, cls: h.cls, rank: h.rank, name: h.name, title: titleOf(h, flags), level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], named: 0 };
 }
 
 export function unitVital(u: Unit): Vital {
-  return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status: Object.keys(u.status) as StatusId[], named: u.mem.named ?? 0 };
+  return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, title: nameByArt(u.cls!, u.arts.at(-1)), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status: Object.keys(u.status) as StatusId[], named: u.mem.named ?? 0 };
 }
 
 interface Cell {
@@ -71,12 +74,12 @@ export class PartyBar {
     c.mpText[1].textContent = `/${v.maxMp}`;
     c.hp.style.width = share(v.hp, v.maxHp);
     c.mp.style.width = share(v.mp, v.maxMp);
-    c.exp.style.width = share(v.exp, 100);
+    c.exp.style.width = share(v.exp, EXP_PER_LEVEL);
     c.root.classList.toggle('low', v.hp > 0 && v.hp < v.maxHp * 0.3);
     c.root.classList.toggle('down', v.hp <= 0);
-    c.root.setAttribute('aria-label', `${v.name}, ${titleOf(v)} ${v.level}레벨, 체력 ${v.hp}/${v.maxHp}, 마력 ${v.mp}/${v.maxMp}`);
+    c.root.setAttribute('aria-label', `${v.name}, ${v.title} ${v.level}레벨, 체력 ${v.hp}/${v.maxHp}, 마력 ${v.mp}/${v.maxMp}`);
     if (part.status || part.named !== undefined) {
-      const marks = v.status.flatMap((s) => STATUS_ICON[s] ?? []);
+      const marks = v.status.flatMap((s) => statusOf(s).icon ?? []);
       if (v.named > 0) marks.push(v.named > 1 ? 's_named2' : 's_named1');
       c.marks.replaceChildren(...marks.slice(0, 6).map((m) => icon(m)));
     }

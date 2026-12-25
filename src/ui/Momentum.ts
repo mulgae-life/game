@@ -11,7 +11,7 @@ export class Momentum {
   constructor(onCall: () => void) {
     this.call = button([keycap('C'), this.label], onCall, 'combo-call');
     this.call.hidden = true;
-    this.root = el('div', { class: 'momentum', attrs: { hidden: '' } }, this.call, el('span', { class: 'momentum-bar', attrs: { role: 'img', 'aria-label': '기세' } }, this.fill));
+    this.root = el('div', { class: 'momentum', attrs: { hidden: '' } }, this.call, el('div', { class: 'momentum-gauge', attrs: { role: 'img', 'aria-label': '기세' } }, el('small', '', '기세'), el('span', 'momentum-bar', this.fill)));
   }
 
   show(on: boolean): void {

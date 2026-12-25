@@ -3,6 +3,7 @@ import { addFonts, loadFonts } from './fonts';
 import { loadSettings } from './settings';
 import { el } from './ui/dom';
 import { dress, facesInUse } from './ui/dress';
+import { pressWithMany } from './ui/fingers';
 import { warmPictures } from './ui/sprite';
 import './ui/style/index.css';
 
@@ -24,6 +25,7 @@ function crash(app: HTMLElement, e: unknown): void {
 async function main(app: HTMLElement): Promise<void> {
   addFonts();
   dress(loadSettings());
+  pressWithMany();
   // 캔버스의 글자는 언제나 Galmuri11이다
   const fonts = loadFonts(new Set(['Galmuri11', ...facesInUse()]));
   // 느린 회선에서는 글꼴을 다 받기 전에 첫 화면부터 연다

@@ -11,14 +11,14 @@
   /* 높이를 묶은 화면에서는 글이 든 쪽이 줄어들어 그 안에서 굴러간다 */
   grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
   align-content: start;
-  gap: 0 10px;
+  gap: 0 calc(10 * var(--u));
   width: min(calc(100% - 12px), calc(30 * var(--fs)));
-  margin-bottom: max(6px, env(safe-area-inset-bottom));
+  margin-bottom: max(6 * var(--u), env(safe-area-inset-bottom));
   border: var(--rim) solid transparent;
   border-image: url('/assets/ui_panel.png') 10 / var(--rim) stretch;
-  background: var(--hanji) padding-box;
+  background: var(--hanji);
   color: var(--ink);
-  padding: calc(7 * var(--u)) 5px 4px;
+  padding: calc(7 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
   cursor: pointer;
 }
 .talk-face:empty {
@@ -53,7 +53,7 @@
 }
 .talk-body {
   display: grid;
-  gap: 6px;
+  gap: calc(6 * var(--u));
   align-content: start;
   min-width: 0;
 }
@@ -85,7 +85,7 @@
 }
 .talk-picks {
   display: grid;
-  gap: 5px;
+  gap: calc(5 * var(--u));
 }
 .talk-picks .btn {
   text-align: left;
@@ -113,14 +113,20 @@
   position: absolute;
   right: 0;
   bottom: calc(100% + var(--rim));
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: max(34px, 17 * var(--u));
+  padding: 0 calc(10 * var(--u));
   border: 0;
-  background: var(--glass);
+  /* 뒤에 있는 돈과 곳의 이름이 비치면 글이 포개져 보인다 */
+  background: var(--ink);
+  box-shadow: inset 0 0 0 var(--u) var(--glass-line);
   clip-path: var(--cut);
   color: var(--hanji);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+}
+.talk-skip kbd {
+  margin-left: 0;
+  background: var(--lacquer-deep);
 }
 
 /* 연출이 나오는 동안에는 상자째 감춘다. 자정까지 남은 초만 그 자리의 한지에 찍는다 */
@@ -139,7 +145,7 @@
   min-height: max(calc(100% + 2 * var(--rim)), calc(1.5 * var(--times) * var(--fs-l)));
   border: var(--rim) solid transparent;
   border-image: url('/assets/ui_panel.png') 10 / var(--rim) stretch;
-  background: var(--hanji) padding-box;
+  background: var(--hanji);
   color: var(--ink-soft);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
@@ -194,7 +200,7 @@
   color: #a8dcf0;
 }
 .talk[data-kind='ask'] .talk-text {
-  min-height: 0;
+  min-height: auto;
 }
 
 /* 세로 화면에서 싸울 때는 명령판의 자리를 그대로 쓴다 */
@@ -251,7 +257,7 @@
     width: min(calc(100% - 24px), calc(40 * var(--fs)));
     /* 상자 위에 얹힌 건너뛰는 단추까지 화면 안에 들어온다 */
     max-height: calc(100dvh - 40px);
-    margin-bottom: 4px;
+    margin-bottom: calc(4 * var(--u));
     padding-top: calc(4 * var(--u));
   }
   .talk-body {

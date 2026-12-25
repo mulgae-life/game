@@ -1,5 +1,6 @@
 import { button, el } from './dom';
 import { openWindow } from './window';
+import { digits } from './words';
 
 // 게임 바깥, 옛 PC의 회색 창. 접속하기 전과 연결이 끊긴 뒤에만 나온다
 
@@ -31,7 +32,7 @@ export const noticeWindow = (): Promise<boolean> =>
     escape: { value: false },
     lines: [
       '안녕하세요. 버들 서버 운영자입니다.',
-      '1999년에 문을 연 버들 서버가 오늘 밤 12시에 문을 닫습니다. 26년 동안 고맙습니다.',
+      '1999년에 문을 연 버들 서버가 오늘 밤 12시에 문을 닫습니다. 26년 동안 고마웠습니다.',
       '남은 시간에도 접속하실 수 있습니다. 아무도 없을 수는 있습니다.',
       el('p', 'oldpc-online', '현재 접속자 4명'),
     ],
@@ -67,7 +68,7 @@ export function queueWindow(calm: boolean, sfx: (name: string) => void): Promise
         const t = Math.min(1, (performance.now() - began) / total);
         // 처음에는 더디다가 뒤로 갈수록 빨리 줄고, 마지막 한 명 앞에서 잠깐 멈춘다
         const left = Math.max(1, Math.round(start * (1 - t ** 2.2)));
-        n.textContent = left.toLocaleString('ko-KR');
+        n.textContent = digits(left);
         bar.style.width = `${(1 - left / start) * 100}%`;
         if (++beep % 6 === 0) sfx('move');
         if (t < 1) {

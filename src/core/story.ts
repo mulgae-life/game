@@ -1,4 +1,3 @@
-import { CLASSES } from '../data/classes';
 import { FEATS } from '../data/feats';
 import { REGIONS } from '../data/floors';
 import { MOBS } from '../data/mobs';
@@ -206,8 +205,7 @@ export function songOf(run: Run): string {
 export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   // 자정을 기다리는 동안에는 할 일이 없다
   if (cleared(run) && run.loop === 0) return null;
-  const waiting = run.notes.filter((id) => !run.replied.includes(id)).length;
-  if (waiting > 0) return { at: 'willow', text: `버드나무에 답장 ${waiting}장을 매단다` };
+  if (run.notes.some((id) => !run.replied.includes(id))) return { at: 'willow', text: '버드나무에 답장을 매단다' };
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };
   if (run.party.some(canRank)) return { at: 'school', text: '서당에서 승급한다' };
   const next = Object.values(REGIONS).find((r) => !beaten(run, r.id));
@@ -250,4 +248,3 @@ export function goalOf(run: Run): string {
 
 /** 마을에 남은 이용자. 첫 주인을 잡고 돌아오면 버드나무 아래에 와 있다 */
 export const stayer = (run: Run): ClassId | null => (run.beaten.length > 0 || run.loop > 0 ? leader(run).cls : null);
-export const nickOf = (cls: ClassId): string => CLASSES[cls].nick;

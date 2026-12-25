@@ -18,6 +18,10 @@ export interface Host {
   refresh(): void;
   /** 저장했는지를 돌려준다 */
   save(): boolean;
+  /** 설명서를 편다. at은 곧장 펼 쪽이다 */
+  guide(at?: string): Promise<void>;
+  /** 싸우는 동안의 설정 창을 연다 */
+  tune(): Promise<void>;
 }
 
 export const anyOf = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;

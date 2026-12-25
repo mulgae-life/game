@@ -20,7 +20,7 @@ export interface NewHero {
 export function characterWindow(first: ClassId): Promise<ClassId | null> {
   return openWindow<ClassId | null>({
     title: '내 캐릭터',
-    cls: 'characters',
+    cls: 'characters sides',
     escape: { value: null },
     fill: (close) => {
       let cls = first;
@@ -70,16 +70,19 @@ export function characterWindow(first: ClassId): Promise<ClassId | null> {
   });
 }
 
+/** 권하는 별명 가운데 가장 긴 것의 글자 수 */
+const LONGEST = Math.max(...NICKS.map((n) => [...n].length));
+
 /** 별명과 난이도. 돌아가면 null */
 export function nameWindow(cls: ClassId): Promise<Pick<NewHero, 'name' | 'difficulty'> | null> {
   return openWindow<Pick<NewHero, 'name' | 'difficulty'> | null>({
     title: '접속 정보',
-    cls: 'naming',
+    cls: 'naming sides',
     escape: { value: null },
     fill: (close) => {
       let difficulty: Difficulty = 'normal';
       let at = Math.floor(Math.random() * NICKS.length);
-      const input = el('input', { attrs: { type: 'text', maxlength: String(NICK_MAX * 2), 'aria-label': '별명', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' } });
+      const input = el('input', { attrs: { type: 'text', maxlength: String(NICK_MAX * 2), 'aria-label': '별명', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' }, style: { '--n': String(LONGEST) } });
       input.value = NICKS[at]!;
       const why = el('p', { class: 'gear-sub why', attrs: { 'aria-live': 'polite' } });
       const go = button('접속한다', () => submit(), 'btn main');
@@ -152,7 +155,7 @@ export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
     escape: { value: null },
     fill: (close) => [
       ...saves.map((run, slot) => {
-        if (!run) return el('div', 'save empty', el('p', '', '빈 자리'), el('div', 'save-acts', button('새로 만든다', () => close({ kind: 'new', slot })), button('옮겨 온다', () => close({ kind: 'receive', slot }), 'btn minor')));
+        if (!run) return el('div', 'save empty', el('p', 'save-line', '빈 자리'), el('div', 'save-acts', button('새로 만든다', () => close({ kind: 'new', slot })), button('옮겨 온다', () => close({ kind: 'receive', slot }), 'btn minor')));
         const h = run.party[0]!;
         const erase = button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase');
         return el('div', 'save',

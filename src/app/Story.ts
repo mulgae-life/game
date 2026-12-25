@@ -4,9 +4,10 @@ import type { Rank } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { noteOf, NOTE_LOOK } from '../data/story/notes';
-import type { Emote, Show, Speaker } from '../data/story/step';
+import type { Choice, Emote, Show, Speaker } from '../data/story/step';
 import { isCalm } from '../settings';
 import type { TalkStage } from '../ui/Talk';
+import { digits } from '../ui/words';
 import { countdown } from './countdown';
 import type { Host } from './host';
 
@@ -86,7 +87,7 @@ export class Story implements TalkStage {
     const from = this.heads < n ? Math.max(this.heads, onlineOf(run)) : onlineOf(run);
     this.heads = n;
     shell.setClock(clockOf(run), n);
-    shell.log.add(`현재 접속자 ${n.toLocaleString('ko-KR')}명`, 'gold');
+    shell.log.add(`현재 접속자 ${digits(n)}명`, 'gold');
     // 싸우는 동안에는 시계 줄이 숨어 있어 한가운데에 크게 세어 올린다
     if (!this.fighting) return;
     // 부르는 장면을 지난 싸움에서 이미 보았으면 이번에는 아무도 서 있지 않다
@@ -194,28 +195,43 @@ export class Story implements TalkStage {
   }
 
   talking(on: boolean): void {
-    this.h.shell.root.classList.toggle('talking', on);
+    const { root, talk } = this.h.shell;
+    root.classList.toggle('talking', on);
+    this.covered = 0;
     this.cover(on);
+    if (on) this.gauge.observe(talk.root);
+    else this.gauge.disconnect();
   }
 
   bare(on: boolean): void {
     this.cover(!on);
   }
 
-  /** 대화 상자가 지도를 덮은 만큼 지도와 외치는 말을 올린다 */
+  /** 이번 대화에서 상자가 가장 높았을 때 덮은 높이 */
+  private covered = 0;
+  /** 상자가 지도를 덮고 있는지. 연출이 나오는 동안에는 비운다 */
+  private covering = false;
+  /** 상자의 높이는 말의 길이와 고를 답, 화면을 돌리는 것에 따라 달라진다 */
+  private readonly gauge = new ResizeObserver(() => {
+    if (this.covering) this.cover(true);
+  });
+
+  /** 대화 상자가 지도를 덮은 만큼 지도와 외치는 말을 올린다. 줄마다 높이가 달라도 지도가 오르내리지 않게, 올리기만 한다 */
   private cover(on: boolean): void {
     const { shell, stage } = this.h;
-    const px = on ? shell.talkCover() : 0;
+    this.covering = on;
+    if (on) this.covered = Math.max(this.covered, shell.talkCover());
+    const px = on ? this.covered : 0;
     shell.root.style.setProperty('--cover', `${px}px`);
     stage.field.lift(px);
     if (on && this.fighting) stage.battle.shade(px);
   }
 
-  /** 고른 말이 내 머리 위에 뜬다. 괄호로 적은 것은 몸짓이다 */
-  reply(text: string): void {
+  /** 고른 말이 내 머리 위에 뜬다 */
+  reply({ text, gesture }: Choice): void {
     const { field, battle } = this.h.stage;
-    if (text.startsWith('(')) (this.fighting ? battle : field).hop('me');
-    else (this.fighting ? battle : field).shoutOut('me', text.replace(/[“”]/g, ''), 1300);
+    if (gesture) (this.fighting ? battle : field).hop('me');
+    else (this.fighting ? battle : field).shoutOut('me', text, 1300);
   }
 
   rankOf(who: Speaker): Rank {
@@ -223,6 +239,7 @@ export class Story implements TalkStage {
   }
 
   speaker(who: Speaker | null): void {
+    if (who) this.cover(true);
     if (this.fighting) this.h.stage.battle.hop(who);
     else this.h.stage.field.hop(who);
   }

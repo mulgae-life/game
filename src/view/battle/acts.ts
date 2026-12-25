@@ -21,6 +21,8 @@ export interface Act {
   weight?: Weight;
   /** 그림이 시작될 때 먼저 나는 소리 */
   first?: string;
+  /** 치기 전에 쓰는 사람의 몸에 일어나는 효과 */
+  rise?: string;
   /** 치는 자세 */
   pose?: Pose;
   /** 화면 흔들림의 길이와 세기 */
@@ -33,9 +35,9 @@ const A = (how: How, sfx: string, more: Omit<Act, 'how' | 'sfx'> = {}): Act => (
 
 export const HERO_ACTS: Record<SkillId, Act> = {
   taegeuk: A('close', 'bigslash', { weight: 2, shake: [260, 0.01] }), double: A('self', 'buff'), pierce: A('close', 'bigslash', { weight: 2, shake: [260, 0.01] }), last: A('close', 'bigslash', { weight: 2, first: 'slash', shake: [420, 0.014], flash: [240, 120, 80] }),
-  roar: A('self', 'roar', { shake: [360, 0.006] }), quake: A('leap', 'quake', { shake: [620, 0.012] }), oath: A('self', 'buff'), skysplit: A('close', 'bigslash', { weight: 2, shake: [520, 0.014], flash: [250, 230, 150] }),
-  backstab: A('close', 'stab'), hide: A('self', 'smoke'), dance: A('close', 'bigslash', { weight: 2, first: 'slash2', shake: [300, 0.01] }), drain: A('each', 'drain', { weight: 2 }), venom: A('self', 'venom'), smoke: A('each', 'smoke'), vital: A('close', 'stab', { shake: [160, 0.008] }), shadow: A('self', 'shadow'),
-  fire: A('bolt', 'fire'), shock: A('each', 'shock'), mana: A('self', 'buff'), hell: A('each', 'bigfire', { weight: 2, shake: [460, 0.012], flash: [240, 130, 40] }), thunder: A('each', 'thunder', { shake: [420, 0.01], flash: [220, 230, 255] }), frost: A('each', 'frost'), ember: A('each', 'fire'), meteor: A('wide', 'meteor', { weight: 2, shake: [760, 0.016], flash: [250, 200, 120] }),
+  roar: A('self', 'roar', { shake: [360, 0.006] }), quake: A('leap', 'quake', { shake: [620, 0.012] }), oath: A('close', 'bigslash', { first: 'buff', rise: 'blood', shake: [220, 0.009] }), skysplit: A('close', 'bigslash', { weight: 2, shake: [520, 0.014], flash: [250, 230, 150] }),
+  backstab: A('close', 'stab'), hide: A('close', 'stab'), dance: A('close', 'bigslash', { weight: 2, first: 'slash2', shake: [300, 0.01] }), drain: A('each', 'drain', { weight: 2 }), venom: A('self', 'venom'), smoke: A('each', 'smoke'), vital: A('close', 'stab', { shake: [160, 0.008] }), shadow: A('self', 'shadow'),
+  fire: A('bolt', 'fire'), shock: A('each', 'shock'), mana: A('bolt', 'fire', { first: 'buff', rise: 'mpup' }), hell: A('each', 'bigfire', { weight: 2, shake: [460, 0.012], flash: [240, 130, 40] }), thunder: A('each', 'thunder', { shake: [420, 0.01], flash: [220, 230, 255] }), frost: A('each', 'frost'), ember: A('each', 'fire'), meteor: A('wide', 'meteor', { weight: 2, shake: [760, 0.016], flash: [250, 200, 120] }),
   heal: A('each', 'heal'), curse: A('each', 'curse'), healall: A('each', 'heal'), vajra: A('each', 'buff'), purify: A('each', 'heal'), revive: A('each', 'revive'), might: A('each', 'buff'), judge: A('each', 'holy', { weight: 2, shake: [420, 0.012], flash: [250, 250, 230] }),
 };
 
@@ -95,6 +97,31 @@ const HERO_BLOWS: Record<ClassId, Blow> = {
   mage: { how: 'bolt', fx: 'firebolt', sfx: 'fire', volume: 0.6, stop: 30 },
   taoist: { how: 'cast', fx: 'amulet', sfx: 'holy', rate: 1.4, volume: 0.45, stop: 30 },
 };
+/** 주인과 여의주마다 다른 연출. 적지 않은 것은 누구나 같은 것을 쓴다 */
+export interface Flair {
+  /** 큰 기술을 쓸 때 모이는 기운의 빛깔 */
+  aura?: number;
+  /** 몸에서 튀는 불티 */
+  spark?: string;
+  /** 기를 모을 때 내는 소리 */
+  growl?: string;
+  /** 자세가 무너졌을 때 뜨는 말과 주저앉는 자세 */
+  broken?: { word?: string; pose?: Pose };
+  /** 쓰러지며 터지는 빛깔과 그 뒤의 그림 */
+  burst?: number;
+  last?: string;
+}
+export const FLAIR: Partial<Record<MobId, Flair>> = {
+  tusk: { growl: 'snort', last: 'slam' },
+  ratlord: { last: 'smokescreen' },
+  gumiho: { aura: 0x88f0f0, spark: 'foxfire', burst: 0xa8f4f4, last: 'foxstorm' },
+  dokkaebi: { broken: { pose: 'fall' }, last: 'coins' },
+  reaper: { aura: 0xd0b0f0, broken: { word: '붓을 놓았다!' }, last: 'deathwind' },
+  imugi: { aura: 0x90c8ff, burst: 0xa8d0ff, last: 'splash' },
+  orb: { aura: 0x90c8ff },
+  bulgasari: { spark: 'ember', last: 'coins' },
+};
+
 /** 별명이 지워진 이용자들은 옛 직업대로 싸운다 */
 const LOST: Partial<Record<MobId, ClassId>> = { lostwarrior: 'warrior', lostrogue: 'rogue', lostmage: 'mage', losttaoist: 'taoist' };
 const BITERS: MobId[] = ['squirrel', 'rabbit', 'rat', 'bat', 'snake', 'xsquirrel', 'xbat', 'turtle', 'imugi'];
@@ -117,11 +144,4 @@ export const GROUNDED: Record<string, number> = {
   blood: 4, skysplit: 4, smokescreen: 4, thunder: 4, frost: 4, ember: 4, meteor: 4, purify: 4, revive: 4, might: 4, judgement: 4, shadow: 4,
   combo_flame: 4, combo_ward: 4, combo_storm: 4, broomdust: 4,
   levelup: 14, slam: 14, splash: 11, tidal: 7, inferno: 8, ironrain: 20, coins: 18, healrain: 14, burst: 8,
-};
-
-/** 상태가 걸릴 때 띄우는 말. 좋은 것은 초록, 나쁜 것은 보라로 쓴다 */
-export const STATUS_TEXT: Record<string, { text: string; good: boolean }> = {
-  double: { text: '연타', good: true }, hide: { text: '매복', good: true }, curse: { text: '쇠약', good: false }, stun: { text: '마비', good: false }, poison: { text: '중독', good: false }, vajra: { text: '무적', good: true }, charm: { text: '홀림', good: false },
-  burn: { text: '화상', good: false }, frost: { text: '느려짐', good: false }, taunt: { text: '호령', good: true }, dodge: { text: '연막', good: true }, vamp: { text: '흡혈', good: true }, venom: { text: '독칼', good: true }, echo: { text: '분신술', good: true }, might: { text: '강신', good: true },
-  fear: { text: '겁먹음', good: false }, dragged: { text: '끌려 나옴', good: false }, eaten: { text: '무기를 뺏겼다', good: false }, ward: { text: '철옹성', good: true }, broken: { text: '무너짐!', good: false },
 };

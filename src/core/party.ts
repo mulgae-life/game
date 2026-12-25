@@ -1,7 +1,8 @@
-import { CLASSES, LOADOUTS, SLOTS, START_LEVEL } from '../data/classes';
-import { FORGE_STEP } from '../data/gear';
+import { ARTS, BUILDS, CLASSES, SLOTS, START_LEVEL, type ArtDef, type WayDef } from '../data/classes';
+import { CHARMS, FORGE_STEP } from '../data/gear';
+import { LINKS, type LinkDef } from '../data/links';
 import { SKILLS } from '../data/skills';
-import type { ArtId, ClassId, Gear, Growth, Hero, SkillId, SlotId, Unit } from './types';
+import type { ArtId, ClassId, Gear, Growth, Hero, SkillId, SlotId, StatusId, Unit } from './types';
 
 export interface Derived {
   maxHp: number;
@@ -28,7 +29,7 @@ export function derive(g: Growth, level: number): Derived {
     spd: Math.round(c.base.spd + c.grow.spd * up),
     crit: 6 + sum('crit'),
     leech: sum('leech'),
-    power: sum('power') + (g.charm === 'foxbead' ? 25 : 0),
+    power: sum('power') + (g.charm === 'foxbead' ? CHARMS.foxbead.by * 100 : 0),
   };
 }
 
@@ -36,17 +37,53 @@ export const statsOf = (h: Hero): Derived => derive(h, h.level);
 
 export const knownSkills = (cls: ClassId, level: number): SkillId[] => CLASSES[cls].skills.filter((id) => SKILLS[id].learn <= level);
 
-/** 이 레벨에 권하는 기술 */
-export function suggest(cls: ClassId, level: number): SkillId[] {
-  const best = LOADOUTS[cls].filter(([lv]) => lv <= level).pop();
-  return best ? [...best[1]] : knownSkills(cls, level).slice(0, SLOTS);
+/** 고른 갈래와 짜임이 적힌 깃발들. 첫째를 고르면 적지 않으므로, 깃발이 없는 옛 저장본은 첫째로 읽는다 */
+export type Flags = readonly string[];
+export type Step = 0 | 1;
+export type Way = 0 | 1;
+export const wayFlag = (cls: ClassId, step: Step): string => `way:${cls}:${step}`;
+export const wayOf = (cls: ClassId, step: Step, flags: Flags): Way => (flags.includes(wayFlag(cls, step)) ? 1 : 0);
+
+export const buildFlag = (cls: ClassId, i: number): string => `build:${cls}:${i}`;
+export const buildOf = (cls: ClassId, flags: Flags): number => Math.max(0, BUILDS[cls].findIndex((_, i) => flags.includes(buildFlag(cls, i))));
+/** 그 짜임대로 이 레벨에 끼우는 기술 */
+export const planOf = (cls: ClassId, level: number, i: number): SkillId[] => BUILDS[cls][i]!.order.filter((id) => SKILLS[id].learn <= level).slice(0, SLOTS);
+/** 그 짜임이 제대로 서려면 더 배워야 하는 기술. 먼저 배우는 것부터 */
+export const awaited = (cls: ClassId, level: number, i: number): SkillId[] => BUILDS[cls][i]!.order.slice(0, SLOTS).filter((id) => SKILLS[id].learn > level).sort((a, b) => SKILLS[a].learn - SKILLS[b].learn);
+/** 지금 끼운 기술이 몇 째 짜임인지. 손수 고른 것이면 -1. 배운 것이 적을 때는 두 짜임이 같은 기술을 권하기도 해서 고른 쪽부터 본다 */
+export function wornBuild(h: Hero, flags: Flags): number {
+  const fits = (i: number): boolean => planOf(h.cls, h.level, i).every((id) => h.slots.includes(id));
+  const mine = buildOf(h.cls, flags);
+  return fits(mine) ? mine : BUILDS[h.cls].findIndex((_, i) => fits(i));
 }
+/** 이 레벨에 권하는 기술 */
+export const suggest = (cls: ClassId, level: number, flags: Flags = []): SkillId[] => planOf(cls, level, buildOf(cls, flags));
+
+/** 지금까지 승급하며 고른 갈래 */
+const waysOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): WayDef[] => CLASSES[h.cls].ranks.slice(0, h.rank).map((pair, i) => pair[wayOf(h.cls, i as Step, flags)]);
 
 /** 승급하며 몸에 밴 재주 */
-export const artsOf = (h: Pick<Hero, 'cls' | 'rank'>): ArtId[] => CLASSES[h.cls].ranks.slice(0, h.rank).map((r) => r.art);
+export const artsOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): ArtId[] => waysOf(h, flags).map((w) => w.art);
+
+type Worn = Pick<Hero, 'cls' | 'rank' | 'slots'>;
+/** 이 사람이 적에게 그 상태를 걸 수 있게 하는 재주가 있는지. 재주가 듣는 기술도 끼워야 한다 */
+const marksByArt = (h: Worn, s: StatusId, flags: Flags): boolean =>
+  artsOf(h, flags).some((a) => {
+    const { adds }: ArtDef = ARTS[a];
+    return adds?.gives.status === s && h.slots.some((id) => id === adds.to || (adds.to === 'flame' && SKILLS[id].blow?.fire));
+  });
+/** 이 일행이 지금 짜임으로 터뜨릴 수 있는 연계. 거는 사람과 터뜨리는 사람이 모두 있어야 한다 */
+export const linksOf = (party: readonly Worn[], flags: Flags): LinkDef[] =>
+  Object.values(LINKS).filter((l) => {
+    const [giver, taker] = l.pair.map((cls) => party.find((h) => h.cls === cls));
+    return giver && taker && (giver.slots.some((id) => l.from.includes(id)) || marksByArt(giver, l.mark, flags)) && taker.slots.some((id) => l.by.includes(id));
+  });
+
+/** 마지막에 익힌 재주로 안 직업 이름 */
+export const nameByArt = (cls: ClassId, art: ArtId | undefined): string => CLASSES[cls].ranks.flat().find((w) => w.art === art)?.name ?? CLASSES[cls].name;
 
 /** 승급에 따라 달라지는 직업 이름 */
-export const titleOf = (h: Pick<Hero, 'cls' | 'rank'>): string => (h.rank === 0 ? CLASSES[h.cls].name : CLASSES[h.cls].ranks[h.rank - 1]!.name);
+export const titleOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): string => nameByArt(h.cls, artsOf(h, flags).at(-1));
 
 export function makeHero(cls: ClassId, uid: string, level = START_LEVEL, name = CLASSES[cls].nick): Hero {
   const h: Hero = {
@@ -59,14 +96,15 @@ export function makeHero(cls: ClassId, uid: string, level = START_LEVEL, name = 
   return h;
 }
 
-export function heroUnit(h: Hero, lane: number): Unit {
+/** 싸울 때의 모습. 설 자리는 싸움을 여는 쪽이 정한다 */
+export function heroUnit(h: Hero, flags: Flags = []): Unit {
   const s = statsOf(h);
-  const arts = artsOf(h);
+  const arts = artsOf(h, flags);
   return {
     uid: h.uid, side: 'ally', name: h.name, cls: h.cls, form: 0, look: null, level: h.level, exp: h.exp,
     hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, atk: s.atk, def: s.def, spd: s.spd,
-    crit: s.crit, leech: s.leech, power: s.power, evade: (h.cls === 'rogue' ? 0.12 : 0.03) + (arts.includes('quickfoot') ? 0.08 : 0),
-    row: CLASSES[h.cls].row, lane, stance: 'normal', status: {}, sting: {}, slots: [...h.slots], cooldown: {}, mastery: structuredClone(h.mastery),
+    crit: s.crit, leech: s.leech, power: s.power, evade: CLASSES[h.cls].evade + (arts.includes('quickfoot') ? ARTS.quickfoot.by : 0),
+    row: CLASSES[h.cls].row, lane: 0, stance: 'normal', status: {}, sting: {}, slots: [...h.slots], cooldown: {}, mastery: structuredClone(h.mastery),
     arts, charm: h.charm, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: {}, gone: false,
   };
 }

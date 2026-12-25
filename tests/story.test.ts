@@ -240,7 +240,7 @@ describe('다음 할 일', () => {
     run.bag.acorn = questOf('acorn').need.n;
     expect(errandOf(run)?.at).toBe('board');
     run.notes.push('m1', 'm2');
-    expect(errandOf(run)).toEqual({ at: 'willow', text: '버드나무에 답장 2장을 매단다' });
+    expect(errandOf(run)).toEqual({ at: 'willow', text: '버드나무에 답장을 매단다' });
     run.replied.push('m1', 'm2');
     run.quests.acorn.done = true;
     run.party[0]!.rank = 1;

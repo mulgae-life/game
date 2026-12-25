@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { bossSheet, costume, HERO_ROW, MOB_POSE, mobSheet, POSE, STATUS_ICON } from '../../assets';
+import { bossSheet, costume, HERO_ROW, MOB_POSE, mobSheet, POSE } from '../../assets';
 import type { Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { isBoss } from '../../data/mobs';
+import { statusOf } from '../../data/status';
 import { stack } from '../../fonts';
-import { bossTexture } from '../BootScene';
 
 export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat';
 
@@ -24,25 +24,33 @@ export interface Body {
   oy: number;
   flip: boolean;
   tall: number;
+  /** 발 가운데에서 몸 그림의 왼쪽 끝과 오른쪽 끝까지 */
+  wide: [number, number];
   shadow: number;
   tint: number | null;
 }
 
 const FONT = stack('Galmuri11');
+/** 고를 수 없는 적에게 입히는 빛깔 */
+const FAR = 0x7c7c94;
+/** 체력 막대의 너비와, 발에서 막대까지 */
+const BAR = { w: 28, down: 3 };
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
 const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', cast: 'ready' };
+
+const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
 function heroBody(cls: keyof typeof HERO_ROW, rank: Rank, mimic: boolean): Body {
   const base = HERO_ROW[cls] * 8;
   return {
-    sheet: costume('heroes_battle', rank), ox: 0.5, oy: 61 / 64, flip: mimic, tall: 52, shadow: 26, tint: mimic ? 0xd8b8e8 : null,
+    sheet: costume('heroes_battle', rank), ox: 0.5, oy: 61 / 64, flip: mimic, tall: 52, wide: [14, 14], shadow: 26, tint: mimic ? 0xd8b8e8 : null,
     frame: (p) => base + (p in POSE ? POSE[p as keyof typeof POSE] : POSE[(INSTEAD[p] ?? 'idle') as keyof typeof POSE] ?? 0),
   };
 }
 
 function bossBody(scene: Phaser.Scene, id: string, form: number): Body {
   const b = bossSheet(id);
-  const sheet = bossTexture(id);
+  const { sheet } = b;
   const cols = Math.floor(scene.textures.get(sheet).source[0]!.width / b.fw);
   // 불가살이는 0과 1이 쇠빛, 2가 달궈진 몸이다
   const r = id === 'orb' ? 0 : id === 'bulgasari' ? (form === 2 ? 1 : 0) : Math.min(form, b.rows.length - 1);
@@ -52,7 +60,7 @@ function bossBody(scene: Phaser.Scene, id: string, form: number): Body {
     const own = (row as Partial<Record<Pose, number>>)[p];
     return own ?? (INSTEAD[p] ? at(INSTEAD[p]!) : (row.idle ?? 0));
   };
-  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.tall, shadow: id === 'orb' ? 18 : Math.round(b.fw * 0.6), tint: null, frame: (p) => r * cols + at(p) };
+  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.tall, wide: wideOf(b.box, b.ox), shadow: id === 'orb' ? 18 : Math.round(b.fw * 0.6), tint: null, frame: (p) => r * cols + at(p) };
 }
 
 function mobBody(u: Unit): Body {
@@ -61,7 +69,7 @@ function mobBody(u: Unit): Body {
   const base = (m.row + (u.mob === 'shade' ? u.form : 0)) * 5;
   const pose = { ...MOB_POSE, ready: MOB_POSE.move, cast: MOB_POSE.move } as Partial<Record<Pose, number>>;
   const at = (p: Pose): number => pose[p] ?? (INSTEAD[p] ? at(INSTEAD[p]!) : 0);
-  return { sheet: m.sheet, ox: 0.5, oy: m.oy / m.fh, flip: false, tall: m.tall + (u.mob === 'shade' ? u.form * 14 : 0), shadow: u.mob === 'drowned' ? 0 : 26, tint: null, frame: (p) => base + at(p) };
+  return { sheet: m.sheet, ox: 0.5, oy: m.oy / m.fh, flip: false, tall: m.tall + (u.mob === 'shade' ? u.form * 14 : 0), wide: wideOf(m.box, m.fw / 2), shadow: u.mob === 'drowned' ? 0 : 26, tint: null, frame: (p) => base + at(p) };
 }
 
 export function bodyOf(scene: Phaser.Scene, u: Unit, rankOf: (cls: keyof typeof HERO_ROW) => Rank): Body {
@@ -106,12 +114,16 @@ export class Fighter {
   stop: (() => void) | null = null;
   /** 새 동작을 시작할 때마다 커진다. 예약해 둔 되돌아가기가 새 동작을 끊지 않게 한다 */
   act = 0;
-  /** 옆 사람의 글과 겹치지 않게 머리 위 글을 올린 정도 */
+  /** 옆 사람의 글이나 몸과 겹치지 않게 머리 위 글을 올리고 옆으로 민 정도 */
   lift = 0;
+  nudge = 0;
+  /** 글을 펼 자리가 없어 자세를 그림만으로 알린다 */
+  terse = false;
   /** 때리러 나가 제자리를 비운 동안. 빈자리에 체력 막대가 남지 않게 한다 */
   away = false;
   private lit = false;
   private hot = false;
+  private far = false;
   private dye: number | null = null;
 
   constructor(
@@ -167,10 +179,17 @@ export class Fighter {
     this.paint();
   }
 
+  /** 고를 수 없는 동안 한 걸음 물러난 듯 어둡게 그린다. 옅게 하면 뒤가 비쳐 사라지는 것처럼 보인다 */
+  recede(on: boolean): void {
+    if (on === this.far) return;
+    this.far = on;
+    this.paint();
+  }
+
   private paint(): void {
     const { sprite } = this;
     sprite.setTintMode(this.lit ? Phaser.TintModes.FILL : this.dye !== null ? Phaser.TintModes.SCREEN : Phaser.TintModes.MULTIPLY);
-    const tint = this.lit ? 0xffffff : (this.dye ?? (this.hot ? 0xffb098 : this.body.tint));
+    const tint = this.lit ? 0xffffff : (this.dye ?? (this.far ? FAR : this.hot ? 0xffb098 : this.body.tint));
     if (tint === null) sprite.clearTint();
     else sprite.setTint(tint);
   }
@@ -190,8 +209,9 @@ export class Fighter {
     this.pose(Number(this.sprite.frame.name) === this.body.frame('idle') ? 'breathe' : 'idle');
   }
 
-  /** 제자리에 세운다 */
+  /** 움직이던 것을 멈추고 제자리에 세운다 */
   settle(): void {
+    this.stop?.();
     this.away = false;
     this.sprite.setPosition(this.home.x, this.home.y).setDepth(this.home.y);
     this.shadow.setPosition(this.home.x, this.mob === 'orb' ? this.home.y + 40 : this.home.y).setDepth(this.home.y - 1);
@@ -200,23 +220,38 @@ export class Fighter {
   }
 
   placeTag(): void {
-    const w = this.tag.width;
-    const icon = this.tagIcon.visible;
-    const left = Phaser.Math.Clamp(this.home.x - (w + (icon ? 14 : 0)) / 2, 2, this.scene.scale.width - w - (icon ? 14 : 0) - 2);
+    this.tag.setVisible(!this.terse);
+    const [icon, w] = this.tagWide;
+    const left = Phaser.Math.Clamp(this.home.x - (icon + w) / 2 + this.nudge, 2, this.scene.scale.width - w - icon - 2);
     // 키 큰 주인의 예고가 체력 막대 뒤로 들어가지 않게 한다
     const y = Math.max(this.ceiling(left) + this.tag.height, this.home.y - this.tall - 4 - this.lift);
     this.tagIcon.setPosition(Math.round(left + 6), Math.round(y - 7));
-    this.tag.setPosition(Math.round(left + (icon ? 14 : 0) + w / 2), Math.round(y));
+    this.tag.setPosition(Math.round(left + icon + w / 2), Math.round(y));
+  }
+
+  /** 머리 위의 자세 그림과 글이 저마다 차지하는 너비 */
+  private get tagWide(): [number, number] {
+    return [this.tagIcon.visible ? 14 : 0, this.tag.visible ? this.tag.width : 0];
   }
 
   /** 머리 위 글이 차지한 자리 */
   get tagBox(): Phaser.Geom.Rectangle {
-    const w = this.tag.width + (this.tagIcon.visible ? 14 : 0);
-    return new Phaser.Geom.Rectangle(this.tag.x + this.tag.width / 2 - w, this.tag.y - 15, w, 14);
+    const [icon, w] = this.tagWide;
+    return new Phaser.Geom.Rectangle(this.tag.x - w / 2 - icon, this.tag.y - 15, icon + w, 14);
+  }
+
+  /** 몸과 체력 막대가 차지한 자리. 옆 사람의 글이 바짝 붙지 않게 양옆을 조금 넓혀 잡는다 */
+  get bulk(): Phaser.Geom.Rectangle[] {
+    const { x, y } = this.home;
+    const [l, r] = this.body.wide;
+    const gap = 3;
+    const body = new Phaser.Geom.Rectangle(x - l - gap, y - this.tall, l + r + gap * 2, this.tall);
+    return this.bar ? [body, new Phaser.Geom.Rectangle(x - BAR.w / 2 - gap, y, BAR.w + gap * 2, BAR.down + 6)] : [body];
   }
 
   /** 머리 위에 예고를 띄운다. stance를 주면 그 자세의 작은 그림을 앞에 붙인다 */
   tell(text: string, color = '#ccc4b4', stance: Exclude<StanceId, 'normal'> | null = null): void {
+    this.terse = false;
     this.tag.setText(text).setColor(color);
     this.tagIcon.setVisible(stance !== null);
     if (stance) this.tagIcon.setFrame(`tell_${stance}`);
@@ -229,9 +264,9 @@ export class Fighter {
     const seen = !this.down && !this.hidden && !this.away;
     for (const m of this.marks) m.setVisible(seen);
     if (!seen) return;
-    const w = 28;
+    const { w } = BAR;
     const x = this.home.x - w / 2;
-    const y = this.home.y + (this.mob === 'orb' ? 6 : 3);
+    const y = this.home.y + (this.mob === 'orb' ? 6 : BAR.down);
     this.bar.fillStyle(0x181010).fillRect(x - 1, y - 1, w + 2, 5);
     this.bar.fillStyle(0x601818).fillRect(x, y, w, 3);
     this.bar.fillStyle(0xc83c2c).fillRect(x, y, Math.max(this.hp > 0 ? 1 : 0, Math.round((w * this.hp) / this.maxHp)), 3);
@@ -243,7 +278,7 @@ export class Fighter {
     this.status = list;
     if (!this.bar) return;
     this.marks.forEach((m) => m.destroy());
-    this.marks = list.flatMap((s) => STATUS_ICON[s] ?? []).slice(0, 4).map((name) => this.scene.add.image(0, 0, sheetOfIcon(this.scene, name), name).setDepth(8001));
+    this.marks = list.flatMap((s) => statusOf(s).icon ?? []).slice(0, 4).map((name) => this.scene.add.image(0, 0, sheetOfIcon(this.scene, name), name).setDepth(8001));
     this.drawBar();
   }
 }

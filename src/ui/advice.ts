@@ -1,40 +1,82 @@
-import { FULL, HUSH_MAX, LEANS, ORB_FULL, blockedBy, bossUnit, called, has, living, ratio, ready, skillTargets } from '../core/battle';
-import type { Battle, ClassId, SkillId, StanceId, Unit } from '../core/types';
+import { FULL, HUSH_MAX, LEANS, ORB_FULL, blockedBy, bossUnit, called, forecast, has, healPower, living, mpCost, ratio, ready, readyLinks, skillTargets } from '../core/battle';
+import type { Battle, SkillId, StanceId, Unit } from '../core/types';
 import { MOBS } from '../data/mobs';
-import { COMBOS, SKILLS, STANCES, comboOf } from '../data/skills';
-import { josa, subject } from './words';
+import { COMBOS, SKILLS, STANCES, comboOf, type SkillDef } from '../data/skills';
+import { statusOf } from '../data/status';
+import { josa, listed, subject } from './words';
 
 // 적의 예고를 풀어 쓴 도움말. 명령을 고르는 동안 설명 칸에 나온다
 
-export const COWED = '겁을 먹어 자세를 바꾸지 못한다. 정화나 부적으로 씻는다';
+export const COWED = '겁을 먹어 보통 자세밖에 잡지 못한다. 정화나 부적으로 씻는다';
+/** 한 번 끊긴 적이 오기를 부릴 때 */
+const CLENCHED = '이번에는 이를 악물어 끊기지 않는다';
 
-/** 겨눈 적의 자세가 무슨 뜻이고 어떻게 맞서는지 */
-const FACING: Partial<Record<StanceId, string>> = {
-  assault: '맹공 자세다. 세게 때리고 저도 아프게 맞는다',
-  guard: '수비 자세다. 반만 들어간다. 다른 적부터 친다',
-  first: '선공 자세다. 먼저 움직이지만 빈틈이 있다',
-  counter: '반격 자세다. 가까이 가서 때리면 되받아친다. 기술로 친다',
-};
-
-export function readStance(f: Unit): string | null {
-  return f.side === 'enemy' && !(f.mob && MOBS[f.mob].faceless) ? (FACING[f.stance] ?? null) : null;
+/** 적의 자세가 무슨 뜻이고 어떻게 맞서는지. mine은 쓸 수 있는 기술, alone은 적이 그 하나뿐인지다 */
+export function facing(stance: StanceId, mine: readonly SkillId[], alone = false): string | null {
+  // 기본 공격으로 이어지는 기술은 기술인데도 되받아 맞는다
+  const close = mine.filter((id) => SKILLS[id].follows).map((id) => SKILLS[id].name);
+  const blows = mine.some((id) => SKILLS[id].blow !== undefined);
+  switch (stance) {
+    case 'assault':
+      return '세게 때리고 저도 아프게 맞는다';
+    case 'guard':
+      return `반만 들어간다${alone ? (blows ? '. 큰 기술은 아껴 둔다' : '') : '. 다른 적부터 친다'}`;
+    case 'first':
+      return '먼저 움직이지만 빈틈이 있다';
+    case 'counter':
+      return `가까이서 때리는 사람을 되받아친다. ${!blows ? '이번 턴은 치지 않고 넘긴다' : close.length > 0 ? `${listed(close)} 말고 다른 기술로 친다` : '기술로 친다'}`;
+    default:
+      return null;
+  }
 }
 
-/** 이 사람이 지금 쓸 수 있는 첫 기술 */
-const usable = (b: Battle, u: Unit, ids: SkillId[]): SkillId | null => ids.find((id) => u.slots.includes(id) && blockedBy(b, u, id) === null) ?? null;
+export function readStance(b: Battle, u: Unit, f: Unit): string | null {
+  const how = f.side === 'enemy' && !(f.mob && MOBS[f.mob].faceless) ? facing(f.stance, u.slots, living(b, 'enemy').length === 1) : null;
+  return how && `${STANCES[f.stance].name} 자세다. ${how}`;
+}
 
-/** 무너진 주인에게 쏟을 기술 */
-const FINISHER: Record<ClassId, SkillId[]> = { warrior: ['taegeuk', 'skysplit', 'pierce'], rogue: ['dance', 'backstab'], mage: ['hell', 'fire', 'thunder'], taoist: ['curse', 'judge'] };
-/** 여의주를 깨는 기술. 전사는 앞의 이무기를 가르며 뒤의 여의주까지 친다 */
-const SHATTER: Record<ClassId, SkillId[]> = { warrior: ['pierce'], rogue: ['vital', 'backstab'], mage: ['hell', 'fire', 'thunder'], taoist: ['judge'] };
+/** 끼운 것 가운데 지금 쓸 수 있고 want에 맞는 기술 */
+const usable = (b: Battle, u: Unit, want: (s: SkillDef) => boolean): SkillId[] => u.slots.filter((id) => want(SKILLS[id]) && blockedBy(b, u, id) === null);
+const stuns = (s: SkillDef): boolean => s.gives?.status === 'stun';
+/** 숫자가 가장 큰 것 */
+const top = (ids: SkillId[], n: (id: SkillId) => number): SkillId | null => ids.reduce<SkillId | null>((a, id) => (a === null || n(id) > n(a) ? id : a), null);
+
+/** 곧바로 들어가는 기술 가운데 그 적이 가장 아파할 것. 체력을 모두 거는 기술은 끝낼 수 있을 때만 친다 */
+function hardest(b: Battle, u: Unit, to: Unit): SkillId | null {
+  const worth = (id: SkillId): number => forecast(b, u, { stance: 'normal', cmd: { kind: 'skill', skill: id, target: to.uid } }) ?? 0;
+  const ids = usable(b, u, (s) => s.blow !== undefined && !s.later).filter((id) => skillTargets(b, u, id).includes(to));
+  return top(ids.filter((id) => (SKILLS[id].hpCost ?? 0) < 1 || worth(id) >= to.hp), worth);
+}
+
+/** 값이 가장 싼, 주술사가 처음부터 골라 두는 술법 */
+export const bolt = (b: Battle, u: Unit): SkillId | null => top(usable(b, u, (s) => s.blow !== undefined && !s.later && !s.hpCost && !s.mpShare), (id) => -mpCost(u, id));
+/** 모으는 기를 끊을 기술. 값이 싼 것부터 */
+export const cutter = (b: Battle, u: Unit): SkillId | null => top(usable(b, u, (s) => s.cuts === true), (id) => -mpCost(u, id));
+/** 다음 턴에 모은 기를 끊을 수 있는 기술. 적이 기를 모으는 동안 아껴 둔다 */
+const spareCut = (b: Battle, u: Unit): SkillId | undefined =>
+  u.slots.find((id) => SKILLS[id].cuts && blockedBy(b, { ...u, cooldown: { ...u.cooldown, [id]: (u.cooldown[id] ?? 0) - 1 } }, id) === null);
+
+/** 모은 기를 끊을 만한 적인지. 씨름은 자세로 맞서는 것이라 뺀다 */
+const loaded = (f: Unit): boolean => f.charging !== null && !has(f, 'grit') && !(f.plan?.kind === 'skill' && f.plan.skill === 'wrestle');
+
 /** 빛이 이만큼 찬 여의주부터 깨러 간다 */
 const LIT = 2;
 /** 빛이 차오르는 여의주와 거기에 쓸 기술. 다음 턴이면 다 차는 여의주는 깨기보다 마비로 멎게 한다 */
 export function shatter(b: Battle, u: Unit): { orb: Unit; skill: SkillId | null } | null {
   const orb = living(b, 'enemy').find((f) => f.mob === 'orb' && (f.mem.light ?? 0) >= LIT);
-  if (!orb || !u.cls) return null;
-  const stay = (orb.mem.light ?? 0) >= ORB_FULL - 1 && !has(orb, 'steady') ? usable(b, u, ['shock']) : null;
-  return { orb, skill: stay ?? usable(b, u, SHATTER[u.cls].filter((id) => id === 'pierce' || skillTargets(b, u, id).includes(orb))) };
+  if (!orb) return null;
+  const stay = (orb.mem.light ?? 0) >= ORB_FULL - 1 && !has(orb, 'steady') ? usable(b, u, stuns)[0] : undefined;
+  // 닿는 기술이 없으면 앞의 이무기를 가르며 뒤의 여의주까지 친다
+  return { orb, skill: stay ?? hardest(b, u, orb) ?? usable(b, u, (s) => s.through !== undefined)[0] ?? null };
+}
+
+/** 이 기술이면 지난번에 치던 적보다 먼저 겨눌 적. 기를 끊을 적, 깨야 할 여의주, 연계의 표시가 붙은 적의 차례다. 사람에게 걸린 연계는 누구를 쳐도 터진다 */
+export function dueFoe(b: Battle, u: Unit, skill: SkillId, links: ReturnType<typeof readyLinks>, list: readonly Unit[]): Unit | undefined {
+  const cut = SKILLS[skill].cuts ? list.find(loaded) : undefined;
+  if (cut) return cut;
+  const lit = shatter(b, u);
+  if (lit?.skill === skill && list.includes(lit.orb)) return lit.orb;
+  return list.find((x) => links.some((l) => l.skill === skill && l.link.on === 'foe' && l.to.uid === x.uid));
 }
 
 /** 불가살이를 고치기 전 세 턴 동안의 말. 상처가 아무는 것은 보고 나서야 안다 */
@@ -47,18 +89,28 @@ const faint = (b: Battle): Unit | null => {
   return ratio(low) < FAINT ? low : null;
 };
 
+/** 때리지 않고 적을 더 아프게 맞게만 하는 기술 */
+const softens = (s: SkillDef): boolean => !s.blow && s.target === 'enemy' && s.gives !== undefined && (statusOf(s.gives.status).takes ?? 1) > 1;
+
 /** 지금 권하는 기술. 단추를 반짝이고, 도사에게는 처음부터 골라 둔다 */
 export function urge(b: Battle, u: Unit): SkillId | null {
-  if (!u.cls || called(b, u)) return null;
-  if (u.cls === 'taoist' && faint(b)) return usable(b, u, ['heal', 'healall']);
-  const foes = living(b, 'enemy');
-  if (foes.some((f) => f.charging !== null && !(f.plan?.kind === 'skill' && f.plan.skill === 'wrestle'))) {
-    const cut = usable(b, u, ['shock', 'vital']);
-    if (cut) return cut;
-  }
-  const lord = foes.find((f) => f.mob === b.boss && has(f, 'broken'));
-  if (lord) return usable(b, u, FINISHER[u.cls].filter((id) => id !== 'curse' || !has(lord, 'curse')));
-  return shatter(b, u)?.skill ?? null;
+  if (called(b, u)) return null;
+  const cure = faint(b) && top(usable(b, u, (s) => s.mend !== undefined), (id) => healPower(u, id));
+  if (cure) return cure;
+  const cut = living(b, 'enemy').some(loaded) ? cutter(b, u) : null;
+  if (cut) return cut;
+  const lord = living(b, 'enemy').find((f) => f.mob === b.boss && has(f, 'broken'));
+  if (!lord) return shatter(b, u)?.skill ?? null;
+  // 더 아프게 맞게 하는 것부터 걸어 모두의 한 방을 키운다
+  return usable(b, u, (s) => softens(s) && !has(lord, s.gives!.status))[0] ?? hardest(b, u, lord);
+}
+
+/** 앞사람이 걸어 둔 것을 터뜨릴 수 있을 때 */
+export function chain(b: Battle, u: Unit): string | null {
+  const all = called(b, u) ? [] : readyLinks(b, u);
+  // 적에게 붙은 표시는 그 적을 쳐야 터지므로 먼저 알린다
+  const l = all.find((x) => x.link.on === 'foe') ?? all[0];
+  return l ? `${josa(SKILLS[l.skill].name, '을', '를')} 쓰면 ${josa(l.link.name, '이', '가')} 터진다. ${l.link.then}` : null;
 }
 
 /** 여의주의 빛이 차오를 때. 닿지 않는 사람에게는 닿는 길을 알려 준다 */
@@ -67,8 +119,8 @@ function light(b: Battle, u: Unit): string | null {
   if (!found) return null;
   const { orb, skill } = found;
   const now = `여의주에 빛이 찬다(${orb.mem.light}/${ORB_FULL})`;
-  if (skill === 'shock') return `${now}. 여의주에 마비를 걸면 빛이 한 턴 멎는다`;
-  if (skill === 'pierce') return `${now}. ${josa(SKILLS.pierce.name, '으로', '로')} 이무기를 치면 뒤의 여의주까지 가른다`;
+  if (skill && stuns(SKILLS[skill])) return `${now}. 여의주에 ${josa(SKILLS[skill].name, '을', '를')} 걸면 빛이 한 턴 멎는다`;
+  if (skill && SKILLS[skill].through) return `${now}. ${josa(SKILLS[skill].name, '으로', '로')} 이무기를 치면 뒤의 여의주까지 가른다`;
   if (skill) return `${now}. 다 차기 전에 ${josa(SKILLS[skill].name, '으로', '로')} 깨뜨린다`;
   const rogue = u.cls === 'warrior' && living(b, 'ally').find((x) => x.cls === 'rogue' && ready(b, u, x));
   return `${now}. ${rogue ? `${josa(rogue.name, '과', '와')} ${josa(COMBOS.cross.name, '을', '를')} 쓰면 여의주에도 닿는다` : '여의주는 동료에게 맡기고 이무기를 친다'}`;
@@ -93,7 +145,13 @@ export function advice(b: Battle, u: Unit, command: boolean): string | null {
   const other = living(b, 'ally').find((x) => called(b, x));
   if (other) return `${other.name}의 이름이 불렸다. ${command ? '그 차례에는 쉬게 한다' : '대답하지 않고 넘길 것이다'}. ${b.momentum >= FULL && ready(b, u, other) ? '둘이 합격기만 쓰지 않으면 된다' : '나는 쳐도 된다'}`;
   const best = urge(b, u);
-  const foes = living(b, 'enemy');
+  // 끊을 수 있는 적이 있으면 그 적부터 알린다
+  const foes = living(b, 'enemy').sort((x, y) => Number(loaded(y)) - Number(loaded(x)));
+  const cut = best && SKILLS[best].cuts && foes.some(loaded) ? SKILLS[best].name : null;
+  const spare = spareCut(b, u);
+  /** 기를 모으려는 적에게 다음 턴에 할 일. 끊을 길이 없으면 otherwise */
+  const brace = (f: Unit, otherwise = ''): string => (has(f, 'grit') ? `. ${CLENCHED}. 수비로 받는다` : spare ? `. ${josa(SKILLS[spare].name, '을', '를')} 아껴 두었다가 그때 기를 끊는다` : otherwise);
+  const hold = usable(b, u, stuns)[0];
   const who = (uid: string | undefined): string => (uid === u.uid ? '나' : (b.units.find((x) => x.uid === uid)?.name ?? '누군가'));
   for (const f of foes) {
     const p = f.plan;
@@ -104,21 +162,22 @@ export function advice(b: Battle, u: Unit, command: boolean): string | null {
       return `대장이 ${lean.text}. ${STANCES[lean.beat].name} 자세로 맞붙으면 이긴다`;
     }
     if (skill === 'wrestle') return `${who(to)}의 샅바를 잡았다. 대장이 ${LEANS[f.mem.lean ?? 1]!.text}. 맞설 자세는 이어서 고른다`;
-    if (skill === 'rush' && best === 'shock') return `${who(to)}에게 돌진한다. 선공 자세로 마비를 걸면 끊긴다`;
+    if (skill === 'rush' && cut) return `${who(to)}에게 돌진한다. 선공 자세로 ${josa(cut, '을', '를')} 쓰면 끊긴다`;
     if (skill === 'rush') return to === u.uid ? '돌진이 온다. 수비로 받으면 엄니가 땅에 박힌다' : `${who(to)}에게 돌진한다. 수비로 받으면 엄니가 박힌다`;
-    if (p?.kind === 'charge' && p.skill === 'rush') return `땅을 긁는다. 다음 턴에 ${who(to)}에게 돌진한다${u.cls === 'mage' ? '. 마비를 아껴 두었다가 그때 건다' : ''}`;
+    if (p?.kind === 'charge' && p.skill === 'rush') return `땅을 긁는다. 다음 턴에 ${who(to)}에게 돌진한다${brace(f)}`;
     if (p?.kind === 'charge' && p.skill === 'wrestle') return `샅바를 잡으러 온다. 다음 턴에 ${subject(who(to))} 씨름을 한다. 몸이 쏠리는 쪽을 본다`;
     if (skill === 'tidal') return '해일이 온다. 여의주를 깨거나, 수비와 금강불괴로 버틴다';
     if (skill === 'trample' && f.tell?.target) return f.tell.target === u.uid ? '나를 밟으려 한다. 수비로 받아 낸다' : `${josa(who(to), '을', '를')} 밟으려 한다. 그 사람은 수비로 받는다`;
     if (p?.kind === 'charge' && p.skill === 'inferno') {
-      if (!usable(b, u, ['shock'])) return '몸을 달군다. 다음 턴에 숨을 내뿜으면 모두 수비로 받는다';
-      return has(f, 'steady') ? '몸을 달군다. 지금은 마비를 버틴다. 아껴 두었다가 다음 턴에 기를 끊는다' : '몸을 달군다. 움직이기 전에 마비를 걸면 멎는다';
+      if (hold && !has(f, 'steady')) return `몸을 달군다. 움직이기 전에 ${josa(SKILLS[hold].name, '을', '를')} 걸면 멎는다`;
+      if (hold && !has(f, 'grit')) return `몸을 달군다. 지금은 ${josa(SKILLS[hold].name, '을', '를')} 버틴다. 아껴 두었다가 다음 턴에 기를 끊는다`;
+      return `몸을 달군다. 다음 턴에 숨을 내뿜는다${brace(f, '. 모두 수비로 받는다')}`;
     }
     if (skill === 'surge') return '물속에서 솟구친다. 수비로 받는다';
-    if (skill === 'inferno') return best === 'shock' ? '달궈진 숨이 온다. 선공 자세로 마비를 걸면 끊긴다' : '달궈진 숨이 온다. 수비나 금강불괴로 버틴다';
-    if (f.charging && skill) return `${subject(f.name)} 기를 모았다. 마비로 끊거나 수비로 버틴다`;
+    if (skill === 'inferno') return cut ? `달궈진 숨이 온다. 선공 자세로 ${josa(cut, '을', '를')} 쓰면 끊긴다` : '달궈진 숨이 온다. 수비나 금강불괴로 버틴다';
+    if (f.charging && skill) return `${subject(f.name)} 기를 모았다. ${has(f, 'grit') ? `${CLENCHED}. 수비로 버틴다` : cut ? `${josa(cut, '으로', '로')} 끊는다` : '끊지 못하면 수비로 버틴다'}`;
   }
-  const low = u.cls === 'taoist' && (best === 'heal' || best === 'healall') ? faint(b) : null;
+  const low = best && SKILLS[best].mend ? faint(b) : null;
   if (low) return low.uid === u.uid ? `내가 위험하다. ${josa(SKILLS[best!].name, '으로', '로')} 살린다` : `${subject(low.name)} 위험하다. ${josa(SKILLS[best!].name, '으로', '로')} 살린다`;
   const lord = foes.find((f) => f.mob === b.boss);
   if (!lord) return null;
@@ -128,13 +187,30 @@ export function advice(b: Battle, u: Unit, command: boolean): string | null {
   }
   const orb = light(b, u);
   if (orb) return orb;
-  if (has(lord, 'broken')) return `${subject(lord.name)} ${lord.mob === 'reaper' ? '붓을 놓았다. 아무도 부르지 않는다' : '무너졌다'}. ${best === 'curse' ? '쇠약부를 걸면 모두의 한 방이 커진다' : best ? `맹공 자세로 ${josa(SKILLS[best].name, '을', '를')} 먹인다` : '맹공 자세로 크게 때린다'}`;
+  if (has(lord, 'broken')) return `${subject(lord.name)} ${lord.mob === 'reaper' ? '붓을 놓았다. 아무도 부르지 않는다' : '무너졌다'}. ${best && !SKILLS[best].blow ? `${josa(SKILLS[best].name, '을', '를')} 걸면 모두의 한 방이 커진다` : best ? `맹공 자세로 ${josa(SKILLS[best].name, '을', '를')} 먹인다` : '맹공 자세로 크게 때린다'}`;
   if (lord.mob === 'bulgasari') return lord.mem.fixed ? rally(b, u, lord) : HOPELESS[Math.min(b.round, HOPELESS.length) - 1]!;
   return null;
 }
 
-/** 기를 모으는 적이 있을 때 끊는 기술의 설명을 바꿔 준다 */
-export function breaks(b: Battle): string | null {
-  const f = living(b, 'enemy').find((x) => x.charging !== null);
-  return f ? `지금 쓰면 ${josa(f.name, '이', '가')} 모은 기를 끊는다` : null;
+/** 주인에게 졌을 때 짚어 주는 것. 끼운 기술에서 뽑아 두 마디만 한다. charged는 이번 싸움에서 적이 끊을 수 있는 기를 모았는지다 */
+export function hindsight(slots: readonly SkillId[], charged: boolean): string {
+  const own = (want: (s: SkillDef) => boolean): string | undefined => slots.map((id) => SKILLS[id]).find(want)?.name;
+  const cut = charged ? own((s) => s.cuts === true) : undefined;
+  const cure = own((s) => s.mend !== undefined);
+  const curse = own(softens);
+  return [
+    cut && `적이 기를 모으면 선공 자세로 ${josa(cut, '을', '를')} 써서 끊는다.`,
+    cure && `${josa(cure, '으로', '로')} 다친 사람부터 살린다.`,
+    curse && `${josa(curse, '을', '를')} 걸어 두면 모두의 한 방이 커진다.`,
+    '크게 맞을 턴에는 수비로 받고, 틈이 보이면 가장 센 기술을 먹인다.',
+  ].filter((x) => x !== undefined).slice(0, 2).join(' ');
+}
+
+/** 기를 모은 적이 있을 때 끊는 기술의 설명. to는 겨눈 적이고, 모두를 치는 기술에는 없다 */
+export function breaks(b: Battle, to: Unit | null = null): string | null {
+  const full = living(b, 'enemy').filter((x) => x.charging !== null);
+  const f = to ? full.find((x) => x.uid === to.uid) : (full.find((x) => !has(x, 'grit')) ?? full[0]);
+  if (f) return has(f, 'grit') ? `${subject(f.name)} 이를 악물었다. 이번에는 끊기지 않는다` : `지금 쓰면 ${josa(f.name, '이', '가')} 모은 기를 끊는다`;
+  const other = full.find((x) => !has(x, 'grit'));
+  return other ? `${josa(other.name, '을', '를')} 겨눠야 모은 기를 끊는다` : null;
 }

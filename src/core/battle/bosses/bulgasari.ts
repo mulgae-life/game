@@ -1,10 +1,10 @@
 import { CHEERS, HELP_LINES } from '../../../data/lines';
 import { guestOf } from '../../../data/story/guests';
-import { AID_FROM, noteOf } from '../../../data/story/notes';
+import { AID_FROM, NOTES, noteOf } from '../../../data/story/notes';
 import { int, pick, weighted } from '../../rng';
 import type { Battle, BattleEvent, MobSkillId, Unit } from '../../types';
 import { lose, mend, raise, refill, rouse } from '../damage';
-import { foeAct, strike, takeStance, windUp } from '../foes';
+import { again, foeAct, foeTarget, takeStance, windUp } from '../foes';
 import { cleanse, fallen, has, living, ratio, spend } from '../state';
 import { brew, intend, tick, type BossRule } from './rule';
 
@@ -32,6 +32,11 @@ const mended = (u: Unit): boolean => u.mem.fixed === 1;
 /** 식었을 때의 모습 */
 const cool = (u: Unit): number => (mended(u) ? 1 : 0);
 
+/** 숨을 뿜는 턴인지 */
+const breathing = (u: Unit): boolean => u.plan?.kind === 'skill' && u.plan.skill === 'inferno';
+/** 마지막에는 숨을 모으거나 뿜는 턴이 아니면 한 번 더 때린다 */
+const frenzy = (u: Unit): number => (u.mem.last && u.plan?.kind !== 'charge' && !breathing(u) ? 0.55 : 0);
+
 const nameOf = (id: string): string => guestOf(id)?.name ?? noteOf(id).who;
 
 /** 뒤에 선 사람 n명이 저마다 한마디씩 외친다. 같은 사람이 두 번 외치지 않는다 */
@@ -52,7 +57,7 @@ function voices(b: Battle, ev: BattleEvent[], u: Unit, n: number): void {
 
 /** 돌아온 이용자들이 뒤에서 거든다. 많이 모았을수록 든든하다 */
 function help(b: Battle, ev: BattleEvent[], u: Unit, heal: number, momentum: number): void {
-  const more = 1 + Math.min(1, b.helpers / 21);
+  const more = 1 + Math.min(1, b.helpers / NOTES.length);
   voices(b, ev, u, 2);
   for (const x of fallen(b, 'ally')) raise(ev, x, 0.5);
   for (const x of living(b, 'ally')) {
@@ -66,12 +71,12 @@ function help(b: Battle, ev: BattleEvent[], u: Unit, heal: number, momentum: num
   lose(b, ev, u, u.maxHp * SHARE.arrows, 'hit', false);
 }
 
-/** 앞에 선 한 사람을 골라 밟겠다고 알린다. 숨은 사람은 노리지 못한다 */
+/** 앞에 선 한 사람을 골라 밟겠다고 알린다. 숨은 사람은 노리지 못하고, 호령하는 사람이 있으면 그쪽으로 쏠린다 */
 function aim(b: Battle, u: Unit): void {
-  const seen = living(b, 'ally').filter((x) => !has(x, 'hide'));
-  const all = seen.length > 0 ? seen : living(b, 'ally');
+  const open = living(b, 'ally').filter((x) => !has(x, 'hide'));
+  const all = open.length > 0 ? open : living(b, 'ally');
   const front = all.filter((x) => x.row === 0);
-  const to = pick(b.rng, front.length > 0 ? front : all);
+  const to = open.find((x) => has(x, 'taunt')) ?? pick(b.rng, front.length > 0 ? front : all);
   intend(u, 'trample', to.uid, { text: '짓밟기', tone: 'warn', target: to.uid });
 }
 
@@ -126,6 +131,8 @@ export const bulgasari: BossRule = {
 
   act(b, ev, u) {
     const plan = u.plan;
+    // 예고한 뒤에 누가 호령했거나 숨었으면 실제로 밟히는 사람을 본다
+    if (plan?.kind === 'skill' && plan.skill === 'trample') plan.target = foeTarget(b, u, 'near', plan.target)?.uid;
     // 숨을 뿜기 전에 기를 끊은 것도 받아 낸 것이다
     u.mem.moved = answered(b, u) || plan?.kind === 'idle' ? 2 : 1;
     if (plan?.kind === 'charge') {
@@ -135,15 +142,16 @@ export const bulgasari: BossRule = {
       ev.push({ t: 'form', uid: u.uid, form: 2 });
       return;
     }
-    const breath = plan?.kind === 'skill' && plan.skill === 'inferno';
     foeAct(b, ev, u);
     if (u.hp <= 0) return;
-    if (breath && !u.mem.last) {
+    if (breathing(u) && !u.mem.last) {
       u.form = cool(u);
       ev.push({ t: 'form', uid: u.uid, form: u.form });
     }
-    if (u.mem.last && !breath && living(b, 'ally').length > 0) strike(b, ev, u, 0.55);
+    again(b, ev, u, frenzy(u));
   },
+
+  again: frenzy,
 
   after(b, ev, u, _actor, cmd) {
     if (mended(u) && u.hp > 0) {
@@ -178,7 +186,7 @@ export const bulgasari: BossRule = {
     if (u.hp < u.maxHp) {
       const amount = u.maxHp - u.hp;
       u.hp = u.maxHp;
-      ev.push({ t: 'log', text: '불가살이가 부러진 칼을 삼킨다. 상처가 모두 아물었다', tone: 'bad' }, { t: 'heal', uid: u.uid, amount, hp: u.hp });
+      ev.push({ t: 'log', text: '불가살이가 부러진 칼을 삼킨다. 상처가 모두 아물었다.', tone: 'bad' }, { t: 'heal', uid: u.uid, amount, hp: u.hp });
     }
     // 움직이지 못하게 막았거나 달구던 것을 끊었어도 받아 낸 것이다
     const good = b.round === HEAT ? u.charging === null : u.mem.moved !== 1;

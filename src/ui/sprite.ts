@@ -1,10 +1,11 @@
-import { ATLAS, assetUrl, bossSheet, costume, HERO_ROW, POSE } from '../assets';
-import type { BossId, ClassId, Rank } from '../core/types';
+import { ATLAS, assetUrl, bossSheet, costume, HERO_ROW, MOB_POSES, mobSheet, POSE } from '../assets';
+import type { BossId, ClassId, MobId, Rank } from '../core/types';
 import { CLASS_IDS } from '../data/classes';
 import { guestOf } from '../data/story/guests';
 import { NOTE_LOOK } from '../data/story/notes';
 import type { Speaker } from '../data/story/step';
-import { el } from './dom';
+import type { Room } from '../scale';
+import { cutOut, el } from './dom';
 
 /** 전투 그림을 창 안에 세운다 */
 export function heroSprite(cls: ClassId, pose: keyof typeof POSE, rank: Rank = 0): HTMLElement {
@@ -21,6 +22,8 @@ const figure = (file: string, wide: number, w: number, h: number, col: number, r
   el('i', { class: 'figure', style: { '--wide': String(wide), '--w': String(w), '--h': String(h), '--col': String(col), '--row': String(row), 'background-image': `url(${assetUrl(`${file}.png`)})` }, attrs: { 'aria-hidden': 'true' } });
 
 export const npcFigure = (id: string): HTMLElement => figure('npcs', 144, 48, 48, 0, ATLAS.npcs[id]!);
+/** 오른쪽을 보고 선 사람 */
+export const walker = (cls: ClassId): HTMLElement => figure('heroes_field', 144, 48, 48, 0, HERO_ROW[cls] * 3 + 2);
 
 /** 돌아온 이용자. 따로 그린 모습이 없으면 직업의 옷을 입는다 */
 export function userFigure(id: string): HTMLElement {
@@ -33,7 +36,20 @@ export function lordFigure(id: BossId | 'dragon'): HTMLElement {
   if (id === 'bulgasari') return figure('mini', 240, 48, 48, 0, 0);
   const b = bossSheet(id);
   const cols = Math.max(...b.rows.flatMap((r) => Object.values(r) as number[])) + 1;
-  return figure(id === 'gumiho' ? id : `boss_${id}`, cols * b.fw, b.fw, b.fh, 0, 0);
+  return figure(b.sheet, cols * b.fw, b.fw, b.fh, 0, 0);
+}
+
+/** 몹 그림에 내주는 자리(도트). 바둑판의 칸, 주인만 모은 바둑판의 칸, 한 줄에 하나씩 놓은 목록, 풀어 쓴 글의 옆 */
+export const SEAT = { cell: { w: 48, h: 60 }, lord: { w: 72, h: 74 }, row: { w: 42, h: 34 }, entry: { w: 108, h: 96 } } as const;
+
+/** 몹과 주인의 서 있는 몸. 아직 못 만난 것은 그림자로 보인다. 자리(도트)를 주면 창틀의 도트로 그리되 자리보다 크면 줄이고, 주지 않으면 옆에 선 사람과 같은 도트로 그린다 */
+export function portrait(mob: MobId, known: boolean, room?: Room): HTMLElement {
+  const lord = ATLAS.bosses[mob];
+  const { sheet, fw, fh, box: [x, y, w, h] } = lord ?? mobSheet(mob);
+  const row = lord ? 0 : mobSheet(mob).row;
+  // 그림 한 줄에 자세가 몇 칸 있는지
+  const cols = lord ? Math.max(...lord.rows.flatMap((r) => Object.values(r).filter((n) => n !== undefined))) + 1 : MOB_POSES;
+  return cutOut({ sheet, x, y: row * fh + y, w, h }, cols * fw, `portrait ${known ? '' : 'unknown'}`, room);
 }
 
 /** 네 직업의 큰 얼굴은 승급한 옷마다 한 장씩 있다 */

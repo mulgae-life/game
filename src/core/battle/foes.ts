@@ -1,10 +1,11 @@
+import { CLASSES } from '../../data/classes';
 import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS } from '../../data/skills';
 import { chance, weighted } from '../rng';
-import type { Battle, BattleEvent, MobSkillId, Unit } from '../types';
+import type { Battle, BattleEvent, MobId, MobSkillId, StanceId, Unit } from '../types';
 import { hurt, mend } from './damage';
 import { countered } from './heroes';
-import { dragOut, has, living, reachable, setStatus, sting, unitOf } from './state';
+import { caught, clearStatus, dragOut, has, living, poised, reachable, setStatus, sting, unitOf } from './state';
 
 // 적이 하려는 일을 정하고(예고) 실제로 움직인다
 
@@ -30,7 +31,7 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   }
   if (m.coward && u.hp <= u.maxHp * m.coward && chance(b.rng, 0.55)) {
     u.plan = { kind: 'flee' };
-    u.stance = 'first';
+    u.stance = poised(u) ? 'first' : 'normal';
     u.tell = { text: '달아나려 한다', tone: 'info' };
     return;
   }
@@ -60,9 +61,28 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
 }
 
 export function takeStance(b: Battle, u: Unit): void {
-  u.stance = weighted(b.rng, MOBS[u.mob!].stances);
-  // 뒤를 잡힌 적은 첫 턴에 되받아치지도 못한다
-  if (b.ambush && b.round === 1 && u.stance === 'counter') u.stance = 'normal';
+  u.stance = poised(u) ? weighted(b.rng, MOBS[u.mob!].stances) : 'normal';
+  // 뒤를 잡힌 적은 되받아치지도 못한다
+  if (caught(b) && u.stance === 'counter') u.stance = 'normal';
+}
+
+/** 자세마다 실제로 잡는 몫. planFoe가 보통으로 되돌리는 때까지 셈한다. 제 규칙대로 움직이는 주인은 어림이다 */
+export function habitsOf(id: MobId): Partial<Record<StanceId, number>> {
+  const { stances, skills, twitch = 0, windup } = MOBS[id];
+  const winds = (1 - twitch) * (windup?.chance ?? 0);
+  // 기를 모으면 모으는 턴과 터뜨리는 턴이 모두 보통 자세다
+  const free = (1 - twitch - winds) / (1 + winds);
+  const plain = Object.values(skills).reduce((n, p) => n * (1 - p), 1);
+  const total = Object.values(stances).reduce((n, w) => n + w, 0);
+  const out: Partial<Record<StanceId, number>> = {};
+  const add = (s: StanceId, n: number): void => void (out[s] = (out[s] ?? 0) + n);
+  add('normal', 1 - free);
+  for (const [s, w] of Object.entries(stances) as [StanceId, number][]) {
+    const held = s === 'counter' ? plain : 1;
+    add(s, (free * held * w) / total);
+    add('normal', (free * (1 - held) * w) / total);
+  }
+  return out;
 }
 
 /** 쓸모없는 때에 쓰는 기술인지. 다친 동료가 없는데 고치려 들지 않게 한다 */
@@ -87,7 +107,7 @@ export function foeTarget(b: Battle, u: Unit, reach: 'near' | 'any', want?: stri
   if (wanted) return wanted;
   if (pool.length === 0) return null;
   const table: Record<string, number> = {};
-  for (const x of pool) table[x.uid] = 1 + (x.hp < x.maxHp * 0.35 ? 0.6 : 0) + (x.cls === 'warrior' ? 0.4 : 0);
+  for (const x of pool) table[x.uid] = 1 + (x.hp < x.maxHp * 0.35 ? 0.6 : 0) + ((x.cls && CLASSES[x.cls].draw) ?? 0);
   return unitOf(b, weighted(b.rng, table));
 }
 
@@ -116,10 +136,32 @@ export function strike(b: Battle, ev: BattleEvent[], u: Unit, rate = 1, want?: s
   countered(b, ev, u, to);
 }
 
+/** 두 번 움직이는 깨진 몹이 뒤이어 때리는 힘. 0이면 때리지 않는다 */
+export const twice = (u: Unit): number => (u.mem.twice && u.plan?.kind === 'attack' ? 0.8 : 0);
+
+/** 뒤이어 한 번 더 때린다 */
+export function again(b: Battle, ev: BattleEvent[], u: Unit, rate: number): void {
+  if (rate > 0 && u.hp > 0 && living(b, 'ally').length > 0) strike(b, ev, u, rate);
+}
+
+/** 곁에 있어야 하는 몹이 사라져 쓰지 못하게 된 기술을 거둔다 */
+export function foil(u: Unit, gone: MobId): void {
+  if (u.plan?.kind !== 'skill' || MOB_SKILLS[u.plan.skill].needs !== gone) return;
+  u.plan = { kind: 'attack' };
+  u.tell = null;
+}
+
 /** 기를 모으기 시작한다 */
 export function windUp(ev: BattleEvent[], u: Unit, skill: MobSkillId, text: string, target?: string): void {
   u.charging = { skill, target };
   ev.push({ t: 'charge', uid: u.uid, skill, target }, { t: 'log', text, tone: 'bad' });
+}
+
+/** 모은 기를 터뜨린다. 끊기지 않으려고 부리던 오기도 여기서 풀린다 */
+export function unleash(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (!u.charging) return;
+  u.charging = null;
+  clearStatus(b, ev, u, 'grit');
 }
 
 export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
@@ -136,7 +178,7 @@ export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
       return;
     case 'attack':
       strike(b, ev, u);
-      if (u.mem.twice && u.hp > 0 && living(b, 'ally').length > 0) strike(b, ev, u, 0.8);
+      again(b, ev, u, twice(u));
       return;
     case 'skill':
       foeSkill(b, ev, u, plan.skill, plan.target);
@@ -168,7 +210,7 @@ export function foeSkill(b: Battle, ev: BattleEvent[], u: Unit, id: MobSkillId, 
   const s = MOB_SKILLS[id];
   const targets = skillAim(b, u, id, want);
   if (targets.length === 0) return lost(ev, u);
-  u.charging = null;
+  unleash(b, ev, u);
   ev.push({ t: 'mobskill', uid: u.uid, skill: id, targets: targets.map((x) => x.uid) });
   for (const to of targets) {
     if (s.heal) mend(ev, to, to.maxHp * s.heal);
@@ -178,10 +220,10 @@ export function foeSkill(b: Battle, ev: BattleEvent[], u: Unit, id: MobSkillId, 
     }
     const dealt = hurt(b, ev, u, to, u.atk * s.power, { kind: 'skill' });
     if (dealt === 0) continue;
-    if (s.drain) mend(ev, u, dealt * s.drain, to);
+    if (s.drain) mend(ev, u, dealt * s.drain, { from: to.uid });
     if (to.hp > 0) {
       if (s.gives) afflict(b, ev, u, to, id);
-      if (id === 'drag') dragOut(b, ev, to, 2);
+      if (s.pulls) dragOut(b, ev, to, s.pulls);
     }
     if (s.reach === 'near') countered(b, ev, u, to);
   }

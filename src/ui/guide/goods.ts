@@ -1,0 +1,74 @@
+import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP } from '../../core/market';
+import { CHARM_OF, knownRegions } from '../../core/run';
+import type { CharmId, Rarity } from '../../core/types';
+import { CLASS_IDS } from '../../data/classes';
+import { REGIONS, REGION_IDS } from '../../data/floors';
+import { AFFIX, ARMORS, CHARMS, FORGE_MAX, FORGE_STEP, RARITY, WEAPONS } from '../../data/gear';
+import { ITEMS, ITEM_IDS } from '../../data/items';
+import { MOBS } from '../../data/mobs';
+import { jeon, josa } from '../words';
+import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
+
+// 설명서의 넷째 갈래: 먹을 것, 장비, 벼리기, 노리개
+
+const bag = (): Block[] => [
+  say('싸울 때는 가방에서 꺼내 쓴다. 걸을 때는 인물 창에서 고기와 식혜를 먹인다.'),
+  { kind: 'list', of: ITEM_IDS.map((id): Entry => ({ pic: { icon: ITEMS[id].icon }, name: ITEMS[id].name, tag: `주막에서 ${jeon(ITEMS[id].price)}`, notes: [{ text: ITEMS[id].desc }] })) },
+  {
+    kind: 'list',
+    of: [
+      { pic: { icon: 'it_acorn' }, name: '도토리', notes: [{ text: `다람쥐가 떨어뜨린다. 주막에서 하나에 ${jeon(ACORN_PRICE)}씩 사 준다.` }] },
+      { pic: { icon: 'it_coin' }, name: '돈', notes: [{ text: '적과 상자, 부탁에서 얻는다. 주막에서 쉬고 대장간에서 벼리는 데 쓴다.' }] },
+    ],
+  },
+  say(`사냥터에서 만나는 떠돌이 장수는 주막의 ${PEDDLER_MARKUP}배를 받는다.`),
+];
+
+const RARITIES = Object.keys(RARITY).map(Number) as Rarity[];
+
+const gear = ({ run }: Reader): Block[] => [
+  say('적과 상자에서 나온다. 직업마다 쓰는 무기와 옷이 다르다. 더 나은 것을 주우면 그 자리에서 바꿀지 묻고, 쓰던 것은 판다.'),
+  { kind: 'table', head: ['등급', '세기', '덧붙는 힘'], rarity: RARITIES, rows: RARITIES.map((r) => [RARITY[r].name, percent(RARITY[r].mult), RARITY[r].affixes > 0 ? `${RARITY[r].affixes}가지` : '없음']) },
+  head('덧붙는 힘', '이름 앞에는 하나만 적힌다'),
+  { kind: 'terms', of: Object.values(AFFIX).map((a) => [a.prefix, a.label]) },
+  head('사냥터마다 나오는 것', '깊은 곳일수록 좋다'),
+  {
+    kind: 'terms',
+    of: (run ? knownRegions(run) : REGION_IDS.slice(0, 1)).map((id) => {
+      const names = (from: typeof WEAPONS): string => [...new Set(CLASS_IDS.map((c) => from[c][REGIONS[id].tier]!))].join(', ');
+      return [REGIONS[id].name, `무기는 ${names(WEAPONS)}. 옷은 ${names(ARMORS)}.`];
+    }),
+  },
+];
+
+const forging = (): Block[] => [
+  say(`대장간에서 돈을 주고 벼린다. 한 단마다 ${percent(FORGE_STEP)}씩 세지고, 장비를 바꿔도 벼린 단계는 그 자리에 남는다.`),
+  { kind: 'terms', of: [['무기', '공격과 마력이 는다.'], ['옷', '체력과 방어가 는다.'], ['단계가 풀리는 때', `사냥터가 하나 열릴 때마다 한 단씩 더 벼릴 수 있다. ${FORGE_MAX}단이 끝이다.`]] },
+  { kind: 'table', head: ['단계', '값', '늘어난 힘'], rows: FORGE_COST.map((cost, i) => [`${i + 1}단`, jeon(cost), `+${percent(FORGE_STEP * (i + 1))}`]) },
+];
+
+/** 얻은 노리개만 풀어 쓴다. 나머지는 누가 갖고 있는지만 적는다 */
+const charms = ({ run }: Reader): Block[] => [
+  say('사냥터의 주인을 이기면 하나씩 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
+  {
+    kind: 'list',
+    of: REGION_IDS.map((r): Entry => {
+      const { boss, name } = REGIONS[r];
+      const id: CharmId = CHARM_OF[boss];
+      if (run?.charms.includes(id)) return { pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, tag: MOBS[boss].name, notes: [{ text: CHARMS[id].desc }] };
+      const known = run && knownRegions(run).includes(r);
+      return { pic: { icon: 'ui_lock' }, name: '아직 얻지 못한 것', notes: [{ text: known ? `${name}의 ${josa(MOBS[boss].name, '이', '가')} 갖고 있다.` : '아직 모르는 곳에 있다.' }] };
+    }),
+  },
+];
+
+export const GOODS: Chapter = {
+  id: 'goods',
+  name: '물건',
+  leaves: [
+    { id: 'bag', name: '먹을 것', fill: bag },
+    { id: 'gear', name: '장비', fill: gear },
+    { id: 'forge', name: '벼리기', fill: forging },
+    { id: 'charm', name: '노리개', fill: charms },
+  ],
+};

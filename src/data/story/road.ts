@@ -1,4 +1,4 @@
-import { ask, either, music, notice, say, sfx, show, tell, whisper, type Step } from './step';
+import { ask, either, gesture, music, notice, say, sfx, show, tell, whisper, type Step } from './step';
 
 // 사냥터에서 벌어지는 장면. 풀밭에는 첫 동료 하나, 쥐굴 끝에는 둘, 여우굴 끝부터는 셋이 곁에 있다
 
@@ -210,14 +210,14 @@ export const IMUGI_AFTER: Step[] = [
   say('imugi', '다들 “이무기다!” 하고 뛰더구나. 틀린 말은 아니다만.', 'hope'),
   tell('이무기가 이쪽을 본다. 커다란 눈에 물이 고였다.'),
   ask(
-    { text: '“용이다!”', flag: 'dragon', then: DRAGON },
+    { text: '용이다!', flag: 'dragon', then: DRAGON },
     {
-      text: '“이무기다!”',
+      text: '이무기다!',
       then: [
         say('imugi', '……그래. 알고 있었다.'),
         either(say('mage', '아니 거기서 그걸 그렇게 말해요?!', 'angry'), say('warrior', '야, 그걸 그렇게 말하냐!', 'angry')),
         tell('이무기가 천천히 물속으로 가라앉는다. 지금이라도 부를 수 있다.'),
-        ask({ text: '“잠깐만! 용이다!”', flag: 'dragon', then: DRAGON }, { text: '(말없이 손을 흔든다)', then: [say('imugi', '……인사는 처음 받아 본다. 그걸로 됐다.', 'hope')] }),
+        ask({ text: '잠깐만! 용이다!', flag: 'dragon', then: DRAGON }, gesture('말없이 손을 흔든다', [say('imugi', '……인사는 처음 받아 본다. 그걸로 됐다.', 'hope')])),
       ],
     },
   ),
@@ -226,7 +226,7 @@ export const IMUGI_AFTER: Step[] = [
 /** 두 바퀴째부터 이무기를 다시 부를 때 */
 export const IMUGI_AGAIN: Step[] = [
   say('imugi', '왔구나. 오늘은 나를 뭐라고 불러 줄 테냐.', 'hope'),
-  ask({ text: '“용이다!”', flag: 'dragon', then: DRAGON }, { text: '“이무기다!”', then: [say('imugi', '……그래. 내일 또 물으마.', 'hope')] }),
+  ask({ text: '용이다!', flag: 'dragon', then: DRAGON }, { text: '이무기다!', then: [say('imugi', '……그래. 내일 또 물으마.', 'hope')] }),
 ];
 
 /** 주인을 다시 만났을 때 하는 말. 두 바퀴째부터 나온다 */

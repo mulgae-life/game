@@ -1,5 +1,5 @@
 import { shuffle, weighted } from '../../rng';
-import type { Battle, BattleEvent, Command, MobSkillId, Unit } from '../../types';
+import type { Battle, BattleEvent, Command, MobSkillId, StatusId, Unit } from '../../types';
 import { fall, rouse } from '../damage';
 import { foeAct, takeStance } from '../foes';
 import { has, living, ratio, setStatus } from '../state';
@@ -14,9 +14,12 @@ const HUSH_ROUSE = 6;
 /** 이번 턴에 이름이 불렸는지 */
 export const called = (b: Battle, u: Unit): boolean => u.mem.called === b.round;
 
+/** 움직이고 나서 이 상태면 대답하지 않은 것이다 */
+export const SILENT: readonly StatusId[] = ['hide', 'vajra'];
+
 /** 대답한 것이 되는 행동인지. 숨거나 기다리거나 물건을 쓰면 대답하지 않은 것이다 */
 function answered(u: Unit, cmd: Command): boolean {
-  if (has(u, 'hide') || has(u, 'vajra')) return false;
+  if (SILENT.some((s) => has(u, s))) return false;
   if (cmd.kind === 'attack') return u.stance !== 'counter';
   return cmd.kind === 'skill' || cmd.kind === 'combo';
 }
@@ -29,11 +32,11 @@ function write(b: Battle, ev: BattleEvent[], boss: Unit, u: Unit): void {
   if (u.uid === 'me') boss.mem.mine = 1;
   ev.push({ t: 'named', uid: u.uid, count });
   if (count < NAMED_MAX) {
-    ev.push({ t: 'log', text: `${u.name}, 대답하고 말았다. 명부에 ${count}획이 그어진다`, tone: 'bad' });
+    ev.push({ t: 'log', text: `${u.name}, 대답하고 말았다. 명부에 ${count}획이 그어진다.`, tone: 'bad' });
     return;
   }
   u.mem.named = 0;
-  ev.push({ t: 'log', text: `${u.name}, 이름이 다 적혔다. 저승길로 끌려간다`, tone: 'bad' });
+  ev.push({ t: 'log', text: `${u.name}, 이름이 다 적혔다. 저승길로 끌려간다.`, tone: 'bad' });
   fall(b, ev, u);
 }
 
@@ -71,7 +74,7 @@ export const reaper: BossRule = {
     u.mem.hush = (u.mem.hush ?? 0) + 1;
     rouse(b, HUSH_ROUSE);
     if (u.mem.hush < HUSH_MAX) {
-      ev.push({ t: 'log', text: '대답이 없다. 저승사자가 명부를 뒤적인다', tone: 'good' });
+      ev.push({ t: 'log', text: '대답이 없다. 저승사자가 명부를 뒤적인다.', tone: 'good' });
       return;
     }
     u.mem.hush = 0;

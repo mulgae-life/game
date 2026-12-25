@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ACORN_PRICE, adviseOf, buy, canRank, choresOf, forge, forgeLimit, forgePrice, rankUp, restAtInn, roomPrice, sellAcorns } from '../src/core/market';
 import { accept, finish } from '../src/core/deeds';
 import { artsOf, equip, statsOf, titleOf } from '../src/core/party';
-import { enter, leader, newRun, nextLoop, type Run } from '../src/core/run';
+import { enter, leader, newRun, nextLoop, takeBuild, type Run } from '../src/core/run';
 import type { Gear } from '../src/core/types';
+import { BUILDS, CLASSES, CLASS_IDS, SLOTS } from '../src/data/classes';
 import { FLOORS, REGIONS } from '../src/data/floors';
 import { FORGE_MAX } from '../src/data/gear';
 import { ITEMS, ITEM_IDS } from '../src/data/items';
@@ -146,18 +147,22 @@ describe('벼리기', () => {
 
 describe('승급', () => {
   it('12레벨과 20레벨에 한 번씩, 모두 두 번 승급한다', () => {
-    const h = leader(rich());
+    const run = rich();
+    const h = leader(run);
     const ranks = Array.from({ length: 25 }, (_, i) => {
       h.level = i + 1;
-      return canRank(h) ? [h.level, rankUp(h)] : null;
+      if (!canRank(h)) return null;
+      rankUp(run, h);
+      return [h.level, titleOf(h, run.flags)];
     }).filter(Boolean);
     expect(ranks).toEqual([[12, '선봉장'], [20, '대장군']]);
-    expect([titleOf(h), artsOf(h)]).toEqual(['대장군', ['callus', 'unyield']]);
+    expect(artsOf(h, run.flags)).toEqual(['callus', 'unyield']);
   });
 
   it('레벨이 모자라면 승급하지 못한다', () => {
-    const h = leader(rich());
-    expect(() => rankUp(h)).toThrow();
+    const run = rich();
+    const h = leader(run);
+    expect(() => rankUp(run, h)).toThrow();
     expect(h.rank).toBe(0);
   });
 });
@@ -181,9 +186,26 @@ describe('아직 하지 않은 준비', () => {
     h.level = 12;
     expect(choresOf(run)).toEqual(['charm', 'rank', 'forge']);
     h.charm = 'tusk';
-    rankUp(h);
+    rankUp(run, h);
     forge(run, h, 'weapon');
     expect(choresOf(run)).toEqual([]);
+  });
+
+  it('처음 배운 기술 넷을 그대로 쓰면 짚고, 권하는 짜임이나 손수 고른 것이면 짚지 않는다', () => {
+    for (const cls of CLASS_IDS) {
+      const run = newRun(cls, 3);
+      const h = leader(run);
+      h.level = 24;
+      h.rank = 2;
+      h.slots = CLASSES[cls].skills.slice(0, SLOTS);
+      expect(choresOf(run), cls).toEqual(['skill']);
+      h.slots = [...CLASSES[cls].skills.slice(1, SLOTS), CLASSES[cls].skills.at(-1)!];
+      expect(choresOf(run), cls).toEqual([]);
+      BUILDS[cls].forEach((_, i) => {
+        takeBuild(run, h, i);
+        expect(choresOf(run), `${cls} ${i}`).toEqual([]);
+      });
+    }
   });
 
   it('노리개가 사람보다 적으면 모두 달고 난 뒤에는 짚지 않는다', () => {

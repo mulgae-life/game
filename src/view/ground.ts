@@ -18,34 +18,48 @@ const S = 4;
 const W = 8;
 const SIDES = [[N, 0, -1], [E, 1, 0], [S, 0, 1], [W, -1, 0]] as const;
 
+/** 밟는 소리 */
+export type Footing = 'step_grass' | 'step_stone' | 'step_wood' | 'step_water';
+/** 타일 이름의 앞 글자와 가짓수 */
+type Tiles = [name: string, kinds: number];
+
 interface Look {
-  /** 타일 이름의 앞 글자들과 가짓수 */
-  top: [string, number];
-  face: [string, number];
-  base: [string, number];
-  floor: [string, number];
-  extra: [string, number];
-  /** 흙길을 까는지 */
-  road: boolean;
+  top: Tiles;
+  face: Tiles;
+  base: Tiles;
+  floor: Tiles;
+  /** 바닥 그림을 고르게 섞지 않을 때, 그림 번호를 나올 몫만큼 적은 것 */
+  mix?: number[];
+  extra: Tiles;
+  /** 입구에서 끝까지 까는 흙길. 가장자리는 이름 뒤에 트인 쪽의 번호가 붙는다 */
+  road?: { edge: string; middle: Tiles };
+  /** 벽의 위와 좌우에 두르는 테두리. 허공에 뜬 바닥에만 있다 */
+  rim?: { top: Tiles; right: Tiles; left: Tiles };
   /** 벽 아래에 그늘을 그리는지 */
   shade: boolean;
   /** 지도 바깥 색 */
   backdrop: string;
+  /** 햇빛을 받는 곳. 아니면 등불이 번지고 전투의 하늘이 어둡다 */
+  sunlit?: boolean;
+  /** 전투의 하늘에 별을 띄우는지 */
+  stars?: boolean;
+  footing: Footing;
 }
 
 export const LOOKS: Record<RegionId, Look> = {
-  meadow: { top: ['cliffTop', 2], face: ['cliffFace', 3], base: ['cliffBase', 2], floor: ['grass', 6], extra: ['flower', 2], road: true, shade: true, backdrop: '#2c3a1c' },
-  ratden: { top: ['ctop', 2], face: ['cface', 3], base: ['cbase', 3], floor: ['cfloor', 5], extra: ['cextra', 2], road: false, shade: true, backdrop: '#181010' },
-  foxden: { top: ['dtop', 2], face: ['dface', 3], base: ['dbase', 3], floor: ['dfloor', 5], extra: ['dextra', 2], road: false, shade: true, backdrop: '#181010' },
-  goblin: { top: ['gtop', 2], face: ['gface', 3], base: ['gbase', 3], floor: ['gfloor', 6], extra: ['gextra', 2], road: true, shade: true, backdrop: '#182038' },
-  haunt: { top: ['htop', 2], face: ['hface', 3], base: ['hbase', 3], floor: ['hfloor', 6], extra: ['hextra', 2], road: false, shade: true, backdrop: '#0c1020' },
-  lake: { top: ['ltop', 2], face: ['lface', 3], base: ['lbase', 3], floor: ['lfloor', 6], extra: ['lextra', 2], road: false, shade: true, backdrop: '#0c1020' },
-  void: { top: ['vtop', 6], face: ['vface', 3], base: ['vbase', 3], floor: ['vfloor', 11], extra: ['vextra', 2], road: false, shade: false, backdrop: '#08060c' },
+  meadow: { top: ['cliffTop', 2], face: ['cliffFace', 3], base: ['cliffBase', 2], floor: ['grass', 6], extra: ['flower', 2], road: { edge: 'medge', middle: ['path', 4] }, shade: true, backdrop: '#2c3a1c', sunlit: true, footing: 'step_grass' },
+  ratden: { top: ['ctop', 2], face: ['cface', 3], base: ['cbase', 3], floor: ['cfloor', 5], extra: ['cextra', 2], shade: true, backdrop: '#181010', footing: 'step_stone' },
+  foxden: { top: ['dtop', 2], face: ['dface', 3], base: ['dbase', 3], floor: ['dfloor', 5], extra: ['dextra', 2], shade: true, backdrop: '#181010', footing: 'step_stone' },
+  goblin: { top: ['gtop', 2], face: ['gface', 3], base: ['gbase', 3], floor: ['gfloor', 6], extra: ['gextra', 2], road: { edge: 'gedge', middle: ['gpath', 4] }, shade: true, backdrop: '#182038', footing: 'step_grass' },
+  haunt: { top: ['htop', 2], face: ['hface', 3], base: ['hbase', 3], floor: ['hfloor', 6], extra: ['hextra', 2], shade: true, backdrop: '#0c1020', footing: 'step_wood' },
+  lake: { top: ['ltop', 2], face: ['lface', 3], base: ['lbase', 3], floor: ['lfloor', 6], extra: ['lextra', 2], shade: true, backdrop: '#0c1020', footing: 'step_grass' },
+  void: {
+    top: ['vtop', 6], face: ['vface', 3], base: ['vbase', 3], floor: ['vfloor', 11], extra: ['vextra', 2], rim: { top: ['vedge', 3], right: ['vright', 2], left: ['vleft', 2] }, shade: false, backdrop: '#08060c', stars: true, footing: 'step_stone',
+    // 멀쩡한 돌을 많이, 지워진 돌을 드물게
+    mix: [0, 1, 3, 4, 0, 6, 1, 10, 2, 3, 0, 1, 5, 3, 7, 0, 1, 2, 3, 0, 4, 1, 8, 3, 0, 2, 1, 6, 3, 0, 9, 1, 2, 3],
+  },
 };
 export const TOWN_BACKDROP = '#2c3a1c';
-
-/** 하늘문 바닥은 멀쩡한 돌을 많이, 지워진 돌을 드물게 섞는다 */
-const VOID_FLOOR = [0, 1, 3, 4, 0, 6, 1, 10, 2, 3, 0, 1, 5, 3, 7, 0, 1, 2, 3, 0, 4, 1, 8, 3, 0, 2, 1, 6, 3, 0, 9, 1, 2, 3];
 
 export interface Tile {
   name: string;
@@ -64,10 +78,10 @@ export function fieldTile(f: Field, region: RegionId, road: Set<number>, x: numb
   if (wall(x, y)) {
     if (!wall(x, y + 1)) return plain(vary(...look.base, x, y));
     if (!wall(x, y + 2)) return plain(vary(...look.face, x, y));
-    if (region === 'void') {
-      if (!wall(x, y - 1)) return plain(vary('vedge', 3, x, y));
-      if (!wall(x - 1, y)) return plain(vary('vright', 2, x, y));
-      if (!wall(x + 1, y)) return plain(vary('vleft', 2, x, y));
+    if (look.rim) {
+      if (!wall(x, y - 1)) return plain(vary(...look.rim.top, x, y));
+      if (!wall(x - 1, y)) return plain(vary(...look.rim.right, x, y));
+      if (!wall(x + 1, y)) return plain(vary(...look.rim.left, x, y));
     }
     return plain(vary(...look.top, x, y));
   }
@@ -81,15 +95,16 @@ export function fieldTile(f: Field, region: RegionId, road: Set<number>, x: numb
     const v = Math.floor(hash(x, y) * 3);
     return { name: `lwater${v}`, next: `lwater${(v + 1) % 3}`, ...shades };
   }
-  if (road.has(at(f, x, y))) {
+  if (look.road && road.has(at(f, x, y))) {
     const mask = SIDES.reduce((m, [bit, dx, dy]) => (wall(x + dx, y + dy) || road.has(at(f, x + dx, y + dy)) ? m : m + bit), 0);
-    const [edge, middle] = region === 'goblin' ? (['gedge', 'gpath'] as const) : (['medge', 'path'] as const);
-    return { name: mask ? `${edge}${mask}` : vary(middle, 4, x, y), ...shades };
+    return { name: mask ? `${look.road.edge}${mask}` : vary(...look.road.middle, x, y), ...shades };
   }
   if (hash(y, x) < 0.07) return { name: vary(...look.extra, x, y), ...shades };
-  if (region === 'void') return { name: `vfloor${VOID_FLOOR[Math.floor(hash(x, y) * VOID_FLOOR.length)]}`, ...shades };
-  return { name: vary(...look.floor, x, y), ...shades };
+  return { name: look.mix ? `${look.floor[0]}${look.mix[Math.floor(hash(x, y) * look.mix.length)]}` : vary(...look.floor, x, y), ...shades };
 }
+
+/** 사냥터의 한 칸을 밟는 소리. 바로 아래가 물이면 철벅거린다 */
+export const footingOf = (f: Field, region: RegionId, p: Pt): Footing => (f.water[at(f, p.x, p.y + 1)] ? 'step_water' : LOOKS[region].footing);
 
 /** 입구에서 끝까지 난 두 칸 너비의 흙길 */
 export function roadOf(f: Field, region: RegionId, goal: Pt | null): Set<number> {
@@ -107,9 +122,13 @@ export function roadOf(f: Field, region: RegionId, goal: Pt | null): Set<number>
   return road;
 }
 
+/** 버들골 지도의 글자. 바깥은 가장자리와 같다고 본다 */
+const cell = (x: number, y: number): string => TOWN_ROWS[Math.max(0, Math.min(TOWN_ROWS.length - 1, y))]![Math.max(0, Math.min(TOWN_ROWS[0]!.length - 1, x))]!;
+
+export const townFooting = (p: Pt): Footing => (cell(p.x, p.y) === '.' ? 'step_grass' : 'step_stone');
+
 /** 버들골의 한 칸 */
 export function townTile(x: number, y: number): Tile {
-  const cell = (i: number, j: number): string => TOWN_ROWS[Math.max(0, Math.min(TOWN_ROWS.length - 1, j))]![Math.max(0, Math.min(TOWN_ROWS[0]!.length - 1, i))]!;
   const c = cell(x, y);
   const plain = (name: string, next?: string): Tile => ({ name, shadeTop: false, shadeLeft: false, ...(next ? { next } : {}) });
   if (c === '#') return plain(cell(x, y + 1) !== '#' ? vary('tbase', 3, x, y) : cell(x, y + 2) !== '#' ? vary('tface', 3, x, y) : vary('ttop', 2, x, y));

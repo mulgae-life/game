@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, forecast, has, living } from '../src/core/battle';
+import { blockedBy, forecast, has, living, mpCost, mpSpend, turnOf } from '../src/core/battle';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
-import { SKILLS } from '../src/data/skills';
-import type { Battle, BattleEvent, ClassId, MobSkillId, SkillId, StatusId, Unit } from '../src/core/types';
+import { SKILLS, STANCE_IDS, givenTurns, type Blow, type SkillDef } from '../src/data/skills';
+import { STATUSES } from '../src/data/status';
+import type { Battle, BattleEvent, ClassId, MobSkillId, SkillId, StanceId, StatusId, Unit } from '../src/core/types';
 import { all, at, calm, cast, damage, does, foe, foes, hero, hit, near, stage, still, sum, turn } from './kit';
 
 const FRONT = 'lostwarrior';
@@ -15,6 +16,9 @@ function yard(heroes: ClassId[], mobs: (typeof FRONT | typeof BACK)[] = [FRONT],
   return b;
 }
 
+/** 자료에 적힌 배율로 셈한 힘. 규칙의 셈과 따로 적어 서로를 확인한다 */
+const worth = (u: Unit, w: Blow): number => (w.atk ?? 0) * u.atk + (w.spell ?? 0) * (u.atk + u.maxMp * 0.15) + (w.hp ?? 0) * u.hp + (w.mp ?? 0) * u.mp + (w.maxHp ?? 0) * u.maxHp;
+
 /** 적 하나가 이 기술을 쓰게 한다 */
 function threaten(u: Unit, skill: MobSkillId, target?: string): void {
   u.plan = { kind: 'skill', skill, target };
@@ -23,6 +27,34 @@ function threaten(u: Unit, skill: MobSkillId, target?: string): void {
 describe('새 기술을 배우는 때', () => {
   it('직업마다 12·15·19·23레벨에 하나씩 배운다', () => {
     for (const c of CLASS_IDS) expect(CLASSES[c].skills.map((id) => SKILLS[id].learn).slice(4), c).toEqual([12, 15, 19, 23]);
+  });
+});
+
+describe('드는 마력', () => {
+  it('명령 칸에 적는 만큼 실제로 든다. 비율로 태우는 기술은 남은 마력에 따라 달라진다', () => {
+    for (const s of Object.values(SKILLS).filter((x) => x.mp > 0)) {
+      for (const share of [1, 0.5]) {
+        const b = yard([s.cls, s.cls === 'warrior' ? 'mage' : 'warrior']);
+        const [u, mate] = living(b, 'ally') as [Unit, Unit];
+        u.mp = Math.round(u.maxMp * share);
+        if (s.target === 'fallen') mate.hp = 0;
+        if (s.prey) foe(b).hp = Math.floor(foe(b).maxHp * s.prey);
+        const to = s.target === 'enemy' ? foe(b) : s.target === 'fallen' || s.target === 'ally' ? mate : undefined;
+        const order = cast(u, s.id, to);
+        const [before, want] = [u.mp, mpSpend(u, s.id)];
+        const paid = all(still(b, { [s.cls]: order }), 'mp').find((e) => e.uid === u.uid)!;
+        expect(before - paid.mp, `${s.name} ${before}`).toBe(want);
+      }
+    }
+  });
+
+  it('비율로 태우는 기술도 마력이 모자라면 있어야 하는 만큼을 적는다', () => {
+    const b = yard(['mage']);
+    const u = hero(b, 'mage');
+    u.mp = mpCost(u, 'hell') - 1;
+    expect(mpSpend(u, 'hell')).toBe(mpCost(u, 'hell'));
+    u.mp = mpCost(u, 'hell');
+    expect(mpSpend(u, 'hell')).toBe(u.mp);
   });
 });
 
@@ -36,7 +68,7 @@ describe('전사', () => {
     expect(all(ev, 'mobskill').map((e) => e.targets)).toEqual([['warrior'], ['warrior']]);
   });
 
-  it('호령하는 동안 35% 덜 다친다', () => {
+  it('호령하는 동안 덜 다친다', () => {
     const taken = (loud: boolean): number => {
       const b = yard(['warrior']);
       const u = hero(b, 'warrior');
@@ -44,25 +76,26 @@ describe('전사', () => {
       threaten(foe(b), 'lostfire');
       return damage(turn(b, loud ? { warrior: cast(u, 'roar') } : {}), u)[0]!;
     };
-    expect(near(taken(true) / taken(false), 0.65)).toBe(true);
+    expect(near(taken(true) / taken(false), STATUSES.taunt.takes)).toBe(true);
   });
 
   it('땅울림은 뒷줄까지 모두 때린다', () => {
     const b = yard(['warrior'], [FRONT, FRONT, BACK]);
     const u = hero(b, 'warrior');
     const ev = turn(b, { warrior: cast(u, 'quake') });
-    for (const f of foes(b)) expect(near(damage(ev, f)[0]!, u.atk * 1.9)).toBe(true);
+    for (const f of foes(b)) expect(near(damage(ev, f)[0]!, worth(u, SKILLS.quake.blow!))).toBe(true);
   });
 
-  it('피의맹세는 체력 20%를 내고, 준 피해의 35%를 되찾는다', () => {
+  it('피의맹세는 체력을 내고 베며, 준 피해의 일부를 되찾는다', () => {
     const b = yard(['warrior']);
     const u = hero(b, 'warrior');
     const full = u.hp;
-    const cost = damage(turn(b, { warrior: cast(u, 'oath') }), u, 'cost')[0]!;
-    expect(cost / full).toBeCloseTo(0.2, 2);
+    const first = turn(b, { warrior: cast(u, 'oath', foe(b)) });
+    expect(damage(first, u, 'cost')[0]! / full).toBeCloseTo(SKILLS.oath.hpCost!, 2);
+    expect(near(damage(first, foe(b))[0]!, full * SKILLS.oath.blow!.hp!)).toBe(true);
     u.hp = 100;
     const ev = turn(b, { warrior: hit(foe(b)) });
-    expect(all(ev, 'heal')[0]!.amount).toBe(Math.round(damage(ev, foe(b))[0]! * 0.35));
+    expect(all(ev, 'heal')[0]!.amount).toBe(Math.round(damage(ev, foe(b))[0]! * STATUSES.vamp.by));
   });
 
   it('하늘베기는 체력을 깎지 않는다', () => {
@@ -70,23 +103,25 @@ describe('전사', () => {
     const u = hero(b, 'warrior');
     const ev = turn(b, { warrior: cast(u, 'skysplit', foe(b)) });
     expect(damage(ev, u, 'cost')).toEqual([]);
-    expect(near(damage(ev, foe(b))[0]!, u.maxHp * 0.7 + u.atk * 2.5)).toBe(true);
+    expect(near(damage(ev, foe(b))[0]!, worth(u, SKILLS.skysplit.blow!))).toBe(true);
   });
 });
 
 describe('도적', () => {
-  it('독칼은 기본 공격과 월영보에만 독을 묻힌다', () => {
+  it('독칼을 바르면 기본 공격과 월영보, 매복의 칼에만 독이 묻는다', () => {
     const poisoned = (skill: SkillId | null): boolean => {
       const b = yard(['rogue']);
       const u = hero(b, 'rogue');
-      turn(b, { rogue: cast(u, 'venom') });
+      turn(b, { rogue: cast(u, 'venom', foe(b)) });
+      expect(has(foe(b), 'poison')).toBe(true);
+      foe(b).status = {};
       turn(b, { rogue: skill ? cast(u, skill, foe(b)) : hit(foe(b)) });
       return has(foe(b), 'poison');
     };
-    expect([null, 'backstab', 'dance', 'vital'].map((s) => poisoned(s as SkillId | null))).toEqual([true, true, false, false]);
+    expect([null, 'backstab', 'hide', 'dance', 'vital'].map((s) => poisoned(s as SkillId | null))).toEqual([true, true, true, false, false]);
   });
 
-  it('연막은 먼저 터지고, 모두가 절반쯤 피한다', () => {
+  it('연막은 먼저 터지고, 모두가 더 피한다', () => {
     let missed = 0;
     for (let seed = 1; seed <= 120; seed++) {
       const b = yard(['rogue', 'warrior'], [FRONT], seed);
@@ -95,8 +130,9 @@ describe('도적', () => {
       threaten(foe(b), 'howl');
       missed += all(turn(b, { rogue: cast(u, 'smoke') }), 'miss').length;
     }
-    expect(missed / 240).toBeGreaterThan(0.35);
-    expect(missed / 240).toBeLessThan(0.55);
+    // 저마다 조금씩 피하던 몫이 더해진다
+    expect(missed / 240).toBeGreaterThan(STATUSES.dodge.by - 0.08);
+    expect(missed / 240).toBeLessThan(STATUSES.dodge.by + 0.15);
   });
 
   it('급소베기는 뒷줄까지 닿아 반드시 치명타가 된다', () => {
@@ -105,7 +141,7 @@ describe('도적', () => {
     const back = foe(b, 1);
     const ev = turn(b, { rogue: cast(u, 'vital', back) });
     expect(all(ev, 'damage').find((e) => e.uid === back.uid)).toMatchObject({ crit: true });
-    expect(near(damage(ev, back)[0]!, u.atk * 2.4 * 1.5)).toBe(true);
+    expect(near(damage(ev, back)[0]!, worth(u, SKILLS.vital.blow!) * 1.5)).toBe(true);
   });
 
   it('급소베기는 기를 모으던 적을 끊는다', () => {
@@ -117,12 +153,12 @@ describe('도적', () => {
     expect(all(ev, 'mobskill')).toEqual([]);
   });
 
-  it('분신은 기본 공격을 절반 힘으로 한 번 더 한다', () => {
+  it('분신은 기본 공격을 한 번 더 한다', () => {
     const b = yard(['rogue']);
     const u = hero(b, 'rogue');
     turn(b, { rogue: cast(u, 'shadow') });
     const [first, second, ...rest] = damage(still(b, { rogue: hit(foe(b)) }), foe(b));
-    expect(near(second! / first!, 0.5)).toBe(true);
+    expect(near(second! / first!, STATUSES.echo.by)).toBe(true);
     expect(rest).toEqual([]);
   });
 
@@ -132,7 +168,7 @@ describe('도적', () => {
     turn(b, { rogue: cast(u, 'shadow') });
     const ev = still(b, { rogue: cast(u, 'dance', foe(b)) });
     const [first, second] = damage(ev, foe(b));
-    expect(near(second! / first!, 0.5)).toBe(true);
+    expect(near(second! / first!, STATUSES.echo.by)).toBe(true);
     expect(all(ev, 'skill').map((e) => e.echo ?? false)).toEqual([false, true]);
     expect(damage(ev, u, 'cost')).toHaveLength(1);
   });
@@ -162,12 +198,13 @@ describe('주술사', () => {
     expect(damage(turn(b, { warrior: hit(foe(b)) }), foe(b))).toHaveLength(1);
   });
 
-  it('잔불은 4턴 동안 탄다', () => {
+  it('잔불은 맞은 턴부터 적힌 턴만큼 탄다', () => {
     const b = yard(['mage']);
     const u = hero(b, 'mage');
-    const burnt = [turn(b, { mage: cast(u, 'ember', foe(b)) }), turn(b), turn(b), turn(b), turn(b)].map((ev) => damage(ev, foe(b), 'burn'));
-    const tick = Math.round((u.atk + u.maxMp * 0.15) * 0.9);
-    expect(burnt).toEqual([[tick], [tick], [tick], [tick], []]);
+    const { turns, blow } = SKILLS.ember.sting!;
+    const tick = Math.round(worth(u, blow));
+    const burnt = [turn(b, { mage: cast(u, 'ember', foe(b)) }), ...Array.from({ length: turns + 1 }, () => turn(b))].map((ev) => damage(ev, foe(b), 'burn'));
+    expect(burnt).toEqual([...Array.from({ length: turns + 1 }, () => [tick]), []]);
   });
 
   it('별똥별은 다음 턴이 끝날 때 모두에게 떨어진다', () => {
@@ -175,7 +212,7 @@ describe('주술사', () => {
     const u = hero(b, 'mage');
     expect(damage(turn(b, { mage: cast(u, 'meteor') }), foe(b))).toEqual([]);
     const ev = still(b);
-    for (const f of foes(b)) expect(near(damage(ev, f)[0]!, (u.atk + u.maxMp * 0.15) * 4)).toBe(true);
+    for (const f of foes(b)) expect(near(damage(ev, f)[0]!, worth(u, SKILLS.meteor.blow!))).toBe(true);
   });
 
   it('별똥별의 예상치는 서로의 지금 자세와 상관없다', () => {
@@ -224,20 +261,42 @@ describe('도사', () => {
     expect(w.hp).toBeGreaterThan(200);
   });
 
-  it('소생은 쓰러진 동료를 체력 40%로 일으키고, 쓰러진 사람이 없으면 쓰지 못한다', () => {
+  it('소생은 쓰러진 동료를 일으키고, 쓰러진 사람이 없으면 쓰지 못한다', () => {
     const b = yard(['taoist', 'warrior']);
     const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
     const order = cast(t, 'revive', w);
     expect(blockedBy(b, t, 'revive')).toMatch(/쓰러진 동료가 없다/);
     w.hp = 0;
-    expect(all(turn(b, { taoist: order }), 'revive')).toEqual([{ t: 'revive', uid: 'warrior', hp: Math.round(w.maxHp * 0.4) }]);
+    expect(all(turn(b, { taoist: order }), 'revive')).toEqual([{ t: 'revive', uid: 'warrior', hp: Math.round(w.maxHp * SKILLS.revive.raise!) }]);
   });
 
-  it('강신을 받으면 40% 더 세게 때린다', () => {
+  it('소생은 숙련마다 설명에 적힌 만큼의 체력으로 일으킨다', () => {
+    const shares = [1, 2, 3, 4].map((lv) => {
+      const b = yard(['taoist', 'warrior']);
+      const w = hero(b, 'warrior');
+      w.hp = 0;
+      const { hp } = all(turn(b, { taoist: cast(hero(b, 'taoist'), 'revive', w, lv) }), 'revive')[0]!;
+      const share = Math.round((hp / w.maxHp) * 100);
+      expect(SKILLS.revive.tell(lv), `숙련 ${lv}`).toContain(`${share}%`);
+      return share;
+    });
+    expect(shares[3]).toBeGreaterThan(shares[0]!);
+  });
+
+  it('일어난 사람은 쓰러지기 전에 잡았던 자세로 맞지 않는다', () => {
+    const b = yard(['taoist', 'warrior']);
+    const w = hero(b, 'warrior');
+    Object.assign(w, { hp: 0, stance: 'counter', counters: 1 });
+    turn(b, { taoist: cast(hero(b, 'taoist'), 'revive', w) });
+    expect(w.hp).toBeGreaterThan(0);
+    expect(w).toMatchObject({ stance: 'normal', counters: 0 });
+  });
+
+  it('강신을 받으면 더 세게 때린다', () => {
     const b = yard(['taoist', 'warrior']);
     const w = hero(b, 'warrior');
     turn(b, { taoist: cast(hero(b, 'taoist'), 'might', w) });
-    expect(near(damage(still(b, { warrior: hit(foe(b)) }), foe(b))[0]! / w.atk, 1.4)).toBe(true);
+    expect(near(damage(still(b, { warrior: hit(foe(b)) }), foe(b))[0]! / w.atk, STATUSES.might.deals)).toBe(true);
   });
 
   it('천벌은 적의 자세를 무너뜨려 다음 턴까지 1.5배로 맞게 한다', () => {
@@ -265,33 +324,33 @@ describe('도사', () => {
 });
 
 describe('상태가 이어지는 턴', () => {
+  const GIVING = Object.values(SKILLS).filter((s) => s.gives && s.gives.turns > 0);
+  const onSelf = (s: SkillDef): boolean => s.own !== undefined || s.target === 'self' || s.target === 'ally' || s.target === 'allies';
+
   /** 건 턴 뒤로 몇 턴이나 더 남아 있는지 */
-  function lasts(cls: ClassId, skill: SkillId, s: StatusId, on: 'self' | 'foe', lv = 1): number {
-    const b = yard([cls]);
-    const u = hero(b, cls);
-    turn(b, { [cls]: cast(u, skill, on === 'self' ? u : foe(b), lv) });
+  function lasts(s: SkillDef, lv: number): number {
+    const b = yard([s.cls]);
+    const u = hero(b, s.cls);
+    // 마력이 가득하면 운기를 쓰지 못한다
+    u.mp = Math.round(u.maxMp * 0.9);
+    const bearer = onSelf(s) ? u : foe(b);
+    turn(b, { [s.cls]: cast(u, s.id, bearer === u && !s.own ? u : foe(b), lv) });
     let left = 0;
-    for (; has(on === 'self' ? u : foe(b), s); left++) turn(b);
+    for (; has(bearer, s.gives!.status); left++) turn(b);
     return left;
   }
 
-  // 설명에 적힌 턴 수. 먼저 걸리는 기술은 건 턴도 친다
-  it.each([
-    ['warrior', 'roar', 'taunt', 'self', 2 - 1],
-    ['warrior', 'oath', 'vamp', 'self', 4],
-    ['rogue', 'venom', 'venom', 'self', 4],
-    ['rogue', 'smoke', 'dodge', 'self', 2 - 1],
-    ['rogue', 'shadow', 'echo', 'self', 3],
-    ['mage', 'frost', 'frost', 'foe', 2],
-    ['taoist', 'might', 'might', 'self', 3],
-    ['taoist', 'curse', 'curse', 'foe', 5],
-  ] as const)('%s의 %s', (cls, skill, s, on, want) => {
-    expect(lasts(cls, skill, s, on)).toBe(want);
+  it.each(GIVING.map((s) => [s.name, s] as const))('%s: 숙련마다 자료에 적힌 만큼 가고, 설명에 적힌 턴과 같다', (_, s) => {
+    for (const lv of [1, 2, 3, 4]) {
+      expect(lasts(s, lv), `숙련 ${lv}`).toBe(givenTurns(s.gives!, lv));
+      // 먼저 걸리거나 제 몸에 거는 기술은 건 턴도 친다
+      const written = /(\d+)턴 동안/.exec(s.tell(lv));
+      if (written) expect(Number(written[1]), `숙련 ${lv}`).toBe(lasts(s, lv) + (s.swift || s.own ? 1 : 0));
+    }
   });
 
-  it('통달하면 한 턴 더 간다', () => {
-    expect(lasts('warrior', 'oath', 'vamp', 'self', 3)).toBe(5);
-    expect(lasts('mage', 'frost', 'frost', 'foe', 3)).toBe(3);
+  it('오래가는 기술은 숙련될수록 더 간다', () => {
+    for (const s of GIVING.filter((x) => x.gives!.each || x.gives!.ripe)) expect(givenTurns(s.gives!, 4), s.name).toBeGreaterThan(givenTurns(s.gives!, 1));
   });
 });
 
@@ -358,6 +417,34 @@ describe('상태마다 하는 일', () => {
     u.status.fear = 2;
     const guess = (['normal', 'assault', 'guard'] as const).map((s) => forecast(b, u, hit(foe(b), s)));
     expect(new Set(guess).size).toBe(1);
+  });
+
+  it('겁먹거나 무너진 적은 다음 턴에도 자세를 잡지 못한다', () => {
+    for (const s of ['fear', 'broken'] as const) {
+      const seen = new Set<StanceId>();
+      for (let seed = 1; seed <= 40; seed++) {
+        // 자라는 거의 언제나 반격이나 수비 자세를 잡는다
+        const b = stage({ heroes: ['taoist'], mobs: ['turtle'], seed });
+        foe(b).status[s] = 3;
+        turn(b);
+        expect(has(foe(b), s)).toBe(true);
+        seen.add(foe(b).stance);
+      }
+      expect([...seen], s).toEqual(['normal']);
+    }
+  });
+
+  it('느려진 사람은 누가 무슨 자세를 잡든 맨 나중이고, 먼저 걸리는 기술은 언제나 맨 먼저다', () => {
+    const b = yard(['warrior', 'taoist']);
+    const [w, t] = [hero(b, 'warrior'), hero(b, 'taoist')];
+    const swift = cast(t, 'vajra').cmd;
+    for (const mine of STANCE_IDS) {
+      for (const other of STANCE_IDS) {
+        expect(turnOf(b, t, mine, swift), `${mine} ${other}`).toBeGreaterThan(turnOf(b, w, other));
+        const cold = { ...w, status: { frost: 2 } };
+        expect(turnOf(b, cold, mine), `${mine} ${other}`).toBeLessThan(turnOf(b, t, other));
+      }
+    }
   });
 
   it('무기를 삼켜지면 힘이 절반이 된다', () => {

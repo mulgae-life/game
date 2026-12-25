@@ -24,6 +24,8 @@ interface Kind {
   /** 밝아졌다 어두워지는 빠르기. 0이면 늘 보인다 */
   blink: number;
   alpha: number;
+  /** 네모 대신 그리는 모양. 빗줄기는 길게, 안개는 납작하게 */
+  streak?: 'rain' | 'mist';
 }
 
 const POLLEN: Kind = { count: 16, colors: [0xf0e8d8, 0xf0d870], size: [1, 2], vx: [4, 12], vy: [-3, 5], sway: 6, blink: 0.4, alpha: 0.85 };
@@ -36,8 +38,8 @@ const KINDS: Record<RegionId | 'day' | 'night', Kind> = {
   ratden: { count: 14, colors: [0x806858, 0xa08868], size: [1, 1], vx: [-2, 2], vy: [6, 16], sway: 2, blink: 0, alpha: 0.6 },
   foxden: { count: 12, colors: [0x60ccd8, 0x98d0b8], size: [1, 2], vx: [-4, 4], vy: [-12, -4], sway: 8, blink: 1.1, alpha: 0.9 },
   goblin: { ...FIREFLY, colors: [0x60ccd8, 0xf0d870, 0xe87848] },
-  haunt: { count: 18, colors: [0x98a0b8, 0x687090], size: [2, 5], vx: [3, 10], vy: [-1, 1], sway: 3, blink: 0.5, alpha: 0.45 },
-  lake: { count: 40, colors: [0x6888a8, 0x98b8c8], size: [1, 1], vx: [-18, -12], vy: [90, 130], sway: 0, blink: 0, alpha: 0.6 },
+  haunt: { count: 18, colors: [0x98a0b8, 0x687090], size: [2, 5], vx: [3, 10], vy: [-1, 1], sway: 3, blink: 0.5, alpha: 0.45, streak: 'mist' },
+  lake: { count: 40, colors: [0x6888a8, 0x98b8c8], size: [1, 1], vx: [-18, -12], vy: [90, 130], sway: 0, blink: 0, alpha: 0.6, streak: 'rain' },
   void: { count: 22, colors: [0xf0e8d8, 0x60ccd8, 0xc83c8c, 0x687090], size: [2, 4], vx: [0, 0], vy: [-26, -8], sway: 0, blink: 2.4, alpha: 0.9 },
 };
 
@@ -47,7 +49,6 @@ const between = ([a, b]: [number, number]): number => a + Math.random() * (b - a
 export class Air {
   private motes: Mote[] = [];
   private kind: Kind = POLLEN;
-  private rain = false;
   private time = 0;
   /** 거꾸로 솟는 시간이 남은 만큼(초) */
   private upward = 0;
@@ -59,7 +60,6 @@ export class Air {
 
   set(place: RegionId | 'day' | 'night', calm: boolean): void {
     this.kind = KINDS[place];
-    this.rain = place === 'lake';
     const { w, h } = this.size();
     const n = calm ? Math.floor(this.kind.count / 3) : this.kind.count;
     this.motes = Array.from({ length: n }, () => ({
@@ -91,8 +91,7 @@ export class Air {
       const a = k.blink === 0 ? k.alpha : k.alpha * (0.5 + 0.5 * Math.sin(this.time * k.blink * 2 + m.phase * 3));
       if (a < 0.08) continue;
       this.g.fillStyle(m.color, a);
-      if (this.rain) this.g.fillRect(Math.round(m.x), Math.round(m.y), 1, 5);
-      else this.g.fillRect(Math.round(m.x), Math.round(m.y), m.size, k.sway === 3 ? 1 : m.size);
+      this.g.fillRect(Math.round(m.x), Math.round(m.y), m.size, k.streak === 'rain' ? 5 : k.streak === 'mist' ? 1 : m.size);
     }
   }
 }

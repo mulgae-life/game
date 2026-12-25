@@ -1,11 +1,11 @@
 import { it } from 'vitest';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { FLOORS, REGIONS } from '../src/data/floors';
-import { chooseCombo, chooseItem, chooseOrder } from '../src/core/ai';
+import { autoAll, noviceAll } from './play';
 import { living, resolveRound } from '../src/core/battle';
 import { gearGain } from '../src/core/loot';
 import { buy, canRank, forge, forgeLimit, forgePrice, rankUp, restAtInn, sellAcorns } from '../src/core/market';
-import { CHARM_OF, chestGuard, closeBattle, drinkSpring, enter, floorOf, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, pickNote, pray, raiseFlag, regionOf, replyNote, revive, stackCairn, stepRegen, takeLoot, wearCharm, wearer, type Run } from '../src/core/run';
+import { CHARM_OF, chestGuard, closeBattle, drinkSpring, enter, floorOf, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, pickNote, pray, raiseFlag, regionOf, replyNote, revive, stackCairn, stepRegen, takeBuild, takeLoot, wearCharm, wearer, type Run } from '../src/core/run';
 import type { CharmId, ClassId, Difficulty, Hero } from '../src/core/types';
 
 // 예: VITE_SIM_N=100 VITE_SIM_DIFFICULTY=spicy npm run sim
@@ -15,8 +15,12 @@ const LOOPS = Number(env.VITE_SIM_LOOPS ?? 1);
 const DIFFICULTY = (env.VITE_SIM_DIFFICULTY ?? 'normal') as Difficulty;
 /** 한 층에서 싸우는 무리의 비율. 1이면 모두 잡고 간다 */
 const CLEAR = Number(env.VITE_SIM_CLEAR ?? 1);
-/** 하지 않고 넘어가는 준비. charm, forge, rank, goods, pray, note 가운데 쉼표로 이어 적는다 */
+/** 주인공이 끼우는 권하는 짜임. 0이 첫째 */
+const BUILD = Number(env.VITE_SIM_BUILD ?? 0);
+/** 하지 않고 넘어가는 준비. build, charm, forge, rank, goods, pray, note 가운데 쉼표로 이어 적는다. build를 빼면 주인공이 처음 배운 기술 넷을 끝까지 쓴다 */
 const SKIP = new Set((env.VITE_SIM_SKIP ?? '').split(',').filter(Boolean));
+/** 주인공을 모는 사람. novice는 예고를 읽지 않고 센 기술과 합격기만 쓴다 */
+const ordersOf = env.VITE_SIM_HERO === 'novice' ? noviceAll : autoAll;
 
 interface Tally {
   fights: number;
@@ -52,11 +56,11 @@ function dress(run: Run): void {
 
 function fight(run: Run, i: number, t: Tally): boolean {
   const g = run.field.groups[i]!;
+  if (!SKIP.has('build')) takeBuild(run, leader(run), BUILD);
   t.level += leader(run).level;
   const b = openBattle(run, g, false);
   while (!b.over && b.round < 120) {
-    const orders = Object.fromEntries(living(b, 'ally').map((u) => [u.uid, (u.uid === 'me' ? (chooseItem(b, u) ?? chooseCombo(b, u)) : null) ?? chooseOrder(b, u)]));
-    for (const e of resolveRound(b, orders)) {
+    for (const e of resolveRound(b, ordersOf(b))) {
       if (e.t === 'combo') t.combos++;
       if (e.t === 'scene') raiseFlag(run, e.id);
     }
@@ -78,7 +82,7 @@ function errands(run: Run): void {
   if (!SKIP.has('note')) for (const id of run.notes) replyNote(run, id);
   restAtInn(run);
   sellAcorns(run);
-  if (!SKIP.has('rank')) for (const h of run.party) while (canRank(h)) rankUp(h);
+  if (!SKIP.has('rank')) for (const h of run.party) while (canRank(h)) rankUp(run, h);
   if (!SKIP.has('goods')) {
     while (run.bag.meat < 5 && run.coins > 60 && buy(run, 'meat'));
     while (run.bag.wine < 3 && run.coins > 120 && buy(run, 'wine'));

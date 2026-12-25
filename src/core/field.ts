@@ -273,8 +273,7 @@ function afloat(r: Rng, f: Field, kind: PropKind): void {
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.water[at(f, x, y)] && !f.props.some((p) => p.x === x && p.y === y) && chance(r, 0.16)) f.props.push({ kind, x, y });
 }
 
-const ALTAR: Partial<Record<FloorDef['region'], PropKind>> = { void: 'gatepiece0' };
-const SPOT_ODDS = { spring: 0.55, cairn: 0.5, peddler: 0.3, mimic: 0.35 };
+const SPOT_ODDS = { spring: 0.55, cairn: 0.5, peddler: 0.3 };
 
 export function makeField(r: Rng, d: FloorDef, o: FieldOptions): Field {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -311,7 +310,7 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   const keep = [f.start, goal];
   if (d.last) {
     // 주인은 제단 앞에서 기다린다
-    put(f, ALTAR[d.region] ?? 'altar0', goal.x, goal.y - 1);
+    put(f, region.altar ?? 'altar0', goal.x, goal.y - 1);
     if (o.boss.length > 0) f.groups.push({ id: 0, x: goal.x, y: goal.y, mobs: [...o.boss], boss: true, dir: 'down', chasing: false, calm: 0 });
   } else {
     f.exit = goal;
@@ -320,7 +319,7 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
     if (sign) put(f, 'sign0', sign.x, sign.y);
   }
 
-  if (d.region === 'lake') flooded(r, f, 5, keep);
+  if (region.pools) flooded(r, f, region.pools, keep);
   scatter(r, f, region.props.filter((k) => !WET.has(k)), region.scatter, keep);
   for (const kind of region.props) if (WET.has(kind)) afloat(r, f, kind);
 
@@ -354,7 +353,7 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   }
   for (let i = 0; i < d.chests; i++) {
     const p = claim(4, true, later);
-    if (p) f.chests.push({ ...p, open: false, mimic: d.region === 'goblin' && chance(r, SPOT_ODDS.mimic) });
+    if (p) f.chests.push({ ...p, open: false, mimic: region.mimic !== undefined && chance(r, region.mimic.odds) });
   }
   const spot = (kind: Spot['kind'], odds: number, note?: string): void => {
     if (!chance(r, odds)) return;

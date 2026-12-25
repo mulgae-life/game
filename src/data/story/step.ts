@@ -37,6 +37,14 @@ export interface Say {
   whisper?: boolean;
 }
 
+/** 주인공이 고르는 말. 몸짓이면 말하는 대신 뛰어 보인다. then은 고른 뒤에 이어지는 줄 */
+export interface Choice {
+  text: string;
+  gesture?: boolean;
+  flag?: string;
+  then?: Step[];
+}
+
 export type Step = { when?: When } & (
   /** 말. 그 자리에 없는 사람의 말은 건너뛴다 */
   | Say
@@ -50,8 +58,7 @@ export type Step = { when?: When } & (
   | { t: 'shout'; name: string; text: string }
   /** 여럿이 잇달아 외친다. 누르지 않아도 차례로 쌓인다 */
   | { t: 'cheer'; lines: Cry[] }
-  /** 주인공이 고르는 말. then은 고른 뒤에 이어지는 줄 */
-  | { t: 'ask'; options: { text: string; flag?: string; then?: Step[] }[] }
+  | { t: 'ask'; options: Choice[] }
   | { t: 'emote'; who: Speaker; kind: Emote }
   | { t: 'sfx'; name: string }
   | { t: 'music'; name: string | null }
@@ -79,7 +86,8 @@ export const notice = (text: string): Step => ({ t: 'notice', text });
 export const whisper = (text: string, mood = 'normal', when?: When): Step => ({ t: 'say', who: 'gm', text, mood, whisper: true, ...(when ? { when } : {}) });
 export const shout = (name: string, text: string, when?: When): Step => ({ t: 'shout', name, text, ...(when ? { when } : {}) });
 export const cheer = (...lines: Cry[]): Step => ({ t: 'cheer', lines });
-export const ask = (...options: ({ text: string; flag?: string; then?: Step[] } | string)[]): Step => ({ t: 'ask', options: options.map((o) => (typeof o === 'string' ? { text: o } : o)) });
+export const ask = (...options: (Choice | string)[]): Step => ({ t: 'ask', options: options.map((o) => (typeof o === 'string' ? { text: o } : o)) });
+export const gesture = (text: string, then?: Step[]): Choice => ({ text, gesture: true, ...(then ? { then } : {}) });
 export const emote = (who: Speaker, kind: Emote): Step => ({ t: 'emote', who, kind });
 export const sfx = (name: string): Step => ({ t: 'sfx', name });
 export const music = (name: string | null): Step => ({ t: 'music', name });

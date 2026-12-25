@@ -5,14 +5,14 @@
   --gap: calc(4 * var(--u));
   /* 한꺼번에 보이는 기록의 줄 수 */
   --lines: 2;
-  /* 화면 끝에서 쓸면 뒤로 가기가 되는 휴대폰이 많아, 스틱은 끝에서 이만큼 더 떨어진다 */
+  /* 화면 끝에서 쓸면 뒤로 가기가 되는 휴대폰이 많아, 스틱은 끝에서 이만큼 더 떨어진다. 자리가 모자라면 줄어든다 */
   --thumb: 18px;
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: var(--edge) var(--right) max(4px, env(safe-area-inset-bottom)) var(--left);
+  padding: var(--edge) var(--right) max(4 * var(--u), env(safe-area-inset-bottom)) var(--left);
 }
 .hud-top {
   display: flex;
@@ -20,31 +20,46 @@
   justify-content: space-between;
   gap: var(--gap);
 }
+/* 밑에 사냥터의 주인이 선 판. 싸움판으로 옮겨 간 뒤에는 옅지 않다 */
+.hud-top > * > * {
+  transition: opacity 0.2s;
+}
+.hud-top .thin {
+  opacity: 0.3;
+}
 .hud-foot {
   display: grid;
   grid-template:
-    'stick side' auto
-    'log log' auto / auto minmax(0, 1fr);
+    '. stick side' auto
+    'log log log' auto / minmax(0, calc(var(--thumb) - var(--gap))) auto minmax(min-content, 1fr);
   align-items: end;
   gap: var(--gap);
 }
 .shell[data-mode='battle'] .hud,
 /* 자정을 기다리는 동안에는 시각만 남긴다 */
-.shell.last :is(.crew, .purse-top, .minimap, .menu) {
+.shell.last :is(.crew, .purse-top, .map-look, .menu) {
   display: none;
 }
 /* 대화 상자가 아래를 덮는다 */
 .shell.talking .hud-foot {
   visibility: hidden;
 }
+/* 낮은 화면에서는 상자가 위까지 올라와 할 일과 돈을 반쯤 덮는다. 말하는 동안 모두 걷는다 */
+@media (max-height: 400px) {
+  .shell.talking:not(.last) .hud {
+    visibility: hidden;
+  }
+}
 
 /* ───────── 일행과 할 일 ───────── */
 
+/* 폭이 모자라면 할 일의 글부터 줄을 바꾼다. 그래도 모자라면 접속자 수가 아랫줄로 내려간다 */
 .crew {
   display: grid;
+  flex: 0 1000 auto;
   gap: var(--gap);
   justify-items: start;
-  min-width: 0;
+  min-width: min-content;
 }
 .crew .party {
   display: flex;
@@ -63,12 +78,12 @@
   background: none;
   pointer-events: auto;
 }
-/* 이름과 숫자는 인물 창에서 본다. 레벨만 얼굴 귀퉁이에 새긴다 */
+/* 이름과 숫자는 인물 창에서 본다. 레벨만 얼굴 위쪽 귀퉁이에 새긴다. 아래쪽은 뺨과 턱을 가린다 */
 .crew .mate :is(.face, .mate-top) {
   grid-area: 1 / 1;
 }
 .crew .mate-top {
-  align-self: end;
+  align-self: start;
   justify-self: end;
   line-height: 1;
 }
@@ -79,8 +94,10 @@
   color: var(--brass-light);
 }
 .crew .mate-lv {
+  display: block;
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+  line-height: 0.9;
   text-shadow: var(--rimmed);
 }
 .crew .bar {
@@ -115,13 +132,12 @@
   max-width: 100%;
   padding: calc(4 * var(--u)) calc(8 * var(--u));
   border: 0;
-  background: var(--glass);
+  background: var(--glass-deep);
   box-shadow: inset calc(2 * var(--u)) 0 0 var(--brass);
   color: var(--brass-light);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
   line-height: 1.3;
-  text-wrap: balance;
 }
 .goal:empty {
   display: none;
@@ -137,6 +153,8 @@
 }
 .goal:enabled::after {
   content: '';
+  /* 글 뒤에 두면 글이 두 줄이 될 때 혼자 오른쪽 끝으로 떨어진다 */
+  order: -1;
   flex: none;
   width: calc(5 * var(--u));
   height: calc(8 * var(--u));
@@ -151,7 +169,7 @@
 
 .where {
   display: grid;
-  flex: none;
+  flex: 0 1 auto;
   /* 일행이 비켜 서도 제자리에 있다 */
   margin-left: auto;
   grid-template:
@@ -162,15 +180,24 @@
   justify-items: end;
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+  white-space: nowrap;
 }
 .place {
   grid-area: place;
 }
-.minimap {
+/* 누르면 설명서에서 크게 본다 */
+.map-look {
   grid-area: map;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
 }
 .clock {
   grid-area: clock;
+  flex-wrap: wrap;
+  justify-content: end;
 }
 .purse-top {
   grid-area: purse;
@@ -178,27 +205,32 @@
 }
 .clock,
 .purse-top,
-.acorns {
+.acorns,
+.folks {
   display: flex;
   align-items: center;
   gap: calc(3 * var(--u));
   color: var(--hanji-light);
   line-height: 1;
 }
+/* 밝은 길이나 사람 위에서도 읽히게 바탕을 깐다 */
 .clock,
 .purse-top {
-  text-shadow: var(--rimmed);
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
+  background: var(--glass-deep);
 }
 .clock .icon {
   --s: var(--u);
-  margin-left: calc(2 * var(--u));
 }
 .purse-top .icon {
   --s: calc(0.66 * var(--u));
 }
 .minimap {
-  width: calc(var(--mw, 32) * 2 * var(--u));
-  height: calc(var(--mh, 30) * 2 * var(--u));
+  /* 지도 한 칸의 크기 */
+  --cell: calc(2 * var(--u));
+  display: block;
+  width: calc(var(--mw, 32) * var(--cell));
+  height: calc(var(--mh, 30) * var(--cell));
   background: var(--glass);
   outline: var(--u) solid var(--glass-line);
 }
@@ -214,7 +246,6 @@
   width: calc(64 * var(--grip));
   height: calc(64 * var(--grip));
   margin-bottom: var(--gap);
-  margin-inline-start: var(--thumb);
   opacity: 0.62;
   transition: opacity 160ms;
 }
@@ -241,6 +272,7 @@
   grid-area: side;
   justify-self: end;
   display: grid;
+  min-width: 0;
   gap: calc(2 * var(--gap));
   justify-items: end;
 }
@@ -253,7 +285,7 @@
 .menu .tile {
   min-width: var(--tap);
   min-height: var(--tap);
-  padding: calc(4 * var(--u)) calc(5 * var(--u));
+  padding: calc(4 * var(--u) + var(--key)) calc(5 * var(--u)) calc(4 * var(--u));
   pointer-events: auto;
 }
 .menu .icon {
@@ -262,15 +294,16 @@
 /* 곁에 있는 곳에서 할 수 있는 일 */
 .act-here {
   min-height: var(--tap);
-  padding: 0 calc(14 * var(--u));
+  padding: calc(4 * var(--u)) calc(14 * var(--u));
   border: 0;
   background: linear-gradient(#a04824, #80301c 45%, #5c2018);
   box-shadow: inset 0 0 0 var(--u) var(--ink), inset 0 0 0 calc(2 * var(--u)) var(--brass-light);
   clip-path: var(--cut);
   color: #fff4d0;
   font-size: var(--fs);
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
   pointer-events: auto;
 }
 .act-here:active {
@@ -283,6 +316,13 @@
   grid-area: log;
   height: calc(var(--lines) * var(--line));
   text-shadow: var(--rimmed);
+  container-type: inline-size;
+}
+/* 스틱과 단추 사이가 한 마디도 담지 못할 만큼 좁으면 비워 둔다 */
+@container (max-width: 8em) {
+  .hud .log {
+    visibility: hidden;
+  }
 }
 
 /* ───────── 화면 모양에 따라 ───────── */
@@ -309,7 +349,7 @@
 /* 가로로 넓으면 기록을 스틱과 단추 사이에 둔다 */
 @media (orientation: landscape) {
   .hud-foot {
-    grid-template: 'stick log side' auto / auto minmax(0, 1fr) auto;
+    grid-template: '. stick log side' auto / max(0px, var(--thumb) - 4 * var(--gap)) auto minmax(0, 1fr) auto;
     column-gap: calc(4 * var(--gap));
   }
 }
@@ -334,7 +374,7 @@
   .stick {
     position: absolute;
     bottom: 0;
-    left: 0;
+    left: var(--thumb);
   }
   .stick:not(.on) {
     opacity: 0;

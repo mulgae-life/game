@@ -14,6 +14,7 @@ import { PartyBar } from './PartyBar';
 import { Stick } from './Stick';
 import { Talk, type TalkStage } from './Talk';
 import { Toasts } from './Toasts';
+import { digits, jeon } from './words';
 
 export type Mode = 'title' | 'town' | 'field' | 'battle';
 
@@ -26,11 +27,17 @@ export interface ShellHooks {
   onSkills(): void;
   onJournal(): void;
   onMenu(): void;
+  /** 작은 지도를 누름 */
+  onMap(): void;
+  /** 싸우다가 정보를 봄 */
+  onInfo(): void;
   /** 지금 서 있는 곳에서 할 수 있는 일을 누름 */
   onAct(): void;
   /** 다음 할 일을 누름 */
   onGoal(): void;
   onSwitch(): void;
+  /** 걸을 때 위쪽에 얹힌 판들의 크기가 바뀜 */
+  onCover(): void;
   talk: TalkStage;
 }
 
@@ -92,7 +99,10 @@ export class Shell {
     this.skills = tile('K', 'mn_skill', '기술', () => this.hooks.onSkills());
     this.menu = el('nav', { class: 'menu', attrs: { 'aria-label': '메뉴' } }, tile('I', 'mn_hero', '인물', () => this.hooks.onHero('me')), this.skills, tile('J', 'book', '일지', () => this.hooks.onJournal()), tile('Esc', 'mn_gear', '설정', () => this.hooks.onMenu()));
     this.crew.append(this.party.root, this.goal);
-    this.where.append(this.place, this.clock, this.purse, this.map.root);
+    const map = button(this.map.root, () => this.hooks.onMap(), 'map-look');
+    map.setAttribute('aria-label', '지도를 크게 본다');
+    map.dataset.sound = 'none';
+    this.where.append(this.place, this.clock, this.purse, map);
     this.board = el('div', 'board', this.fightBox);
     this.root = el(
       'div',
@@ -112,6 +122,14 @@ export class Shell {
       this.board,
       this.talk.root,
     );
+    this.above = [this.party.root, this.goal, this.place, this.clock, this.purse, map];
+    const box = new ResizeObserver(() => {
+      // 싸우는 동안에는 판들이 다른 자리로 간다. 지난번 자리를 남겨 두어 돌아왔을 때 지도가 튀지 않게 한다
+      if (this.now === 'battle') return;
+      this.covers = this.spread(this.above);
+      this.hooks.onCover();
+    });
+    for (const x of [this.stageBox, ...this.above]) box.observe(x);
     // 대화 중에는 지도를 눌러도 다음 말로 넘어간다
     this.stageBox.addEventListener('click', () => this.talk.tap());
   }
@@ -127,7 +145,7 @@ export class Shell {
 
   /** 전투 화면이 만들어진 뒤에 명령판을 잇는다 */
   connect(pointer: Pointer, switches: Switches): void {
-    this.fightPanel = new BattlePanel(this.log, this.party, this.momentum, pointer, switches, () => this.hooks.onSwitch());
+    this.fightPanel = new BattlePanel(this.log, this.party, this.momentum, pointer, switches, () => this.hooks.onSwitch(), () => this.hooks.onInfo());
     this.fightBox.replaceChildren(this.fightPanel.root);
     this.roof.append(this.fightPanel.modes);
   }
@@ -173,7 +191,7 @@ export class Shell {
 
   /** 이야기 속 시각과 접속자 수 */
   setClock(clock: string, online: number): void {
-    this.clock.replaceChildren(el('span', '', clock), icon('ui_user'), el('span', '', `${online.toLocaleString('ko-KR')}명`));
+    this.clock.replaceChildren(clock, el('span', 'folks', icon('ui_user'), `${digits(online)}명`));
   }
 
   setGoal(text: string): void {
@@ -192,10 +210,32 @@ export class Shell {
     if (text) this.act.replaceChildren(keycap('Enter'), text);
   }
 
-  /** 싸움터 위쪽에 얹힌 판들. 싸움터의 왼쪽 위에서 잰 CSS 픽셀이다 */
+  /** 싸움터 위쪽에 얹힌 판들 */
   plates(): Plate[] {
+    return this.spread([this.boss.root.hidden ? this.place : this.boss.root, this.battle.modes]);
+  }
+
+  /** 걸을 때 위쪽에 얹힌 판들. 걸음마다 다시 재지 않게 크기가 바뀔 때 재어 둔다 */
+  private readonly above: readonly HTMLElement[];
+  private covers: readonly Plate[] = [];
+  lids(): readonly Plate[] {
+    return this.covers;
+  }
+
+  /** 위쪽 판이 지도를 덮은 높이(CSS 픽셀). 대화하는 동안 판을 감추는 낮은 화면에서는 0 */
+  headCover(): number {
+    return getComputedStyle(this.crew).visibility === 'hidden' ? 0 : Math.max(0, ...this.covers.map((p) => p.bottom));
+  }
+
+  /** 밑에 주인이 선 판을 옅게 한다. 차례는 lids와 같다 */
+  thin(under: readonly boolean[]): void {
+    this.above.forEach((x, i) => x.classList.toggle('thin', under[i] === true));
+  }
+
+  /** 지도나 싸움터의 왼쪽 위에서 잰 자리(CSS 픽셀) */
+  private spread(list: readonly HTMLElement[]): Plate[] {
     const box = this.stageBox.getBoundingClientRect();
-    return [this.boss.root.hidden ? this.place : this.boss.root, this.battle.modes].map((x) => {
+    return list.map((x) => {
       const r = x.getBoundingClientRect();
       return { left: r.left - box.left, right: r.right - box.left, bottom: r.bottom - box.top };
     });
@@ -219,8 +259,8 @@ export class Shell {
   }
 
   setPurse(coins: number, acorns: number): void {
-    this.purse.replaceChildren(icon('it_coin'), String(coins), ...(acorns > 0 ? [el('span', 'acorns', icon('it_acorn'), String(acorns))] : []));
-    this.purse.setAttribute('aria-label', `돈 ${coins}전, 도토리 ${acorns}개`);
+    this.purse.replaceChildren(icon('it_coin'), digits(coins), ...(acorns > 0 ? [el('span', 'acorns', icon('it_acorn'), String(acorns))] : []));
+    this.purse.setAttribute('aria-label', `돈 ${jeon(coins)}, 도토리 ${acorns}개`);
   }
 
   /** 기술 이름을 잠깐 띄운다. 주인과 싸우는 동안에는 체력 막대 안에 나온다 */
@@ -232,15 +272,30 @@ export class Shell {
     this.banner.replaceChildren(el('b', '', text), ...(sub ? [el('span', '', sub)] : []));
     this.banner.classList.toggle('grand', grand);
     this.hush();
-    // 같은 줄에 있는 장소 이름과 주머니는 띠가 떠 있는 동안 비켜 준다
+    // 같은 줄에 있는 장소 이름과 주머니는 띠가 떠 있는 동안 비켜 준다. 주인을 이긴 띠에는 켜고 끄는 단추도 비킨다
     this.root.classList.add('called');
-    this.banner.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }).finished.then(() => this.root.classList.remove('called'), () => undefined);
+    this.root.classList.toggle('acclaim', grand);
+    if (!grand) this.settle();
+    this.banner.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }).finished.then(() => this.root.classList.remove('called', 'acclaim'), () => undefined);
+  }
+
+  /** 켜고 끄는 단추를 가리지 않는 자리에 띠를 놓는다. 가운데가 겹치면 장소 이름이 비켜 준 왼쪽으로, 거기도 좁으면 단추 아랫줄로 간다 */
+  private settle(): void {
+    const m = this.battle.modes.getBoundingClientRect();
+    /** 아주 좁은 화면에서는 단추가 둘째 줄에 있어 띠가 첫 줄에 그대로 들어간다 */
+    const free = (): boolean => {
+      const b = this.banner.getBoundingClientRect();
+      return m.width === 0 || b.right <= m.left || b.bottom <= m.top;
+    };
+    this.banner.style.setProperty('--under', `${m.bottom - this.stageBox.getBoundingClientRect().top}px`);
+    this.banner.dataset.spot = 'middle';
+    for (const spot of ['left', 'below']) if (!free()) this.banner.dataset.spot = spot;
   }
 
   /** 떠 있던 띠를 거둔다 */
   private hush(): void {
     for (const a of this.banner.getAnimations()) a.cancel();
-    this.root.classList.remove('called');
+    this.root.classList.remove('called', 'acclaim');
   }
 
   /** 마지막 밤에는 할 일과 주머니를 치우고 시각만 남긴다 */

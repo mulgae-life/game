@@ -1,21 +1,24 @@
 import { STANCES, SKILLS } from '../../data/skills';
+import { ARTS } from '../../data/classes';
+import { CHARMS } from '../../data/gear';
 import { MOBS } from '../../data/mobs';
-import { heroUnit } from '../party';
+import { heroUnit, type Flags } from '../party';
 import { chance, next, type Rng } from '../rng';
-import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StatusId, Unit, WishKind } from '../types';
+import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StanceId, StatusId, Unit, WishKind } from '../types';
 import { ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
-import { hurt, kindling, lose, mend, raise, refill, wishedAtk } from './damage';
-import { foeAct, planFoe } from './foes';
-import { attack, charmed, heroAct } from './heroes';
-import { emberTick } from './skills';
-import { bossUnit, clearStatus, fallen, freeLane, has, living, mobUnit, ratio, spend, sting, unitOf } from './state';
+import { hurt, lose, mend, raise, refill, smart, wishedAtk } from './damage';
+import { foeAct, planFoe, takeStance } from './foes';
+import { attack, charmed, heroAct, kindle, vanish } from './heroes';
+import { bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, ratio, spend, unitOf } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
 const FLEE = { base: 0.65, perSpeed: 0.03, least: 0.35, most: 0.95 };
-/** 순서 보정. 빠르기는 수십 단위라 이 값이 앞서면 언제나 먼저다 */
-const RUSH = { swift: 5000, combo: 3000, quickfoot: 2500, frost: -3000 };
+/** 차례를 가르는 한 단. 자세가 벌리는 폭보다 넓어, 단이 다르면 무슨 자세를 잡아도 뒤집히지 않는다 */
+const TIER = 4000;
+/** 먼저 걸리는 기술과 합격기는 느려진 사람이 써도 먼저 나간다 */
+const RUSH = { swift: 3 * TIER, combo: 2 * TIER, quickfoot: TIER, frost: -TIER };
 
 export interface BattleSetup {
   rng: Rng;
@@ -36,28 +39,33 @@ export interface BattleSetup {
   wish?: WishKind | null;
   /** 불가살이를 이미 고쳤으면 첫 판을 건너뛴다 */
   mended?: boolean;
+  /** 승급하며 고른 갈래가 적힌 깃발 */
+  flags?: Flags;
+  yard?: Battle['yard'];
+  /** 적이 설 줄. 적지 않으면 몹마다 정해진 줄에 선다 */
+  rows?: (0 | 1)[];
 }
 
 export function startBattle(s: BattleSetup): Battle {
   const b: Battle = {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
     round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [],
-    wish: s.wish ?? null, growth: {},
+    wish: s.wish ?? null, growth: {}, yard: s.yard ?? null,
   };
   for (const h of s.heroes) {
-    const u = heroUnit(h, 0);
+    const u = heroUnit(h, s.flags);
     // 쓰러진 채 들어오지 않게 한다
     if (u.hp <= 0) u.hp = 1;
     u.lane = freeLane(b, 'ally', u.row);
     // 도깨비감투를 쓰면 숨은 채 시작한다
-    if (u.charm === 'gamtu') u.status.hide = 2;
+    if (u.charm === 'gamtu') u.status.hide = CHARMS.gamtu.turns;
     u.atk = wishedAtk(b, u.atk);
     if (b.wish === 'def') u.mem.shelter = 1;
     b.units.push(u);
     b.growth[u.uid] = { cls: h.cls, weapon: h.weapon, armor: h.armor, forge: { ...h.forge }, charm: h.charm };
   }
-  for (const mob of s.mobs) {
-    const row = MOBS[mob].row;
+  for (const [i, mob] of s.mobs.entries()) {
+    const row = s.rows?.[i] ?? MOBS[mob].row;
     const u = mobUnit(b, mob, row, freeLane(b, 'enemy', row));
     if (mob === 'bulgasari' && s.mended) u.form = 1;
     b.units.push(u);
@@ -81,6 +89,12 @@ function beginRound(b: Battle, ev: BattleEvent[]): void {
       u.tell = { text: u.mob === 'orb' ? '빛이 멎었다' : '움직이지 못한다', tone: 'info' };
       continue;
     }
+    if (caught(b)) {
+      takeStance(b, u);
+      u.plan = { kind: 'idle' };
+      u.tell = { text: '허를 찔렸다', tone: 'info' };
+      continue;
+    }
     const rule = ruleOf(u);
     if (rule) rule.plan(b, ev, u);
     else planFoe(b, ev, u);
@@ -96,7 +110,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
   for (const u of living(b, 'ally')) {
     const o = orders[u.uid];
     if (!o) throw new Error(`명령이 빠졌습니다: ${u.name}`);
-    u.stance = has(u, 'stun') || has(u, 'charm') || has(u, 'fear') ? 'normal' : o.stance;
+    u.stance = poised(u) ? o.stance : 'normal';
     u.counters = 0;
     let cmd = o.cmd;
     if (cmd.kind === 'combo') {
@@ -107,7 +121,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     cmds.set(u.uid, cmd);
   }
 
-  const speed = new Map(b.units.map((u) => [u.uid, u.spd * (0.9 + 0.2 * next(b.rng)) + STANCES[u.stance].order + rush(b, u, cmds.get(u.uid))]));
+  const speed = new Map(b.units.map((u) => [u.uid, turnOf(b, u, u.stance, cmds.get(u.uid)) + u.spd * SWAY * (2 * next(b.rng) - 1)]));
   const line = b.units.filter((u) => u.hp > 0 && !u.gone).sort((a, c) => speed.get(c.uid)! - speed.get(a.uid)!);
   let shown = Math.floor(b.momentum);
 
@@ -120,12 +134,16 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     }
     let done: Command | null = null;
     if (u.side === 'enemy') {
-      if (b.ambush && b.round === 1) continue;
       const rule = ruleOf(u);
       if (rule) rule.act(b, ev, u);
       else foeAct(b, ev, u);
     } else if (has(u, 'charm')) charmed(b, ev, u);
-    else done = allyAct(b, ev, u, cmds.get(u.uid)!);
+    else {
+      const cmd = cmds.get(u.uid)!;
+      done = allyAct(b, ev, u, cmd);
+      // 함께 나서지 못했으면 짝은 제 할 일을 한다
+      if (cmd.kind === 'combo' && done.kind !== 'combo') partner = null;
+    }
     const boss = bossUnit(b);
     if (boss && !b.over) ruleOf(boss)?.after?.(b, ev, boss, u, done);
     if (Math.floor(b.momentum) !== shown) {
@@ -140,6 +158,11 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
   if (!b.over && Math.floor(b.momentum) !== shown) ev.push({ t: 'momentum', value: Math.floor(b.momentum) });
   return ev;
 }
+
+/** 빠르기가 운에 따라 흔들리는 폭 */
+const SWAY = 0.1;
+/** 이번 턴에 움직이는 차례. 클수록 먼저다. 운에 따라 흔들리는 폭은 뺀 값이다 */
+export const turnOf = (b: Battle, u: Unit, stance: StanceId, cmd?: Command): number => u.spd + STANCES[stance].order + rush(b, u, cmd);
 
 function rush(b: Battle, u: Unit, cmd: Command | undefined): number {
   if (cmd?.kind === 'skill' && SKILLS[cmd.skill].swift && !has(u, 'stun')) return RUSH.swift;
@@ -162,8 +185,12 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command {
   ev.push({ t: 'act', uid: u.uid });
   const mate = unitOf(b, cmd.mate);
   if (ready(b, u, mate)) {
-    if (castCombo(b, ev, u, mate, cmd.combo, cmd.target)) return cmd;
-    ev.push({ t: 'log', text: '칠 상대가 보이지 않는다. 기세를 거두었다', tone: 'plain' });
+    const slain = b.slain.length;
+    if (castCombo(b, ev, u, mate, cmd.combo, cmd.target)) {
+      for (const x of [u, mate]) vanish(b, ev, x, slain);
+      return cmd;
+    }
+    ev.push({ t: 'log', text: '칠 상대가 보이지 않는다. 기세를 거두었다.', tone: 'plain' });
     return { kind: 'rest' };
   }
   // 짝이 그새 쓰러졌거나 굳었으면 혼자 친다
@@ -175,6 +202,7 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command {
 const alone = (b: Battle, target?: string): Command => ({ kind: 'attack', target: target ?? living(b, 'enemy')[0]!.uid });
 
 function flee(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (b.yard) return finish(b, ev, 'flee');
   if (b.boss) {
     ev.push({ t: 'log', text: '등을 보일 수 없다', tone: 'bad' });
     return;
@@ -213,7 +241,7 @@ function coin(b: Battle, ev: BattleEvent[]): boolean {
   for (const u of fallen(b, 'ally')) {
     if (u.charm !== 'deathcoin' || !spend(u, 'deathcoin')) continue;
     ev.push({ t: 'log', text: `${u.name}, 노잣돈을 치르고 돌아왔다`, tone: 'gold' });
-    raise(ev, u, 0.3);
+    raise(ev, u, CHARMS.deathcoin.by);
     back = true;
   }
   return back;
@@ -230,6 +258,9 @@ function finish(b: Battle, ev: BattleEvent[], result: BattleResult): void {
   ev.push({ t: 'over', result });
 }
 
+/** 턴마다 저절로 돌아오는 마력 */
+export const SEEP = 0.02;
+
 function endRound(b: Battle, ev: BattleEvent[]): void {
   fallStars(b, ev);
   settle(b, ev);
@@ -239,10 +270,10 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
     for (const s of ['burn', 'poison'] as const) {
       if (!has(u, s) || has(u, 'under') || has(u, 'vajra')) continue;
       // 아군은 독과 화상만으로 쓰러지지 않는다
-      lose(b, ev, u, (u.sting[s] ?? u.maxHp * 0.06) * (s === 'burn' ? kindling(u) : 1), s, u.side === 'enemy');
+      lose(b, ev, u, smart(u, s, u.sting[s] ?? u.maxHp * 0.06), s, u.side === 'enemy');
     }
     if (u.hp <= 0) continue;
-    if (u.side === 'ally' && u.mp < u.maxMp) refill(ev, u, Math.max(1, u.maxMp * (u.arts.includes('manaflow') ? 0.07 : 0.02)));
+    if (u.side === 'ally' && u.mp < u.maxMp) refill(ev, u, Math.max(1, u.maxMp * (SEEP + (u.arts.includes('manaflow') ? ARTS.manaflow.by : 0))));
     fade(b, ev, u);
   }
   care(b, ev);
@@ -265,18 +296,20 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
     const targets = living(b, 'enemy').filter((x) => !has(x, 'under'));
     if (targets.length === 0) continue;
     ev.push({ t: 'skill', uid: from.uid, skill: p.skill, targets: targets.map((x) => x.uid), lv: 1, echo: true });
+    const { raw, fire } = SKILLS[p.skill].blow!;
     for (const x of targets) {
-      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw: true, sure: true, fire: true });
-      if (dealt > 0 && x.hp > 0 && from.arts.includes('ember')) sting(ev, x, 'burn', 2, emberTick(from) * 0.5);
+      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, fire });
+      if (dealt > 0 && fire) kindle(ev, from, x);
     }
   }
 }
 
 /** 신선의 보살핌. 가장 다친 사람을 조금 고친다 */
 function care(b: Battle, ev: BattleEvent[]): void {
-  if (!living(b, 'ally').some((u) => u.arts.includes('care'))) return;
+  const by = living(b, 'ally').find((u) => u.arts.includes('care'));
+  if (!by) return;
   const low = living(b, 'ally').reduce((a, c) => (ratio(c) < ratio(a) ? c : a));
-  mend(ev, low, low.maxHp * 0.06);
+  mend(ev, low, low.maxHp * ARTS.care.by, { by: by.uid });
 }
 
 /** 상태와 기다림이 한 턴씩 줄어든다 */

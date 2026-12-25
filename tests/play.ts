@@ -1,21 +1,55 @@
-import { chooseCombo, chooseItem, chooseOrder } from '../src/core/ai';
-import { living, resolveRound } from '../src/core/battle';
+import { chooseOrders, type Orders } from '../src/core/ai';
+import { blockedBy, called, canAct, forecast, living, ratio, reachable, ready, resolveRound, skillTargets } from '../src/core/battle';
 import { tallyBattle, tallyRound } from '../src/core/deeds';
 import type { MobGroup } from '../src/core/field';
 import { gearGain, rollGear } from '../src/core/loot';
 import { buy, canRank, forge, rankUp, restAtInn, sellAcorns } from '../src/core/market';
 import { equip, makeHero, statsOf } from '../src/core/party';
 import { closeBattle, drinkSpring, goTown, joinMate, newRun, openBattle, openChest, pickNote, pray, raiseFlag, replyNote, revive, stackCairn, stepRegen, takeLoot, wakeMimic, wearCharm, wearer, type Run } from '../src/core/run';
-import type { Battle, ClassId, Difficulty, MobId, Order, Unit } from '../src/core/types';
+import type { Battle, ClassId, Command, Difficulty, MobId, Order, Unit } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { BOSS_IDS } from '../src/data/mobs';
+import { comboOf, SKILLS } from '../src/data/skills';
 
 // 여러 테스트가 함께 쓰는 놀이꾼. 화면 대신 규칙을 차례로 부른다
 
 export const copy = (run: Run): Run => JSON.parse(JSON.stringify(run)) as Run;
 
 export type Choose = (b: Battle, u: Unit) => Order;
-export const auto: Choose = (b, u) => (u.uid === 'me' ? (chooseItem(b, u) ?? chooseCombo(b, u)) : null) ?? chooseOrder(b, u);
+/** 자동 전투. 모두 함께 정하고 맨 앞사람이 가방과 합격기까지 맡는다 */
+export const autoAll = (b: Battle): Orders => ((mates) => chooseOrders(b, mates, {}, mates[0]))(living(b, 'ally'));
+export const auto: Choose = (b, u) => autoAll(b)[u.uid]!;
+
+/** 많이 다쳤다고 보고 살리기 시작하는 체력 */
+const HURT = 0.45;
+/** 예고를 읽지 않는 초보의 명령. 늘 보통 자세로, 기세가 차면 합격기를, 아니면 가장 세게 때리는 기술을 약한 적에게 쓴다 */
+function blunt(b: Battle, u: Unit): Command {
+  const low = living(b, 'ally').reduce((a, c) => (ratio(c) < ratio(a) ? c : a));
+  const usable = u.slots.filter((id) => blockedBy(b, u, id) === null);
+  const weak = (list: Unit[]): Unit => list.reduce((a, c) => (c.hp < a.hp ? c : a));
+  const foes = reachable(b, u, 'any');
+  // 이름이 불리면 화면이 쉬기를 골라 두므로 그대로 누른다
+  if (called(b, u) || foes.length === 0) return { kind: 'rest' };
+  const cure = usable.find((id) => SKILLS[id].mend);
+  if (cure && ratio(low) < HURT) return { kind: 'skill', skill: cure, target: low.uid };
+  const mate = living(b, 'ally').find((m) => ready(b, u, m) && !called(b, m));
+  if (mate) return { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid, target: weak(foes).uid };
+  const near = reachable(b, u, 'near');
+  const hits: Command[] = [
+    ...(near.length > 0 ? [{ kind: 'attack', target: weak(near).uid } as const] : []),
+    ...usable.filter((id) => SKILLS[id].blow && skillTargets(b, u, id).length > 0).map((id) => ({ kind: 'skill', skill: id, target: weak(skillTargets(b, u, id)).uid }) as const),
+  ];
+  const worth = (cmd: Command): number => forecast(b, u, { stance: 'normal', cmd }) ?? 0;
+  return hits.length > 0 ? hits.reduce((a, c) => (worth(c) > worth(a) ? c : a)) : { kind: 'rest' };
+}
+/** 주인공은 초보가 몰고 동료는 스스로 싸운다 */
+export function noviceAll(b: Battle): Orders {
+  const team = living(b, 'ally');
+  const me = team.find((u) => u.uid === 'me');
+  if (!me || !canAct(me)) return chooseOrders(b, team);
+  const mine: Order = { stance: 'normal', cmd: blunt(b, me) };
+  return { ...chooseOrders(b, team.filter((u) => u !== me), { me: mine }), me: mine };
+}
 
 /** 원하는 무리를 지금 층에 세운다 */
 export function place(run: Run, mobs: MobId[]): MobGroup {
@@ -30,7 +64,7 @@ export function fight(run: Run, g: MobGroup, choose: Choose = auto): Battle {
   const b = openBattle(run, g, false);
   while (!b.over) {
     if (b.round > 200) throw new Error(`싸움이 끝나지 않는다: ${g.mobs.join(', ')}`);
-    const ev = resolveRound(b, Object.fromEntries(living(b, 'ally').map((u) => [u.uid, choose(b, u)])));
+    const ev = resolveRound(b, choose === auto ? autoAll(b) : Object.fromEntries(living(b, 'ally').map((u) => [u.uid, choose(b, u)])));
     tallyRound(run, b, ev);
     for (const e of ev) if (e.t === 'scene') raiseFlag(run, e.id);
   }
@@ -57,7 +91,7 @@ export function squad(cls: ClassId, level: number, seed = 7, difficulty: Difficu
 /** 그 사냥터까지 온 일행답게 장비, 벼린 단계, 승급을 갖춘다 */
 export function outfit(run: Run, tier: number): Run {
   for (const h of run.party) {
-    while (canRank(h)) rankUp(h);
+    while (canRank(h)) rankUp(run, h);
     h.forge = { weapon: tier, armor: tier };
     while (!h.weapon || !h.armor) equip(h, rollGear(run.rng, { tier, loop: 0, classes: [h.cls] }));
     const s = statsOf(h);
@@ -75,7 +109,7 @@ export function errands(run: Run): void {
   goTown(run);
   restAtInn(run);
   sellAcorns(run);
-  for (const h of run.party) while (canRank(h)) rankUp(h);
+  for (const h of run.party) while (canRank(h)) rankUp(run, h);
   while (run.bag.meat < 5 && run.coins > 60 && buy(run, 'meat'));
   while (run.bag.wine < 3 && run.coins > 120 && buy(run, 'wine'));
   for (let again = true; again; ) {

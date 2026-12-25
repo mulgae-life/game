@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { forecast, has, living } from '../src/core/battle';
 import { artsOf, heroUnit, makeHero } from '../src/core/party';
-import { CLASS_IDS, CLASSES } from '../src/data/classes';
-import { COMBOS, comboOf } from '../src/data/skills';
+import { ARTS, CLASS_IDS, CLASSES } from '../src/data/classes';
+import { COMBOS, comboOf, STANCES, STANCE_IDS } from '../src/data/skills';
+import { STATUSES } from '../src/data/status';
 import type { Battle, BattleEvent, CharmId, ClassId, ComboId, MobId, Order, Rank, Unit } from '../src/core/types';
 import { REST, all, at, calm, cast, damage, does, foe, foes, hero, hit, near, stage, still, sum, turn } from './kit';
 
@@ -35,8 +36,8 @@ describe('합격기', () => {
     b.momentum = 100;
     return turn(b, { [u]: does({ kind: 'combo', combo: id, mate, target: target?.uid }) });
   }
-  /** 술사는 마력을 함께 본다 */
-  const force = (b: Battle, id: ComboId): number => sum(COMBOS[id].pair.map((c) => hero(b, c)).map((u) => u.atk + (u.row === 1 ? u.maxMp * 0.15 : 0)));
+  /** 두 사람의 힘을 더해 자료의 배율을 곱한다. 술사는 마력을 함께 본다 */
+  const force = (b: Battle, id: ComboId): number => sum(COMBOS[id].pair.map((c) => hero(b, c)).map((u) => u.atk + (u.row === 1 ? u.maxMp * 0.15 : 0))) * COMBOS[id].blow!.rate;
 
   it('네 직업의 여섯 짝마다 하나씩 있다', () => {
     const pairs = CLASS_IDS.flatMap((a, i) => CLASS_IDS.slice(i + 1).map((c) => comboOf(a, c).id));
@@ -46,7 +47,7 @@ describe('합격기', () => {
   it('십자베기는 수비와 방어도를 무시한다', () => {
     const b = yard(['warrior', 'rogue']);
     Object.assign(foe(b), { stance: 'guard', def: 5000 });
-    expect(near(damage(join(b, 'cross', 0, foe(b)), foe(b))[0]!, force(b, 'cross') * 9)).toBe(true);
+    expect(near(damage(join(b, 'cross', 0, foe(b)), foe(b))[0]!, force(b, 'cross'))).toBe(true);
   });
 
   it('명령판의 예상치가 자세까지 셈한 실제 피해와 맞는다', () => {
@@ -83,29 +84,30 @@ describe('합격기', () => {
     const b = yard(['warrior', 'mage'], [FRONT, BACK]);
     const ev = join(b, 'flamesword');
     for (const f of foes(b)) {
-      expect(near(damage(ev, f, 'skill')[0]!, force(b, 'flamesword') * 2.8 * 1.5)).toBe(true);
+      expect(near(damage(ev, f, 'skill')[0]!, force(b, 'flamesword') * 1.5)).toBe(true);
       expect(has(f, 'burn')).toBe(true);
     }
   });
 
   it('적 모두를 치는 합격기는 적이 하나뿐이면 두 배로 몰린다', () => {
     const b = yard(['warrior', 'mage']);
-    expect(near(damage(join(b, 'flamesword'), foe(b), 'skill')[0]!, force(b, 'flamesword') * 2.8 * 2)).toBe(true);
+    expect(near(damage(join(b, 'flamesword'), foe(b), 'skill')[0]!, force(b, 'flamesword') * 2)).toBe(true);
   });
 
-  it('철옹성은 모두 절반을 채우고 3턴 동안 절반만 다치게 한다', () => {
+  it('철옹성은 모두를 채우고 적힌 턴 동안 덜 다치게 한다', () => {
     const b = yard(['warrior', 'taoist', 'mage']);
     for (const u of living(b, 'ally')) u.hp = 10;
     join(b, 'bulwark');
     const m = hero(b, 'mage');
-    expect(m.hp).toBe(10 + Math.round(m.maxHp * 0.5));
-    const taken = [0, 1, 2].map(() => {
+    expect(m.hp).toBe(10 + Math.round(m.maxHp * COMBOS.bulwark.heals!));
+    const { turns } = COMBOS.bulwark.gives!;
+    const taken = Array.from({ length: turns + 1 }, () => {
       m.hp = m.maxHp;
       strikeWith(b, 100, 'mage');
       return damage(turn(b), m)[0]!;
     });
-    expect(near(taken[0]! / taken[2]!, 0.5)).toBe(true);
-    expect(near(taken[1]! / taken[2]!, 0.5)).toBe(true);
+    const bare = taken.pop()!;
+    for (const t of taken) expect(near(t / bare, STATUSES.ward.takes)).toBe(true);
   });
 
   it('불꽃놀이는 여덟 번 터지고, 쓰러진 적에게는 터지지 않는다', () => {
@@ -184,6 +186,28 @@ describe('합격기', () => {
     expect(all(ev, 'melee').map((e) => e.uid)).toContain('mage');
   });
 
+  it('어느 자세로 골라도 선공하는 적보다 먼저 나간다', () => {
+    for (const stance of STANCE_IDS) {
+      for (let seed = 1; seed <= 30; seed++) {
+        const b = yard(['warrior', 'rogue'], ['lostrogue', 'lostrogue'], { seed });
+        hero(b, 'warrior').hp = 1;
+        for (const f of foes(b)) Object.assign(f, { atk: 300, stance: 'first', plan: { kind: 'attack' } });
+        b.momentum = 100;
+        const ev = turn(b, { warrior: does({ kind: 'combo', combo: 'cross', mate: 'rogue', target: foe(b).uid }, stance) });
+        expect(all(ev, 'combo'), stance).toHaveLength(1);
+      }
+    }
+  });
+
+  it('칠 상대가 없어 합격기를 거두면 짝은 제 할 일을 한다', () => {
+    const b = yard(['warrior', 'rogue']);
+    foe(b).status.under = 2;
+    b.momentum = 100;
+    Object.assign(hero(b, 'rogue'), { mp: 0 });
+    const ev = turn(b, { warrior: does({ kind: 'combo', combo: 'cross', mate: 'rogue', target: foe(b).uid }) });
+    expect(all(ev, 'act').map((e) => e.uid)).toEqual(['warrior', 'rogue']);
+  });
+
   it('칠 상대가 모두 물속에 있으면 기세를 버리지 않는다', () => {
     const b = yard(['warrior', 'rogue']);
     foe(b).status.under = 2;
@@ -242,8 +266,8 @@ describe('노리개', () => {
 
   it('여우구슬을 달면 홀리지 않고 기술이 25% 세진다', () => {
     const h = makeHero('mage', 'mage', 20);
-    const plain = heroUnit(h, 0).power;
-    expect(heroUnit({ ...h, charm: 'foxbead' }, 0).power).toBe(plain + 25);
+    const plain = heroUnit(h).power;
+    expect(heroUnit({ ...h, charm: 'foxbead' }).power).toBe(plain + 25);
     let charmed = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const b = yard(['mage'], [FRONT], { seed, charm: 'foxbead' });
@@ -253,11 +277,11 @@ describe('노리개', () => {
     expect(charmed).toBe(0);
   });
 
-  it('도깨비감투를 쓰면 숨은 채 시작해 첫 공격이 세 배가 된다', () => {
+  it('도깨비감투를 쓰면 숨은 채 시작해 첫 공격이 숨은 만큼 세다', () => {
     const b = yard(['warrior'], [FRONT], { charm: 'gamtu' });
     const u = hero(b, 'warrior');
     expect(has(u, 'hide')).toBe(true);
-    expect(near(damage(turn(b, { warrior: hit(foe(b)) }), foe(b))[0]! / u.atk, 3)).toBe(true);
+    expect(near(damage(turn(b, { warrior: hit(foe(b)) }), foe(b))[0]! / u.atk, STATUSES.hide.by)).toBe(true);
   });
 
   it('저승 노잣돈을 쥐면 턴이 끝날 때 한 번 되돌아온다', () => {
@@ -297,16 +321,16 @@ describe('노리개', () => {
 
 describe('승급의 재주', () => {
   it('승급한 만큼 차례대로 몸에 밴다', () => {
-    for (const cls of CLASS_IDS) for (const rank of [0, 1, 2] as const) expect(artsOf({ cls, rank })).toEqual(CLASSES[cls].ranks.slice(0, rank).map((r) => r.art));
+    for (const cls of CLASS_IDS) for (const rank of [0, 1, 2] as const) expect(artsOf({ cls, rank }, [])).toEqual(CLASSES[cls].ranks.slice(0, rank).map(([first]) => first.art));
   });
 
-  it('굳은살은 수비로 받는 피해를 절반에서 40%로 줄인다', () => {
+  it('굳은살은 수비로 받는 피해만 더 줄인다', () => {
     const taken = (rank: Rank, order: Order): number => {
       const b = yard(['warrior'], [FRONT], { rank });
       strikeWith(b, 300, 'warrior');
       return damage(turn(b, { warrior: order }), hero(b, 'warrior'))[0]!;
     };
-    expect(taken(1, guard) / taken(0, guard)).toBeCloseTo(0.8, 1);
+    expect(near(taken(1, guard) / taken(0, guard), 1 - ARTS.callus.eases.by / STANCES.guard.take, 0.02)).toBe(true);
     expect(taken(1, REST)).toBe(taken(0, REST));
   });
 
@@ -332,13 +356,13 @@ describe('승급의 재주', () => {
     expect(first(0)).not.toBe('rogue');
   });
 
-  it('급소 눈썰미는 치명타를 두 배로 만든다', () => {
+  it('급소 눈썰미는 치명타를 더 세게 만든다', () => {
     const crit = (rank: Rank): number => {
       const b = yard(['rogue'], [FRONT], { rank });
       const u = hero(b, 'rogue');
       return damage(turn(b, { rogue: cast(u, 'vital', foe(b)) }), foe(b))[0]! / u.atk;
     };
-    expect(near(crit(2) / crit(1), 2 / 1.5)).toBe(true);
+    expect(near(crit(2) / crit(1), ARTS.keeneye.by / 1.5)).toBe(true);
   });
 
   it('마력 순환은 턴마다 마력을 더 돌려준다', () => {
@@ -350,7 +374,7 @@ describe('승급의 재주', () => {
       turn(b, { mage: hit(foe(b)) });
       return u.mp / u.maxMp;
     };
-    expect(back(1) - back(0)).toBeCloseTo(0.05, 2);
+    expect(back(1) - back(0)).toBeCloseTo(ARTS.manaflow.by, 2);
   });
 
   it('불씨는 불 기술에만 화상을 남긴다', () => {
@@ -361,19 +385,19 @@ describe('승급의 재주', () => {
     expect([burnt('fire', 2), burnt('thunder', 2), burnt('fire', 1)]).toEqual([true, false, false]);
   });
 
-  it('온정은 회복을 20% 늘린다', () => {
+  it('온정은 회복을 늘린다', () => {
     const healed = (rank: Rank): number => {
       const b = yard(['taoist', 'warrior'], [FRONT], { rank });
       hero(b, 'warrior').hp = 1;
       return all(turn(b, { taoist: cast(hero(b, 'taoist'), 'heal', hero(b, 'warrior')) }), 'heal')[0]!.amount;
     };
-    expect(healed(1) / healed(0)).toBeCloseTo(1.2, 2);
+    expect(healed(1) / healed(0)).toBeCloseTo(1 + ARTS.warmth.by, 2);
   });
 
-  it('보살핌은 턴이 끝날 때 가장 다친 한 사람을 6% 고친다', () => {
+  it('보살핌은 턴이 끝날 때 가장 다친 한 사람을 고친다', () => {
     const b = yard(['taoist', 'warrior', 'mage'], [FRONT], { rank: 2 });
     Object.assign(hero(b, 'mage'), { hp: 50 });
     Object.assign(hero(b, 'warrior'), { hp: hero(b, 'warrior').maxHp - 5 });
-    expect(all(still(b), 'heal')).toMatchObject([{ uid: 'mage', amount: Math.round(hero(b, 'mage').maxHp * 0.06) }]);
+    expect(all(still(b), 'heal')).toMatchObject([{ uid: 'mage', amount: Math.round(hero(b, 'mage').maxHp * ARTS.care.by) }]);
   });
 });

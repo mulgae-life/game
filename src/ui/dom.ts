@@ -1,4 +1,6 @@
-import { ATLAS, assetUrl } from '../assets';
+import { ATLAS, assetUrl, type Piece } from '../assets';
+import type { Room } from '../scale';
+import { seat } from './dress';
 
 export type Child = Node | string | number | null | undefined | false;
 
@@ -9,13 +11,36 @@ interface Props {
   style?: Record<string, string>;
 }
 
+/** 바로 뒤에 조사가 붙는 글자 */
+const TAILS = ['%', '’', '”'];
+/** 앞 글자와 뒤의 조사를 붙들어 두는, 보이지 않는 글자 */
+const GLUE = '\u2060';
+/**
+ * 조사를 놓치는 글자. 크로미엄은 keep-all을 걸어도 이런 글자 뒤에서 줄을 바꾼다.
+ * 그러지 않는 브라우저에 GLUE를 넣으면 그 하나 때문에 원래 글꼴을 통째로 받기도 하므로, 한 번 재어 보고 정한다
+ */
+let loose: string[] | null = null;
+function findLoose(): string[] {
+  const p = document.createElement('p');
+  p.style.cssText = 'position:absolute;width:0;margin:0;line-height:10px;word-break:keep-all;overflow-wrap:normal;visibility:hidden';
+  document.body.append(p);
+  const out = TAILS.filter((c) => {
+    // 숫자 뒤에서는 줄이 바뀌지 않아 한글로 잰다
+    p.textContent = `다${c}가`;
+    return p.offsetHeight > 10;
+  });
+  p.remove();
+  return out;
+}
+const whole = (text: string): string => (TAILS.some((c) => text.includes(c)) ? (loose ??= findLoose()).reduce((t, c) => t.replaceAll(c, c + GLUE), text) : text);
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props | string = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const p = typeof props === 'string' ? { class: props } : props;
   const node = document.createElement(tag);
   if (p.class) node.className = p.class;
   for (const [k, v] of Object.entries(p.attrs ?? {})) node.setAttribute(k, v);
   for (const [k, v] of Object.entries(p.style ?? {})) node.style.setProperty(k, v);
-  for (const c of children) if (c !== null && c !== undefined && c !== false) node.append(typeof c === 'number' ? String(c) : c);
+  for (const c of children) if (c !== null && c !== undefined && c !== false) node.append(typeof c === 'object' ? c : whole(String(c)));
   return node;
 }
 
@@ -40,13 +65,15 @@ export function button(label: Child | Child[], onClick: () => void, cls = 'btn')
   return b;
 }
 
-/** 창 안을 다시 그려도 키보드 초점이 같은 순서의 단추에 남게 한다 */
+/** 창 안을 다시 그려도 키보드 초점이 같은 순서의 단추에 남게 한다. 그 자리에 누를 단추가 없으면 창이 받는다 */
 export function keepFocus(draw: () => void): void {
   const now = document.activeElement;
   const box = now?.closest('dialog');
   const i = box ? [...box.querySelectorAll('button')].findIndex((b) => b === now) : -1;
   draw();
-  box?.querySelectorAll('button')[i]?.focus();
+  if (!box || i < 0) return;
+  box.querySelectorAll('button')[i]?.focus();
+  if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
 }
 
 /** 단추에 새기는 글쇠. 자판과 마우스를 쓰는 화면에서만 보인다 */
@@ -75,11 +102,20 @@ export const hasMouse = (): boolean => matchMedia('(hover: hover) and (pointer: 
 /** 누른 키의 이름. 한글 입력 상태에서는 key가 자모로 오기도 해서 글자는 자판 위치로 읽는다 */
 export const keyOf = (e: KeyboardEvent): string => (e.code.startsWith('Key') ? e.code.slice('Key'.length) : e.key).toLowerCase();
 
-export function icon(name: string, cls = ''): HTMLElement {
-  const r = ATLAS.icons[name];
-  if (!r) throw new Error(`아이콘이 없습니다: ${name}`);
-  return el('i', {
-    class: `icon ${cls}`, attrs: { 'aria-hidden': 'true' },
-    style: { '--x': String(r.x), '--y': String(r.y), '--w': String(r.w), '--h': String(r.h), '--sheet-w': String(ATLAS.iconWidth[r.sheet]), 'background-image': `url(${assetUrl(`${r.sheet}.png`)})` },
+/** 그림 한 장에서 한 조각을 오려 세운다. wide는 그림 전체의 너비, room은 내주는 자리(도트) */
+export function cutOut(r: Piece, wide: number, cls: string, room?: Room): HTMLElement {
+  const e = el('i', {
+    class: `piece ${cls}`, attrs: { 'aria-hidden': 'true' },
+    style: { '--x': String(r.x), '--y': String(r.y), '--w': String(r.w), '--h': String(r.h), '--sheet-w': String(wide), 'background-image': `url(${assetUrl(`${r.sheet}.png`)})` },
   });
+  if (room) seat(e, r.w, r.h, room);
+  return e;
 }
+function piece(kind: 'icons' | 'props', name: string, cls: string, room?: Room): HTMLElement {
+  const r = ATLAS[kind][name];
+  if (!r) throw new Error(`그림이 없습니다: ${kind} ${name}`);
+  return cutOut(r, ATLAS.sheetWidth[r.sheet]!, cls, room);
+}
+export const icon = (name: string, cls = ''): HTMLElement => piece('icons', name, `icon ${cls}`);
+/** 사냥터와 마을에 놓인 것 */
+export const thing = (name: string, room: Room): HTMLElement => piece('props', name, 'thing', room);

@@ -1,10 +1,10 @@
 import { COMBOS } from '../../data/skills';
 import { pick } from '../rng';
-import type { Battle, BattleEvent, ComboId, Unit } from '../types';
+import type { Battle, BattleEvent, ClassId, ComboId, Unit } from '../types';
 import { hurt, mend, raise } from './damage';
-import { aim, interrupt, unname } from './heroes';
-import { COMBO_BLOWS, comboForce, comboRate, emberTick, healPower } from './skills';
-import { canAct, cleanse, fallen, has, living, reachable, setStatus, sting } from './state';
+import { aim, interrupt, wash } from './heroes';
+import { comboForce, comboRate, emberTick, healPower } from './skills';
+import { canAct, fallen, has, living, reachable, setStatus, sting } from './state';
 
 // 두 사람이 기세를 모두 써서 함께 펼치는 합격기
 
@@ -27,46 +27,34 @@ export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id:
   return true;
 }
 
+/** 자료에 적힌 대로 때리고, 일으키고, 고치고, 상태를 건다 */
 function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, targets: Unit[]): void {
-  const blow = COMBO_BLOWS[id];
+  const c = COMBOS[id];
+  const { blow } = c;
   const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, fire: blow.fire }) : 0);
-
-  switch (id) {
-    case 'cross':
-      for (const x of targets) hit(x);
-      return;
-    case 'flamesword':
-      for (const x of targets) {
-        if (hit(x) > 0 && x.hp > 0) sting(ev, x, 'burn', 3, emberTick(u.cls === 'mage' ? u : mate) * 0.8);
-      }
-      return;
-    case 'bulwark':
-      for (const x of targets) {
-        mend(ev, x, x.maxHp * 0.5);
-        setStatus(ev, x, 'ward', 2);
-      }
-      return;
-    case 'firedance':
-      for (let i = 0; i < (blow?.times ?? 0); i++) {
-        const left = reachable(b, u, 'any');
-        if (left.length === 0) return;
-        hit(pick(b.rng, left));
-      }
-      return;
-    case 'lifeline':
-      for (const x of fallen(b, 'ally')) raise(ev, x, 0.5);
-      for (const x of living(b, 'ally')) {
-        cleanse(b, ev, x);
-        unname(ev, x);
-        mend(ev, x, x.maxHp * 0.25 + healPower(u.cls === 'taoist' ? u : mate, 'healall'));
-      }
-      return;
-    case 'stormcall':
-      for (const x of targets) {
-        if (hit(x) === 0 || x.hp <= 0) continue;
-        interrupt(ev, x);
-        setStatus(ev, x, 'curse', 4);
-      }
-      return;
+  if (blow?.times) {
+    for (let i = 0; i < blow.times; i++) {
+      const left = reachable(b, u, 'any');
+      if (left.length === 0) return;
+      hit(pick(b.rng, left));
+    }
+    return;
   }
+  if (c.raise) for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
+  for (const x of c.target === 'allies' ? living(b, 'ally') : targets) {
+    if (blow && (hit(x) === 0 || x.hp <= 0)) continue;
+    if (c.washes) wash(b, ev, x);
+    if (c.heals) mend(ev, x, x.maxHp * c.heals + (c.prays ? healPower(casterOf('taoist', u, mate), 'healall') : 0));
+    if (c.cuts) interrupt(ev, x);
+    leave(ev, u, mate, id, x);
+  }
+}
+
+const casterOf = (cls: ClassId, u: Unit, mate: Unit): Unit => (u.cls === cls ? u : mate);
+
+/** 합격기가 한 사람에게 남기는 상태 */
+export function leave(ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, x: Unit): void {
+  const { sears, gives } = COMBOS[id];
+  if (sears) sting(ev, x, 'burn', sears.turns, emberTick(casterOf('mage', u, mate)) * sears.share);
+  if (gives) setStatus(ev, x, gives.status, gives.turns);
 }

@@ -2,13 +2,11 @@ import { compareGear, gearGain } from '../core/loot';
 import { takeLoot, wearer, type Run } from '../core/run';
 import type { CharmId, Gear } from '../core/types';
 import { CLASSES } from '../data/classes';
-import { CHARMS, RARITY } from '../data/gear';
+import { CHARMS, GEAR_STATS, RARITY, STAT } from '../data/gear';
 import { button, el, icon } from './dom';
 import { face } from './sprite';
-import { GEAR_ICON, gearStats } from './words';
+import { GEAR_ICON, gearStats, jeon, statText } from './words';
 import { openWindow } from './window';
-
-const LABEL = { atk: '공격', def: '방어', maxHp: '체력', maxMp: '마력', crit: '치명타', leech: '흡혈', power: '기술 위력' } as const;
 
 /** 지금 것보다 나을 것이 없는 장비인지. 신령한 것은 언제나 직접 고르게 한다 */
 const dull = (run: Run, g: Gear): boolean => g.rarity < 3 && gearGain(wearer(run, g), g) <= 0 && wearer(run, g)[g.slot] !== null;
@@ -27,20 +25,28 @@ export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): 
     const gain = gearGain(h, g);
     const diff = compareGear(h, g);
     const old = h[g.slot];
-    const changes = (Object.keys(LABEL) as (keyof typeof LABEL)[]).filter((k) => diff[k] !== 0);
+    const changes = GEAR_STATS.filter((k) => diff[k] !== 0);
     const use = await openWindow<boolean>({
       title: '전리품',
-      cls: `loot r${g.rarity}`,
+      cls: `loot sides r${g.rarity}`,
       sound: g.rarity >= 2 ? 'learn' : 'open',
       fill: (close) => {
-        const sell = button(`${g.price}전에 판다`, () => close(false), gain > 0 ? 'btn' : 'btn main');
+        const forged = h.forge[g.slot];
+        const sell = button(`${jeon(g.price)}에 판다`, () => close(false), gain > 0 ? 'btn' : 'btn main');
         const wear = button(g.slot === 'weapon' ? '바꿔 든다' : '갈아입힌다', () => close(true), gain > 0 ? 'btn main' : 'btn');
         sell.dataset.sound = 'coin';
         wear.dataset.sound = 'equip';
         return [
-          el('div', 'gear', icon(GEAR_ICON[g.cls][g.slot], 'big'), el('div', '', el('p', `gear-name r${g.rarity}`, g.name), el('p', 'gear-sub', `${RARITY[g.rarity].name} ${CLASSES[g.cls].name} ${g.slot === 'weapon' ? '무기' : '옷'}`), el('p', 'gear-sub', gearStats(g)))),
-          el('div', 'gear-who', face(h.cls, h.rank), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? (g.slot === 'weapon' ? '맨손' : '맨몸')}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${old.price}전에 판다`))),
-          el('ul', 'diff', ...changes.map((k) => el('li', diff[k] > 0 ? 'up' : 'down', el('span', '', LABEL[k]), el('b', '', `${diff[k] > 0 ? '+' : ''}${diff[k]}${k === 'crit' || k === 'leech' || k === 'power' ? '%' : ''}`)))),
+          el(
+            'div', 'stack',
+            el('div', 'gear', icon(GEAR_ICON[g.cls][g.slot], 'big'), el('div', '', el('p', `gear-name r${g.rarity}`, g.name), el('p', 'gear-sub', `${RARITY[g.rarity].name} ${CLASSES[g.cls].name} ${g.slot === 'weapon' ? '무기' : '옷'}`), el('p', 'gear-sub', gearStats(g)))),
+            el('div', 'gear-who', face(h.cls, h.rank), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? (g.slot === 'weapon' ? '맨손' : '맨몸')}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다`))),
+          ),
+          el(
+            'div', 'stack',
+            el('ul', 'diff', ...changes.map((k) => el('li', diff[k] > 0 ? 'up' : 'down', el('span', '', STAT[k].label), el('b', '', `${diff[k] > 0 ? '+' : ''}${statText(k, diff[k])}`)))),
+            forged > 0 && el('p', 'gear-sub', `벼린 ${forged}단의 힘까지 셈한 차이다`),
+          ),
           el('div', 'window-foot', sell, wear),
         ];
       },
@@ -55,6 +61,7 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
   const c = CHARMS[id];
   return openWindow<string | null>({
     title: '노리개',
+    cls: 'sides',
     sound: null,
     escape: { value: null },
     fill: (close) => {
@@ -68,8 +75,11 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
       const later = button('나중에 단다', () => close(null));
       later.dataset.sound = 'close';
       return [
-        el('div', 'gear', icon(c.icon, 'big'), el('div', '', el('p', 'gear-name r3', c.name), el('p', 'gear-sub', c.desc))),
-        el('p', 'gear-sub', '한 사람에 하나씩 단다. 인물 창에서 언제든 바꾼다.'),
+        el(
+          'div', 'stack',
+          el('div', 'gear', icon(c.icon, 'big'), el('div', '', el('p', 'gear-name r3', c.name), el('p', 'gear-sub', c.desc))),
+          el('p', 'gear-sub', '한 사람에 하나씩 단다. 인물 창에서 언제든 바꾼다.'),
+        ),
         el('div', 'wearers', ...who),
         el('div', 'window-foot', later),
       ];

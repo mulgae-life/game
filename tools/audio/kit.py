@@ -1511,8 +1511,11 @@ def peak_of(x: Arr) -> float:
     return float(np.argmax(np.convolve(x ** 2, np.ones(w) / w, 'same')) / SR)
 
 
-def export_sfx(sounds: dict[str, Arr], out: str | None = None, gap: float = 0.2) -> dict:
-    """이름마다 모노 배열을 받아 sfx.mp3와 sfx.json(자리, 길이, 가장 큰 순간)을 쓴다. 최고값은 -3dBFS 안쪽으로 누른다."""
+def export_sfx(sounds: dict[str, Arr], out: str | None = None, names: dict[str, str] | None = None, gap: float = 0.2) -> dict:
+    """소리마다 모노 배열을 받아 sfx.mp3와 sfx.json을 쓴다. 최고값은 -3dBFS 안쪽으로 누른다.
+
+    sfx.json은 부르는 이름마다 변주를 [자리, 길이, 가장 큰 순간]으로 늘어놓은 것이다. 이름을 나눠 갖는 변주가 있으면 names에 소리마다 부르는 이름을 준다.
+    """
     out = out or OUT
     os.makedirs(out, exist_ok=True)
     parts, table, t = [np.zeros(int(gap * SR))], {}, int(gap * SR)
@@ -1525,7 +1528,10 @@ def export_sfx(sounds: dict[str, Arr], out: str | None = None, gap: float = 0.2)
     back = read(os.path.join(out, 'sfx.mp3'))[0]  # 압축하면 가장 큰 순간이 옮겨 가기도 해서, 게임이 실제로 트는 소리에서 잰다
     for at in table.values():
         at.append(round(peak_of(back[int(at[0] * SR):int((at[0] + at[1]) * SR)]), 3))
-    _write_json(os.path.join(out, 'sfx.json'), table)
+    takes: dict[str, list] = {}
+    for k, at in table.items():
+        takes.setdefault(names[k] if names else k, []).append(at)
+    _write_json(os.path.join(out, 'sfx.json'), takes)
     return table
 
 

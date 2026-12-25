@@ -6,8 +6,9 @@ import { QUEST_LIMIT, type QuestDef } from '../data/quests';
 import { POSTS, viewsOf, type PostDef } from '../data/story/board';
 import { button, el, keepFocus, uiSound } from './dom';
 import { openWindow } from './window';
+import { digits, jeon } from './words';
 
-const rewardText = (q: QuestDef): string => [`${q.reward.coins}전`, ...ITEM_IDS.flatMap((id) => (q.reward.items?.[id] ? `${ITEMS[id].name} ${q.reward.items[id]}개` : []))].join(', ');
+const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.flatMap((id) => (q.reward.items?.[id] ? `${ITEMS[id].name} ${q.reward.items[id]}개` : []))].join(', ');
 
 /** 게시판. 묵은 부탁을 맡고, 자유게시판의 글을 읽는다 */
 export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string): void }): Promise<void> {
@@ -55,7 +56,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
 
       const postRow = (p: PostDef): HTMLElement => {
         const replies = p.replies.filter((r) => r.from <= fallen).length;
-        const b = button([el('span', 'post-title', p.title, replies > 0 && el('i', 'post-count', ` [${replies}]`)), el('small', '', `${p.who}, ${dayOf(p)}, 조회 ${viewsOf(p, fallen).toLocaleString('ko-KR')}`)], () => {
+        const b = button([el('span', 'post-title', p.title, replies > 0 && el('i', 'post-count', ` [${replies}]`)), el('small', '', `${p.who}, ${dayOf(p)}, 조회 ${digits(viewsOf(p, fallen))}`)], () => {
           reading = p;
           draw();
           body.querySelector('button')?.focus();
@@ -89,7 +90,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
           back.dataset.sound = 'cancel';
           body.replaceChildren(
             back,
-            el('article', 'post-body', el('b', '', p.title), el('small', '', `${p.who}, ${dayOf(p)}, 조회 ${viewsOf(p, fallen).toLocaleString('ko-KR')}`), ...p.text.map((x) => el('p', '', x)),
+            el('article', 'post-body', el('b', '', p.title), el('small', '', `${p.who}, ${dayOf(p)}, 조회 ${digits(viewsOf(p, fallen))}`), ...p.text.map((x) => el('p', '', x)),
               el('ul', 'replies', ...p.replies.filter((r) => r.from <= fallen).map((r) => el('li', '', el('b', '', r.who), el('span', '', r.text))))),
           );
           return;
@@ -106,6 +107,3 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
     },
   });
 }
-
-/** 게시판에 새로 할 일이 있는지. 지도에 표시를 띄우는 데 쓴다 */
-export const boardCalls = (run: Run): boolean => underway(run).some((q) => fulfilled(run, q.id));

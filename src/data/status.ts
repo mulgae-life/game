@@ -1,0 +1,55 @@
+import type { StatusId } from '../core/types';
+import { fill } from './fill';
+
+export interface StatusDef {
+  name: string;
+  /** 머리 위와 얼굴 옆에 붙는 그림. 화면에 보이지 않는 상태에는 없다 */
+  icon: string | null;
+  /** 걸린 사람에게 이로운 것 */
+  good: boolean;
+  /** 주는 피해와 받는 피해에 곱하는 배율 */
+  deals?: number;
+  takes?: number;
+  /** 그 밖의 세기. 뜻은 desc에 적는다 */
+  by?: number;
+  /** 기본 공격이 이어지는 수 */
+  hits?: number;
+  /** 자세를 잡지 못한다. drop은 걸리는 순간 잡고 있던 것까지 풀리고, lock은 다음 턴부터다 */
+  pose?: 'drop' | 'lock';
+  /** 걸리는 순간 머리 위에 띄우는 말. 이름과 다를 때만 적는다 */
+  shout?: string;
+  desc: string;
+}
+
+/** 배율이 1에서 벗어난 크기 */
+export const gap = (rate: number | undefined): number | undefined => (rate === undefined ? undefined : Math.abs(rate - 1));
+const T = <D extends Omit<StatusDef, 'icon'> & { icon?: null }>(id: StatusId, d: D): Omit<D, 'icon'> & { icon: string | null } => ({ ...d, icon: d.icon === null ? null : `s_${id}`, desc: fill(d.desc, { ...d, deals: gap(d.deals), takes: gap(d.takes) }) });
+
+export const STATUSES = {
+  double: T('double', { name: '연타', good: true, hits: 3, by: 2, desc: '기본 공격을 {by}배 힘으로 {hits}번 이어 한다' }),
+  hide: T('hide', { name: '매복', good: true, by: 5, desc: '적이 따로 노리지 못한다. 숨어 있다가 치는 기본 공격은 {by}배로 들어간다.' }),
+  taunt: T('taunt', { name: '호령', good: true, takes: 0.8, desc: '적이 이 사람만 노린다. 받는 피해가 {takes%} 준다.' }),
+  dodge: T('dodge', { name: '연막', good: true, by: 0.35, desc: '적의 공격을 {by%} 더 피한다' }),
+  vamp: T('vamp', { name: '흡혈', good: true, by: 0.4, desc: '준 피해의 {by%}를 체력으로 되찾는다' }),
+  venom: T('venom', { name: '독칼', good: true, desc: '기본 공격과 월영보, 매복에 독이 묻는다' }),
+  echo: T('echo', { name: '분신', good: true, by: 0.75, desc: '공격과 기술이 {by%} 힘으로 한 번 더 나간다' }),
+  might: T('might', { name: '강신', good: true, deals: 1.4, desc: '주는 피해가 {deals%} 는다' }),
+  vajra: T('vajra', { name: '무적', good: true, desc: '무엇에도 다치지 않는다' }),
+  ward: T('ward', { name: '철옹성', good: true, takes: 0.5, desc: '받는 피해가 {takes%} 준다' }),
+  curse: T('curse', { name: '쇠약', good: false, takes: 1.2, desc: '받는 피해가 {takes%} 는다' }),
+  broken: T('broken', { name: '무너짐', good: false, takes: 1.5, pose: 'drop', shout: '무너짐!', desc: '받는 피해가 {takes%} 늘고 자세를 잡지 못한다' }),
+  stun: T('stun', { name: '마비', good: false, pose: 'lock', desc: '움직이지 못한다. 풀린 뒤 한동안은 다시 걸리지 않는다.' }),
+  frost: T('frost', { name: '느려짐', good: false, desc: '맨 나중에 움직이고 피하지 못한다' }),
+  burn: T('burn', { name: '화상', good: false, desc: '턴이 끝날 때마다 불에 데어 다친다' }),
+  poison: T('poison', { name: '중독', good: false, desc: '턴이 끝날 때마다 독이 퍼져 다친다' }),
+  fear: T('fear', { name: '겁먹음', good: false, deals: 0.7, pose: 'lock', desc: '주는 피해가 {deals%} 줄고 보통 자세밖에 잡지 못한다' }),
+  charm: T('charm', { name: '홀림', good: false, pose: 'lock', desc: '넋을 놓고 서 있거나 동료를 친다' }),
+  dragged: T('dragged', { name: '끌려 나옴', good: false, desc: '뒷줄에서 앞줄로 끌려 나와 가까이서 때리는 적에게 맞는다' }),
+  eaten: T('eaten', { name: '빈손', good: false, deals: 0.5, shout: '무기를 뺏겼다', desc: '무기를 빼앗겨, 주는 피해가 {deals%} 줄어든다' }),
+  steady: T('steady', { name: '버팀', icon: null, good: true, desc: '한동안 마비가 듣지 않는다' }),
+  grit: T('grit', { name: '오기', good: true, desc: '모으던 기를 한 번 끊겨 이를 악물었다. 다음 한 번은 끊기지 않는다.' }),
+  under: T('under', { name: '물속', icon: null, good: true, desc: '물속에 있어 아무것도 닿지 않는다' }),
+} satisfies Record<StatusId, StatusDef>;
+
+export const statusOf = (s: StatusId): StatusDef => STATUSES[s];
+export const STATUS_IDS = Object.keys(STATUSES) as StatusId[];

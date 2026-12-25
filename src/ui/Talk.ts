@@ -1,7 +1,7 @@
 import { CLASSES } from '../data/classes';
 import { MOBS } from '../data/mobs';
 import { NPCS } from '../data/town';
-import type { Emote, Show, Speaker, Step } from '../data/story/step';
+import type { Choice, Emote, Show, Speaker, Step } from '../data/story/step';
 import type { ClassId, Rank } from '../core/types';
 import { button, el, keycap, keyOf } from './dom';
 import { bust } from './sprite';
@@ -23,8 +23,8 @@ export interface TalkStage {
   /** 여럿이 잇달아 외친다 */
   cheer(lines: { name: string; text: string }[], quick: boolean): Promise<void>;
   /** 내가 고른 대답 */
-  reply(text: string): void;
-  /** 말하는 사람을 알려 준다. 지도에서 그 사람을 돋보이게 한다 */
+  reply(said: Choice): void;
+  /** 말하는 사람을 알려 준다. 지도에서 그 사람을 돋보이게 한다. 그 말이 상자에 담긴 뒤에 부른다 */
   speaker(who: Speaker | null): void;
   /** 대화 상자가 나타나거나 사라졌다 */
   talking(on: boolean): void;
@@ -70,7 +70,7 @@ export class Talk {
   private readonly aloud = el('p', { class: 'aloud', attrs: { 'aria-live': 'polite' } });
   private readonly picks = el('div', 'talk-picks');
   private readonly next = el('i', { class: 'talk-next', attrs: { 'aria-hidden': 'true' } });
-  private readonly skip = button(['건너뛴다', keycap('Esc')], () => this.jump(), 'talk-skip');
+  private readonly skip = button([keycap('Esc'), '건너뛴다'], () => this.jump(), 'talk-skip');
   /** 지금 줄을 다 보여 주거나 다음 줄로 넘기는 일 */
   private advance: (() => void) | null = null;
   private skipping = false;
@@ -133,8 +133,7 @@ export class Talk {
   async chat(name: string, lines: readonly string[], face: Exclude<Speaker, 'me'> | null, mood?: string): Promise<void> {
     this.skipping = false;
     this.skip.hidden = lines.length < 2;
-    if (face) this.stage.speaker(face);
-    for (const text of lines) await this.line('say', name, text, face ? this.bust(face, mood) : null, (face && VOICE[face]) ?? ['type_mid', 1]);
+    for (const [i, text] of lines.entries()) await this.line('say', name, text, face ? this.bust(face, mood) : null, (face && VOICE[face]) ?? ['type_mid', 1], i === 0 ? face : null);
     this.show(false);
   }
 
@@ -176,8 +175,7 @@ export class Talk {
     for (const s of steps) {
       switch (s.t) {
         case 'say':
-          this.stage.speaker(s.who);
-          await this.line(s.whisper ? 'whisper' : 'say', s.whisper ? `${speakerName(s.who, me)}의 귓속말` : speakerName(s.who, me), s.text, this.bust(s.who === 'me' ? me.cls : s.who, s.mood), VOICE[s.who]);
+          await this.line(s.whisper ? 'whisper' : 'say', s.whisper ? `${speakerName(s.who, me)}의 귓속말` : speakerName(s.who, me), s.text, this.bust(s.who === 'me' ? me.cls : s.who, s.mood), VOICE[s.who], s.who);
           break;
         case 'tell':
           await this.line('tell', '', s.text, null);
@@ -192,11 +190,11 @@ export class Talk {
           break;
         case 'ask': {
           const was = this.skipping;
-          const picked = await this.choose(s.options.map((o) => o.text));
+          const picked = await this.choose(s.options.map((o) => (o.gesture ? `(${o.text})` : o.text)));
           // 건너뛰던 사람과 고르는 동안 건너뛰기를 누른 사람은 고른 뒤에도 이어서 건너뛴다
           this.skipping ||= was;
           const o = s.options[picked]!;
-          if (!this.skipping) this.stage.reply(o.text);
+          if (!this.skipping) this.stage.reply(o);
           if (o.flag) flag(o.flag);
           if (o.then) await this.run(o.then, me, flag);
           break;
@@ -243,7 +241,7 @@ export class Talk {
     }
   }
 
-  private line(kind: string, name: string, text: string, face: HTMLElement | null, voice?: [string, number]): Promise<void> {
+  private line(kind: string, name: string, text: string, face: HTMLElement | null, voice?: [string, number], who: Speaker | null = null): Promise<void> {
     this.root.dataset.kind = kind;
     this.picks.replaceChildren();
     this.faceBox.replaceChildren(...(face ? [face] : []));
@@ -252,6 +250,7 @@ export class Talk {
     // 건너뛰다가 고르는 말에서 멈추면 바로 앞의 말이 위에 보여야 한다
     if (this.skipping) {
       this.text.textContent = text;
+      if (who) this.stage.speaker(who);
       return Promise.resolve();
     }
     this.aloud.textContent = name ? `${name}: ${text}` : text;
@@ -260,6 +259,7 @@ export class Talk {
     const rest = el('span', 'unseen', text);
     this.text.replaceChildren(seen, rest);
     this.show(true);
+    if (who) this.stage.speaker(who);
     return new Promise((ok) => {
       const chars = [...text];
       let i = 0;

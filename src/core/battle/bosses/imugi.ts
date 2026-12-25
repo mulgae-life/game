@@ -1,7 +1,7 @@
 import { weighted } from '../../rng';
 import type { Battle, BattleEvent, MobSkillId, Unit } from '../../types';
 import { mend } from '../damage';
-import { foeAct, foeSkill, takeStance } from '../foes';
+import { foeAct, foeSkill, foil, takeStance } from '../foes';
 import { clearStatus, has, living, ratio, setStatus, spend, summon } from '../state';
 import { intend, type BossRule } from './rule';
 
@@ -66,7 +66,7 @@ export const imugi: BossRule = {
         setStatus(ev, u, 'under', 1);
         return;
       case 'neworb':
-        ev.push({ t: 'act', uid: u.uid }, { t: 'mobskill', uid: u.uid, skill, targets: [] }, { t: 'log', text: '이무기가 새 여의주를 빚어냈다. 비늘이 다시 단단해진다', tone: 'bad' });
+        ev.push({ t: 'act', uid: u.uid }, { t: 'mobskill', uid: u.uid, skill, targets: [] }, { t: 'log', text: '이무기가 새 여의주를 빚어냈다. 비늘이 다시 단단해진다.', tone: 'bad' });
         u.def = u.mem.scale ?? u.def;
         delete u.mem.bare;
         summon(b, ev, ['orb']);
@@ -96,10 +96,7 @@ export const imugi: BossRule = {
     orb.gone = true;
     u.mem.bare = ORB_BACK;
     u.def = 0;
-    if (u.plan?.kind === 'skill' && u.plan.skill === 'tidal') {
-      u.plan = { kind: 'attack' };
-      u.tell = null;
-    }
+    foil(u, 'orb');
     ev.push({ t: 'log', text: '여의주가 깨졌다! 이무기의 비늘이 들뜬다', tone: 'gold' });
     setStatus(ev, u, 'broken', 2);
   },

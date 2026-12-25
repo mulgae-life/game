@@ -1,8 +1,30 @@
 import type { Run } from '../core/run';
 import { at } from '../core/field';
 import { errandOf } from '../core/story';
+import type { Pt } from '../core/types';
 import { PLACES } from '../data/town';
 import { el } from './dom';
+
+/** 지도에 찍는 점. 설명서의 풀이도 이 표를 읽는다 */
+export const MARKS = {
+  me: { name: '나', color: '#ffffff', size: 2 },
+  goal: { name: '다음에 갈 곳', color: '#ffd040', size: 3, rim: '#181010' },
+  mob: { name: '몹', color: '#c83c2c', size: 2 },
+  lord: { name: '사냥터의 주인', color: '#c83c2c', size: 4 },
+  chest: { name: '상자', color: '#f0d870', size: 2 },
+  note: { name: '쪽지', color: '#f8a8e0', size: 1 },
+  shrine: { name: '서낭당', color: '#98d0b8', size: 2 },
+  spot: { name: '옹달샘, 돌탑, 떠돌이 장수', color: '#98d0b8', size: 1 },
+  mate: { name: '함께 갈 사람', color: '#60ccd8', size: 2 },
+  place: { name: '마을에서 들르는 곳', color: '#c8a058', size: 2 },
+} satisfies Record<string, Mark>;
+export interface Mark {
+  name: string;
+  color: string;
+  size: number;
+  /** 다른 점과 가르려고 두르는 테 */
+  rim?: string;
+}
 
 /** 한 칸을 점 하나로 줄인 지도 */
 export class Minimap {
@@ -29,27 +51,27 @@ export class Minimap {
         g.fillRect(x, y, 1, 1);
       }
     }
-    const dot = (x: number, y: number, color: string, size = 1): void => {
+    const square = (x: number, y: number, color: string, size: number): void => {
       g.fillStyle = color;
       g.fillRect(x - Math.floor(size / 2), y - Math.floor(size / 2), size, size);
     };
-    if (!town) dot(f.start.x, f.start.y - 1, '#98d0b8', 2);
-    /** 지금 가야 할 곳. 검은 테를 둘러 다른 점과 가른다 */
-    const beacon = (x: number, y: number): void => {
-      dot(x, y, '#181010', 5);
-      dot(x, y, '#ffd040', 3);
+    const dot = (p: Pt, { color, size, rim }: Mark): void => {
+      if (rim) square(p.x, p.y, rim, size + 2);
+      square(p.x, p.y, color, size);
     };
-    if (f.exit) beacon(f.exit.x, f.exit.y);
+    const above = (p: Pt): Pt => ({ x: p.x, y: p.y - 1 });
+    if (!town) dot(above(f.start), MARKS.shrine);
+    if (f.exit) dot(f.exit, MARKS.goal);
     if (town) {
       const errand = errandOf(run);
-      for (const p of PLACES) dot(p.stand.x, p.stand.y - 1, '#c8a058', 2);
+      for (const p of PLACES) dot(above(p.stand), MARKS.place);
       const p = PLACES.find((x) => x.id === errand?.at);
-      if (p) beacon(p.stand.x, p.stand.y - 1);
+      if (p) dot(above(p.stand), MARKS.goal);
     }
-    for (const c of f.chests) if (!c.open) dot(c.x, c.y, '#f0d870', 2);
-    for (const s of f.spots) if (!s.used || s.kind === 'peddler') dot(s.x, s.y, s.kind === 'note' ? '#ffffff' : '#98d0b8', 1);
-    for (const m of f.groups) dot(m.x, m.y, '#c83c2c', m.boss ? 4 : 2);
-    if (f.mate) dot(f.mate.x, f.mate.y, '#60ccd8', 2);
-    dot(run.pos.x, run.pos.y, '#ffffff', 2);
+    for (const c of f.chests) if (!c.open) dot(c, MARKS.chest);
+    for (const s of f.spots) if (!s.used || s.kind === 'peddler') dot(s, s.kind === 'note' ? MARKS.note : MARKS.spot);
+    for (const m of f.groups) dot(m, m.boss ? MARKS.lord : MARKS.mob);
+    if (f.mate) dot(f.mate, MARKS.mate);
+    dot(run.pos, MARKS.me);
   }
 }

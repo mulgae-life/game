@@ -4,7 +4,7 @@ import { isBoss } from '../../data/mobs';
 import type { BossId } from '../../core/types';
 import { stack } from '../../fonts';
 import { glide } from '../glide';
-import { breathOf, lordLook, userLook, type Guise } from '../looks';
+import { lordLook, userLook, type Guise } from '../looks';
 import type { Spot } from './Fighter';
 
 /** 마을에서 따라나선 사람과 이름이 불려 온 네 사람. 맨 앞줄에 띄엄띄엄 선다 */
@@ -135,8 +135,7 @@ export class Crowd {
     const sprite = this.scene.add.sprite(0, 0, look.sheet, look.frame).setOrigin(look.ox ?? 0.5, look.oy);
     // 멀리 있는 것으로 보이게 배경 빛깔을 조금 입힌다
     sprite.setTint(lordly(id) ? 0xb8a8d0 : 0xe4dcf0);
-    const breath = lordly(id) ? (bossSheet(id).rows[0]!.breathe ?? 0) - (bossSheet(id).rows[0]!.idle ?? 0) : breathOf(look);
-    this.list.push({ id, sprite, frame: look.frame, breath });
+    this.list.push({ id, sprite, frame: look.frame, breath: look.breath ?? 0 });
     this.place();
     this.beat ??= this.scene.time.addEvent({ delay: 460, loop: true, callback: () => this.nod() });
     if (quiet) return;

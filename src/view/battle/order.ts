@@ -5,10 +5,12 @@ import type { BattleEvent } from '../../core/types';
 /** 맞는 순간에 함께 터져야 하는 사건 */
 export const isHit = (e: BattleEvent | undefined): boolean => e !== undefined && (e.t === 'block' || e.t === 'miss' || (e.t === 'damage' && (e.kind === 'hit' || e.kind === 'skill')));
 
-/** 기술에 딸린 사건의 차례. 맞고, 낫고, 상태가 걸리고, 쓰러지고, 자란다. 딸린 사건이 아니면 null */
+/** 기술에 딸린 사건의 차례. 연계가 터지고, 맞고, 낫고, 상태가 걸리고, 쓰러지고, 자란다. 딸린 사건이 아니면 null */
 export function partOf(e: BattleEvent): number | null {
   if (isHit(e)) return 0;
   switch (e.t) {
+    case 'link':
+      return -1;
     case 'heal':
     case 'mp':
       return 1;
@@ -43,7 +45,7 @@ export function arrange(events: readonly BattleEvent[]): BattleEvent[] {
     if (!opens(head)) continue;
     const run: { e: BattleEvent; part: number }[] = [];
     // 기록은 바로 앞의 사건을 따라간다
-    for (let part = 0; i < events.length; i++) {
+    for (let part = -1; i < events.length; i++) {
       const e = events[i]!;
       const own = e.t === 'log' ? part : partOf(e);
       if (own === null) break;

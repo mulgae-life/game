@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { chooseOrder } from '../src/core/ai';
-import { called, FULL, has, LEANS, living, ready } from '../src/core/battle';
+import { blockedBy, called, FULL, has, LEANS, living, ready, readyLinks, skillTargets } from '../src/core/battle';
 import { accept, carve, finish, finished, fulfilled, posted, progress, underway } from '../src/core/deeds';
 import type { Spot } from '../src/core/field';
 import { forge } from '../src/core/market';
+import { slotSkill } from '../src/core/party';
 import { count, drinkSpring, enter, healAll, leader, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
 import { sceneFor } from '../src/core/story';
 import type { Difficulty, MobId } from '../src/core/types';
 import { FEATS, type FeatId } from '../src/data/feats';
+import { LINKS } from '../src/data/links';
 import { firstFloor, FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { QUEST_LIMIT, QUESTS, questOf, type QuestId } from '../src/data/quests';
 import { comboOf } from '../src/data/skills';
+import { chooseOrder } from './kit';
 import { auto, fight, outfit, place, squad, type Choose } from './play';
 
 // ───────── 실제로 하는 일 ─────────
@@ -207,9 +209,25 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
       }
     },
   },
+  link6: { tier: 6, act: weave },
   level: { tier: 5, act: (r) => hunt(r, ['drowned', 'drowned']) },
   spicy: { tier: 6, spicy: true, act: (r) => hunt(r, ['bulgasari']) },
 };
+
+/** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */
+function weave(run: Run): void {
+  const l = Object.values(LINKS).find((x) => !count(run, `link:${x.id}`))!;
+  const [set, burst] = [l.from[0]!, l.by[0]!];
+  for (const [cls, id] of [[l.pair[0], set], [l.pair[1], burst]] as const) slotSkill(run.party.find((h) => h.cls === cls)!, 0, id);
+  hunt(run, ['lostwarrior', 'lostwarrior'], (b, u) => {
+    const ready = readyLinks(b, u).find((x) => x.link.id === l.id);
+    if (ready) return { stance: 'normal', cmd: { kind: 'skill', skill: ready.skill, target: ready.to.uid } };
+    if (u.cls !== l.pair[0] || blockedBy(b, u, set) !== null) return { stance: 'guard', cmd: { kind: 'rest' } };
+    const taker = living(b, 'ally').find((x) => x.cls === l.pair[1]);
+    const to = l.on === 'taker' ? taker : skillTargets(b, u, set)[0];
+    return { stance: 'normal', cmd: { kind: 'skill', skill: set, target: to?.uid } };
+  });
+}
 
 function letters(run: Run, n: number): void {
   for (let round = 0; run.replied.length < n; round++) {
@@ -247,9 +265,15 @@ describe('기록', () => {
 
   it('내가 대답하지 않았으면 동료가 적혔어도 부재중을 새긴다', () => {
     const run = party(4);
-    /** 주인공만 이름이 불리면 입을 다물고, 동료는 꼭 대답한다 */
-    const loud: Choose = (b, u) => (u.uid === 'me' ? hush(b, u) : called(b, u) ? brace(b, u) : chooseOrder(b, u));
+    let written = 0;
+    /** 주인공은 입을 다물고, 동료는 저마다 한 번씩 대답한다. 부를 때마다 대답하면 모두 끌려가 이길 수 없다 */
+    const loud: Choose = (b, u) => {
+      if (u.uid === 'me' || !called(b, u) || u.mem.named) return hush(b, u);
+      written += 1;
+      return brace(b, u);
+    };
     until(run, () => count(run, 'kill:reaper') > 0, () => hunt(run, ['reaper'], loud));
+    expect(written).toBeGreaterThan(0);
     expect(carve(run)).toContain('silent');
   });
 

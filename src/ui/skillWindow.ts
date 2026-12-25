@@ -1,10 +1,11 @@
-import { suggest } from '../core/party';
+import { suggest, type Flags } from '../core/party';
 import type { Hero, SkillId } from '../core/types';
 import { MASTERY_NAMES, SKILLS } from '../data/skills';
 import { button, el, icon } from './dom';
+import { skillLines } from './skillText';
 import { closeFoot, openWindow } from './window';
 
-const card = (id: SkillId): HTMLElement => el('div', 'gear', icon(SKILLS[id].icon, 'big'), el('div', '', el('p', 'gear-name r2', SKILLS[id].name), el('p', 'gear-sub', SKILLS[id].desc)));
+const card = (id: SkillId): HTMLElement => el('div', 'gear', icon(SKILLS[id].icon, 'big'), el('div', '', el('p', 'gear-name r2', SKILLS[id].name), ...skillLines(id)));
 
 /** 빈 자리에 저절로 끼워진 새 기술을 알린다 */
 export function learnedWindow(id: SkillId): Promise<void> {
@@ -18,12 +19,12 @@ export function learnedWindow(id: SkillId): Promise<void> {
 }
 
 /** 주인공이 새 기술을 배웠을 때. 그 자리에서 끼울 자리를 고른다. 나중으로 미루면 null */
-export function skillWindow(h: Hero, id: SkillId): Promise<number | null> {
-  const best = suggest(h.cls, h.level);
+export function skillWindow(h: Hero, id: SkillId, flags: Flags): Promise<number | null> {
+  const best = suggest(h.cls, h.level, flags);
   const spare = best.includes(id) ? h.slots.findIndex((s) => !best.includes(s)) : -1;
   return openWindow<number | null>({
     title: '새 기술',
-    cls: 'new-skill',
+    cls: 'new-skill sides',
     sound: 'learn',
     escape: { value: null },
     fill: (close) => {
@@ -37,8 +38,7 @@ export function skillWindow(h: Hero, id: SkillId): Promise<number | null> {
       const later = button('나중에 끼운다', () => close(null));
       later.dataset.sound = 'close';
       return [
-        card(id),
-        el('p', 'gear-sub', '어느 기술과 바꿀까? 뺀 기술은 인물 창에서 언제든 다시 끼운다.'),
+        el('div', 'stack', card(id), el('p', 'gear-sub', '어느 기술과 바꿀까? 뺀 기술은 인물 창에서 언제든 다시 끼운다.')),
         el('div', 'wearers', ...slots),
         el('div', 'window-foot', later),
       ];

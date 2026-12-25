@@ -17,6 +17,8 @@ export type MobId =
   | 'xsquirrel' | 'xbat' | 'xfox'
   | 'lostwarrior' | 'lostrogue' | 'lostmage' | 'losttaoist'
   | 'orb'
+  /** 연습장의 허수아비 */
+  | 'straw'
   | BossId;
 
 export type SkillId =
@@ -27,6 +29,9 @@ export type SkillId =
 
 /** 두 사람이 함께 쓰는 기술 */
 export type ComboId = 'cross' | 'flamesword' | 'bulwark' | 'firedance' | 'lifeline' | 'stormcall';
+
+/** 한 사람이 걸어 둔 것을 다른 사람이 쳐서 터뜨리는 것 */
+export type LinkId = 'shadowed' | 'shatter' | 'wildfire' | 'spirited' | 'sharing' | 'piling';
 
 export type MobSkillId =
   | 'kick' | 'gust'
@@ -46,7 +51,7 @@ export type MobSkillId =
 export type StanceId = 'normal' | 'assault' | 'guard' | 'first' | 'counter';
 
 export type StatusId =
-  | 'double' | 'hide' | 'curse' | 'stun' | 'poison' | 'vajra' | 'charm' | 'steady'
+  | 'double' | 'hide' | 'curse' | 'stun' | 'poison' | 'vajra' | 'charm' | 'steady' | 'grit'
   /** 화상. 턴 끝마다 피해 */
   | 'burn'
   /** 느려짐. 맨 나중에 움직이고 피하지 못한다 */
@@ -78,8 +83,10 @@ export type StatusId =
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
-/** 승급하면 몸에 배는 재주 */
-export type ArtId = 'callus' | 'unyield' | 'quickfoot' | 'keeneye' | 'manaflow' | 'ember' | 'warmth' | 'care';
+/** 승급하면 몸에 배는 재주. 앞줄이 첫째 갈래, 뒷줄이 둘째 갈래다 */
+export type ArtId =
+  | 'callus' | 'unyield' | 'quickfoot' | 'keeneye' | 'manaflow' | 'ember' | 'warmth' | 'care'
+  | 'riposte' | 'laststand' | 'contagion' | 'vanish' | 'bloodink' | 'hail' | 'cower' | 'karma';
 
 /** 누구나 하나씩 다는 노리개. 사냥터의 주인이 준다 */
 export type CharmId = 'tusk' | 'gat' | 'foxbead' | 'gamtu' | 'deathcoin' | 'pearl' | 'ironscale';
@@ -264,6 +271,8 @@ export interface Battle {
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
   wish: WishKind | null;
   growth: Record<string, Growth>;
+  /** 연습장에서 겨루는 중. 적을 이 레벨까지 올리고 체력에 tough를 곱한다. lordly면 주인처럼 빨아들일 수 없고 기세가 빨리 찬다. 얻는 것이 없다 */
+  yard: { level: number; tough: number; lordly?: boolean } | null;
 }
 
 /** 레벨과 함께 능력치를 정하는 것. 전투 중 레벨이 오를 때 다시 셈하는 데 쓴다 */
@@ -279,10 +288,12 @@ export type BattleEvent =
   | { t: 'melee'; uid: string; target: string; counter?: boolean; behind?: boolean }
   | { t: 'skill'; uid: string; skill: SkillId; targets: string[]; lv: number; echo?: boolean }
   | { t: 'combo'; uids: [string, string]; combo: ComboId; targets: string[] }
+  /** 연계가 터졌다. by는 터뜨린 사람, uid는 맞은 적이나 힘을 받은 사람 */
+  | { t: 'link'; link: LinkId; by: string; uid: string }
   | { t: 'mobskill'; uid: string; skill: MobSkillId; targets: string[]; note?: 'win' | 'lose' | 'stuck' }
   | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'burn' | 'cost'; edge?: Edge }
-  /** from은 체력을 빼앗긴 쪽 */
-  | { t: 'heal'; uid: string; amount: number; hp: number; from?: string }
+  /** from은 체력을 빼앗긴 쪽, by는 움직이지 않고도 고쳐 준 사람 */
+  | { t: 'heal'; uid: string; amount: number; hp: number; from?: string; by?: string }
   | { t: 'mp'; uid: string; mp: number; gain: number }
   | { t: 'momentum'; value: number }
   | { t: 'block'; uid: string }

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { chooseOrder } from '../src/core/ai';
 import { LEANS, ORB_FULL, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
 import { CLASS_IDS } from '../src/data/classes';
 import { MOBS } from '../src/data/mobs';
 import type { Battle, BattleEvent, BossId, ClassId, Order, StanceId, Unit } from '../src/core/types';
-import { REST, all, at, cast, damage, does, foe, foes, hero, hit, near, stage, sum, turn } from './kit';
+import { REST, all, at, cast, chooseOrder, damage, does, foe, foes, hero, hit, near, stage, sum, turn } from './kit';
 
 /** 주인과 끄떡없는 일행. 주인의 규칙만 보려고 일행의 체력을 크게 늘린다 */
 function meet(boss: BossId, heroes: ClassId[] = ['warrior'], seed = 7, more: Parameters<typeof stage>[0]['more'] = {}): Battle {
@@ -603,6 +602,17 @@ describe('불가살이', () => {
       expect(good.momentum).toBeGreaterThan(bad.momentum);
     });
 
+    it('호령한 사람이 대신 밟혀도 수비로 받으면 답한다', () => {
+      const shield = (stance: StanceId): boolean => {
+        const b = until(3, ['warrior', 'rogue']);
+        foe(b).plan = { kind: 'skill', skill: 'trample', target: 'rogue' };
+        const ev = turn(b, { warrior: cast(hero(b, 'warrior'), 'roar', hero(b, 'warrior'), 1, stance) });
+        expect(all(ev, 'mobskill').find((e) => e.skill === 'trample')?.targets).toEqual(['warrior']);
+        return praised(ev);
+      };
+      expect([shield('guard'), shield('normal')]).toEqual([true, false]);
+    });
+
     it('숨은 한 사람을 뺀 모두가 수비로 받아야 한다', () => {
       const three: ClassId[] = ['warrior', 'mage', 'rogue'];
       expect(praised(turn(until(5, three), { warrior: guard, mage: guard, rogue: does({ kind: 'rest' }) }))).toBe(true);
@@ -678,6 +688,17 @@ describe('불가살이', () => {
       expect(trod?.targets ?? null).toEqual(aimed ? [aimed] : null);
       expect(foe(b).tell?.target).not.toBe('warrior');
     }
+  });
+
+  it('호령하는 사람이 있으면 그 사람을 밟겠다고 알린다', () => {
+    const b = meet('bulgasari', ['warrior', 'rogue'], 7, { mended: true });
+    const aimed = new Set<string | undefined>();
+    for (let i = 0; i < 12; i++) {
+      hero(b, 'rogue').status.taunt = 9;
+      turn(b);
+      if (foe(b).tell?.text === '짓밟기') aimed.add(foe(b).tell!.target);
+    }
+    expect([...aimed]).toEqual(['rogue']);
   });
 
   it('마지막에는 한 턴에 두 번 움직인다', () => {

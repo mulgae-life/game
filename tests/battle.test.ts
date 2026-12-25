@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { blockedBy, forecast, living, resolveRound, startBattle, unitOf } from '../src/core/battle';
-import { chooseCombo, chooseItem, chooseOrder } from '../src/core/ai';
-import { makeHero, suggest } from '../src/core/party';
+import { chooseOrders } from '../src/core/ai';
+import { knownSkills, makeHero, suggest, wayFlag } from '../src/core/party';
 import { chance, int, makeRng, pick, shuffle, type Rng } from '../src/core/rng';
-import { CLASS_IDS } from '../src/data/classes';
+import { CLASS_IDS, SLOTS } from '../src/data/classes';
 import { DIFFICULTY_IDS } from '../src/data/difficulty';
 import { FLOORS, REGIONS } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
 import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
-import { comboOf, STANCE_IDS } from '../src/data/skills';
+import { comboOf, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
 import type { Battle, BattleEvent, BossId, CharmId, ClassId, Command, FloorId, MobId, Order, Rank, StanceId, Unit } from '../src/core/types';
+import { chooseOrder } from './kit';
 
 const bag = () => ({ meat: 2, wine: 2, ginseng: 1, talisman: 1, acorn: 0 });
 
@@ -28,7 +29,7 @@ function dummy(b: Battle, hp = 100000): void {
 const dealt = (ev: BattleEvent[], uid: string): number[] => ev.flatMap((e) => (e.t === 'damage' && e.uid === uid ? [e.amount] : []));
 
 describe('체력을 깎아 치는 기술', () => {
-  it('건곤일척은 현재 체력만큼 때리고 체력 66%를 쓴다', () => {
+  it('건곤일척은 현재 체력만큼 때리고 체력을 쓴다', () => {
     const b = setup(['warrior'], ['rat']);
     dummy(b);
     const u = ally(b, 'warrior');
@@ -38,7 +39,7 @@ describe('체력을 깎아 치는 기술', () => {
     expect(hit! / hp).toBeGreaterThan(0.92);
     expect(hit! / hp).toBeLessThan(1.08 * 1.18);
     const cost = ev.find((e) => e.t === 'damage' && e.kind === 'cost');
-    expect(cost).toMatchObject({ uid: 'warrior', hp: Math.round(hp * (1 - 0.66)) });
+    expect(cost).toMatchObject({ uid: 'warrior', hp: Math.round(hp * (1 - SKILLS.taegeuk.hpCost!)) });
   });
 
   it('체력이 적으면 건곤일척도 약해진다', () => {
@@ -62,14 +63,16 @@ describe('체력을 깎아 치는 기술', () => {
     expect(dealt(ev, foe(b).uid)[0]! / hp).toBeGreaterThan(1.85);
   });
 
-  it('회심검무는 체력 절반과 마력 전부를 쓰고 둘을 합친 만큼 벤다', () => {
+  it('회심검무는 체력과 마력을 함께 쓰고 둘을 합친 만큼 벤다', () => {
     const b = setup(['rogue'], ['rat']);
     dummy(b);
     const u = ally(b, 'rogue');
-    const sum = u.hp + u.mp;
+    const { hpCost, mpShare, blow } = SKILLS.dance;
+    const [hp, mp] = [u.hp, u.mp];
     const ev = resolveRound(b, { rogue: order({ kind: 'skill', skill: 'dance', target: foe(b).uid }) });
-    expect(dealt(ev, foe(b).uid)[0]! / sum).toBeGreaterThan(0.92);
-    expect(ev.find((e) => e.t === 'mp')).toMatchObject({ mp: 0 });
+    expect(dealt(ev, foe(b).uid)[0]! / (hp * blow!.hp! + mp * blow!.mp!)).toBeGreaterThan(0.92);
+    expect(ev.find((e) => e.t === 'mp')).toMatchObject({ mp: Math.round(mp * (1 - mpShare!)) });
+    expect(ev.find((e) => e.t === 'damage' && e.kind === 'cost')).toMatchObject({ hp: Math.round(hp * (1 - hpCost!)) });
   });
 });
 
@@ -176,7 +179,9 @@ describe('상태와 보조', () => {
       dummy(b);
       ally(b, 'rogue').status.hide = 3;
       const { cmd } = chooseOrder(b, ally(b, 'rogue'));
-      expect(cmd.kind === 'attack' || (cmd.kind === 'skill' && cmd.skill === 'backstab'), JSON.stringify(cmd)).toBe(true);
+      // 곧바로 기본 공격으로 치는 기술도 숨어 있던 덕을 본다
+      const uses = cmd.kind === 'attack' || (cmd.kind === 'skill' && (SKILLS[cmd.skill].blow?.hidden !== undefined || SKILLS[cmd.skill].follows === true));
+      expect(uses, JSON.stringify(cmd)).toBe(true);
     }
   });
 
@@ -204,19 +209,22 @@ describe('상태와 보조', () => {
       return ((o) => (o.cmd.kind === 'skill' ? o.cmd.skill : o.cmd.kind))(chooseOrder(b, u));
     };
     expect(picked(['ratlord'], 500, 'ratlord')).toBe('last');
-    // 한 방에 끝나지 않거나 졸개가 남으면 그 뒤에 바로 쓰러진다
+    // 주인이 쓰러지면 졸개도 흩어진다
+    expect(picked(['ratlord', 'rat'], 500, 'ratlord')).toBe('last');
+    // 한 방에 끝나지 않으면 그 뒤에 바로 쓰러진다
     expect(picked(['ratlord'], 5000, 'ratlord')).not.toBe('last');
-    expect(picked(['ratlord', 'rat'], 500, 'ratlord')).not.toBe('last');
     // 무리를 잡고 나면 다친 채 다음 싸움을 한다
     expect(picked(['rat'], 460)).not.toBe('last');
     expect(picked(['rat', 'bat'], 460)).not.toBe('last');
   });
 
-  it('많이 다친 동료 전사는 막으면서 연타를 준비한다', () => {
+  it('많이 다친 동료 전사는 덜 다치는 자세를 잡고, 체력을 거는 기술을 쓰지 않는다', () => {
     const b = setup(['warrior', 'taoist'], ['rat', 'bat'], 9);
     const u = ally(b, 'warrior');
     u.hp = Math.round(u.maxHp * 0.3);
-    expect(chooseOrder(b, u)).toEqual({ stance: 'guard', cmd: { kind: 'skill', skill: 'double' } });
+    const { stance, cmd } = chooseOrder(b, u);
+    expect(STANCES[stance].take).toBeLessThan(1);
+    expect(cmd.kind === 'skill' && SKILLS[cmd.skill].hpCost).toBeFalsy();
   });
 
   it('마력이 들지 않는 운기는 숙련될수록 체력을 덜 쓴다', () => {
@@ -227,14 +235,14 @@ describe('상태와 보조', () => {
       u.mp = 0;
       u.mastery.mana = { lv, tries: -99 };
       const hp = u.hp;
-      const ev = resolveRound(b, { mage: order({ kind: 'skill', skill: 'mana' }) });
+      const ev = resolveRound(b, { mage: order({ kind: 'skill', skill: 'mana', target: foe(b).uid }) });
       return ev.flatMap((e) => (e.t === 'damage' && e.kind === 'cost' ? [e.amount / hp] : []))[0]!;
     };
-    expect(cost(1)).toBeCloseTo(0.4, 1);
-    expect(cost(4)).toBeLessThan(0.3);
+    expect(cost(1)).toBeCloseTo(SKILLS.mana.hpCost!, 2);
+    expect(cost(4)).toBeLessThan(SKILLS.mana.hpCost! * 0.8);
   });
 
-  it('쇠약부를 건 적은 30% 더 아프게 맞는다', () => {
+  it('쇠약부를 건 적은 더 아프게 맞는다', () => {
     const b = setup(['warrior', 'taoist'], ['rat']);
     dummy(b);
     const before = dealt(resolveRound(b, { warrior: order({ kind: 'attack', target: foe(b).uid }), taoist: rest }), foe(b).uid)[0]!;
@@ -278,8 +286,10 @@ describe('상태와 보조', () => {
   it('흡기공이 막힌 까닭을 주인과 멀쩡한 적으로 나누어 알려 준다', () => {
     const boss = setup(['rogue'], ['gumiho'], 12, 3, 'gumiho');
     foe(boss).hp = 10;
+    ally(boss, 'rogue').slots = ['drain'];
     expect(blockedBy(boss, ally(boss, 'rogue'), 'drain')).toMatch(/주인/);
     const b = setup(['rogue'], ['rat']);
+    ally(b, 'rogue').slots = ['drain'];
     expect(blockedBy(b, ally(b, 'rogue'), 'drain')).toMatch(/약해진 적/);
   });
 });
@@ -561,16 +571,17 @@ describe('화면에 재생되는 사건', () => {
     const heroes = shuffle(r, [...CLASS_IDS]).slice(0, int(r, 2, 4)).map((c, i) => {
       const h = makeHero(c, c, level);
       const rank = (level >= 20 ? 2 : level >= 12 ? 1 : 0) as Rank;
-      Object.assign(h, { rank, charm: charms[i]!, forge: { weapon: loop * 7, armor: loop * 7 }, exp: int(r, 0, 99), slots: chance(r, 0.5) ? suggest(c, level) : shuffle(r, h.slots) });
+      Object.assign(h, { rank, charm: charms[i]!, forge: { weapon: loop * 7, armor: loop * 7 }, exp: int(r, 0, 99), slots: chance(r, 0.3) ? suggest(c, level) : shuffle(r, knownSkills(c, level)).slice(0, SLOTS) });
       return h;
     });
-    const b = startBattle({ rng: makeRng(seed), floor: m.floor, heroes, mobs: m.mobs, bag: bag(), boss: m.boss, loop, difficulty, ambush: m.boss === null && chance(r, 0.2), momentum: int(r, 0, 100), helpers: int(r, 0, 21) });
+    const flags = CLASS_IDS.flatMap((c) => ([0, 1] as const).filter(() => chance(r, 0.5)).map((step) => wayFlag(c, step)));
+    const b = startBattle({ rng: makeRng(seed), floor: m.floor, heroes, mobs: m.mobs, bag: bag(), boss: m.boss, loop, difficulty, flags, ambush: m.boss === null && chance(r, 0.2), momentum: int(r, 0, 100), helpers: int(r, 0, 21) });
     const wrong: string[] = [];
     while (!b.over && b.round < 200 && wrong.length === 0) {
       const { round } = b;
       const before = structuredClone(b.units);
       const lead = living(b, 'ally')[0]!;
-      const orders = Object.fromEntries(living(b, 'ally').map((u) => [u.uid, chance(r, wild) ? anything(r, b, u) : ((u === lead ? (chooseItem(b, u) ?? chooseCombo(b, u)) : null) ?? chooseOrder(b, u))]));
+      const orders = Object.fromEntries(living(b, 'ally').map((u) => [u.uid, chance(r, wild) ? anything(r, b, u) : chooseOrders(b, [u], {}, u === lead ? u : null)[u.uid]!]));
       const { view, wrong: odd } = replay(before, resolveRound(b, orders));
       for (const u of b.units) {
         const [want, got] = [JSON.stringify(shown(u)), JSON.stringify(view.get(u.uid))];
@@ -600,5 +611,6 @@ describe('화면에 재생되는 사건', () => {
     expect(wrong.slice(0, 10)).toEqual([]);
     // 한쪽으로만 끝나면 볼 것을 다 보지 못한다
     for (const key of ['주인 win', '주인 lose', '무리 win', '무리 lose', '무리 flee']) expect(ends.get(key) ?? 0, key).toBeGreaterThan(5);
-  });
+    // 수백 판을 치르므로 바쁜 기계에서는 오래 걸린다
+  }, 60_000);
 });

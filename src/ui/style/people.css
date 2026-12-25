@@ -3,28 +3,28 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
+  gap: calc(4 * var(--u));
 }
 .hero-card > div {
   display: grid;
-  gap: 3px;
+  gap: calc(3 * var(--u));
 }
 .hero-card .hero-sprite {
   margin: calc(-8 * var(--u)) 0 calc(-2 * var(--u)) calc(-4 * var(--u));
 }
 .hero-card .icon {
-  margin-right: 4px;
+  margin-right: calc(4 * var(--u));
   vertical-align: middle;
 }
 .hero-name b {
-  margin-right: 8px;
+  margin-right: calc(8 * var(--u));
 }
 .gear,
 .gear-who,
 .meet {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: calc(10 * var(--u));
 }
 .meet .hero-sprite {
   --p: calc(1.5 * var(--u));
@@ -48,15 +48,16 @@
   position: relative;
   isolation: isolate;
 }
-.loot:is(.r2, .r3) {
+.window.loot {
   color: var(--ink);
 }
 .loot:is(.r2, .r3) .gear::before {
   content: '';
   position: absolute;
   z-index: -1;
-  left: 0;
-  width: calc(32 * var(--u));
+  /* 그림(24도트의 두 배)의 둘레로 고르게 번진다 */
+  left: calc(-6 * var(--pic));
+  width: calc(60 * var(--pic));
   aspect-ratio: 1;
   background: radial-gradient(circle, var(--brass-light) 0 30%, transparent 30%), repeating-conic-gradient(var(--brass-light) 0 15deg, transparent 15deg 30deg);
   clip-path: circle(50%);
@@ -70,16 +71,34 @@
 
 .skills {
   display: grid;
-  gap: 8px;
+  gap: calc(8 * var(--u));
 }
 .skills li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
+  align-items: start;
+  gap: calc(8 * var(--u));
 }
+/* 자리가 모자라면 통째로 아랫줄로 내려간다 */
 .skills .info-note {
-  margin-left: 8px;
+  display: inline-block;
+  margin-left: calc(8 * var(--u));
+}
+.cost {
+  color: var(--letter);
+}
+/* 다른 직업의 기술과 이어지는 것 */
+.link-note {
+  display: flex;
+  align-items: start;
+  gap: calc(4 * var(--u));
+  color: var(--good);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.35;
+}
+.link-note .icon {
+  --s: var(--u);
 }
 .skills .locked .icon {
   opacity: 0.4;
@@ -87,15 +106,15 @@
 .slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  gap: calc(4 * var(--u));
 }
 .slot {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 4px;
+  gap: calc(3 * var(--u));
   min-height: max(62px, 31 * var(--u));
-  padding: 4px 0;
+  padding: calc(4 * var(--u)) 0;
   border: 0;
   background: var(--hanji-light);
   box-shadow: inset 0 0 0 var(--u) var(--hanji-dark);
@@ -116,20 +135,6 @@
 
 /* ───────── 도감 ───────── */
 
-.portrait {
-  --p: var(--u);
-  display: block;
-  flex: none;
-  width: calc(var(--w) * var(--p));
-  height: calc(var(--h) * var(--p));
-  background-repeat: no-repeat;
-  background-position: 0 calc(var(--row) * -1 * var(--h) * var(--p));
-  background-size: calc(var(--cols) * var(--w) * var(--p)) auto;
-}
-/* 주인은 커서 절반 크기로 줄여 칸에 넣는다 */
-.beast .portrait.big {
-  --p: calc(0.5 * var(--u));
-}
 .portrait.unknown {
   filter: brightness(0);
   opacity: 0.35;
@@ -137,12 +142,19 @@
 .beasts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(50 * var(--u)), 1fr));
-  gap: 4px;
+  gap: calc(4 * var(--u));
+}
+/* 주인은 몸이 커서 넓은 칸에 세운다 */
+.beasts.lords {
+  grid-template-columns: repeat(auto-fill, minmax(calc(74 * var(--u)), 1fr));
+}
+.beasts.lords .beast {
+  height: calc(76 * var(--u));
 }
 .beast {
   display: grid;
   place-items: center;
-  height: calc(52 * var(--u));
+  height: calc(62 * var(--u));
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -156,44 +168,46 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: calc(4 * var(--u)) calc(12 * var(--u));
 }
 .beast-info > div {
-  flex: 1 1 180px;
+  flex: 1 1 calc(180 * var(--u));
 }
 
 /* ───────── 할 일 ───────── */
 
 .goal-line {
-  padding: 8px 10px;
+  padding: 0.5em 0.7em 0.5em calc(3 * var(--u) + 0.5em);
   background: var(--hanji-light);
   box-shadow: inset calc(3 * var(--u)) 0 0 var(--lacquer);
 }
 .todo {
-  padding-left: 10px;
+  padding-left: calc(3 * var(--u) + 0.5em);
   box-shadow: inset calc(3 * var(--u)) 0 0 var(--hanji-dark);
 }
 .feats {
   display: grid;
-  gap: 8px;
+  gap: calc(8 * var(--u));
 }
 .feats li {
   display: grid;
-  grid-template-columns: calc(26 * var(--u)) minmax(0, 1fr);
+  grid-template-columns: calc(24 * var(--pic)) minmax(0, 1fr);
   align-items: center;
   justify-items: center;
-  gap: 8px;
+  gap: calc(8 * var(--u));
 }
 .feats li > div {
   justify-self: stretch;
 }
-.feats .locked {
+/* 기록을 여는 실마리는 또렷하게 남긴다 */
+.feats .locked > .icon,
+.feats .locked p:not(.gear-sub) {
   opacity: 0.6;
 }
 .tip {
   display: grid;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: calc(6 * var(--u));
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
   background: var(--hanji-light);
 }
 
@@ -207,22 +221,21 @@
 .wearers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: calc(6 * var(--u));
+  container-type: inline-size;
 }
 .wearer {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5em;
+  padding-inline: 0.5em;
   text-align: left;
 }
-
-/* 눕힌 휴대폰과 PC에서는 사람과 내용을 나란히 둔다 */
-@media (min-width: 600px) and (orientation: landscape) {
-  .window.hero-window {
-    width: min(calc(42 * var(--fs)), calc(100vw - 16px));
-  }
-  .hero-window .window-body > .stack {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 14px;
+/* 얼굴 옆에 다섯 글자 이름이 한 줄로 서지 않는 폭 */
+@container (max-width: 17.5em) {
+  .wearer {
+    font-family: var(--ff-s);
+    font-size: var(--fs-s);
   }
 }
+

@@ -1,5 +1,13 @@
 import Phaser from 'phaser';
 
+/** 캔버스의 왼쪽 위에서 잰 네모(CSS 픽셀) */
+export interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 /** 지도의 한 자리에 붙은 글자 */
 export interface Caption {
   /** 아래쪽 가운데가 놓일 자리(지도의 도트) */
@@ -24,11 +32,14 @@ class Note implements Caption {
   y = 0;
   /** 아직 재지 못했으면 null */
   size: { w: number; h: number } | null = null;
+  private ducked = false;
 
   constructor(
     readonly el: HTMLElement,
     /** 말풍선이면 화면 밖으로 나가지 않게 옆으로 민다 */
     readonly bubble: boolean,
+    /** 다른 것에 걸리면 숨는 이름인지 */
+    readonly shy: boolean,
     private readonly owner: { zoom: number; drop(n: Note): void },
   ) {}
 
@@ -43,6 +54,12 @@ class Note implements Caption {
 
   show(on: boolean): void {
     this.el.hidden = !on;
+  }
+
+  duck(on: boolean): void {
+    if (on === this.ducked) return;
+    this.ducked = on;
+    this.el.classList.toggle('ducked', on);
   }
 
   destroy(): void {
@@ -66,6 +83,9 @@ export class Captions {
     this.follow();
   });
 
+  /** 이름이 가리지 말아야 할 자리. 떠 있는 판에 비치거나 일행의 얼굴을 가로지르는 이름은 잠시 숨긴다 */
+  avoid: () => Box[] = () => [];
+
   constructor(private readonly scene: Phaser.Scene) {
     this.root.className = 'captions';
     this.root.ariaHidden = 'true';
@@ -83,15 +103,16 @@ export class Captions {
     this.root.hidden = true;
   }
 
-  name(text: string, color: string): Caption {
-    const n = this.add(text, false);
+  /** shy가 아니면 무엇에 걸려도 숨지 않는다 */
+  name(text: string, color: string, shy = true): Caption {
+    const n = this.add(text, false, shy);
     n.el.style.color = color;
     return n;
   }
 
   /** 말풍선 */
   say(text: string): Caption {
-    return this.add(text, true);
+    return this.add(text, true, false);
   }
 
   /** 다른 지도로 넘어갈 때 남은 글자를 모두 걷는다 */
@@ -105,12 +126,19 @@ export class Captions {
     n.el.remove();
   }
 
-  private add(text: string, bubble: boolean): Note {
+  /** 지도의 도트로 적은 네모가 지금 화면의 어디인지 */
+  box(x: number, y: number, w: number, h: number): Box {
+    const { tx, ty } = this.scene.cameras.main.matrixCombined;
+    const { zoom } = this;
+    return { left: (x + tx) * zoom, right: (x + w + tx) * zoom, top: (y + ty) * zoom, bottom: (y + h + ty) * zoom };
+  }
+
+  private add(text: string, bubble: boolean, shy: boolean): Note {
     const el = document.createElement('div');
     el.className = bubble ? 'say' : 'name';
     // 말풍선은 꼬리까지 한 칸이라 글 상자를 따로 둔다
     el.append(Object.assign(document.createElement('span'), { textContent: text }));
-    const n = new Note(el, bubble, this);
+    const n = new Note(el, bubble, shy, this);
     this.notes.set(el, n);
     this.root.append(el);
     this.sizes.observe(el);
@@ -130,7 +158,9 @@ export class Captions {
     if (this.root.style.opacity !== clear) this.root.style.opacity = clear;
     const px = 1 / (window.devicePixelRatio || 1);
     const snap = (v: number): number => Math.round(v / px) * px;
-    for (const { el, bubble, x, y, size } of this.notes.values()) {
+    const kept = this.avoid();
+    for (const n of this.notes.values()) {
+      const { el, bubble, x, y, size } = n;
       if (!size) continue;
       const mid = (Math.round(x + tx) - left) * zoom;
       let from = mid - size.w / 2;
@@ -139,7 +169,11 @@ export class Captions {
         const tip = `${snap(mid - from)}px`;
         if (el.style.getPropertyValue('--tip') !== tip) el.style.setProperty('--tip', tip);
       }
-      slide(el, snap(from), snap((Math.round(y + ty) - top) * zoom - size.h));
+      const high = (Math.round(y + ty) - top) * zoom - size.h;
+      slide(el, snap(from), snap(high));
+      if (!n.shy) continue;
+      const [l, t] = [from + left * zoom, high + top * zoom];
+      n.duck(kept.some((b) => l < b.right && l + size.w > b.left && t < b.bottom && t + size.h > b.top));
     }
   }
 }

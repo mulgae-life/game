@@ -1,4 +1,5 @@
 import { el } from './dom';
+import { digits } from './words';
 
 /** 크게 띄우는 숫자. 오르는 접속자 수와 자정까지 남은 초 */
 export class Numeral {
@@ -32,7 +33,7 @@ export class Numeral {
     const start = performance.now();
     for (let t = 0; t < 1; ) {
       t = ms === 0 ? 1 : Math.min(1, (performance.now() - start) / ms);
-      this.digits.textContent = Math.round(from + (to - from) * (1 - (1 - t) ** 3)).toLocaleString('ko-KR');
+      this.digits.textContent = digits(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
       if (t < 1) await new Promise(requestAnimationFrame);
       if (act !== this.act) return;
     }

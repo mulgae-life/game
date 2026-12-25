@@ -1,8 +1,12 @@
-export { EXP_PER_LEVEL } from './damage';
-export { FULL, ready } from './combos';
+export { EXP_PER_LEVEL, braceOf, critMean, evadeOf, kindling, lasting, plainDamage, smart } from './damage';
+export { FULL, leave, ready } from './combos';
 export { LEANS } from './bosses/dokkaebi';
-export { HUSH_MAX, NAMED_MAX, called } from './bosses/reaper';
+export { HUSH_MAX, NAMED_MAX, SILENT, called } from './bosses/reaper';
 export { ORB_FULL } from './bosses/imugi';
-export { resolveRound, startBattle, type BattleSetup } from './round';
-export { blockedBy, forecast, mpCost, skillTargets, tainted } from './skills';
-export { bossUnit, canAct, fallen, has, living, ratio, reachable, unitOf } from './state';
+export { encore } from './bosses';
+export { foil, habitsOf, planFoe } from './foes';
+export { COUNTERS, REST_GAIN, SWING_GAIN, bestow, coat, interrupt, smear, wash } from './heroes';
+export { linksOn, timesOf } from './links';
+export { SEEP, resolveRound, startBattle, turnOf, type BattleSetup } from './round';
+export { counterPower, blockedBy, burstOf, extrasOf, force, forecast, swings, healPower, inkCost, itemTargets, stake, masteryLv, mpCost, mpSpend, emberTick, poisonTick, readyLinks, skillTargets, tainted, undrained } from './skills';
+export { BAD, bossUnit, canAct, caught, clearStatus, fallen, has, living, poised, ratio, reachable, seen, sting, unitOf } from './state';

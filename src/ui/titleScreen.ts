@@ -4,6 +4,7 @@ import { onlineOf } from '../core/story';
 import { titleOf } from '../core/party';
 import { button, el, roam } from './dom';
 import { TitleArt } from './TitleArt';
+import { digits } from './words';
 
 export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { kind: 'slots' } | { kind: 'settings' } | { kind: 'help' };
 
@@ -37,9 +38,9 @@ export class TitleScreen {
     const run = saves[at] ?? null;
     const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'new'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
     const go = run
-      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at }), 'btn main go')
+      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at }), 'btn main go')
       : button('접속한다', () => this.pick({ kind: 'new' }), 'btn main go');
-    this.menu.replaceChildren(go, small(run ? '캐릭터' : '도움말', run ? 'slots' : 'help'), small('설정', 'settings'));
+    this.menu.replaceChildren(go, small(run ? '캐릭터' : '설명서', run ? 'slots' : 'help'), small('설정', 'settings'));
     parent.append(this.root);
     this.sizer.observe(this.root);
     this.fit();
@@ -54,7 +55,7 @@ export class TitleScreen {
   private tick(saves: (Run | null)[]): void {
     const free = saves.filter((s): s is Run => s !== null && s.loop > 0);
     if (free.length > 0) {
-      this.note.textContent = `버들 서버 접속자 ${Math.max(...free.map(onlineOf)).toLocaleString('ko-KR')}명`;
+      this.note.textContent = `버들 서버 접속자 ${digits(Math.max(...free.map(onlineOf)))}명`;
       return;
     }
     this.left = Math.max(1, this.left - 1);

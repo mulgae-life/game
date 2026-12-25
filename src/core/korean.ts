@@ -18,3 +18,16 @@ export function josa(word: string, withFinal: string, without: string): string {
 
 /** 주어. 주인공의 이름이 '나'라서 '나가'가 아니라 '내가'가 된다 */
 export const subject = (name: string): string => (name === '나' ? '내가' : josa(name, '이', '가'));
+
+/** 이름을 이어 적는다. 둘이면 '와'로, 셋부터는 쉼표로 잇는다 */
+export const listed = (names: readonly string[]): string => (names.length === 2 ? `${josa(names[0]!, '과', '와')} ${names[1]}` : names.join(', '));
+
+/** 문장을 마침표로 맺는다 */
+export const ended = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+/** 짧은 설명을 맺는다. 한 문장이면 그대로 두고, 둘부터는 끝에도 마침표를 찍는다 */
+export const tidy = (text: string): string => (text.includes('. ') ? ended(text) : text);
+
+/** 세 자리마다 쉼표를 찍은 수 */
+export const digits = (n: number): string => n.toLocaleString('ko-KR');
+/** 돈의 액수 */
+export const jeon = (n: number): string => `${digits(n)}전`;

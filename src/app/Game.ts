@@ -1,19 +1,19 @@
 import { Sound } from '../audio/Sound';
 import { carve } from '../core/deeds';
-import { flagged, floorOf, leader, lowerFlag, newRun, regionOf, resettle, type Run } from '../core/run';
+import { flagged, followPlans, leader, newRun, placeOf, resettle, type Run } from '../core/run';
 import { clockOf, goalOf, onlineOf } from '../core/story';
 import type { Dir } from '../core/types';
 import { FEATS } from '../data/feats';
-import { FLOORS } from '../data/floors';
 import { fontsFor } from '../fonts';
 import { isCalm, loadSettings, onStill, saveSettings } from '../settings';
 import { fleeting, inApp } from '../store';
 import type { Switches } from '../ui/BattlePanel';
 import { hasMouse, keyOf, onUiSound } from '../ui/dom';
+import { guideWindow } from '../ui/guideWindow';
 import { heroWindow } from '../ui/heroWindow';
 import { journalWindow } from '../ui/journalWindow';
 import { characterWindow, connecting, nameWindow, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
-import { helpWindow, menuWindow, tuneWindow } from '../ui/menuWindow';
+import { menuWindow, tuneWindow, type Desk } from '../ui/menuWindow';
 import { noticeWindow } from '../ui/oldWindows';
 import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
@@ -70,15 +70,21 @@ export class Game implements Host {
       onSkills: () => this.people('me', 'skills'),
       onJournal: () => this.during(() => journalWindow(this.run)),
       onMenu: () => this.menu(),
+      onMap: () => this.during(() => this.guide('land/map')),
+      onInfo: () => this.fight.look(),
       onAct: () => this.walk.act(),
       onGoal: () => this.walk.errand(),
       onSwitch: () => this.apply(),
+      onCover: () => this.stage.field.frame(),
       talk: this.story,
     });
     app.replaceChildren(this.shell.root);
     this.stage = new Stage(this.shell.stageBox, { sfx: (name, o) => this.sound.play(name, o), onProgress: (share, cut) => (this.loaded = { share, cut }), onLost: () => this.blackout(), fonts });
     this.shell.connect(this.stage.battle, this.switches);
     this.stage.battle.plates = () => this.shell.plates();
+    this.stage.field.lids = () => this.shell.lids();
+    this.stage.field.headCover = () => this.shell.headCover();
+    this.stage.field.thin = (under) => this.shell.thin(under);
     this.stage.battle.foot = this.stage.field.footRoom = () => this.shell.footRoom();
     this.fight = new Fight(this, this.switches);
     this.walk = new Walk(this);
@@ -126,11 +132,11 @@ export class Game implements Host {
         return this.enter(p.slot, null);
       case 'settings': {
         const free = loadRuns().indexOf(null);
-        if ((await menuWindow(this.settings, null, free >= 0, () => this.settle())) === 'receive') return this.receive(free);
+        if ((await menuWindow(this.settings, null, free >= 0, this.desk)) === 'receive') return this.receive(free);
         return;
       }
       case 'help':
-        return helpWindow();
+        return this.guide();
       case 'new':
         return this.create(Math.max(0, loadRuns().indexOf(null)));
       case 'slots': {
@@ -188,8 +194,9 @@ export class Game implements Host {
     this.title.close();
     this.title = null;
     this.slot = slot;
-    // 저장한 뒤에 마을 배치가 바뀌었을 수 있다
+    // 저장한 뒤에 마을 배치와 권하는 짜임이 바뀌었을 수 있다
     if (run.place === 'town') resettle(run);
+    followPlans(run);
     this.now = run;
     this.switches.auto = false;
     this.shell.log.clear();
@@ -203,7 +210,7 @@ export class Game implements Host {
       this.sound.preload('battle');
       await lift();
       await this.walk.resume();
-      if (hero) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다' : '지도를 누르거나, 누른 채 끌어서 걷는다', 'good');
+      if (hero) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다.' : '지도를 누르거나, 누른 채 끌어서 걷는다', 'good');
     });
   }
 
@@ -240,9 +247,8 @@ export class Game implements Host {
 
   refresh(): void {
     const { run, shell } = this;
-    shell.party.set(run.party.map(heroVital));
-    const many = FLOORS.filter((f) => f.region === floorOf(run).region).length > 1;
-    shell.setPlace(run.place === 'town' ? '버들골' : `${regionOf(run).name}${many ? ` ${floorOf(run).stage + 1}층` : ''}`);
+    shell.party.set(run.party.map((h) => heroVital(h, run.flags)));
+    shell.setPlace(placeOf(run));
     shell.setClock(clockOf(run), onlineOf(run));
     shell.setGoal(goalOf(run));
     shell.setPurse(run.coins, run.bag.acorn);
@@ -250,12 +256,8 @@ export class Game implements Host {
     shell.map.draw(run);
   }
 
-  /** 인물 창. 기술 쪽을 열면 미뤄 둔 새 기술의 표시를 거둔다 */
   private people(uid: string, page: 'body' | 'skills' = 'body'): void {
-    this.during(() => {
-      if (page === 'skills') lowerFlag(this.run, 'skill-later');
-      return heroWindow(this.run, uid, () => this.refresh(), page);
-    });
+    this.during(() => heroWindow(this.run, uid, () => this.refresh(), page));
   }
 
   /** 새로 이룬 기록을 비석에 새기고 알린다 */
@@ -309,11 +311,24 @@ export class Game implements Host {
     if (!this.busy) this.walk.second();
   }
 
-  // ───────── 설정 ─────────
+  // ───────── 설정과 설명서 ─────────
+
+  /** 첫 화면에서 펴면 마지막에 하던 판이 아는 만큼 보여 준다 */
+  guide(at?: string): Promise<void> {
+    return guideWindow({ run: this.now ?? loadRuns()[recentSlot() ?? 0] ?? null, inside: this.now !== null, at });
+  }
+
+  tune(): Promise<void> {
+    return tuneWindow(this.settings, this.desk);
+  }
+
+  private get desk(): Desk {
+    return { onChange: () => this.settle(), guide: () => void this.guide() };
+  }
 
   private menu(): void {
     this.during(async () => {
-      if ((await menuWindow(this.settings, this.run, this.save(), () => this.settle())) !== 'title') return;
+      if ((await menuWindow(this.settings, this.run, this.save(), this.desk)) !== 'title') return;
       this.save();
       this.open();
     });
@@ -358,7 +373,7 @@ export class Game implements Host {
       else if (keyOf(e) === 'escape' && this.shell.battle.asking) {
         // 막지 않으면 같은 Esc가 방금 연 창까지 닫으려 든다
         e.preventDefault();
-        void tuneWindow(this.settings, () => this.settle());
+        void this.tune();
       }
       return;
     }
@@ -378,6 +393,8 @@ export class Game implements Host {
     if (k === 'i') this.people('me');
     else if (k === 'k') this.people('me', 'skills');
     else if (k === 'j') this.during(() => journalWindow(this.run));
+    else if (k === 'h') this.during(() => this.guide());
+    else if (k === 'm') this.during(() => this.guide('land/map'));
     else if (k === 'escape') this.menu();
     else if (k === 'enter' || k === ' ' || k === 'z') this.walk.act();
     else return;

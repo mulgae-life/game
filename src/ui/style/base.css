@@ -13,13 +13,14 @@
   --ink-soft: #4a3020;
   --moss: #3c4c20;
   --hp: #c83c2c;
-  --mp: #38549c;
   --warn: #8c1c14;
   --good: #24501c;
   --gold: #6c3c00;
   --letter: #283c78;
   /* 지도 위에 얹는 판의 바탕과 테 */
   --glass: rgb(22 13 11 / 72%);
+  /* 글만 놓이는 판. 뒤의 이름과 말풍선이 글에 섞이지 않을 만큼 짙다 */
+  --glass-deep: rgb(22 13 11 / 90%);
   --glass-line: rgb(208 168 56 / 46%);
   --u: 1px;
   --pic: 1px;
@@ -35,8 +36,17 @@
   --tap-s: max(32px, calc(16 * var(--u)));
   /* 기록 한 줄의 높이 */
   --line: 1.45em;
+  /* 단추 위쪽에 글쇠를 새기는 높이. 글쇠가 보이지 않는 화면에서는 0이다 */
+  --key: 0px;
   /* 지도 위의 글자에 두르는 검은 테 */
   --rimmed: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink);
+  /*
+   * 조각으로 나눠 늘린 그림의 밑에 까는 안쪽 색. 화소 밀도가 3.5처럼 어중간하면 조각 사이가 소수 화소에 걸려 뒤의 빛이 실금으로 샌다.
+   * 네 귀가 빈 그림이라 도트 하나씩 들여 깐다
+   */
+  --lay: center / calc(100% - 2 * var(--u)) calc(100% - 2 * var(--u)) no-repeat border-box;
+  --bed: linear-gradient(#653c1c, #653c1c) var(--lay);
+  --bed-dark: linear-gradient(#2c2420, #2c2420) var(--lay);
   /* 네 귀를 도트 하나씩 깎은 네모 */
   --cut: polygon(0 var(--u), var(--u) var(--u), var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)));
 }
@@ -139,7 +149,7 @@ button:disabled {
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 0.53em;
   align-content: start;
 }
 .center {
@@ -149,24 +159,29 @@ button:disabled {
 /* 단추에 새긴 글쇠. 자판이 있는 화면에서만 보인다 */
 kbd {
   display: none;
-  margin-inline: 6px;
-  padding: 2px 4px;
+  margin-inline: calc(6 * var(--u));
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
   background: rgb(24 16 16 / 72%);
   color: var(--hanji);
   font-family: var(--ff-s);
   font-size: var(--fs-s);
   line-height: 1;
+  vertical-align: middle;
 }
 @media (hover: hover) and (pointer: fine) and (min-height: 600px) {
+  :root {
+    --key: var(--fs-s);
+  }
   kbd {
     display: inline-block;
   }
-  :is(.act, .tile, .stance, .combo-call) > kbd {
+  :is(.act, .tile, .stance) > kbd {
     position: absolute;
     z-index: 1;
-    top: 0;
-    left: 0;
+    top: calc(2 * var(--u));
+    left: calc(2 * var(--u));
     margin: 0;
+    padding: var(--u) calc(2 * var(--u));
   }
 }
 
@@ -181,15 +196,15 @@ kbd {
 }
 
 .loading {
-  padding: 24px;
+  padding: calc(24 * var(--u));
   color: var(--hanji-light);
 }
 /* 금방 열리는 사람에게는 스치는 글이 되므로 잠시 뒤에 띄운다 */
 .intro {
   display: grid;
-  gap: 8px;
+  gap: calc(8 * var(--u));
   max-width: 34em;
-  padding: 0 24px;
+  padding: 0 calc(24 * var(--u));
   color: var(--hanji-dark);
   animation: intro 0.4s 1.2s both;
 }
@@ -204,7 +219,8 @@ kbd {
 
 /* ───────── 그림 ───────── */
 
-.icon {
+/* 그림 묶음에서 오려 낸 한 조각. --s는 도트 하나의 크기 */
+.piece {
   --s: var(--pic);
   display: inline-block;
   flex: none;
@@ -266,7 +282,7 @@ kbd {
   isolation: isolate;
   min-width: 0;
   min-height: var(--tap);
-  padding: 5px 12px;
+  padding: 0.33em 0.8em;
   border: 0;
   background: none;
   color: var(--hanji-light);
@@ -280,6 +296,7 @@ kbd {
   z-index: -1;
   border: calc(8 * var(--u)) solid transparent;
   border-image: url('/assets/ui_button.png') 8 fill / calc(8 * var(--u)) stretch;
+  background: var(--bed);
 }
 .btn.main::before,
 .btn[aria-pressed='true']::before {
@@ -292,7 +309,7 @@ kbd {
   color: var(--hanji-dark);
 }
 .btn .icon {
-  margin-right: 4px;
+  margin-right: calc(4 * var(--u));
   vertical-align: middle;
 }
 .btn small {
@@ -332,7 +349,7 @@ kbd {
   color: var(--brass-light);
 }
 /* 새로 볼 것이 있다는 점 */
-.tile.news::after {
+:is(.tile, .tab).news::after {
   content: '';
   position: absolute;
   top: calc(3 * var(--u));
@@ -377,8 +394,9 @@ kbd {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  /* 테가 바뀌는 것은 고른 단추와 권하는 단추이므로, 마우스를 올린 단추는 밝아지기만 한다 */
   .btn:hover:not(:disabled, [aria-disabled='true'])::before {
-    border-image-source: url('/assets/ui_button_on.png');
+    filter: brightness(1.25);
   }
   .tile:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--lacquer);
@@ -389,11 +407,11 @@ kbd {
 
 .crash {
   position: fixed;
-  inset: auto 8px 8px;
+  inset: auto calc(8 * var(--u)) calc(8 * var(--u));
   z-index: 9;
   display: grid;
-  gap: 8px;
-  padding: 16px;
+  gap: calc(8 * var(--u));
+  padding: calc(16 * var(--u));
   background: var(--hanji-light);
 }
 .crash-why {

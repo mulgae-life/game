@@ -37,6 +37,23 @@ export interface Fit {
 /** 바라는 크기에 가까운 도트. 기기 픽셀 몇 개인지로 돌려준다. 소수가 up 이상이면 올린다 */
 const whole = (px: number, dpr: number, up = 0.5): number => Math.max(1, Math.floor(px * dpr + 1 - up));
 
+export interface Room {
+  w: number;
+  h: number;
+}
+
+/** 도트 크기가 w×h인 그림이 자리(px)에 들어가는 가장 큰 도트(px). 기기 픽셀 하나보다 작게 줄이지는 않는다 */
+export const dotFor = (w: number, h: number, room: Room, dpr: number): number => Math.max(1, Math.floor(Math.min(room.w / w, room.h / h) * dpr + 0.01)) / dpr;
+
+/** 기기 픽셀에 맞춰 줄인 그림이 자리를 이만큼은 채워야 한다 */
+const FILL = 0.8;
+/** 자리(px)보다 큰 그림을 줄여 그릴 도트(px). 기기 픽셀의 정수배로 줄이되, 그러느라 너무 작아지면 자리에 꼭 맞춘다 */
+export function dotUnder(w: number, h: number, room: Room, dpr: number): number {
+  const most = Math.min(room.w / w, room.h / h);
+  const sharp = Math.floor(most * dpr + 0.01) / dpr;
+  return sharp >= most * FILL ? sharp : most;
+}
+
 /** k는 도트 하나가 차지하는 기기 픽셀 */
 function fitAt(w: number, h: number, dpr: number, k: number): Fit {
   return { width: Math.ceil((w * dpr) / k), height: Math.ceil((h * dpr) / k), zoom: k / dpr };

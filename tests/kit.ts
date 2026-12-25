@@ -1,3 +1,4 @@
+import { chooseOrders } from '../src/core/ai';
 import { resolveRound, startBattle, unitOf, type BattleSetup } from '../src/core/battle';
 import { makeHero } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
@@ -32,6 +33,9 @@ export const foes = (b: Battle): Unit[] => b.units.filter((u) => u.side === 'ene
 export const foe = (b: Battle, i = 0): Unit => foes(b)[i]!;
 export const hero = (b: Battle, cls: ClassId): Unit => unitOf(b, cls);
 
+/** 동료가 혼자서 고르는 명령 */
+export const chooseOrder = (b: Battle, u: Unit): Order => chooseOrders(b, [u])[u.uid]!;
+
 /** 맞아도 끄떡없고 가만히 있는 적으로 바꾼다. 치명타와 회피도 없앤다 */
 export function calm(b: Battle, hp = 1_000_000): void {
   for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 0, def: 0, evade: 0, crit: 0, stance: 'normal', plan: { kind: 'idle' }, tell: null });
@@ -48,9 +52,14 @@ export function turn(b: Battle, orders: Partial<Record<ClassId, Order>> = {}): B
   return resolveRound(b, all);
 }
 
-/** 적을 다시 가만히 세워 두고 한 턴을 보낸다. 적은 턴마다 자세를 새로 잡기 때문이다 */
-export function still(b: Battle, orders: Partial<Record<ClassId, Order>> = {}): BattleEvent[] {
+/** 적을 다시 가만히 세운다. 적은 턴마다 자세를 새로 잡기 때문이다 */
+export function freeze(b: Battle): void {
   for (const u of foes(b)) Object.assign(u, { stance: 'normal', plan: { kind: 'idle' } });
+}
+
+/** 적을 가만히 세워 두고 한 턴을 보낸다 */
+export function still(b: Battle, orders: Partial<Record<ClassId, Order>> = {}): BattleEvent[] {
+  freeze(b);
   return turn(b, orders);
 }
 

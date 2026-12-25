@@ -1,10 +1,10 @@
-import { ask, dark, either, emote, jingle, music, notice, online, say, shout, show, tell, wait, type Speaker, type Step } from './step';
+import { ask, dark, either, emote, gesture, jingle, music, notice, say, shout, show, tell, wait, type Speaker, type Step } from './step';
 
 // 버들골에서 벌어지는 장면. 마을에서는 지금까지 만난 이용자가 모두 버드나무 아래에 모인다
 
 export const LOGIN: Step[] = [
   tell('버들골. 스무 해 만이다. 크리스마스이브 저녁이라 그런지 아무도 없다.'),
-  ask('거기 누구 있어요?', '(손을 흔들어 본다)'),
+  ask('거기 누구 있어요?', gesture('손을 흔들어 본다')),
   wait(1500),
   emote('me', 'dots'),
   wait(700),
@@ -176,8 +176,6 @@ export const FIRST_BACK: Step[] = [
 ];
 
 export const FIRST_NOTE: Step[] = [tell('누가 접어서 두고 간 쪽지다. 종이는 바랬는데 글씨는 그대로다.')];
-
-export const ONLINE_AT_START = online(5);
 
 // ───────── 마을 사람들의 말 ─────────
 

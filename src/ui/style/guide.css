@@ -1,0 +1,324 @@
+/* 설명서와 싸우는 동안의 정보 */
+.window.guide,
+.window.info-window {
+  width: min(calc(30 * var(--fs)), calc(100vw - 20px));
+}
+/* 위에 붙은 갈래 단추가 제목 판을 덮지 않게 한다 */
+.guide .window-title {
+  z-index: 2;
+}
+.guide-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(5 * var(--u));
+}
+.guide .tabs .tab {
+  flex: 1 0 auto;
+  width: auto;
+  /* 한 글자짜리 갈래도 누르기 좋게 */
+  min-width: var(--tap-s);
+}
+.leaves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--u));
+}
+.leaf {
+  min-width: var(--tap-s);
+  min-height: var(--tap-s);
+  padding: 0 calc(8 * var(--u));
+  border: 0;
+  background: var(--hanji-light);
+  box-shadow: inset 0 0 0 var(--u) var(--hanji-dark);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-align: center;
+}
+.leaf[aria-selected='true'] {
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--lacquer);
+  color: var(--lacquer);
+}
+.leaf[aria-selected='true']:focus-visible {
+  outline-color: var(--ink);
+}
+.leaf:disabled {
+  background: none;
+}
+/* 낮은 화면에서는 읽을 자리가 모자라 단추를 붙여 두지 않는다 */
+@media (min-height: 520px) {
+  .guide-index {
+    position: sticky;
+    z-index: 1;
+    /* 제목 판이 내려온 자리까지 덮어 그 틈으로 글이 비치지 않게 한다 */
+    top: calc(-10 * var(--u));
+    margin-top: calc(-10 * var(--u));
+    padding: calc(10 * var(--u)) 0 calc(5 * var(--u));
+    background: var(--sheet);
+  }
+}
+/* 눕힌 휴대폰과 PC, 세워 든 태블릿에서는 갈래를 왼쪽에 세운다 */
+@media (min-width: 540px) and (orientation: landscape), (min-width: 680px) {
+  .window.guide {
+    width: min(calc(52 * var(--fs)), calc(100vw - 16px));
+  }
+  .guide .window-body {
+    --gap: 0.8em;
+    grid-template: auto 1fr / auto minmax(0, 1fr);
+    column-gap: calc(14 * var(--u));
+  }
+  .guide .window-body::after {
+    grid-column: 2;
+  }
+  .guide-index {
+    display: contents;
+  }
+  .guide .tabs {
+    --wide: calc(4.6 * var(--fs-s));
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    grid-row: 1 / 3;
+    align-self: start;
+    width: var(--wide);
+    max-height: calc(100dvh - var(--room) - 2 * var(--rim) - 10 * var(--u));
+  }
+  /* 자리가 모자라면 손가락으로 누를 수 있는 가장 작은 높이까지 줄어든다 */
+  .guide .tabs .tab {
+    flex: 0 1 calc(28 * var(--pic));
+    min-height: var(--tap-s);
+  }
+}
+/* 가장 작게 줄여도 여섯이 한 줄로 들지 않는 높이. 도트가 굵은 화면까지 넉넉히 잡는다 */
+@media (min-width: 540px) and (orientation: landscape) and (max-height: 310px) {
+  .guide .tabs {
+    display: grid;
+    grid-template-rows: repeat(3, auto);
+    grid-auto-columns: var(--wide);
+    grid-auto-flow: column;
+    width: auto;
+  }
+}
+
+/* ───────── 쪽을 이루는 덩이 ───────── */
+
+.page {
+  gap: calc(10 * var(--u));
+}
+.page .sub-title {
+  margin-top: calc(6 * var(--u));
+}
+.keys {
+  display: grid;
+  grid-template-columns: fit-content(38%) minmax(0, 1fr);
+  gap: calc(6 * var(--u)) calc(12 * var(--u));
+}
+.keys dt {
+  color: var(--lacquer);
+}
+/* 낱말 옆에 글이 두세 마디밖에 못 들어가는 폭에서는 낱말을 윗줄에 둔다 */
+@media (max-width: 319.98px) {
+  .keys {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(2 * var(--u));
+  }
+  .keys dd + dt {
+    margin-top: calc(6 * var(--u));
+  }
+}
+/* 그림의 너비가 저마다 달라도 글은 한 줄로 맞는다 */
+.entries {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(12 * var(--u)) calc(10 * var(--u));
+}
+.entries li {
+  display: contents;
+}
+.entry-pic {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+}
+.entry-text {
+  display: grid;
+  align-content: start;
+  gap: calc(3 * var(--u));
+}
+.entry-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 calc(8 * var(--u));
+}
+.entry-text .tip {
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+.pair {
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+/* 작은 지도에 찍히는 점을 지도의 땅 빛 위에 놓아 보인다 */
+.mark {
+  display: grid;
+  place-items: center;
+  --dot: calc(3 * var(--u));
+  width: calc(6 * var(--dot));
+  height: calc(6 * var(--dot));
+  background: #6c5a44;
+}
+.mark::before {
+  content: '';
+  width: calc(var(--n) * var(--dot));
+  height: calc(var(--n) * var(--dot));
+  background: var(--c);
+  box-shadow: 0 0 0 var(--dot) var(--rim);
+}
+.sheet {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sheet :is(th, td) {
+  padding: calc(4 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u)) 0;
+  border-bottom: var(--u) solid var(--hanji-dark);
+  text-align: left;
+}
+.sheet th {
+  color: var(--lacquer);
+  font-weight: normal;
+}
+
+/* 앞줄과 뒷줄에 선 모습 */
+.rank-view {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(4 * var(--u));
+}
+.rank {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  overflow: hidden;
+  padding: calc(4 * var(--u)) 0 calc(3 * var(--u));
+  background: var(--hanji-light);
+}
+.rank-who {
+  display: grid;
+  align-content: center;
+}
+/* 싸움터에서처럼 아랫사람이 조금 앞으로 나와 선다 */
+.rank-who .figure:not(:last-child) {
+  margin-left: calc(-12 * var(--pic));
+}
+.rank-who .figure + .figure {
+  margin: calc(-20 * var(--pic)) 0 0 calc(12 * var(--pic));
+}
+.reach {
+  position: relative;
+  grid-column: 2 / 4;
+  padding: calc(2 * var(--u)) 0 calc(9 * var(--u));
+  color: var(--lacquer);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  text-align: center;
+}
+.reach.far {
+  grid-column: 1 / 5;
+  color: var(--letter);
+}
+/* 왼쪽 끝에서 오른쪽 끝까지 가는 화살 */
+.reach::before,
+.reach::after {
+  content: '';
+  position: absolute;
+  bottom: calc(2 * var(--u));
+  background: currentcolor;
+}
+.reach::before {
+  right: calc(50% / var(--span, 2));
+  left: calc(50% / var(--span, 2));
+  height: var(--u);
+  margin-bottom: calc(2 * var(--u));
+}
+.reach::after {
+  right: calc(50% / var(--span, 2) - 3 * var(--u));
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.reach.far {
+  --span: 4;
+}
+
+.dress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(4 * var(--u));
+}
+.dress figure,
+.here {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+.dress figure {
+  align-content: start;
+  padding-bottom: calc(4 * var(--u));
+  background: var(--hanji-light);
+}
+:is(.dress, .here) figcaption {
+  color: var(--ink-soft);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.3;
+  text-align: center;
+}
+.dress figcaption {
+  padding-inline: calc(4 * var(--u));
+}
+.here {
+  gap: calc(6 * var(--u));
+}
+/* 지도와 그 풀이. 나란히 놓을지는 너비를 재서 정한다 */
+.beside {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(10 * var(--u));
+}
+.beside.side {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(14 * var(--u));
+}
+.beside > :not(.ruler) {
+  align-self: start;
+}
+.beside .sub-title:first-child {
+  margin-top: 0;
+}
+.ruler {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.crowd {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(50 * var(--u)), 1fr));
+  gap: calc(4 * var(--u));
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.crowd small {
+  grid-column: 1 / -1;
+  padding: calc(4 * var(--u)) 0;
+  color: var(--letter);
+}
+.page a {
+  display: inline-block;
+  padding-block: calc(6 * var(--u));
+  color: var(--letter);
+}

@@ -1,5 +1,6 @@
 import { DIFFICULTIES } from '../../data/difficulty';
 import { CURVE, LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
+import { statusOf } from '../../data/status';
 import type { Battle, BattleEvent, MobId, StatusId, Unit } from '../types';
 
 // 전투 상태를 들여다보고 상태 이상과 자리를 다루는 바탕 함수들
@@ -20,6 +21,14 @@ export const bossUnit = (b: Battle): Unit | null => b.units.find((u) => u.mob !=
 
 export const has = (u: Unit, s: StatusId): boolean => (u.status[s] ?? 0) > 0;
 export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun');
+/** 뒤를 잡힌 적들이 쉬는 첫 턴인지 */
+export const caught = (b: Battle): boolean => b.ambush && b.round === 1;
+/** 자세를 골라 잡을 수 있는지 */
+export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[]).some((s) => has(u, s) && statusOf(s).pose);
+/** 자세가 화면에 보이지 않는 적 */
+const veiled = (u: Unit): boolean => u.mob !== undefined && MOBS[u.mob].faceless === true && !has(u, 'stun');
+/** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
+export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
 export const ratio = (u: Unit): number => u.hp / u.maxHp;
 
 /** 전투마다 한 번뿐인 것을 쓴다. 이미 썼으면 false */
@@ -45,6 +54,7 @@ export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'fro
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
   u.status[s] = Math.max(u.status[s] ?? 0, turns + 1);
+  if (statusOf(s).pose === 'drop') u.stance = 'normal';
   ev.push({ t: 'status', uid: u.uid, status: s, on: true });
 }
 
@@ -113,16 +123,19 @@ function curve(level: number): { hp: number; atk: number } {
 
 export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const m = MOBS[mob];
-  const level = m.level + b.loop * LOOP_LEVELS;
+  const lift = b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
+  const level = m.level + lift;
+  /** 오른 레벨을 바퀴 수로 친 것 */
+  const turns = lift / LOOP_LEVELS;
   const [now, then] = [curve(m.level), curve(level)];
   const hard = DIFFICULTIES[b.difficulty];
   // 여의주는 정해진 턴 안에 깨야 하는 것이라 더 단단하게 하지 않는다
   const lord = b.loop > 0 && isBoss(mob) ? { hp: LOOP_LORD.hp, atk: LOOP_LORD.atk * (LOOP_EASE[mob] ?? 1) } : { hp: 1, atk: 1 };
   const fresh = isBoss(mob) ? 1 - b.tired : 1;
-  const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh));
+  const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh * (b.yard?.tough ?? 1)));
   return {
     uid: `e${b.nextUid++}`, side: 'enemy', name: m.name, mob, form: 0, look: null, level, exp: 0,
-    hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * b.loop)), spd: m.spd + b.loop * 12,
+    hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * turns)), spd: Math.round(m.spd + turns * 12),
     crit: 5, leech: 0, power: 0, evade: m.evade ?? 0.03, row, lane, stance: 'normal', status: {}, sting: {}, slots: [], cooldown: {}, mastery: {},
     arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: {}, gone: false,
   };

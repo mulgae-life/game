@@ -9,12 +9,23 @@ interface Options<T> {
   cls?: string;
   /** 여는 소리. 적지 않으면 창 여는 소리가 난다 */
   sound?: string | null;
-  /** 이 창을 여는 글쇠. 한 번 더 누르면 닫힌다 */
-  key?: string;
+  /** 이 창을 여는 글쇠들. 한 번 더 누르면 닫힌다 */
+  keys?: readonly string[];
 }
 
 /** 창이 뜨기 전부터 연달아 누르던 것이 창의 단추를 누르지 않게 흘려보내는 시간(ms) */
 const GUARD = 300;
+
+/** 글을 굴리는 글쇠와 굴린 뒤의 자리. 한 번에 보이는 높이의 이만큼씩 간다 */
+const [PAGE, LINE] = [0.85, 0.15];
+const ROLL: Partial<Record<string, (b: HTMLElement) => number>> = {
+  PageDown: (b) => b.scrollTop + b.clientHeight * PAGE,
+  PageUp: (b) => b.scrollTop - b.clientHeight * PAGE,
+  ArrowDown: (b) => b.scrollTop + b.clientHeight * LINE,
+  ArrowUp: (b) => b.scrollTop - b.clientHeight * LINE,
+  Home: () => 0,
+  End: (b) => b.scrollHeight,
+};
 
 /** 창을 하나 띄우고 닫힐 때까지 기다린다. 초점은 autofocus가 붙은 단추나 권하는 단추에 둔다 */
 export function openWindow<T>(o: Options<T>): Promise<T> {
@@ -42,7 +53,7 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       leaveOutside(box, leave);
     }
     // 아래에 내용이 더 있으면 맨 아래에 표시가 뜬다
-    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 12);
+    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 1);
     body.addEventListener('scroll', hint, { passive: true });
     new MutationObserver(hint).observe(body, { childList: true, subtree: true });
     new ResizeObserver(hint).observe(body);
@@ -51,12 +62,19 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       leave();
     });
     box.addEventListener('keydown', (e) => {
-      if (!o.key || e.repeat || keyOf(e) !== o.key) return;
+      if (e.repeat || !o.keys?.includes(keyOf(e))) return;
       // 창이 닫힌 뒤에 지도가 같은 글쇠를 받아 다시 열지 않게 한다
       e.stopPropagation();
       leave();
     });
     roam(box);
+    // 초점이 글 안에 있으면 브라우저가 굴리지만, 닫는 단추처럼 글 밖에 있으면 아무 일도 하지 않는다
+    box.addEventListener('keydown', (e) => {
+      const to = ROLL[e.key];
+      if (!to || e.defaultPrevented || body.contains(e.target as Node)) return;
+      e.preventDefault();
+      body.scrollTop = to(body);
+    });
     // 브라우저가 강제로 닫아도 답은 받아야 하므로 다시 연다
     box.addEventListener('close', () => {
       if (!done) box.showModal();
@@ -64,7 +82,9 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
     document.body.append(box);
     box.showModal();
     if (o.sound !== null) uiSound(o.sound ?? 'open');
-    (['[autofocus]', '.btn.main', '.window-shut'].map((q) => box.querySelector<HTMLElement>(q)).find((x) => x) ?? box).focus();
+    (['[autofocus]', '.btn.main', '.window-shut'].map((q) => box.querySelector<HTMLElement>(q)).find((x) => x) ?? box).focus({ preventScroll: true });
+    // 권하는 단추가 아래쪽에 있어도 창은 맨 위부터 보인다. 브라우저는 autofocus가 붙은 단추까지 굴려 놓는다
+    body.scrollTop = 0;
   });
 }
 
@@ -94,9 +114,9 @@ export function dismissTop(): boolean {
   return top !== undefined;
 }
 
-/** 창 맨 아래에서 창을 닫으며 하는 대답. 그저 닫기만 하는 창에는 두지 않는다 */
-export function closeFoot(close: () => void, label: string): HTMLElement {
-  const b = button(label, close, 'btn main');
+/** 창 맨 아래에서 창을 닫으며 하는 대답. 그저 닫기만 하는 창에는 두지 않는다. 권하는 단추가 따로 있는 창에서는 main을 끈다 */
+export function closeFoot(close: () => void, label: string, main = true): HTMLElement {
+  const b = button(label, close, main ? 'btn main' : 'btn');
   b.dataset.sound = 'close';
   return el('div', 'window-foot', b);
 }

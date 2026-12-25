@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
-import { ATLAS, bossSheet, mobSheet, STATUS_ICON } from '../src/assets';
+import { ATLAS, bossSheet, mobSheet } from '../src/assets';
 import { makeField } from '../src/core/field';
 import { makeRng } from '../src/core/rng';
 import { BESTIARY_IDS } from '../src/data/bestiary';
@@ -12,9 +12,10 @@ import { CHARMS } from '../src/data/gear';
 import { ITEMS } from '../src/data/items';
 import { isBoss } from '../src/data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
+import { STATUSES } from '../src/data/status';
 import { TOWN_ROWS } from '../src/data/town';
 import { GEAR_ICON } from '../src/ui/words';
-import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, strikeOf } from '../src/view/battle/acts';
+import { COMBO_ACTS, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, strikeOf } from '../src/view/battle/acts';
 import { fieldTile, roadOf, townTile, type Tile } from '../src/view/ground';
 
 // 이름이 틀리면 그 순간이 와야 드러나는 것(그림, 효과, 소리)을 미리 찾는다
@@ -34,7 +35,8 @@ describe('소리', () => {
 
   it('기술마다 정한 효과음이 모두 있다', () => {
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined)), ...CLASS_IDS.map((c) => strikeOf(undefined, c))];
-    expect(missing([...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])]), sfx)).toEqual([]);
+    const growls = Object.values(FLAIR).flatMap((f) => f.growl ?? []);
+    expect(missing([...growls, ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
   });
 
   it('부르는 곡이 모두 있다', () => {
@@ -54,13 +56,14 @@ describe('그림', () => {
   it('아이콘이 모두 있다', () => {
     const tables = [...Object.values(SKILLS), ...Object.values(COMBOS), ...Object.values(ITEMS), ...Object.values(CHARMS), ...FEATS, ...STANCES_LIST].map((x) => x.icon);
     const gear = Object.values(GEAR_ICON).flatMap((g) => [g.weapon, g.armor]);
-    expect(missing([...tables, ...gear, ...Object.values(STATUS_ICON), ...written(/\bicon\('([a-z_0-9]+)'/g, /\bicon: '([a-z_0-9]+)'/g)], ATLAS.icons)).toEqual([]);
+    expect(missing([...tables, ...gear, ...Object.values(STATUSES).flatMap((s) => s.icon ?? []), ...written(/\bicon\('([a-z_0-9]+)'/g, /\bicon: '([a-z_0-9]+)'/g)], ATLAS.icons)).toEqual([]);
   });
 
   it('효과가 모두 있다', () => {
     const skills = [...Object.values(SKILLS), ...Object.values(MOB_SKILLS)].map((s) => s.fx).filter((f): f is string => typeof f === 'string' && f !== '');
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx)];
-    expect(missing([...skills, ...strikes, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
+    const flairs = Object.values(FLAIR).flatMap((f) => [f.spark, f.last].filter((n) => n !== undefined));
+    expect(missing([...skills, ...strikes, ...flairs, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
   });
 
   it('때리는 효과마다 닿는 때가 그림의 길이 안에 있다', () => {

@@ -1,5 +1,5 @@
 import raw from './atlas.json';
-import type { ClassId, Dir, MobId, Rank, RegionId, StatusId } from './core/types';
+import type { ClassId, Dir, MobId, Rank, RegionId } from './core/types';
 
 /** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
 export interface Rect {
@@ -15,7 +15,7 @@ export interface FxStrip extends Piece {
   frames: number;
   fps: number;
 }
-/** 전투에 서는 것의 규격. oy는 바닥선, tall은 바닥선에서 잰 키 */
+/** 전투에 서는 것의 규격. oy는 바닥선, tall은 바닥선에서 잰 키, box는 서 있을 때 몸이 차지하는 네모(왼쪽, 위, 너비, 높이) */
 export interface MobSheet {
   sheet: string;
   fw: number;
@@ -23,14 +23,17 @@ export interface MobSheet {
   row: number;
   oy: number;
   tall: number;
+  box: [number, number, number, number];
 }
 export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'crack' | `glow${number}`;
 export interface BossSheet {
+  sheet: string;
   fw: number;
   fh: number;
   ox: number;
   oy: number;
   tall: number;
+  box: [number, number, number, number];
   /** 변신 단계마다 한 줄. 자세 이름과 칸 번호 */
   rows: Partial<Record<BossPose, number>>[];
 }
@@ -48,8 +51,8 @@ export interface Atlas {
   /** 돌아온 이용자의 생김새. 줄 번호 */
   users: Record<string, number>;
   worldmap: Record<string, [number, number]>;
-  /** 아이콘 그림 전체의 폭 */
-  iconWidth: Record<string, number>;
+  /** 아이콘과 소품 그림 전체의 폭 */
+  sheetWidth: Record<string, number>;
 }
 
 export const ATLAS = raw as unknown as Atlas;
@@ -64,15 +67,11 @@ export function assetUrl(name: string): string {
 export const HERO_ROW: Record<ClassId, number> = { warrior: 0, rogue: 1, mage: 2, taoist: 3 };
 export const POSE = { idle: 0, breathe: 1, ready: 2, strike: 3, cast: 4, hurt: 5, down: 6, win: 7 } as const;
 export const MOB_POSE = { idle: 0, breathe: 1, move: 2, strike: 3, hurt: 4 } as const;
+/** 몹 그림 한 줄의 칸 수 */
+export const MOB_POSES = Object.keys(MOB_POSE).length;
 
 /** 승급하면 옷이 바뀐다 */
 export const costume = (sheet: 'heroes_battle' | 'heroes_field', rank: Rank): string => (rank === 0 ? sheet : `${sheet}${rank + 1}`);
-
-/** 상태마다의 작은 그림. 버티는 중처럼 보여 주지 않는 것은 뺀다 */
-export const STATUS_ICON: Partial<Record<StatusId, string>> = {
-  double: 's_double', hide: 's_hide', curse: 's_curse', stun: 's_stun', poison: 's_poison', vajra: 's_vajra', charm: 's_charm', burn: 's_burn', frost: 's_frost', taunt: 's_taunt', dodge: 's_dodge',
-  vamp: 's_vamp', venom: 's_venom', echo: 's_echo', might: 's_might', fear: 's_fear', dragged: 's_dragged', eaten: 's_eaten', ward: 's_ward', broken: 's_broken',
-};
 
 /** 전투 배경. 앞의 세 사냥터는 먼저 그린 그림을 쓴다 */
 export const BACKDROP: Record<RegionId, string> = { meadow: 'bg_field', ratden: 'bg_cave', foxden: 'bg_den', goblin: 'bg_goblin', haunt: 'bg_haunt', lake: 'bg_lake', void: 'bg_void' };

@@ -1,11 +1,14 @@
 import { HURT_LINES } from '../../data/lines';
+import { CHARMS } from '../../data/gear';
 import { MOBS, isBoss } from '../../data/mobs';
-import { SLOTS } from '../../data/classes';
+import { ARTS, SLOTS, type ArtDef } from '../../data/classes';
 import { SKILLS, STANCES } from '../../data/skills';
+import { STATUSES, statusOf } from '../../data/status';
+import { WISH } from '../../data/wishes';
 import { derive, knownSkills } from '../party';
 import { chance, int, next, pick } from '../rng';
-import type { Battle, BattleEvent, Edge, Unit } from '../types';
-import { clearStatus, has, living, spend } from './state';
+import type { Battle, BattleEvent, Edge, StanceId, StatusId, Unit } from '../types';
+import { clearStatus, has, living, spend, sting } from './state';
 
 // 피해와 회복, 쓰러짐과 성장
 
@@ -27,26 +30,31 @@ export interface Hit {
   drain?: boolean;
 }
 
-/** 돌탑의 소원이 보태는 힘. 공격과 경험치는 이만큼 늘고, 받는 피해는 같은 비율로 준다 */
-const WISH = 0.15;
-export const wishedAtk = (b: Battle, atk: number): number => (b.wish === 'atk' ? Math.round(atk * (1 + WISH)) : atk);
+export const wishedAtk = (b: Battle, atk: number): number => (b.wish === 'atk' ? Math.round(atk * (1 + WISH.by)) : atk);
 
 /** 쇠를 먹는 짐승은 불에 약하다 */
 export const kindling = (u: Unit): number => (u.mob === 'bulgasari' && u.form > 0 ? 1.5 : 1);
 
 /** 일행이 함께 쌓는 기세 */
 export function rouse(b: Battle, amount: number): void {
-  const pearl = living(b, 'ally').some((u) => u.charm === 'pearl') ? 1.4 : 1;
-  b.momentum = Math.max(0, Math.min(100, b.momentum + amount * pearl * (b.boss ? ROUSE.boss : 1)));
+  const pearl = living(b, 'ally').some((u) => u.charm === 'pearl') ? CHARMS.pearl.by : 1;
+  b.momentum = Math.max(0, Math.min(100, b.momentum + amount * pearl * (b.boss || b.yard?.lordly ? ROUSE.boss : 1)));
 }
 
-const evadeOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : u.evade + (has(u, 'dodge') ? 0.45 : 0));
+const CRIT = 1.5;
+export const critRate = (u: Unit): number => (u.arts.includes('keeneye') ? ARTS.keeneye.by : CRIT);
+/** 치명타가 보태는 몫까지 넣은 평균 배율 */
+export const critMean = (u: Unit): number => 1 + (u.crit / 100) * (critRate(u) - 1);
 
-/** 자세에 따라 받는 피해의 배율 */
-function brace(to: Unit): number {
-  const take = STANCES[to.stance].take;
-  return to.stance === 'guard' && to.arts.includes('callus') ? take - 0.1 : take;
-}
+/** 맞지 않고 피할 확률 */
+export const evadeOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : u.evade + (has(u, 'dodge') ? STATUSES.dodge.by : 0));
+
+/** 이 자세로 맞을 때의 배율. 몸에 밴 재주가 더 막아 준다 */
+export const braceOf = (to: Unit, pose: StanceId): number =>
+  to.arts.reduce((take, a) => {
+    const { eases }: ArtDef = ARTS[a];
+    return eases?.stance === pose ? take - eases.by : take;
+  }, STANCES[pose].take);
 
 /** 방어도가 막아 내고 남는 비율. 때리는 쪽의 레벨이 높을수록 같은 방어도의 값어치가 준다 */
 const pierceThrough = (from: Unit, def: number): number => {
@@ -63,20 +71,23 @@ function edgeOf(from: Unit, to: Unit, h: Hit): Edge | undefined {
   return to.stance === 'guard' && !h.pure ? 'guard' : undefined;
 }
 
-/** 운(±7%)과 치명타를 뺀 피해량 */
-export function plainDamage(from: Unit, to: Unit, base: number, h: Hit): number {
-  let amount = base * STANCES[from.stance].deal * (h.pure ? 1 : brace(to));
+/** 걸린 상태들이 바꾸는 배율. 주는 피해와 받는 피해 */
+export const dealsOf = (u: Unit): number => STATUS_OF(u).reduce((n, s) => n * (statusOf(s).deals ?? 1), 1);
+export const takesOf = (u: Unit): number => STATUS_OF(u).reduce((n, s) => n * (statusOf(s).takes ?? 1), 1);
+const STATUS_OF = (u: Unit): StatusId[] => Object.keys(u.status) as StatusId[];
+
+/** 턴마다 입히는 피해. 거는 사람의 힘은 걸 때 굳고, 맞는 쪽의 형편은 다칠 때마다 본다 */
+export const lasting = (from: Unit, base: number): number => base * (1 + from.power / 100) * dealsOf(from);
+export const smart = (to: Unit, s: 'burn' | 'poison', amount: number): number => amount * takesOf(to) * (s === 'burn' ? kindling(to) : 1);
+
+/** 운(±7%)과 치명타를 뺀 피해량. pose는 아직 잡지 않은 자세로 미리 셈할 때 준다 */
+export function plainDamage(from: Unit, to: Unit, base: number, h: Hit, pose: StanceId = from.stance): number {
+  let amount = base * STANCES[pose].deal * (h.pure ? 1 : braceOf(to, to.stance));
   if (!h.raw) amount *= pierceThrough(from, to.def);
   if (h.kind === 'skill') amount *= 1 + from.power / 100;
-  if (has(from, 'might')) amount *= 1.4;
-  if (has(from, 'fear')) amount *= 0.7;
-  if (has(from, 'eaten')) amount *= 0.5;
-  if (has(to, 'curse')) amount *= 1.3;
-  if (has(to, 'broken')) amount *= 1.5;
-  if (has(to, 'ward')) amount *= 0.5;
-  if (has(to, 'taunt')) amount *= 0.65;
-  if (to.charm === 'ironscale') amount *= 0.85;
-  if (to.mem.shelter) amount *= 1 - WISH;
+  amount *= dealsOf(from) * takesOf(to);
+  if (to.charm === 'ironscale') amount *= 1 - CHARMS.ironscale.by;
+  if (to.mem.shelter) amount *= 1 - WISH.by;
   if (unmasks(from, to)) amount *= 1.5;
   return h.fire ? amount * kindling(to) : amount;
 }
@@ -93,7 +104,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   }
   const crit = h.crit === true || chance(b.rng, from.crit / 100);
   const luck = 0.93 + 0.14 * next(b.rng);
-  const sharp = crit ? (from.arts.includes('keeneye') ? 2 : 1.5) : 1;
+  const sharp = crit ? critRate(from) : 1;
   let dealt = h.drain ? to.hp : Math.max(1, Math.round(plainDamage(from, to, base, h) * luck * sharp));
   const edge = h.drain ? undefined : edgeOf(from, to, h);
   if (dealt >= to.hp) {
@@ -112,12 +123,12 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (from.side !== to.side) {
     rouse(b, from.side === 'ally' ? ROUSE.hit : ROUSE.hurt + (to.stance === 'guard' ? ROUSE.brace : 0));
   }
-  const back = from.leech / 100 + (has(from, 'vamp') ? 0.35 : 0);
-  if (back > 0 && from.hp > 0) mend(ev, from, dealt * back, to);
+  const back = from.leech / 100 + (has(from, 'vamp') ? STATUSES.vamp.by : 0);
+  if (back > 0 && from.hp > 0) mend(ev, from, dealt * back, { from: to.uid });
   if (to.hp === 0) fall(b, ev, to);
   else if (to.cls && to.side === 'ally' && to.hp < to.maxHp * 0.3 && chance(b.rng, 0.3)) ev.push({ t: 'say', uid: to.uid, text: pick(b.rng, HURT_LINES[to.cls]) });
   // 부러진 엄니는 자세를 잡고 받아 낸 만큼 되돌려 준다
-  if (to.charm === 'tusk' && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) lose(b, ev, from, Math.round(dealt * 0.8));
+  if (to.charm === 'tusk' && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) lose(b, ev, from, Math.round(dealt * CHARMS.tusk.by));
   return dealt;
 }
 
@@ -130,12 +141,12 @@ export function lose(b: Battle, ev: BattleEvent[], to: Unit, amount: number, kin
   if (to.hp === 0) fall(b, ev, to);
 }
 
-/** 체력을 채운다. 빼앗아 온 것이면 from에 빼앗긴 쪽을 적는다 */
-export function mend(ev: BattleEvent[], u: Unit, amount: number, from?: Unit): void {
+/** 체력을 채운다. from은 체력을 빼앗긴 쪽, by는 움직이지 않고도 고쳐 준 사람 */
+export function mend(ev: BattleEvent[], u: Unit, amount: number, whose: { from?: string; by?: string } = {}): void {
   if (u.hp <= 0 || u.hp >= u.maxHp) return;
   const gain = Math.max(1, Math.min(u.maxHp - u.hp, Math.round(amount)));
   u.hp += gain;
-  ev.push({ t: 'heal', uid: u.uid, amount: gain, hp: u.hp, ...(from && { from: from.uid }) });
+  ev.push({ t: 'heal', uid: u.uid, amount: gain, hp: u.hp, ...whose });
 }
 
 export function refill(ev: BattleEvent[], u: Unit, amount: number): void {
@@ -147,12 +158,22 @@ export function refill(ev: BattleEvent[], u: Unit, amount: number): void {
 export function raise(ev: BattleEvent[], u: Unit, share: number): void {
   if (u.hp > 0 || u.gone) return;
   u.hp = Math.max(1, Math.round(u.maxHp * share));
+  // 쓰러지기 전에 잡은 자세로 맞거나 되받아치지 않는다
+  Object.assign(u, { stance: 'normal', counters: 0 });
   delete u.mem.named;
   ev.push({ t: 'revive', uid: u.uid, hp: u.hp });
 }
 
+/** 번지는 독을 익힌 도적이 있으면, 중독된 적이 쓰러질 때 남은 독이 다른 적에게 옮는다 */
+function spread(b: Battle, ev: BattleEvent[], u: Unit): void {
+  const { poison } = u.sting;
+  if (u.side !== 'enemy' || !poison || !living(b, 'ally').some((x) => x.arts.includes('contagion'))) return;
+  for (const x of living(b, 'enemy')) if (x.uid !== u.uid && !has(x, 'under')) sting(ev, x, 'poison', ARTS.contagion.turns, poison);
+}
+
 export function fall(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (has(u, 'dragged')) clearStatus(b, ev, u, 'dragged');
+  spread(b, ev, u);
   u.hp = 0;
   u.status = {};
   u.sting = {};
@@ -162,9 +183,10 @@ export function fall(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (u.side !== 'enemy' || !u.mob) return;
   const m = MOBS[u.mob];
   b.slain.push(u.mob);
-  b.coins += int(b.rng, m.coins[0], m.coins[1]) * (1 + b.loop);
   rouse(b, ROUSE.kill);
-  if (m.exp > 0) gainExp(b, ev, u, m.exp * (b.wish === 'exp' ? 1 + WISH : 1));
+  if (b.yard) return;
+  b.coins += int(b.rng, m.coins[0], m.coins[1]) * (1 + b.loop);
+  if (m.exp > 0) gainExp(b, ev, u, m.exp * (b.wish === 'exp' ? 1 + WISH.by : 1));
 }
 
 /** 적을 쓰러뜨린 즉시 경험치가 들어온다. 레벨이 오르면 체력과 마력이 가득 찬다. 주인을 이긴 경험은 쓰러져 있던 사람도 얻는다 */
@@ -182,7 +204,7 @@ function gainExp(b: Battle, ev: BattleEvent[], from: Unit, base: number): void {
       const s = derive(g, u.level);
       Object.assign(u, { maxHp: s.maxHp, maxMp: s.maxMp, atk: wishedAtk(b, s.atk), def: s.def, spd: s.spd, hp: u.hp > 0 ? Math.max(u.hp, s.maxHp) : 0, mp: s.maxMp });
       ev.push({ t: 'level', uid: u.uid, level: u.level, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp });
-      ev.push({ t: 'log', text: `${u.name}, ${u.level}레벨이 되었다${u.hp > 0 ? '. 체력과 마력이 가득 찼다' : ''}`, tone: 'gold' });
+      ev.push({ t: 'log', text: `${u.name}, ${u.level}레벨이 되었다${u.hp > 0 ? '. 체력과 마력이 가득 찼다.' : ''}`, tone: 'gold' });
       for (const id of knownSkills(u.cls!, u.level)) {
         if (known.includes(id)) continue;
         if (u.slots.length < SLOTS) u.slots.push(id);

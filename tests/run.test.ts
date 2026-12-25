@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { isRun } from '../src/app/storage';
-import { chooseOrder } from '../src/core/ai';
 import { living, resolveRound } from '../src/core/battle';
 import { plainDamage } from '../src/core/battle/damage';
 import { stepMobs, type Spot } from '../src/core/field';
@@ -12,6 +11,7 @@ import { markSeen, sceneFor } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { firstFloor, FLOORS, REGION_IDS } from '../src/data/floors';
 import { NOTES, noteOf } from '../src/data/story/notes';
+import { chooseOrder } from './kit';
 import { clearFloor, copy, errands, outfit, place, squad, win } from './play';
 
 const last = FLOORS.length - 1;
@@ -248,8 +248,20 @@ describe('사냥터에서 들르는 곳', () => {
     const plain = statsOf(leader(run)).atk;
     stackCairn(run, findSpot(run, 1, 'cairn'), 'atk');
     const g = place(run, ['squirrel']);
-    const atk = [1, 2, 3, 4].map(() => openBattle(run, g, false).units[0]!.atk);
+    const atk = [1, 2, 3, 4].map(() => {
+      const b = openBattle(run, g, false);
+      b.over = 'flee';
+      closeBattle(run, b, g);
+      return b.units[0]!.atk;
+    });
     expect(atk).toEqual([...Array<number>(3).fill(Math.round(plain * 1.15)), plain]);
+  });
+
+  it('싸움을 끝내지 않고 닫으면 소원은 줄지 않는다. 다시 열면 그 싸움부터 다시 하기 때문이다', () => {
+    const run = squad('warrior', 9);
+    stackCairn(run, findSpot(run, 1, 'cairn'), 'atk');
+    openBattle(run, place(run, ['squirrel']), false);
+    expect(run.wish).toEqual({ kind: 'atk', left: 3 });
   });
 
   it('돌탑의 소원은 마을에 다녀와도 남고, 바퀴가 넘어가면 사라진다', () => {

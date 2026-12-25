@@ -1,8 +1,10 @@
 import { FORGE_MAX } from '../data/gear';
 import { FEATS, type FeatId } from '../data/feats';
+import { LINK_IDS } from '../data/links';
 import { QUESTS, QUEST_LIMIT, questOf, type QuestDef, type QuestId } from '../data/quests';
 import { ITEM_IDS } from '../data/items';
 import { CLASSES } from '../data/classes';
+import { COMBOS } from '../data/skills';
 import { bossUnit } from './battle';
 import { count, flagged, leader, tally, type Run } from './run';
 import type { Battle, BattleEvent } from './types';
@@ -23,6 +25,8 @@ export function tallyRound(run: Run, b: Battle, ev: BattleEvent[]): void {
       tally(run, `combo:${e.combo}`);
     }
   }
+  // 여럿에게 한꺼번에 터진 연계는 한 번으로 친다
+  for (const link of new Set(ev.flatMap((e) => (e.t === 'link' && ally(e.by) ? [e.link] : [])))) tally(run, `link:${link}`);
 }
 
 /** 싸움이 끝난 뒤에만 알 수 있는 것 */
@@ -80,7 +84,8 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   zero: (r) => count(r, 'kill:bulgasari') >= 1,
   reply10: (r) => r.replied.length >= 10,
   reply21: (r) => r.replied.length >= 21,
-  combo6: (r) => Object.keys(r.tally).filter((k) => k.startsWith('combo:')).length >= CLASSES[leader(r).cls].mates.length,
+  combo6: (r) => Object.keys(COMBOS).filter((id) => count(r, `combo:${id}`) > 0).length >= CLASSES[leader(r).cls].mates.length,
+  link6: (r) => LINK_IDS.every((id) => count(r, `link:${id}`) > 0),
   mastery: (r) => count(r, 'mastery4') >= 1,
   counter: (r) => count(r, 'counter') >= 30,
   forge: (r) => r.party.some((h) => h.forge.weapon >= FORGE_MAX || h.forge.armor >= FORGE_MAX),

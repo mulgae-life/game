@@ -1,5 +1,5 @@
-import { STATUS_ICON } from '../assets';
 import type { StatusId } from '../core/types';
+import { statusOf } from '../data/status';
 import { el, icon } from './dom';
 
 /** 주인의 체력. 숫자까지 보여 주어 마지막 싸움에서 0 하나가 지워지는 것을 볼 수 있다 */
@@ -66,7 +66,7 @@ export class BossBar {
 
   status(list: StatusId[]): void {
     this.list = list;
-    this.marks.replaceChildren(...list.flatMap((s) => STATUS_ICON[s] ?? []).slice(0, 5).map((m) => icon(m)));
+    this.marks.replaceChildren(...list.flatMap((s) => statusOf(s).icon ?? []).slice(0, 5).map((m) => icon(m)));
   }
 
   /**

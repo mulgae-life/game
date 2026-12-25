@@ -6,17 +6,13 @@ import { CLASSES } from '../data/classes';
 import { FEATS } from '../data/feats';
 import { SKILLS, comboOf } from '../data/skills';
 import { FORTUNES } from '../data/story/well';
+import { WISHES } from '../data/wishes';
 import { button, el, icon, keepFocus, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { closeFoot, openWindow } from './window';
+import { jeon } from './words';
 
 // 길에서 들르는 곳과 마을의 작은 볼거리
-
-const WISHES: { kind: WishKind; name: string; desc: string; icon: string }[] = [
-  { kind: 'atk', name: '세지게 해 주세요', desc: '세 번 싸우는 동안 공격이 15% 오른다', icon: 'st_assault' },
-  { kind: 'def', name: '덜 아프게 해 주세요', desc: '세 번 싸우는 동안 받는 피해가 15% 줄어든다', icon: 'st_guard' },
-  { kind: 'exp', name: '많이 배우게 해 주세요', desc: '세 번 싸우는 동안 경험치를 15% 더 얻는다', icon: 'book' },
-];
 
 /** 돌탑. 돌 하나를 얹고 소원을 빈다. 그냥 지나치면 null */
 export function cairnWindow(run: Run): Promise<WishKind | null> {
@@ -30,23 +26,23 @@ export function cairnWindow(run: Run): Promise<WishKind | null> {
         b.dataset.sound = 'stone';
         return b;
       })),
-      closeFoot(() => close(null), '그냥 지나간다'),
+      closeFoot(() => close(null), '그냥 지나간다', false),
     ],
   });
 }
 
-/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다 */
-export function shrineWindow(rested: boolean): Promise<'town' | 'stay'> {
+/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다. done은 이곳의 주인을 이겨 돌아갈 때가 되었는지다 */
+export function shrineWindow(rested: boolean, done: boolean): Promise<'town' | 'stay'> {
   return openWindow<'town' | 'stay'>({
     title: '서낭당',
     sound: 'shrine',
     escape: { value: 'stay' },
     fill: (close) => {
-      const home = button('마을로 돌아간다', () => close('town'));
+      const home = button('마을로 돌아간다', () => close('town'), done ? 'btn main' : 'btn');
       home.dataset.sound = 'gate';
       return [
         el('p', '', rested ? '돌 하나를 얹고 빌었다. 모두의 체력과 마력이 가득 찼다.' : '여기서는 이미 한 번 쉬었다. 신령님도 쉬셔야 한다.'),
-        el('div', 'window-foot', home, button('사냥을 계속한다', () => close('stay'), 'btn main')),
+        el('div', 'window-foot', home, button('사냥을 계속한다', () => close('stay'), done ? 'btn' : 'btn main')),
       ];
     },
   });
@@ -73,7 +69,7 @@ export function wellWindow(run: Run, onChange: () => void): Promise<void> {
         b.dataset.sound = 'none';
         b.disabled = run.coins <= 0;
         body.replaceChildren(
-          drawn ? el('div', 'fortune', el('p', '', drawn[0]), el('p', 'gear-sub', drawn[1])) : el('p', '', '들여다보니 내 얼굴이 흔들린다. 바닥에 누가 던진 엽전이 반짝인다. 이십몇 년 치 소원이다.'),
+          drawn ? el('div', 'fortune', el('p', '', drawn[0]), el('p', 'gear-sub', drawn[1])) : el('p', '', '들여다보니 내 얼굴이 흔들린다. 바닥에 누가 던진 엽전이 반짝인다. 이십몇 년 동안 쌓인 소원이다.'),
           b,
         );
       };
@@ -117,7 +113,7 @@ export function mateWindow(run: Run, h: Hero): Promise<void> {
     fill: (close) => [
       el('div', 'meet', heroSprite(h.cls, 'win', h.rank), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
       el('ul', 'skills', ...h.slots.slice(0, first ? 0 : 2).map((id) => el('li', '', icon(SKILLS[id].icon), el('div', '', el('p', '', el('b', '', SKILLS[id].name)), el('p', 'gear-sub', SKILLS[id].desc)))),
-        el('li', '', icon(c.icon), el('div', '', el('p', '', el('b', '', c.name), el('span', 'info-note', '나와 함께 쓰는 합격기')), el('p', 'gear-sub', c.desc)))),
+        el('li', '', icon(c.icon), el('div', '', el('p', '', el('b', '', c.name), el('span', 'info-note', '둘의 합격기')), el('p', 'gear-sub', c.desc)))),
       el('p', 'gear-sub', first ? '싸움은 알아서 한다. 기세가 가득 차면 둘이 함께 합격기를 쓴다.' : '명령판의 ‘지휘’를 켜면 동료의 명령도 직접 고른다.'),
       closeFoot(() => close(undefined), '같이 간다'),
     ],
@@ -125,6 +121,7 @@ export function mateWindow(run: Run, h: Hero): Promise<void> {
 }
 
 const CHORE_TEXT: Record<Chore, string> = {
+  skill: '새로 배운 기술을 쓰지 않고 있다. ‘기술’에서 권하는 짜임을 눌러 본다.',
   charm: '노리개를 달지 않은 사람이 있다. ‘인물’에서 달아 준다.',
   rank: '승급할 수 있는 사람이 있다. 마을 서당에 들른다.',
   forge: '마을 대장간에서 장비를 더 벼릴 수 있다.',
@@ -181,7 +178,7 @@ export function fallWindow(run: Run, { lost, tips, young, lord }: Fall): Promise
       const ease = stuck && button('이야기 난이도로 바꾸고 일어선다', () => close(true));
       return [
         el('p', '', '눈을 떠 보니 서낭당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
-        el('p', '', `${lost > 0 ? `주머니에서 ${lost}전이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`),
+        el('p', '', `${lost > 0 ? `주머니에서 ${jeon(lost)}이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`),
         lines.length > 0 && el('div', 'gear-sub tip', ...lines.map((x) => el('p', '', x))),
         ease && el('p', 'gear-sub', '난이도를 낮춰도 이야기는 그대로다. 설정에서 언제든 되돌린다.'),
         el('div', 'window-foot', ease, button('다시 일어선다', () => close(false), 'btn main')),

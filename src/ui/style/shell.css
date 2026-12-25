@@ -32,6 +32,11 @@
 }
 .stage-box canvas {
   display: block;
+  /*
+   * 크로뮴은 불투명한 상자에 가린 만큼 캔버스를 덜 그리는데, WebGL 그림이 위아래로 뒤집혀 있는 것을 셈하지 않아 거울처럼 뒤집힌 자리를 비운다(159에서 확인).
+   * 캔버스가 조금이라도 비치면 덜어 내지 않는다
+   */
+  opacity: 0.999;
 }
 /* 지도의 이름과 말. 자리는 view/Captions.ts가 옮긴다 */
 .captions {
@@ -52,6 +57,12 @@
 }
 .captions > .name {
   text-shadow: var(--rimmed), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink);
+}
+.captions > .name {
+  transition: opacity 0.15s;
+}
+.captions > .ducked {
+  opacity: 0;
 }
 .captions > .say {
   --tail: calc(4 * var(--u));
@@ -109,9 +120,9 @@
 
 /* 지도와 싸움터 위에 얹는 것 */
 .over {
-  --edge: max(8px, env(safe-area-inset-top));
-  --left: max(8px, env(safe-area-inset-left));
-  --right: max(8px, env(safe-area-inset-right));
+  --edge: max(8 * var(--u), env(safe-area-inset-top));
+  --left: max(8 * var(--u), env(safe-area-inset-left));
+  --right: max(8 * var(--u), env(safe-area-inset-right));
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -122,6 +133,7 @@
   border: solid transparent;
   border-width: calc(8 * var(--u)) calc(20 * var(--u));
   border-image: url('/assets/ui_plate.png') 8 20 fill / calc(8 * var(--u)) calc(20 * var(--u)) stretch;
+  background: var(--bed-dark);
   color: var(--hanji-light);
   line-height: 1;
   white-space: nowrap;
@@ -130,12 +142,12 @@
 /* 모두에게 외치는 말. 대화 상자가 지도를 덮으면 그만큼 올라간다 */
 .cheers {
   position: absolute;
-  bottom: calc(8px + var(--cover, 0px));
+  bottom: calc(8 * var(--u) + var(--cover, 0px));
   left: var(--left);
   display: grid;
-  gap: 2px;
+  gap: calc(2 * var(--u));
   justify-items: start;
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - 16 * var(--u));
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
@@ -158,7 +170,7 @@
   display: none;
 }
 .cheers p {
-  padding: 3px 6px;
+  padding: calc(3 * var(--u)) calc(6 * var(--u));
   background: var(--glass);
   color: #a8dcf0;
   line-height: 1.25;
@@ -167,7 +179,7 @@
   color: var(--brass-light);
 }
 .cheers b {
-  margin-right: 6px;
+  margin-right: calc(6 * var(--u));
   color: #fff;
 }
 
@@ -187,7 +199,7 @@
   transform: translate(-50%, -50%);
 }
 .watching .numeral {
-  top: calc(14px + 2.2 * var(--fs-l));
+  top: calc(14 * var(--u) + 2.2 * var(--fs-l));
 }
 .numeral[hidden] {
   display: none;
@@ -228,10 +240,11 @@
 .toast {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8 * var(--u));
   max-width: calc(320 * var(--u));
   border: calc(12 * var(--u)) solid transparent;
   border-image: url('/assets/ui_dark.png') 12 fill / calc(12 * var(--u)) stretch;
+  background: var(--bed-dark);
   color: var(--hanji-light);
   line-height: 1.3;
 }
@@ -258,12 +271,16 @@
   position: absolute;
   inset: auto 0 0;
   height: 100%;
-  /* 맨 윗줄이 반쯤 잘려 보이지 않게 줄 높이의 배수로 맞춘다. round()를 모르는 브라우저는 위의 값을 쓴다 */
-  height: round(down, 100% + 1px, var(--line));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   line-height: var(--line);
+}
+/* 맨 윗줄이 반쯤 잘려 보이지 않게 줄 높이의 배수로 맞춘다. 값에 var()가 들면 모르는 함수도 버려지지 않아, 아는 브라우저에만 준다 */
+@supports (height: round(down, 1px, 1px)) {
+  .log {
+    height: round(down, 100% + 1px, var(--line));
+  }
 }
 .tone-good {
   color: #a8d878;

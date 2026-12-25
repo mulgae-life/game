@@ -92,10 +92,10 @@ def crescent(cv: Cv, cx: float, cy: float, r: float, thick: float, spread: float
 
 
 def sword(cv: Cv, p0: tuple[float, float], p1: tuple[float, float], *, half: float = 1.2, grip: float = 6,
-          guard: float = 2.9, tip: float = 4, ring: bool = False, wrap: list[str] | None = None) -> None:
+          guard: float = 2.9, tip: float = 4, ring: bool = False, wrap: list[str] | None = None,
+          metal: list[str] = P["steel"]) -> None:
     """손잡이 끝 p0, 칼끝 p1"""
     wrap = wrap or P["lacquer"][1:4]
-    metal = P["steel"]
 
     def at(t: float, s: float, n: float) -> str | None:
         if t < -0.5 or t > n:
@@ -687,6 +687,7 @@ def _() -> Cv:
 
 
 # ---------- 자세 ----------
+# 적의 머리 위에 뜨는 예고(icons_new.py의 tell_)와 같은 색을 쓴다. 맹공은 붉은 칼, 수비는 푸른 방패, 선공은 노란 번개, 반격은 보라 화살표
 
 @icon("st_normal")
 def _() -> Cv:
@@ -726,7 +727,7 @@ def _() -> Cv:
         c.rect(x, y, n, 1, P["fire"][2]).rect(x, y, 3, 1, P["fire"][1]).rect(x + n - 3, y, 3, 1, P["fire"][3])
     c.outline()
     s = Cv(24, 24)
-    sword(s, (2, 16.5), (22.5, 7.5), half=1.8, grip=6, guard=4, tip=5, wrap=P["red"][0:3])
+    sword(s, (2, 16.5), (22.5, 7.5), half=1.8, grip=6, guard=4, tip=5, metal=[*P["red"][0:4], "#ffffff"])
     layer(c, s)
     return c
 
@@ -734,7 +735,7 @@ def _() -> Cv:
 @icon("st_guard")
 def _() -> Cv:
     c = Cv(24, 24)
-    lq, br = P["lacquer"], P["brass"]
+    blue, br = P["blue"], P["brass"]
     halves = [4, 6, 7, 8, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8.5, 8, 7.5, 7, 6, 5, 4, 2.6, 1]
     for j, hw in enumerate(halves):
         for x in range(24):
@@ -748,8 +749,8 @@ def _() -> Cv:
             if rim:
                 c.px(x, y, br[3 if u < 0 and j < 12 else 2 if u < 4 and j < 16 else 1])
             else:
-                c.px(x, y, lq[4 if u < -4 and j < 9 else 3 if u < 1 else 2])
-    c.rect(11, 3, 2, 17, lq[1])
+                c.px(x, y, blue[4 if u < -4 and j < 9 else 3 if u < 1 else 2])
+    c.rect(11, 3, 2, 17, blue[1])
     ball(c, 11.5, 10.5, 3.8, 3.8, br, (-0.4, 0.15, 0.7))
     return c.outline()
 
@@ -785,7 +786,7 @@ def _() -> Cv:
 @icon("st_counter")
 def _() -> Cv:
     c = Cv(24, 24)
-    r = P["red"]
+    r = P["purple"][1:]
 
     def turn(x: int, y: int) -> str | None:
         d = math.hypot(x - 9.5, y - 11.5)

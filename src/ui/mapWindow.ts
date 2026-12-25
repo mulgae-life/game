@@ -1,25 +1,43 @@
-import { ATLAS, assetUrl } from '../assets';
 import { adviseOf } from '../core/market';
 import { beaten, openRegions, type Run } from '../core/run';
 import type { RegionId } from '../core/types';
-import { FLOORS, REGIONS, REGION_IDS, firstFloor } from '../data/floors';
+import { FLOORS, REGIONS, firstFloor } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
-import { button, el, icon } from './dom';
+import type { Room } from '../scale';
+import { button, el } from './dom';
+import { dots } from './dress';
 import { closeFoot, openWindow } from './window';
 import { josa } from './words';
+import { worldMap, type WorldMap } from './worldMap';
 
-/** 지도 도트 하나의 크기(CSS 픽셀). 화면에 맞으면서 뭉개지지 않는 가장 큰 것을 고른다 */
-function mapDot(): number {
-  const { innerWidth: w, innerHeight: h, devicePixelRatio } = window;
-  const dpr = devicePixelRatio || 1;
-  const room = w > h ? { w: w * 0.6, h: h - 74 } : { w: w - 68, h: h * 0.62 };
-  return Math.max(1, Math.floor(Math.min((room.w * dpr) / 288, (room.h * dpr) / 300))) / dpr;
+/** 지도 둘레에서 창이 쓰는 자리. edge는 화면 가장자리에 비우는 폭(px), w와 h는 창틀과 여백(도트), side는 옆에 세운 글과 그 사이(도트). town.css의 .map-wide와 맞춘다 */
+const FRAME = { edge: 16, w: 30, h: 76, side: 164 };
+/** 지도를 글 위에 두면 화면의 높이에서 이만큼을 쓴다 */
+const SHARE = 0.62;
+/** 지도가 이보다 작으면(px) 옆의 사냥터를 잘못 짚는다. 낮은 화면에서 넘치면 굴려서 본다 */
+const LEAST: Room = { w: 160, h: 232 };
+
+/** 지도가 쓸 자리(px). 넓은 화면에서는 글을 옆에 세우되, 지도에 남는 폭이 모자라면 아래에 둔다 */
+function roomFor({ innerWidth: w, innerHeight: h }: Window): { wide: boolean; room: Room } {
+  const across = w - FRAME.edge - dots(FRAME.w);
+  const left = across - dots(FRAME.side);
+  const wide = w > h && left >= LEAST.w;
+  return { wide, room: { w: wide ? left : across, h: Math.max(LEAST.h, wide ? h - dots(FRAME.h) : h * SHARE) } };
 }
 
 /** 성문을 나서며 펼치는 지도. 갈 층의 번호를 돌려준다. 그냥 닫으면 null */
 export function mapWindow(run: Run): Promise<number | null> {
   const open = openRegions(run);
+  let map: WorldMap | null = null;
+  const fit = (): void => {
+    if (!map) return;
+    const { wide, room } = roomFor(window);
+    map.root.closest('.map-window')?.classList.toggle('map-wide', wide);
+    map.fit(room);
+  };
+  // 펴 둔 채로 휴대폰을 돌려도 지도가 화면에 맞는다
+  window.addEventListener('resize', fit);
   return openWindow<number | null>({
     title: '어디로 갈까',
     cls: 'map-window',
@@ -28,29 +46,17 @@ export function mapWindow(run: Run): Promise<number | null> {
     fill: (close) => {
       // 아직 주인을 잡지 않은 곳 가운데 가장 먼저 열린 곳을 권한다
       let at: RegionId = open.find((r) => !beaten(run, r)) ?? open.at(-1)!;
-      const dot = mapDot();
-      const sheet = el('div', { class: `worldmap${dot < 1 ? ' small' : ''}`, attrs: { role: 'radiogroup', 'aria-label': '사냥터' }, style: { '--m': `${dot}px`, 'background-image': `url(${assetUrl('worldmap.png')})` } });
       const info = el('div', 'stack');
-      const spots = REGION_IDS.map((id) => {
-        const [x, y] = ATLAS.worldmap[id]!;
-        const known = open.includes(id);
-        const b = button([known ? el('span', '', REGIONS[id].name) : icon('ui_lock'), beaten(run, id) && icon('ui_check')], () => {
+      const sheet = worldMap({
+        open, done: (id) => beaten(run, id),
+        pick: (id) => {
           at = id;
           draw();
-        }, 'map-spot');
-        b.dataset.sound = 'move';
-        b.style.setProperty('--x', String(x));
-        b.style.setProperty('--y', String(y));
-        b.disabled = !known;
-        b.setAttribute('aria-label', known ? REGIONS[id].name : '아직 모르는 곳');
-        b.setAttribute('role', 'radio');
-        return b;
+        },
       });
-      const [tx, ty] = ATLAS.worldmap.town!;
-      sheet.append(el('span', { class: 'map-spot home', style: { '--x': String(tx), '--y': String(ty) } }, el('span', '', '버들골')), ...spots);
 
       const draw = (): void => {
-        spots.forEach((s, i) => s.setAttribute('aria-checked', String(REGION_IDS[i] === at)));
+        sheet.mark(at);
         const r = REGIONS[at];
         const first = firstFloor(at);
         const floors = FLOORS.filter((f) => f.region === at).map((f) => FLOORS.indexOf(f));
@@ -58,7 +64,7 @@ export function mapWindow(run: Run): Promise<number | null> {
         const got = notes.filter((n) => run.notes.includes(n.id)).length;
         const roads = floors.filter((d) => d <= run.reached).map((d) => {
           const f = FLOORS[d]!;
-          const name = floors.length === 1 ? `${r.name}으로 들어간다` : `${f.stage + 1}층으로`;
+          const name = floors.length === 1 ? `${josa(r.name, '으로', '로')} 들어간다` : `${f.stage + 1}층으로`;
           const b = button([el('span', '', name), f.last && !beaten(run, at) && el('small', '', '주인이 있다')], () => close(d), d === (floors.filter((x) => x <= run.reached).at(-1) ?? first) ? 'btn main' : 'btn');
           b.dataset.sound = 'gate';
           return b;
@@ -70,7 +76,10 @@ export function mapWindow(run: Run): Promise<number | null> {
         );
       };
       draw();
-      return [sheet, info, closeFoot(() => close(null), '마을에 더 있는다')];
+      map = sheet;
+      // 창에 들어간 뒤, 그려지기 전에 맞춘다
+      queueMicrotask(fit);
+      return [sheet.root, info, closeFoot(() => close(null), '마을에 남는다', false)];
     },
-  });
+  }).finally(() => window.removeEventListener('resize', fit));
 }

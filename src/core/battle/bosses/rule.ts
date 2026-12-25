@@ -8,6 +8,8 @@ export interface BossRule {
   plan(b: Battle, ev: BattleEvent[], u: Unit): void;
   /** 차례가 왔을 때 */
   act(b: Battle, ev: BattleEvent[], u: Unit): void;
+  /** 제 차례에 뒤이어 한 번 더 때리는 힘. 0이면 때리지 않는다 */
+  again?(u: Unit): number;
   /** 누군가 움직인 뒤마다. 아군이 움직였으면 무엇을 했는지 함께 받는다 */
   after?(b: Battle, ev: BattleEvent[], u: Unit, actor: Unit, cmd: Command | null): void;
   /** 한 턴이 끝날 때 */

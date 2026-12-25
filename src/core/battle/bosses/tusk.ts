@@ -1,6 +1,7 @@
+import { MOB_SKILLS } from '../../../data/skills';
 import { chance } from '../../rng';
 import { hurt } from '../damage';
-import { foeAct, foeTarget, lost, reaim, takeStance, windUp } from '../foes';
+import { foeAct, foeTarget, lost, reaim, takeStance, unleash, windUp } from '../foes';
 import { countered } from '../heroes';
 import { has, ratio, setStatus, spend } from '../state';
 import type { BattleEvent } from '../../types';
@@ -37,11 +38,11 @@ export const tusk: BossRule = {
     ev.push({ t: 'act', uid: u.uid });
     const to = foeTarget(b, u, 'near', plan.target);
     if (!to) return lost(ev, u);
-    u.charging = null;
+    unleash(b, ev, u);
     const held = to.stance === 'guard';
     const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill: 'rush', targets: [to.uid] };
     ev.push(hit);
-    const dealt = hurt(b, ev, u, to, u.atk * 2.9, { kind: 'skill' });
+    const dealt = hurt(b, ev, u, to, u.atk * MOB_SKILLS.rush.power, { kind: 'skill' });
     if (!held) {
       if (dealt > 0) countered(b, ev, u, to);
       return;
@@ -57,6 +58,6 @@ export const tusk: BossRule = {
     if (u.hp <= 0 || ratio(u) > 0.4 || !spend(u, 'wild')) return;
     u.mem.wild = 1;
     if (!has(u, 'stun')) ev.push({ t: 'say', uid: u.uid, text: '꾸에에엑!' });
-    ev.push({ t: 'log', text: '외엄니가 눈을 부릅떴다. 이제 쉬지 않고 돌진한다', tone: 'bad' });
+    ev.push({ t: 'log', text: '외엄니가 눈을 부릅떴다. 이제 쉬지 않고 돌진한다.', tone: 'bad' });
   },
 };

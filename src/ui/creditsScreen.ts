@@ -63,7 +63,7 @@ export async function creditsScreen(parent: HTMLElement, run: Run, o: CreditsOpt
     el('img', { class: 'credits-logo', attrs: { src: assetUrl('title_logo.png'), alt: '섭종전야' } }),
     ...(long ? people(run) : []),
     el('section', 'credits-stats', el('h3', '', long ? `${me.name}의 밤` : `${me.name}의 ${run.loop + 1}일째`),
-      el('ul', 'stats', stat('놀이 시간', playTime(run.seconds)), stat('이긴 싸움', `${count(run, 'win')}번`), stat('쓰러짐', `${count(run, 'fall')}번`), stat('합격기', `${count(run, 'combo')}번`), stat('답장한 쪽지', `${run.replied.length}/${NOTES.length}`), stat('비석의 기록', `${run.feats.length}/${FEATS.length}`))),
+      el('ul', 'stats', stat('플레이 시간', playTime(run.seconds)), stat('이긴 싸움', `${count(run, 'win')}번`), stat('쓰러짐', `${count(run, 'fall')}번`), stat('합격기', `${count(run, 'combo')}번`), stat('답장한 쪽지', `${run.replied.length}/${NOTES.length}`), stat('비석의 기록', `${run.feats.length}/${FEATS.length}`))),
     long && carved.length > 0 && el('section', '', el('h3', '', o.again ? '비석에 새겨진 기록' : '오늘 밤 새겨진 기록'), el('ul', 'credits-feats', ...carved.map((f) => el('li', '', icon(f.icon), el('span', '', el('b', '', f.name), f.desc))))),
     long && el('section', 'credits-last', el('p', '', '옛날에 어느 사냥터에서 만났던'), el('p', '', '이름도 얼굴도 모르는 그 사람들에게')),
   );

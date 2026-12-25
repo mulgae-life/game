@@ -1,4 +1,5 @@
 import { assetUrl } from '../assets';
+import { REGION_IDS } from '../data/floors';
 
 /** 되풀이하는 곡은 start~end 구간이 돌고, 한 번만 도는 곡은 둘 다 0이다 */
 interface Track {
@@ -19,7 +20,7 @@ const FADE = 0.6;
 /** 풀어 둔 곡 하나가 30MB쯤이라 최근 것만 남긴다. 휴대폰에서 메모리가 모자라 꺼지는 것을 막는다 */
 const KEEP_SONGS = 3;
 /** 전투를 마치고 돌아오면 끊긴 데서 이어지는 곡 */
-const RESUME = new Set(['town', 'town_full', 'meadow', 'ratden', 'foxden', 'goblin', 'haunt', 'lake', 'void']);
+const RESUME = new Set<string>(['town', 'town_full', ...REGION_IDS]);
 /** 짧은 곡이 나오는 동안 배경 음악을 줄이는 정도 */
 const DUCK = 0.25;
 
@@ -34,7 +35,7 @@ export class Sound {
   private duck!: GainNode;
   private tracks: Record<string, Track> = {};
   /** 자주 나는 소리는 조금씩 다른 것이 여럿이다 */
-  private readonly takes = new Map<string, Clip[]>();
+  private takes: Record<string, Clip[]> = {};
   /** 여럿 가운데 다음에 낼 차례 */
   private readonly turns = new Map<string, number>();
   private sheet: Promise<AudioBuffer> | null = null;
@@ -78,12 +79,7 @@ export class Sound {
       if (!res.ok) throw new Error(`소리 목록을 받지 못했습니다: ${name} (${res.status})`);
       return (await res.json()) as T;
     };
-    const [tracks, clips] = await Promise.all([get<Record<string, Track>>('music.json'), get<Record<string, Clip>>('sfx.json')]);
-    this.tracks = tracks;
-    for (const [name, clip] of Object.entries(clips)) {
-      const base = name.replace(/_[bc]$/, '');
-      this.takes.set(base, [...(this.takes.get(base) ?? []), clip]);
-    }
+    [this.tracks, this.takes] = await Promise.all([get<Record<string, Track>>('music.json'), get<Record<string, Clip[]>>('sfx.json')]);
     this.begin();
   }
 
@@ -271,7 +267,7 @@ export class Sound {
     if (!this.ctx || !this.clips || !this.heard('sfx') || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     if (t - (this.last.get(name) ?? -1) < 0.035) return;
-    const takes = this.takes.get(name);
+    const takes = this.takes[name];
     if (!takes) {
       console.warn(`없는 효과음입니다: ${name}`);
       return;

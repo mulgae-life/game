@@ -1546,6 +1546,18 @@ SMALL: dict[str, tuple[list[str], dict[str, str]]] = {
         "..bbb.3ra.",
         "....b..a..",
     ], {"4": P["lacquer"][4], "3": P["lacquer"][3], "r": P["lacquer"][2], "b": P["brass"][3], "a": P["brass"][1]}),
+    # 악문 이
+    "s_grit": ([
+        ".rrrrrrrr.",
+        "rr333333rq",
+        "r33#33#33q",
+        "r33#33#33q",
+        "r########q",
+        "r22#22#22q",
+        "r22#22#22q",
+        "rq222222qq",
+        ".qqqqqqqq.",
+    ], {"3": "#ffffff", "2": P["ivory"][3], "#": INK, "r": P["red"][3], "q": P["red"][2]}),
     "s_named1": ([
         "q333333332",
         "r333333332",
@@ -1663,6 +1675,19 @@ SMALL: dict[str, tuple[list[str], dict[str, str]]] = {
         "43i###ii32",
         "3222222222",
     ], ramp_legend(P["blue"], w=P["steel"][3], s=P["steel"][0], i=P["ivory"][3])),
+    # 맞물린 고리 둘. 연계
+    "ui_link": ([
+        ".4444.....",
+        "44..33....",
+        "4....3....",
+        "4..5553...",
+        "33.5..55..",
+        ".333..35..",
+        "..5...35..",
+        "..5....6..",
+        "..55..66..",
+        "...6666...",
+    ], {"4": P["foxfire"][3], "3": P["foxfire"][2], "5": P["fire"][3], "6": P["fire"][2]}),
     # 적의 자세 예고. 풍경 위에서 한순간에 읽히도록 색과 윤곽을 서로 멀리 둔다
     "tell_assault": ([
         "...e...w32",
@@ -1725,8 +1750,8 @@ NAMES24 = (
     + "mn_hero mn_skill mn_gear mn_guide cmd_rest cmd_fast cmd_lead cmd_undo".split()
 )
 NAMES12 = (
-    [f"s_{n}" for n in "frost taunt dodge vamp venom echo might fear dragged eaten ward broken named1 named2".split()]
-    + [f"ui_{n}" for n in "sound mute gear user star lock check save".split()]
+    [f"s_{n}" for n in "frost taunt dodge vamp venom echo might fear dragged eaten ward broken grit named1 named2".split()]
+    + [f"ui_{n}" for n in "sound mute gear user star lock check save link".split()]
     + [f"tell_{n}" for n in "assault guard first counter".split()]
 )
 

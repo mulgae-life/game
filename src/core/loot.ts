@@ -1,4 +1,5 @@
-import { AFFIX, ARMORS, DAYS, RARITY, WEAPONS, type AffixId } from '../data/gear';
+import { AFFIX, ARMORS, DAYS, RARITY, WEAPONS, type AffixId, type GearStat } from '../data/gear';
+import { CLASSES } from '../data/classes';
 import { REGION_IDS } from '../data/floors';
 import { int, next, shuffle, weighted, type Rng } from './rng';
 import { derive } from './party';
@@ -31,7 +32,7 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
   const def = RARITY[rarity];
   const step = gearStep(o.tier, o.loop);
   const scale = (1 + 0.6 * step) * def.mult * (0.9 + 0.2 * next(r));
-  const caster = cls === 'mage' || cls === 'taoist';
+  const { caster } = CLASSES[cls];
   const g: Gear = {
     id: int(r, 1, 0x7fffffff), slot, cls, rarity, name: '',
     atk: 0, def: 0, hp: 0, mp: 0, leech: 0, power: 0, crit: 0, price: 0,
@@ -62,11 +63,11 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
 }
 
 /** 착용했을 때 어떤 능력치가 얼마나 달라지는지 */
-export function compareGear(h: Hero, g: Gear): Record<'maxHp' | 'maxMp' | 'atk' | 'def' | 'crit' | 'leech' | 'power', number> {
+export function compareGear(h: Hero, g: Gear): Record<GearStat, number> {
   const a = derive(h, h.level);
   const b = derive({ ...h, [g.slot]: g }, h.level);
   return {
-    maxHp: b.maxHp - a.maxHp, maxMp: b.maxMp - a.maxMp, atk: b.atk - a.atk, def: b.def - a.def,
+    hp: b.maxHp - a.maxHp, mp: b.maxMp - a.maxMp, atk: b.atk - a.atk, def: b.def - a.def,
     crit: b.crit - a.crit, leech: b.leech - a.leech, power: b.power - a.power,
   };
 }
@@ -74,5 +75,5 @@ export function compareGear(h: Hero, g: Gear): Record<'maxHp' | 'maxMp' | 'atk' 
 /** 전체적으로 나아지는지 어림한다. 자동 착용과 권유 표시에 쓴다 */
 export function gearGain(h: Hero, g: Gear): number {
   const d = compareGear(h, g);
-  return d.maxHp * 0.12 + d.maxMp * (h.cls === 'mage' ? 0.22 : 0.1) + d.atk * 1.1 + d.def * 1.4 + d.crit * 0.7 + d.leech * 1.2 + d.power * 0.8;
+  return d.hp * 0.12 + d.mp * (h.cls === 'mage' ? 0.22 : 0.1) + d.atk * 1.1 + d.def * 1.4 + d.crit * 0.7 + d.leech * 1.2 + d.power * 0.8;
 }

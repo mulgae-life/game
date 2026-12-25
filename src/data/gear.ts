@@ -1,4 +1,5 @@
 import type { CharmId, ClassId, Rarity } from '../core/types';
+import { fill } from './fill';
 
 /** 사냥터 순서대로. 뒤로 갈수록 좋다 */
 export const WEAPONS: Record<ClassId, string[]> = {
@@ -28,31 +29,44 @@ export const RARITY: Record<Rarity, { name: string; color: string; affixes: numb
 export type AffixId = 'atk' | 'hp' | 'mp' | 'leech' | 'power' | 'crit';
 
 export const AFFIX: Record<AffixId, { prefix: string; label: string; unit: string }> = {
-  atk: { prefix: '날 선', label: '공격', unit: '' },
-  hp: { prefix: '질긴', label: '체력', unit: '' },
+  atk: { prefix: '힘찬', label: '공격', unit: '' },
+  hp: { prefix: '튼튼한', label: '체력', unit: '' },
   mp: { prefix: '맑은', label: '마력', unit: '' },
   leech: { prefix: '핏빛', label: '흡혈', unit: '%' },
   power: { prefix: '영험한', label: '기술 위력', unit: '%' },
   crit: { prefix: '번뜩이는', label: '치명타', unit: '%' },
 };
 
+/** 장비에 적히는 능력. 보이는 순서대로 */
+export const GEAR_STATS = ['atk', 'def', 'hp', 'mp', 'crit', 'leech', 'power'] as const;
+export type GearStat = (typeof GEAR_STATS)[number];
+export type StatId = GearStat | 'spd';
+
+/** 능력의 이름과 단위 */
+export const STAT: Record<StatId, { label: string; unit: string }> = { ...AFFIX, def: { label: '방어', unit: '' }, spd: { label: '빠르기', unit: '' } };
+
 export interface CharmDef {
   id: CharmId;
   name: string;
   icon: string;
+  /** 세기와 턴. 뜻은 desc에 적는다 */
+  by?: number;
+  turns?: number;
   desc: string;
 }
 
+const H = <D extends Omit<CharmDef, 'id' | 'icon'>>(id: CharmId, d: D): D & { id: CharmId; icon: string } => ({ ...d, id, icon: `ch_${id}`, desc: fill(d.desc, d) });
+
 /** 사냥터의 주인이 하나씩 주는 노리개. 누구나 하나 달 수 있다 */
-export const CHARMS: Record<CharmId, CharmDef> = {
-  tusk: { id: 'tusk', name: '부러진 엄니', icon: 'ch_tusk', desc: '수비나 반격 자세로 맞으면 받은 피해의 80%를 되돌려 준다' },
-  gat: { id: 'gat', name: '서생원의 갓', icon: 'ch_gat', desc: '전투마다 한 번, 쓰러질 공격을 피한다' },
-  foxbead: { id: 'foxbead', name: '여우구슬', icon: 'ch_foxbead', desc: '기술이 25% 세지고, 홀리지 않는다' },
-  gamtu: { id: 'gamtu', name: '도깨비감투', icon: 'ch_gamtu', desc: '몸을 숨긴 채로 전투를 시작한다' },
-  deathcoin: { id: 'deathcoin', name: '저승 노잣돈', icon: 'ch_deathcoin', desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 일어난다' },
-  pearl: { id: 'pearl', name: '여의주 조각', icon: 'ch_pearl', desc: '기세가 훨씬 빨리 찬다' },
-  ironscale: { id: 'ironscale', name: '불가살이 비늘', icon: 'ch_ironscale', desc: '받는 피해가 15% 줄어든다' },
-};
+export const CHARMS = {
+  tusk: H('tusk', { name: '부러진 엄니', by: 0.8, desc: '수비나 반격 자세로 맞으면 받은 피해의 {by%}를 되돌려 준다' }),
+  gat: H('gat', { name: '서생원의 갓', desc: '전투마다 한 번, 쓰러질 공격을 피한다' }),
+  foxbead: H('foxbead', { name: '여우구슬', by: 0.25, desc: '기술이 {by%} 세지고, 홀리지 않는다' }),
+  gamtu: H('gamtu', { name: '도깨비감투', turns: 2, desc: '몸을 숨긴 채로 전투를 시작한다. {turns}턴 동안 이어진다.' }),
+  deathcoin: H('deathcoin', { name: '저승 노잣돈', by: 0.3, desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 체력 {by%}로 일어난다' }),
+  pearl: H('pearl', { name: '여의주 조각', by: 1.4, desc: '기세가 {by}배로 찬다' }),
+  ironscale: H('ironscale', { name: '불가살이 비늘', by: 0.15, desc: '받는 피해가 {by%} 줄어든다' }),
+} satisfies Record<CharmId, CharmDef>;
 
 /** 대장간에서 한 단계 벼릴 때마다 능력치가 느는 비율. 무기는 공격과 마력, 옷은 체력과 방어 */
 export const FORGE_STEP = 0.04;

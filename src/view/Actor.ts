@@ -9,6 +9,9 @@ export interface Look {
   oy: number;
   /** 그림자의 폭. 0이면 그리지 않는다 */
   shadow?: number;
+  /** 선 자세에서 숨 쉬는 자세와 말하는 자세까지의 칸 차이. 없으면 그 자세의 그림이 없다 */
+  breath?: number;
+  talk?: number;
 }
 
 /** 사람이 서는 지도. 이름은 그림 위에 겹친 글자층에 쓴다 */
@@ -49,6 +52,17 @@ export class Actor {
   put(x: number, y: number, order = 0): void {
     this.sprite.setPosition(x, y).setDepth(y + 0.5 - order * 0.01);
     this.follow();
+  }
+
+  /** 선 자세와 숨 쉬는 자세를 오간다 */
+  breathe(): void {
+    const { frame, breath = 0 } = this.look;
+    if (this.sprite.active) this.sprite.setFrame(Number(this.sprite.frame.name) === frame ? frame + breath : frame);
+  }
+
+  /** 말하는 자세를 한다. 다음 숨을 쉴 때 돌아온다 */
+  speak(): void {
+    this.sprite.setFrame(this.look.frame + (this.look.talk ?? 0));
   }
 
   /** 그림을 따라 그림자와 이름표를 옮긴다 */
@@ -93,9 +107,9 @@ export class Actor {
     });
   }
 
-  name(text: string, color = '#f0e8d8'): void {
+  name(text: string, color = '#f0e8d8', shy = true): void {
     this.tag?.destroy();
-    this.tag = this.scene.captions.name(text, color);
+    this.tag = this.scene.captions.name(text, color, shy);
     this.follow();
   }
 
