@@ -28,7 +28,7 @@ function promoted(h: Hero, name: string): Promise<void> {
     fill: (close) => [
       el('div', 'promote-hero', el('i', 'rays'), heroSprite(h.cls, 'win', h.rank)),
       el('p', 'promote-name', `${h.name}, ${josa(name, '이', '가')} 되었다`),
-      el('p', 'center', el('b', '', art.name), ` ${art.desc}`),
+      el('p', 'center', `${art.name}: ${art.desc}`),
       closeFoot(() => close(undefined), '고맙습니다'),
     ],
   });

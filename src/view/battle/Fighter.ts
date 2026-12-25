@@ -1,9 +1,8 @@
 import Phaser from 'phaser';
-import { bossSheet, costume, HERO_ROW, MOB_POSE, mobSheet, POSE } from '../../assets';
+import { bossSheet, costume, HERO_ROW, MOB_POSE, mobSheet, POSE, STATUS_ICON } from '../../assets';
 import type { Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { isBoss } from '../../data/mobs';
 import { stack } from '../../fonts';
-import { STATUS_ICON } from '../../ui/PartyBar';
 import { bossTexture } from '../BootScene';
 
 export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat';

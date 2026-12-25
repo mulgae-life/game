@@ -1,6 +1,6 @@
 import type { Run } from '../core/run';
 import { NICK_MAX } from '../data/nicks';
-import { isRun } from './storage';
+import { isRun, rename } from './storage';
 
 // 저장은 브라우저마다 따로라, 판을 글로 바꿔 다른 기기로 옮긴다
 
@@ -38,7 +38,7 @@ export async function unpackRun(raw: string): Promise<Run | null> {
   try {
     const bytes = toBytes(text.slice(HEAD.zip.length));
     const run = JSON.parse(new TextDecoder().decode(zipped ? await pass(bytes, new DecompressionStream('deflate-raw')) : bytes)) as unknown;
-    return isRun(run) && run.party.every((h) => [...h.name].length <= NICK_MAX) ? run : null;
+    return isRun(run) && run.party.every((h) => [...h.name].length <= NICK_MAX) ? rename(run) : null;
   } catch (e) {
     // 잘린 글은 푸는 곳에 따라 다른 오류가 난다
     if (e instanceof DOMException || e instanceof TypeError || e instanceof SyntaxError) return null;

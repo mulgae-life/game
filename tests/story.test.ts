@@ -193,7 +193,7 @@ describe('다음 할 일', () => {
       ...(i < 6 ? [i === 0 ? '다람쥐부터 잡아 본다' : hunt, '안쪽으로 가는 문을 찾는다'] : []),
       hunt,
       `${boss} 찾는다`,
-      ...(i < 6 ? ['성황당에서 마을로 돌아간다'] : []),
+      ...(i < 6 ? ['서낭당에서 마을로 돌아간다'] : []),
     ]);
     // 결말에는 할 일이 없고, 다음 날에는 처음부터 다시 간다
     expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '성문을 나가 성 밖 풀밭으로 간다']);
@@ -250,6 +250,6 @@ describe('다음 할 일', () => {
   it('주인을 이미 잡은 사냥터에서는 돌아가라고 한다', () => {
     const run = newRun('rogue', 3);
     run.beaten.push('tusk', 'ratlord');
-    expect(goalOf(enter(run, firstFloor('ratden')))).toBe('성황당에서 마을로 돌아간다');
+    expect(goalOf(enter(run, firstFloor('ratden')))).toBe('서낭당에서 마을로 돌아간다');
   });
 });

@@ -151,7 +151,7 @@ describe('승급', () => {
       h.level = i + 1;
       return canRank(h) ? [h.level, rankUp(h)] : null;
     }).filter(Boolean);
-    expect(ranks).toEqual([[12, '검객'], [20, '대장군']]);
+    expect(ranks).toEqual([[12, '선봉장'], [20, '대장군']]);
     expect([titleOf(h), artsOf(h)]).toEqual(['대장군', ['callus', 'unyield']]);
   });
 

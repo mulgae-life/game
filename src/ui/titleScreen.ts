@@ -22,7 +22,9 @@ export class TitleScreen {
 
   constructor(calm: boolean, private readonly pick: (p: TitlePick) => void) {
     this.art = new TitleArt(calm);
-    this.root = el('section', { class: 'title', attrs: { 'aria-label': '첫 화면' } }, this.art.root, el('div', 'title-head', el('h1', '', this.logo), this.note, this.warn), this.menu);
+    // 그림만으로는 무슨 게임인지 알 수 없는 낭독기 이용자와 검색 로봇에게 페이지의 소개를 읽어 준다
+    const about = el('p', 'aloud', document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content);
+    this.root = el('section', { class: 'title', attrs: { 'aria-label': '첫 화면' } }, this.art.root, el('div', 'title-head', el('h1', '', this.logo), about, this.note, this.warn), this.menu);
     roam(this.root);
     this.sizer = new ResizeObserver(() => this.fit());
   }

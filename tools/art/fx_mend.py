@@ -1,4 +1,4 @@
-"""기원과 흡혈의 효과 → public/assets/fx6.png, sheets/fx6.json
+"""축원과 흡혈의 효과 → public/assets/fx6.png, sheets/fx6.json
 
 - 형식과 화판은 fx.py와 같다. 효과 하나가 가로 띠 하나.
 - heal은 사람 위에 겹쳐 놓인다. 가운데를 비우고 둘레와 발밑만 밝힌다. 발바닥은 아래에서 14px 위.
@@ -22,7 +22,7 @@ from pix import save  # noqa: E402
 DEEP = P["heal"][0]
 
 
-# ---------- 도사: 기원 ----------
+# ---------- 도사: 축원 ----------
 
 def leaf(f: Fx, x: float, y: float, ln: float, deg: float) -> None:
     """빛을 머금은 잎사귀. (x, y)는 가운데, deg는 잎끝이 향하는 쪽"""

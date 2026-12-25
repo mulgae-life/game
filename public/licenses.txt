@@ -150,6 +150,7 @@ SOFTWARE.
 
 Matter.js https://github.com/liabru/matter-js
 Copyright (c) Liam Brummitt and contributors.
+Vertices.isConvex: Copyright (c) Paul Bourke (use permitted) http://paulbourke.net/geometry/polygonmesh/
 
 poly-decomp.js https://github.com/schteppe/poly-decomp.js
 Copyright (c) 2013 Stefan Hedman
@@ -175,6 +176,33 @@ Copyright (c) Minko Gechev
 psrdnoise https://github.com/stegu/psrdnoise
 Copyright (c) 2021 Stefan Gustavson and Ian McEwan
 
+gl-matrix https://github.com/toji/gl-matrix
+Copyright (c) 2015-2025, Brandon Jones, Colin MacKenzie IV.
+
+vecmath https://github.com/mattdesl/vecmath
+Copyright (c) Matt DesLauriers
+
+three.js https://github.com/mrdoob/three.js
+Copyright © 2010-2026 three.js authors
+
+svg.topoly.js https://github.com/wout/svg.topoly.js
+Copyright (c) 2018 Wout Fierens
+
+remove-array-items https://github.com/mreinstein/remove-array-items
+Copyright (c) 2017 Mike Reinstein
+
+jQuery https://github.com/jquery/jquery
+Copyright OpenJS Foundation and other contributors, https://openjsf.org/
+
+Smooth Voronoi https://iquilezles.org/articles/smoothvoronoi/
+Copyright (c) Inigo Quilez
+
+Phaser.Physics.Matter.PhysicsEditorParser
+Copyright 2018 CodeAndWeb GmbH
+
+Phaser.Math.Median
+Copyright 2021 RoboWhale
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -194,11 +222,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-==== Earcut https://github.com/mapbox/earcut (Phaser에 포함) ====
+==== Phaser에 포함된 코드 (ISC License) ====
 
-ISC License
-
+Earcut https://github.com/mapbox/earcut
 Copyright (c) 2016, Mapbox
+
+quickselect https://github.com/mourner/quickselect
+Copyright (c) 2024, Vladimir Agafonkin
 
 Permission to use, copy, modify, and/or distribute this software for any purpose
 with or without fee is hereby granted, provided that the above copyright notice
@@ -213,9 +243,14 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 
-==== Simplify.js https://github.com/mourner/simplify-js (Phaser에 포함) ====
+==== Phaser에 포함된 코드 (BSD 2-Clause License) ====
 
+Simplify.js https://github.com/mourner/simplify-js
 Copyright (c) 2017, Vladimir Agafonkin
+
+klasse https://github.com/mattdesl/klasse
+Copyright (c) Matt DesLauriers
+
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are
@@ -236,4 +271,114 @@ EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT 
 SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
 HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
 TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+==== convert-svg-path-to-all-absolute-commands http://phrogz.net/convert-svg-path-to-all-absolute-commands (Phaser에 포함) ====
+
+Copyright (c), Gavin Kistner (!@phrogz.net)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1) Redistributions of source code must retain the above copyright
+   notice verbatim, and this list of conditions and the following
+   disclaimer, either verbatim or through the inclusion of this
+   file's url.
+
+2) Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+3) You must include in the source code a description of any
+   modifications made to the code (including bugfixes).
+
+Neither the names of Gavin Kistner, Refinery Inc., Anark Inc.,
+NVIDIA Corporation, nor the names of its contributors may be used to
+endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+
+==== pnpoly https://wrfranklin.org/Research/Short_Notes/pnpoly.html (Phaser에 포함) ====
+
+Copyright (c) 1970-2003, Wm. Randolph Franklin
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+1. Redistributions of source code must retain the above
+   copyright notice, this list of conditions and the following
+   disclaimers.
+
+2. Redistributions in binary form must reproduce the above
+   copyright notice in the documentation and/or other materials
+   provided with the distribution.
+
+3. The name of W. Randolph Franklin may not be used to
+   endorse or promote products derived from this Software without
+   specific prior written permission.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+==== JSTS https://github.com/bjornharrtell/jsts (Phaser에 포함) ====
+
+Eclipse Distribution License - v 1.0
+
+Copyright (c) 2007, Eclipse Foundation, Inc. and its licensors.
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+  Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+  Neither the name of the Eclipse Foundation, Inc. nor the names of its
+  contributors may be used to endorse or promote products derived from this
+  software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

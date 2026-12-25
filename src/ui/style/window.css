@@ -2,7 +2,8 @@
 .window {
   /* 위로 튀어나온 제목까지 화면 안에 들어오는 여백 */
   --room: max(24px, calc(12 * var(--u)));
-  width: min(calc(270 * var(--u) + 40px), calc(100vw - 16px));
+  /* 도트 배율이 1인 화면에서도 작은 휴대폰보다 좁아지지 않는다 */
+  width: min(max(calc(270 * var(--u) + 40px), 344px), calc(100vw - 16px));
   max-width: none;
   max-height: calc(100dvh - var(--room));
   margin: auto;
@@ -30,7 +31,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   max-height: calc(100dvh - var(--room) - 32 * var(--u));
-  padding: calc(8 * var(--u)) 4px 2px;
+  /* 위쪽은 제목 판이 창 안으로 내려온 만큼 비운다 */
+  padding: max(calc(11 * var(--u)), 14px) 4px 2px;
   /* 그림의 투명한 여백이 창 밖으로 나가도 가로로 밀리지 않게 한다 */
   overflow: hidden auto;
   overscroll-behavior: contain;

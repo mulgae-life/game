@@ -1,7 +1,7 @@
-"""기술·물건 아이콘, 창 테두리, 첫 화면 문양.
+"""기술·물건 아이콘, 창 테두리.
 
 실행: python3 tools/art/ui.py [--preview 폴더]
-결과: public/assets/icons.png, icons.json, ui_*.png, emblem.png
+결과: public/assets/icons.png, icons.json, ui_*.png
 """
 from __future__ import annotations
 
@@ -204,41 +204,50 @@ def _() -> Cv:
 def _() -> Cv:
     c = badge(P["lacquer"])
     foe = Cv(24, 24)
-    foe.grid(8, 2, [
+    foe.grid(7, 4, [
         "....2333...",
         "...233322..",
         "...233221..",
         "....2221...",
-        ".33.33221..",
-        ".3333332211",
-        "..333322211",
-        "..333322.21",
-        "..33322..21",
-        "..333221.21",
+        "..3332221..",
+        ".333333221.",
+        "33333322211",
+        "33.33322.21",
+        "33.33322.21",
+        "33.33322.21",
+        ".3.33322.1.",
         "..333221...",
-        ".3333221...",
-        ".333.2221..",
-        ".33...221..",
-        "333...221..",
-        "33.....221.",
-        "33.....221.",
-        "333....2221",
+        "..333221...",
+        "..33.221...",
+        "..33..21...",
+        "..33..21...",
+        ".333..221..",
     ], ramp_legend(P["purple"]))
-    layer(c, foe)
+    src, slope = foe.im.load(), -0.62
 
-    def beam(x: int, y: int) -> str | None:
-        k = abs(y - 10)
-        if x < 1:
-            return None
-        half = 1 if x < 16 else (22 - x) * 0.72
-        if k > half:
-            return P["foxfire"][1] if k == 2 and 2 < x < 11 else None
-        return P["steel"][4] if k < 1 else P["foxfire"][2]
+    def off(x: int, y: int, mid: float) -> float:
+        """왼쪽 아래에서 오른쪽 위로 지나간 칼에서 떨어진 거리"""
+        return (y - (mid + slope * (x - 12))) / math.hypot(1, slope)
 
-    each(c, beam)
-    burst(c, 10, 10, 6, 1.6, 5, P["fire"][3], 0.52)
-    c.rect(1, 10, 15, 1, P["steel"][4]).rect(9, 9, 3, 3, P["fire"][4])
-    c.rect(1, 6, 5, 1, P["foxfire"][1]).rect(2, 14, 5, 1, P["foxfire"][1])
+    # 칼이 지나간 자리에서 위아래 몸이 어긋난다
+    for upper, dx, dy in ((True, 2, -1), (False, -2, 1)):
+        half = Cv(24, 24)
+        for y in range(24):
+            for x in range(24):
+                if src[x, y][3] and (off(x, y, 12.4) < 0) == upper:
+                    half.px(x + dx, y + dy, src[x, y])
+        layer(c, half)
+
+    def blade(x: int, y: int) -> str | None:
+        s, t = off(x, y, 11.9), min(x - 0.5, 23 - x) / 11.5
+        w = 0.35 + 0.8 * max(0, min(1, t * 1.6))
+        if abs(s) <= w * 0.62:
+            return P["steel"][4]
+        if abs(s) <= w:
+            return P["steel"][3] if s < 0 else P["fire"][3]
+        return P["fire"][2] if 0 < s <= w + 0.9 and t > 0.25 else None
+
+    each(c, blade)
     return framed(c)
 
 
@@ -297,49 +306,23 @@ def _() -> Cv:
     return framed(c)
 
 
-FIGURE = [
-    "......11......",
-    ".....1221.....",
-    "......11......",
-    "....122211....",
-    "...12221111...",
-    "...13333331...",
-    "...13#33#31...",
-    "...13333331...",
-    "....133331....",
-    "..3333113322..",
-    ".333333133322.",
-    ".333333133322.",
-    ".332333133122.",
-    ".332333133122.",
-    ".332111111122.",
-    ".332333133122.",
-    "..3.333133.2..",
-    "....3331332...",
-    "....333.332...",
-    "....332.322...",
-    "....332.322...",
-    "...3332.3222..",
-]
-
-
 @icon("sk_hide")
 def _() -> Cv:
     c = badge(P["blue"])
-
-    def at(x: int, y: int) -> str | None:
-        i, j = x - 5, y - 1
-        if not (0 <= j < len(FIGURE) and 0 <= i < 14) or FIGURE[j][i] == ".":
-            return None
-        ch = FIGURE[j][i]
-        solid = P["blue"][0] if ch == "#" else P["blue"][min(4, int(ch) + 1)]
-        if i < 7:
-            return solid
-        if i < 10:
-            return solid if (x + y) % 2 == 0 else None
-        return P["blue"][2] if x % 2 == 0 and y % 2 == 0 else None
-
-    each(c, at)
+    # 두건 속은 어둡고 눈만 보인다
+    ball(c, 11.5, 12, 8.6, 9.6, [P["blue"][1], P["blue"][1], P["blue"][2], P["blue"][2]], (-0.3, 0.5, 0.95))
+    ball(c, 11.5, 10.6, 6.9, 4.4, [INK] * 4)
+    for j, row in enumerate(["33....", "4443..", ".4444.", "...44."]):
+        for i, ch in enumerate(row):
+            if ch != ".":
+                c.dots([(5 + i, 8 + j), (18 - i, 8 + j)], P["fire"][int(ch)])
+    bush = Cv(24, 24)
+    for x, y, r in ((3, 20, 4.6), (20.5, 21, 4.2), (11.5, 21.5, 5.6)):
+        ball(bush, x, y, r * 1.12, r, P["leaf"][0:4], (-0.2, 0.35, 0.85))
+    for x, y in ((2, 15), (6, 17), (9, 15), (14, 16), (18, 17), (21, 16)):
+        bush.dots([(x, y), (x, y - 1)], P["leaf"][3]).px(x + 1, y, P["leaf"][2])
+    bush.dots([(4, 19), (10, 19), (13, 20), (20, 20), (7, 21), (17, 21)], P["leaf"][4])
+    layer(c, bush)
     return framed(c)
 
 
@@ -877,14 +860,20 @@ def _() -> Cv:
 @icon("it_wine")
 def _() -> Cv:
     c = Cv(24, 24)
-    fx = P["fox"]
-    ball(c, 11.5, 15.8, 7.4, 6.4, fx, (-0.35, 0.2, 0.9))
-    ball(c, 11.5, 6.8, 3.9, 3.7, fx, (-0.35, 0.2, 0.9))
-    c.rect(10, 1, 4, 3, P["dirt"][1]).rect(10, 1, 3, 2, P["dirt"][3])
-    c.rect(9, 10, 6, 1, P["red"][3]).rect(9, 11, 6, 1, P["red"][1])
-    c.outline()
-    c.grid(12, 10, ["222...", ".122..", "...2..", "...2..", "..121.", "..222.", "..321.", "..321.", "..3.1."], ramp_legend(P["red"]))
-    return c
+    st = P["steel"]
+    # 흰 사발에 담긴 식혜. 밥알과 대추가 떠 있다
+    for y in range(10, 21):
+        half = 10.2 * math.sqrt(1 - ((y - 10) / 11.5) ** 2)
+        for x in range(24):
+            u = (x - 11.5) / half
+            if abs(u) <= 1:
+                c.px(x, y, st[4] if u < 0.2 else st[3] if u < 0.7 else st[2])
+    c.rect(8, 20, 8, 2, st[2])
+    ball(c, 11.5, 9.5, 10.4, 4, [st[3]] * 4)
+    ball(c, 11.5, 9.5, 9, 2.9, [P["fox"][3]] * 4)
+    c.dots([(5, 9), (6, 9), (8, 11), (9, 11), (14, 8), (15, 8), (17, 10), (18, 10), (12, 11), (9, 8), (10, 8)], P["ivory"][3])
+    c.rect(11, 9, 3, 2, P["red"][2]).px(11, 9, P["red"][3])
+    return c.outline()
 
 
 @icon("it_sword")
@@ -1265,126 +1254,6 @@ def ui_bar() -> Cv:
     return c
 
 
-# ---------- 첫 화면 문양 ----------
-
-WHISK_HAIR = [
-    "...3333333........",
-    ".3333333333322....",
-    "333332333333322...",
-    "3333323332333322..",
-    ".33222333233233222",
-    "....222333233233221",
-    "......2233323323321",
-    ".......223323323321",
-    "........23332333221",
-    "........22332333221",
-    ".........2332333221",
-    ".........2332332321",
-    ".........2332332321",
-    "........23323332321",
-    "........23323332321",
-    "........23323332321",
-    ".......23323332321",
-    ".......23323332321",
-    "......23323332321",
-    "......2332333221",
-    "......2332333221",
-    ".....23323332321",
-    ".....23323332321",
-    ".....2332332321",
-    "....23323332321",
-    "....23323332321",
-    "....2332332321",
-    "....2332333221",
-    "....23323332321",
-    ".....2332332321",
-    ".....23323332321",
-    ".....23323332321",
-    "......2332332321",
-    "......23323.2321",
-    ".......232..2321",
-    ".......23...321",
-    "........2...32",
-    "............2",
-]
-
-
-def put_on(c: Cv, o: Cv, inside: Callable[[int, int], bool]) -> None:
-    """외곽선을 두른 물건을 올리고, inside 안쪽에만 그림자를 남긴다"""
-    o.outline()
-    src, base = o.im.load(), c.im.load()
-    for y in range(2, c.h):
-        for x in range(1, c.w):
-            if src[x - 1, y - 2][3] and base[x, y][3] and inside(x, y):
-                c.px(x, y, P["lacquer"][0])
-    c.paste(o, 0, 0)
-
-
-def emblem() -> Cv:
-    w, h = 160, 64
-    c = Cv(w, h)
-    lq, br = P["lacquer"], P["brass"]
-    cx, cy, r = 79.5, 31.5, 30.4
-
-    def disc(x: int, y: int) -> str | None:
-        dx, dy = x - cx, y - cy
-        d = math.hypot(dx, dy)
-        if d > r:
-            return None
-        lit = -(dx + dy) / (d + 0.01)
-        if d > r - 2.2:
-            return br[3 if lit > 0.8 else 2 if lit > -0.5 else 1]
-        if d > r - 3.2:
-            return INK
-        if d > r - 7:
-            return lq[3 if lit > 0.7 else 2]
-        if d > r - 8:
-            return lq[0]
-        # 연꽃무늬 기와를 본뜬 여덟 꽃잎
-        a = (math.atan2(dy, dx) + math.pi / 8) % (math.pi / 4) - math.pi / 8
-        if d < 6:
-            return lq[3]
-        side = abs(a) * d
-        half = 5.2 * math.sin(math.pi * min(1, (d - 5) / 18)) ** 0.7 if d < 22.4 else 0
-        if side < half - 1.4:
-            return lq[4] if lit > 0.6 else lq[3]
-        if side < half:
-            return lq[1]
-        return lq[2]
-
-    each(c, disc)
-    for i in range(16):
-        a = math.pi * i / 8 + math.pi / 16
-        c.rect(round(cx + math.cos(a) * 25.8 - 0.5), round(cy + math.sin(a) * 25.8 - 0.5), 2, 2, br[1])
-        c.px(round(cx + math.cos(a) * 25.8 - 0.5), round(cy + math.sin(a) * 25.8 - 0.5), br[3])
-    c.outline()
-
-    def inside(x: int, y: int) -> bool:
-        return math.hypot(x - cx, y - cy) < r - 3
-
-    # 단도
-    k = Cv(w, h)
-    sword(k, (102, 58), (57, 6), half=3.4, grip=15, guard=7, tip=14, wrap=P["blue"][1:4])
-    put_on(c, k, inside)
-    # 지팡이
-    k = Cv(w, h)
-    staff(k, (142, 57), (20.5, 10.5), 1.9, 6.6)
-    k.rect(17, 7, 2, 2, P["ivory"][3])
-    k.line([(29, 13), (27, 6), (22, 2)], br[3]).line([(29, 13), (25, 18), (18, 19)], br[1]).rect(28, 11, 3, 5, br[2]).rect(28, 11, 3, 1, br[3])
-    put_on(c, k, inside)
-    # 환두대도
-    k = Cv(w, h)
-    sword(k, (18, 56), (143, 7), half=2.6, grip=22, guard=6, tip=9, ring=True, wrap=P["rock"][1:4])
-    put_on(c, k, inside)
-    # 불진
-    k = Cv(w, h)
-    bar(k, (56, 60), (98, 9), lambda t, s, n: None if abs(s) > 1.6 or not 0 <= t <= n else
-        br[3 if s < -0.5 else 2 if s < 0.6 else 1] if t < 4 or t > n - 7 else P["rock"][4 if s < -0.5 else 2 if s < 0.6 else 1])
-    k.grid(95, 2, WHISK_HAIR, ramp_legend(P["ivory"]))
-    put_on(c, k, inside)
-    return c
-
-
 # ---------- 실행 ----------
 
 def build() -> dict[str, tuple[Image.Image, dict | None]]:
@@ -1392,7 +1261,7 @@ def build() -> dict[str, tuple[Image.Image, dict | None]]:
     im, pos = atlas(cells, width=264, pad=1)
     out: dict[str, tuple[Image.Image, dict | None]] = {"icons.png": (im, pos)}
     parts = {"ui_panel": ui_panel(), "ui_dark": ui_dark(), "ui_button": button("normal"), "ui_button_on": button("on"),
-             "ui_button_down": button("down"), "ui_plate": ui_plate(), "ui_bar": ui_bar(), "emblem": emblem()}
+             "ui_button_down": button("down"), "ui_plate": ui_plate(), "ui_bar": ui_bar()}
     return out | {f"{n}.png": (cv.im, None) for n, cv in parts.items()}
 
 
@@ -1437,7 +1306,6 @@ def make_previews(done: dict[str, tuple[Image.Image, dict | None]], folder: Path
         s.alpha_composite(f[n], (x, 200))
         x += f[n].width + 4
     preview(s, folder / "ui_frames.png", 3)
-    preview(done["emblem.png"][0], folder / "ui_emblem.png", 7)
 
 
 def main() -> None:

@@ -52,7 +52,7 @@ describe('체력을 깎아 치는 기술', () => {
     expect(power(0.5)).toBeLessThan(power(1) * 0.6);
   });
 
-  it('동귀어진은 체력 10을 남기고 두 배로 때린다', () => {
+  it('사생결단은 체력 10을 남기고 두 배로 때린다', () => {
     const b = setup(['warrior'], ['rat']);
     dummy(b);
     const u = ally(b, 'warrior');
@@ -90,7 +90,7 @@ describe('줄과 자세', () => {
     expect(dealt(resolveRound(b, { rogue: order({ kind: 'skill', skill: 'backstab', target: back.uid }) }), back.uid)).toHaveLength(1);
   });
 
-  it('어검술은 뒷줄까지 꿰뚫는다', () => {
+  it('일도양단은 뒷줄까지 가른다', () => {
     const b = setup(['warrior'], ['rat', 'bat']);
     dummy(b);
     const ev = resolveRound(b, { warrior: order({ kind: 'skill', skill: 'pierce', target: foe(b).uid }) });
@@ -149,7 +149,7 @@ describe('줄과 자세', () => {
 });
 
 describe('상태와 보조', () => {
-  it('투명 상태의 첫 공격은 세 배이고 바로 드러난다', () => {
+  it('매복한 뒤의 첫 공격은 세 배이고 바로 드러난다', () => {
     const b = setup(['rogue'], ['rat']);
     dummy(b);
     const plain = dealt(resolveRound(b, { rogue: order({ kind: 'attack', target: foe(b).uid }) }), foe(b).uid)[0]!;
@@ -159,7 +159,7 @@ describe('상태와 보조', () => {
     expect(ally(b, 'rogue').status.hide).toBeUndefined();
   });
 
-  it('투명한 사람은 한 명을 노리는 공격은 피하지만 여럿을 때리는 기술에는 맞는다', () => {
+  it('매복한 사람은 한 명을 노리는 공격은 피하지만 여럿을 때리는 기술에는 맞는다', () => {
     const targets = (skill: 'liver' | 'sweep'): string[] => {
       const b = setup(['rogue', 'warrior'], ['gumiho'], 12, 3, 'gumiho');
       Object.assign(foe(b), { form: 0, plan: { kind: 'skill', skill }, stance: 'normal' });
@@ -170,7 +170,7 @@ describe('상태와 보조', () => {
     expect(targets('sweep').sort()).toEqual(['rogue', 'warrior']);
   });
 
-  it('도적은 투명을 살리지 못하는 기술로 투명을 날리지 않는다', () => {
+  it('도적은 매복을 살리지 못하는 기술로 매복을 날리지 않는다', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const b = setup(['rogue'], ['fox', 'firefox'], 12, seed);
       dummy(b);
@@ -180,7 +180,7 @@ describe('상태와 보조', () => {
     }
   });
 
-  it('동료 도적은 투명을 끼웠으면 회심검무를 아껴 두었다가 마무리에 쓴다', () => {
+  it('동료 도적은 매복을 끼웠으면 회심검무를 아껴 두었다가 마무리에 쓴다', () => {
     const b = setup(['rogue', 'taoist'], ['tusk'], 7, 3, 'tusk');
     dummy(b);
     const [u, t] = [ally(b, 'rogue'), foe(b)];
@@ -195,7 +195,7 @@ describe('상태와 보조', () => {
     expect(picked()).toBe('dance');
   });
 
-  it('동료 전사는 주인을 끝낼 수 있을 때만 동귀어진을 쓴다', () => {
+  it('동료 전사는 주인을 끝낼 수 있을 때만 사생결단을 쓴다', () => {
     const picked = (mobs: MobId[], hp: number, boss: BossId | null = null): string => {
       const b = setup(['warrior', 'taoist'], mobs, 9, 7, boss);
       const u = ally(b, 'warrior');
@@ -312,7 +312,7 @@ describe('명령판의 예상치', () => {
     for (const [cls, skill] of [['warrior', 'taegeuk'], ['warrior', 'pierce'], ['warrior', 'last'], ['rogue', 'backstab'], ['rogue', 'dance'], ['mage', 'fire'], ['mage', 'hell']] as const) close(compare(cls, (target) => ({ kind: 'skill', skill, target })));
   });
 
-  it('투명과 쇠약까지 셈에 넣는다', () => {
+  it('매복과 쇠약까지 셈에 넣는다', () => {
     close(compare('rogue', (target) => ({ kind: 'attack', target }), 'normal', (_, u) => (u.status.hide = 3)));
     close(compare('mage', (target) => ({ kind: 'skill', skill: 'fire', target }), 'normal', (b) => (foe(b).status.curse = 4)));
   });

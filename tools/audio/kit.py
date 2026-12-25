@@ -1518,10 +1518,13 @@ def export_sfx(sounds: dict[str, Arr], out: str | None = None, gap: float = 0.2)
     parts, table, t = [np.zeros(int(gap * SR))], {}, int(gap * SR)
     for k, x in sounds.items():
         x = limit(fade(np.asarray(x, float), .0005, .01), -3.6)
-        table[k] = [round(t / SR, 4), round(len(x) / SR, 4), round(peak_of(x), 3)]
+        table[k] = [round(t / SR, 4), round(len(x) / SR, 4)]
         parts += [x, np.zeros(int(gap * SR))]
         t += len(x) + int(gap * SR)
     write_mp3(os.path.join(out, 'sfx.mp3'), np.concatenate(parts), 64)
+    back = read(os.path.join(out, 'sfx.mp3'))[0]  # 압축하면 가장 큰 순간이 옮겨 가기도 해서, 게임이 실제로 트는 소리에서 잰다
+    for at in table.values():
+        at.append(round(peak_of(back[int(at[0] * SR):int((at[0] + at[1]) * SR)]), 3))
     _write_json(os.path.join(out, 'sfx.json'), table)
     return table
 

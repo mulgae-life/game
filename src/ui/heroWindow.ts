@@ -19,7 +19,7 @@ function gearLine(h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
 type Tab = 'body' | 'skills' | 'charm';
 const TABS: [Tab, string][] = [['body', '능력'], ['skills', '기술'], ['charm', '노리개']];
 
-/** 인물 창. 능력과 장비를 보고, 전투에 들고 갈 기술과 노리개를 고르고, 고기와 동동주를 먹인다 */
+/** 인물 창. 능력과 장비를 보고, 전투에 들고 갈 기술과 노리개를 고르고, 고기와 식혜를 먹인다 */
 export function heroWindow(run: Run, first: string, onChange: () => void, page: Tab = 'body'): Promise<void> {
   return openWindow<void>({
     title: '인물',
@@ -56,7 +56,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         return [
           el('ul', 'stats', stat('체력', `${h.hp}/${s.maxHp}`), stat('마력', `${h.mp}/${s.maxMp}`), stat('공격', String(s.atk)), stat('방어', String(s.def)), stat('빠르기', String(s.spd)), stat('치명타', `${s.crit}%`), s.leech > 0 && stat('흡혈', `${s.leech}%`), s.power > 0 && stat('기술 위력', `+${s.power}%`)),
           gearLine(h, 'weapon'), gearLine(h, 'armor'),
-          ...artsOf(h).map((a) => el('p', 'gear-sub', el('b', '', ARTS[a].name), ` ${ARTS[a].desc}`)),
+          ...artsOf(h).map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)),
           next && el('p', 'gear-sub', h.level >= RANK_LEVELS[h.rank as 0 | 1] ? `서당에서 ${josa(next.name, '으로', '로')} 승급할 수 있다` : `${RANK_LEVELS[h.rank as 0 | 1]}레벨이 되면 서당에서 ${josa(next.name, '이', '가')} 된다`),
           el('div', 'window-foot', feed('meat'), feed('wine')),
         ].filter((x): x is HTMLElement => x instanceof HTMLElement);

@@ -737,7 +737,7 @@ def gate() -> Cv:
 
 
 def shrine(night: bool = False) -> Cv:
-    """성황당. 밤에는 잎과 줄기, 돌만 어두워지고 천과 금줄은 그대로 눈에 띈다"""
+    """서낭당. 밤에는 잎과 줄기, 돌만 어두워지고 천과 금줄은 그대로 눈에 띈다"""
     cv = Cv(96, 112)
     bark = [HAIR[0], HAIR[1], ROCK[1], ROCK[2], ROCK[3]] if night else [HAIR[0], DIRT[0], ROCK[2], ROCK[3], ROCK[4]]
     back = [NIGHT[1], LEAF[0], LEAF[0], TEAL[0], TEAL[1]] if night else LEAF

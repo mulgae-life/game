@@ -43,7 +43,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     grow: { hp: 36, mp: 5, atk: 4.6, def: 1.7, spd: 0.8 },
     skills: ['taegeuk', 'double', 'pierce', 'last', 'roar', 'quake', 'oath', 'skysplit'],
     mates: ['taoist', 'mage', 'rogue'],
-    ranks: [{ name: '검객', art: 'callus' }, { name: '대장군', art: 'unyield' }],
+    ranks: [{ name: '선봉장', art: 'callus' }, { name: '대장군', art: 'unyield' }],
   },
   rogue: {
     id: 'rogue',
@@ -56,7 +56,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     grow: { hp: 28, mp: 9, atk: 4.2, def: 1.2, spd: 1.1 },
     skills: ['backstab', 'hide', 'dance', 'drain', 'venom', 'smoke', 'vital', 'shadow'],
     mates: ['taoist', 'warrior', 'mage'],
-    ranks: [{ name: '자객', art: 'quickfoot' }, { name: '무영객', art: 'keeneye' }],
+    ranks: [{ name: '의적', art: 'quickfoot' }, { name: '무영객', art: 'keeneye' }],
   },
   mage: {
     id: 'mage',
@@ -82,7 +82,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     grow: { hp: 21, mp: 17, atk: 2.4, def: 1.1, spd: 0.8 },
     skills: ['heal', 'curse', 'healall', 'vajra', 'purify', 'revive', 'might', 'judge'],
     mates: ['warrior', 'rogue', 'mage'],
-    ranks: [{ name: '도인', art: 'warmth' }, { name: '신선', art: 'care' }],
+    ranks: [{ name: '큰도사', art: 'warmth' }, { name: '신선', art: 'care' }],
   },
 };
 

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSettings, saveSettings } from '../src/app/settings';
 import { claim, clearRun, hasShelved, isRun, loadRun, loadRuns, saveRun, taken } from '../src/app/storage';
 import { enter, goTown, newRun, nextLoop, openChest, pickNote, replyNote, stackCairn, type Run } from '../src/core/run';
 import { accept } from '../src/core/deeds';
 import { FLOORS } from '../src/data/floors';
+import { loadSettings, saveSettings } from '../src/settings';
 import { copy, fight, place, squad, win } from './play';
+import geared from './saves/2026-12-25-gear.json';
 
 const last = FLOORS.length - 1;
 const KEY = 'last-night:slot:0';
@@ -111,6 +112,13 @@ describe('저장과 이어하기', () => {
     expect(saveRun(0, newRun('rogue', 1))).toBe(true);
     expect(shelf.get('last-night:old:0')).toBe(old);
     expect(hasShelved()).toBe(true);
+  });
+
+  it('이름을 새로 지은 장비는 지금 이름으로 바꿔 읽는다', () => {
+    shelf.set(KEY, JSON.stringify(geared['전리품을 고르던 둘째 바퀴']));
+    const run = loadRun(0)!;
+    expect(run.party.map((h) => h.weapon!.name)).toEqual(['번뜩이는 백골 지팡이', '핏빛 사인검', '영험한 귀면비수', '금강저']);
+    expect(run.loot.map((g) => g.name)).toEqual(['이튿날의 영험한 사인검', '이튿날의 산호 지팡이']);
   });
 
   it('다른 창이 같은 칸을 이어서 하면 알아챈다', () => {

@@ -2,9 +2,9 @@ import type { CharmId, ClassId, Rarity } from '../core/types';
 
 /** 사냥터 순서대로. 뒤로 갈수록 좋다 */
 export const WEAPONS: Record<ClassId, string[]> = {
-  warrior: ['목검', '철검', '환두대도', '쌍룡검', '참마도', '용천검', '별무리검'],
+  warrior: ['목검', '철검', '고리자루칼', '쌍룡검', '사인검', '용천검', '별무리검'],
   rogue: ['돌칼', '단도', '쌍비수', '초승칼', '귀면비수', '교룡아', '그믐칼'],
-  mage: ['대나무 지팡이', '향나무 지팡이', '홍옥 지팡이', '벽조목 지팡이', '백골 지팡이', '수정 지팡이', '별빛 지팡이'],
+  mage: ['대나무 지팡이', '향나무 지팡이', '산호 지팡이', '벽조목 지팡이', '백골 지팡이', '수정 지팡이', '별빛 지팡이'],
   taoist: ['총채', '말총 불진', '백옥 불진', '청동 방울', '금강저', '진주 불진', '은하 불진'],
 };
 
@@ -48,7 +48,7 @@ export const CHARMS: Record<CharmId, CharmDef> = {
   tusk: { id: 'tusk', name: '부러진 엄니', icon: 'ch_tusk', desc: '수비나 반격 자세로 맞으면 받은 피해의 80%를 되돌려 준다' },
   gat: { id: 'gat', name: '서생원의 갓', icon: 'ch_gat', desc: '전투마다 한 번, 쓰러질 공격을 피한다' },
   foxbead: { id: 'foxbead', name: '여우구슬', icon: 'ch_foxbead', desc: '기술이 25% 세지고, 홀리지 않는다' },
-  gamtu: { id: 'gamtu', name: '도깨비감투', icon: 'ch_gamtu', desc: '투명한 채로 전투를 시작한다' },
+  gamtu: { id: 'gamtu', name: '도깨비감투', icon: 'ch_gamtu', desc: '몸을 숨긴 채로 전투를 시작한다' },
   deathcoin: { id: 'deathcoin', name: '저승 노잣돈', icon: 'ch_deathcoin', desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 일어난다' },
   pearl: { id: 'pearl', name: '여의주 조각', icon: 'ch_pearl', desc: '기세가 훨씬 빨리 찬다' },
   ironscale: { id: 'ironscale', name: '불가살이 비늘', icon: 'ch_ironscale', desc: '받는 피해가 15% 줄어든다' },

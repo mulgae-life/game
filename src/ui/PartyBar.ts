@@ -1,3 +1,4 @@
+import { STATUS_ICON } from '../assets';
 import { statsOf, titleOf } from '../core/party';
 import type { ClassId, Hero, Rank, StatusId, Unit } from '../core/types';
 import { button, el, icon } from './dom';
@@ -27,12 +28,6 @@ export function heroVital(h: Hero): Vital {
 export function unitVital(u: Unit): Vital {
   return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status: Object.keys(u.status) as StatusId[], named: u.mem.named ?? 0 };
 }
-
-/** 상태마다의 작은 그림. 버티는 중처럼 보여 주지 않는 것은 뺀다 */
-export const STATUS_ICON: Partial<Record<StatusId, string>> = {
-  double: 's_double', hide: 's_hide', curse: 's_curse', stun: 's_stun', poison: 's_poison', vajra: 's_vajra', charm: 's_charm', burn: 's_burn', frost: 's_frost', taunt: 's_taunt', dodge: 's_dodge',
-  vamp: 's_vamp', venom: 's_venom', echo: 's_echo', might: 's_might', fear: 's_fear', dragged: 's_dragged', eaten: 's_eaten', ward: 's_ward', broken: 's_broken',
-};
 
 interface Cell {
   root: HTMLButtonElement;

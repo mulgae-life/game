@@ -121,7 +121,7 @@ export const GROUNDED: Record<string, number> = {
 
 /** 상태가 걸릴 때 띄우는 말. 좋은 것은 초록, 나쁜 것은 보라로 쓴다 */
 export const STATUS_TEXT: Record<string, { text: string; good: boolean }> = {
-  double: { text: '이중공격', good: true }, hide: { text: '투명', good: true }, curse: { text: '쇠약', good: false }, stun: { text: '마비', good: false }, poison: { text: '중독', good: false }, vajra: { text: '무적', good: true }, charm: { text: '홀림', good: false },
-  burn: { text: '화상', good: false }, frost: { text: '느려짐', good: false }, taunt: { text: '호령', good: true }, dodge: { text: '연막', good: true }, vamp: { text: '흡혈', good: true }, venom: { text: '독칼', good: true }, echo: { text: '분신', good: true }, might: { text: '강신', good: true },
+  double: { text: '연타', good: true }, hide: { text: '매복', good: true }, curse: { text: '쇠약', good: false }, stun: { text: '마비', good: false }, poison: { text: '중독', good: false }, vajra: { text: '무적', good: true }, charm: { text: '홀림', good: false },
+  burn: { text: '화상', good: false }, frost: { text: '느려짐', good: false }, taunt: { text: '호령', good: true }, dodge: { text: '연막', good: true }, vamp: { text: '흡혈', good: true }, venom: { text: '독칼', good: true }, echo: { text: '분신술', good: true }, might: { text: '강신', good: true },
   fear: { text: '겁먹음', good: false }, dragged: { text: '끌려 나옴', good: false }, eaten: { text: '무기를 뺏겼다', good: false }, ward: { text: '철옹성', good: true }, broken: { text: '무너짐!', good: false },
 };

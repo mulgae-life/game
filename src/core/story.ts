@@ -240,7 +240,7 @@ export function goalOf(run: Run): string {
   if (!next || cleared(run)) return '';
   const boss = MOBS[next.boss].name;
   const here = regionOf(run);
-  if (beaten(run, here.id)) return '성황당에서 마을로 돌아간다';
+  if (beaten(run, here.id)) return '서낭당에서 마을로 돌아간다';
   if (run.field.mate) return '근처에 누가 있다';
   const prey = quarryOf(run);
   if (prey) return run.depth === 0 && count(run, 'kill') === 0 ? `${MOBS[prey.mobs[0]!].name}부터 잡아 본다` : '무리를 잡아 힘을 기른다';

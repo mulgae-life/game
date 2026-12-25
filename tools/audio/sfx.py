@@ -419,7 +419,7 @@ def _(r, i):  # 큰 나무문
 
 
 @make('shrine', MID - 2)
-def _(r, i):  # 성황당 방울
+def _(r, i):  # 서낭당 방울
     bow = lay((0, 1, bangul('랑', .7, r)), (.42, .7, bangul('랑', .6, r)))
     return space(lay((0, .7, bow), (0, .55, chime(62, 1.1, r, .5, .02)), (.05, .45, chime(69, 1.0, r, .5, .02)), (.42, .35, chime(81, .8, r, .5, .01))), 'hall', .3, .15)
 

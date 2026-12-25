@@ -227,7 +227,7 @@ describe('사냥터에서 들르는 곳', () => {
   };
   const full = (run: Run): boolean => run.party.every((h) => h.hp === statsOf(h).maxHp && h.mp === statsOf(h).maxMp);
 
-  it('성황당에서는 층마다 한 번 쉰다', () => {
+  it('서낭당에서는 층마다 한 번 쉰다', () => {
     const run = hurt(enter(squad('mage', 9), 0));
     expect(pray(run)).toBe(true);
     expect(full(run)).toBe(true);
@@ -322,7 +322,7 @@ describe('사냥터에서 들르는 곳', () => {
 });
 
 describe('지거나 달아났을 때', () => {
-  it('쓰러지면 성황당에서 되살아나고 돈을 조금 잃는다', () => {
+  it('쓰러지면 서낭당에서 되살아나고 돈을 조금 잃는다', () => {
     const run = enter(newRun('mage', 3), 0);
     run.coins = 100;
     leader(run).hp = 0;
@@ -337,7 +337,7 @@ describe('지거나 달아났을 때', () => {
     const run = enter(newRun('mage', 3), firstFloor('ratden'));
     const g = pack(run);
     run.field.groups = [g];
-    // 성황당 앞까지 쫓아온 몹에게 졌다
+    // 서낭당 앞까지 쫓아온 몹에게 졌다
     Object.assign(g, run.field.start);
     const b = openBattle(run, g, false);
     b.over = 'lose';

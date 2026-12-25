@@ -35,10 +35,10 @@ export function cairnWindow(run: Run): Promise<WishKind | null> {
   });
 }
 
-/** 성황당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다 */
+/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다 */
 export function shrineWindow(rested: boolean): Promise<'town' | 'stay'> {
   return openWindow<'town' | 'stay'>({
-    title: '성황당',
+    title: '서낭당',
     sound: 'shrine',
     escape: { value: 'stay' },
     fill: (close) => {
@@ -180,7 +180,7 @@ export function fallWindow(run: Run, { lost, tips, young, lord }: Fall): Promise
     fill: (close) => {
       const ease = stuck && button('이야기 난이도로 바꾸고 일어선다', () => close(true));
       return [
-        el('p', '', '눈을 떠 보니 성황당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
+        el('p', '', '눈을 떠 보니 서낭당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
         el('p', '', `${lost > 0 ? `주머니에서 ${lost}전이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`),
         lines.length > 0 && el('div', 'gear-sub tip', ...lines.map((x) => el('p', '', x))),
         ease && el('p', 'gear-sub', '난이도를 낮춰도 이야기는 그대로다. 설정에서 언제든 되돌린다.'),

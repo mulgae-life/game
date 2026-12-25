@@ -171,6 +171,23 @@ kbd {
   padding: 24px;
   color: var(--hanji-light);
 }
+/* 금방 열리는 사람에게는 스치는 글이 되므로 잠시 뒤에 띄운다 */
+.intro {
+  display: grid;
+  gap: 8px;
+  max-width: 34em;
+  padding: 0 24px;
+  color: var(--hanji-dark);
+  animation: intro 0.4s 1.2s both;
+}
+.intro h1 {
+  color: var(--brass-light);
+}
+@keyframes intro {
+  from {
+    opacity: 0;
+  }
+}
 
 /* ───────── 그림 ───────── */
 

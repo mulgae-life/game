@@ -33,16 +33,16 @@ const S = (id: SkillId, d: Raw): SkillDef => ({ id, icon: `sk_${id}`, ...d });
 
 export const SKILLS: Record<SkillId, SkillDef> = {
   taegeuk: S('taegeuk', { cls: 'warrior', name: '건곤일척', learn: 5, target: 'enemy', reach: 'near', mp: 6, hpCost: 0.66, wait: 2, fx: 'taegeuk', desc: '체력 66%를 써서 지금 체력만큼 때린다' }),
-  double: S('double', { cls: 'warrior', name: '이중공격', learn: 5, target: 'self', reach: 'any', mp: 8, wait: 5, fx: 'mpup', desc: '4턴 동안 기본 공격을 두 번 한다' }),
-  pierce: S('pierce', { cls: 'warrior', name: '어검술', learn: 7, target: 'enemy', reach: 'near', mp: 8, hpCost: 0.5, wait: 4, fx: 'bigslash', desc: '체력 50%를 써서 앞뒤로 선 적을 함께 꿰뚫는다' }),
-  last: S('last', { cls: 'warrior', name: '동귀어진', learn: 9, target: 'enemy', reach: 'near', mp: 12, hpCost: 1, wait: 6, fx: 'lastblow', desc: '체력 10을 남기고 모두 걸어 두 배로 때린다' }),
+  double: S('double', { cls: 'warrior', name: '연타', learn: 5, target: 'self', reach: 'any', mp: 8, wait: 5, fx: 'mpup', desc: '4턴 동안 기본 공격을 두 번 한다' }),
+  pierce: S('pierce', { cls: 'warrior', name: '일도양단', learn: 7, target: 'enemy', reach: 'near', mp: 8, hpCost: 0.5, wait: 4, fx: 'bigslash', desc: '체력 50%를 써서 앞뒤로 선 적을 한칼에 가른다' }),
+  last: S('last', { cls: 'warrior', name: '사생결단', learn: 9, target: 'enemy', reach: 'near', mp: 12, hpCost: 1, wait: 6, fx: 'lastblow', desc: '체력 10을 남기고 모두 걸어 두 배로 때린다' }),
   roar: S('roar', { cls: 'warrior', name: '호령', learn: 12, target: 'self', reach: 'any', mp: 10, wait: 4, swift: true, fx: 'roar', desc: '먼저 외쳐 2턴 동안 적이 나만 노리게 한다. 그동안 덜 다친다' }),
   quake: S('quake', { cls: 'warrior', name: '땅울림', learn: 15, target: 'foes', reach: 'any', mp: 16, wait: 3, fx: 'quake', desc: '땅을 내리쳐 적 모두를 때린다' }),
   oath: S('oath', { cls: 'warrior', name: '피의맹세', learn: 19, target: 'self', reach: 'any', mp: 12, hpCost: 0.2, wait: 6, fx: 'blood', desc: '체력 20%를 내고, 4턴 동안 준 피해의 35%를 되찾는다' }),
   skysplit: S('skysplit', { cls: 'warrior', name: '하늘베기', learn: 23, target: 'enemy', reach: 'near', mp: 30, wait: 6, fx: 'skysplit', desc: '체력을 깎지 않고 하늘을 가르듯 크게 벤다' }),
 
   backstab: S('backstab', { cls: 'rogue', name: '월영보', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 1, fx: 'slash', desc: '뒷줄까지 넘어가 등 뒤에서 두 배로 벤다' }),
-  hide: S('hide', { cls: 'rogue', name: '투명', learn: 5, target: 'self', reach: 'any', mp: 12, wait: 4, fx: 'smoke', desc: '3턴 동안 적이 따로 노리지 못한다. 다음 기본 공격이나 월영보가 세 배가 된다' }),
+  hide: S('hide', { cls: 'rogue', name: '매복', learn: 5, target: 'self', reach: 'any', mp: 12, wait: 4, fx: 'smoke', desc: '3턴 동안 적이 따로 노리지 못한다. 다음 기본 공격이나 월영보가 세 배가 된다' }),
   dance: S('dance', { cls: 'rogue', name: '회심검무', learn: 7, target: 'enemy', reach: 'near', mp: 20, allMp: true, hpCost: 0.5, wait: 4, fx: 'dance', desc: '체력 50%와 마력 전부를 써서 둘을 합친 만큼 벤다' }),
   drain: S('drain', { cls: 'rogue', name: '흡기공', learn: 9, target: 'enemy', reach: 'any', mp: 14, wait: 4, fx: 'drain', desc: '체력 40% 이하인 적을 빨아들여 내 체력을 두 배까지 불린다' }),
   venom: S('venom', { cls: 'rogue', name: '독칼', learn: 12, target: 'self', reach: 'any', mp: 10, wait: 5, fx: 'venom', desc: '4턴 동안 기본 공격과 월영보에 독이 묻는다' }),
@@ -59,9 +59,9 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   ember: S('ember', { cls: 'mage', name: '잔불', learn: 19, target: 'enemy', reach: 'any', mp: 14, wait: 1, fx: 'ember', desc: '4턴 동안 꺼지지 않는 불을 붙인다' }),
   meteor: S('meteor', { cls: 'mage', name: '별똥별', learn: 23, target: 'foes', reach: 'any', mp: 45, wait: 5, fx: 'meteor', desc: '다음 턴이 끝날 때 적 모두에게 별이 떨어진다' }),
 
-  heal: S('heal', { cls: 'taoist', name: '기원', learn: 5, target: 'ally', reach: 'any', mp: 15, wait: 0, fx: 'heal', desc: '동료 하나의 체력을 크게 채운다' }),
+  heal: S('heal', { cls: 'taoist', name: '축원', learn: 5, target: 'ally', reach: 'any', mp: 15, wait: 0, fx: 'heal', desc: '동료 하나의 체력을 크게 채운다' }),
   curse: S('curse', { cls: 'taoist', name: '쇠약부', learn: 5, target: 'enemy', reach: 'any', mp: 12, wait: 0, fx: 'curse', desc: '5턴 동안 적 하나가 받는 피해를 30% 늘린다' }),
-  healall: S('healall', { cls: 'taoist', name: '대기원', learn: 7, target: 'allies', reach: 'any', mp: 36, wait: 2, fx: 'heal', desc: '모두의 체력을 채운다' }),
+  healall: S('healall', { cls: 'taoist', name: '대축원', learn: 7, target: 'allies', reach: 'any', mp: 36, wait: 2, fx: 'heal', desc: '모두의 체력을 채운다' }),
   vajra: S('vajra', { cls: 'taoist', name: '금강불괴', learn: 9, target: 'allies', reach: 'any', mp: 26, wait: 5, swift: true, fx: 'vajra', desc: '이번 턴 동안 모두가 다치지 않는다. 가장 먼저 걸린다' }),
   purify: S('purify', { cls: 'taoist', name: '정화', learn: 12, target: 'ally', reach: 'any', mp: 12, wait: 1, fx: 'purify', desc: '동료 하나의 나쁜 상태를 씻어 내고 체력을 조금 채운다' }),
   revive: S('revive', { cls: 'taoist', name: '소생', learn: 15, target: 'fallen', reach: 'any', mp: 34, wait: 4, fx: 'revive', desc: '쓰러진 동료를 체력 40%로 일으킨다' }),
@@ -145,7 +145,7 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
   lostblow: { name: '건곤일척', fx: 'taegeuk', reach: 'near', power: 1.9 },
   loststep: { name: '월영보', fx: 'slash', reach: 'any', power: 1.4 },
   lostfire: { name: '화염부', fx: 'firebolt', reach: 'any', power: 1.2 },
-  lostheal: { name: '기원', fx: 'heal', reach: 'mates', power: 0, heal: 0.12 },
+  lostheal: { name: '축원', fx: 'heal', reach: 'mates', power: 0, heal: 0.12 },
 
   gore: { name: '들이받기', fx: 'slam', reach: 'near', power: 1.35 },
   rush: { name: '돌진', fx: 'slam', reach: 'near', power: 2.9 },
@@ -156,7 +156,7 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
   ratblow: { name: '흉내 낸 건곤일척', fx: 'taegeuk', reach: 'near', power: 2.1 },
   ratstep: { name: '흉내 낸 월영보', fx: 'slash', reach: 'any', power: 1.7 },
   ratfire: { name: '흉내 낸 화염부', fx: 'firebolt', reach: 'any', power: 1.4 },
-  ratheal: { name: '흉내 낸 기원', fx: 'heal', reach: 'self', power: 0, heal: 0.07 },
+  ratheal: { name: '흉내 낸 축원', fx: 'heal', reach: 'self', power: 0, heal: 0.07 },
 
   club: { name: '방망이질', fx: 'slam', reach: 'near', power: 1.55 },
   wrestle: { name: '씨름 한판', fx: 'slam', reach: 'any', power: 1.9 },

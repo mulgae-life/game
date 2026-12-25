@@ -51,7 +51,7 @@ export interface Run {
   facing: Dir;
   momentum: number;
   wish: Wish | null;
-  /** 이번 층의 성황당에서 이미 쉬었는지 */
+  /** 이번 층의 서낭당에서 이미 쉬었는지 */
   prayed: boolean;
   /** 주운 쪽지와 답장한 쪽지 */
   notes: string[];
@@ -199,7 +199,7 @@ export function healAll(run: Run): void {
   }
 }
 
-/** 성황당에서는 층마다 한 번 쉰다 */
+/** 서낭당에서는 층마다 한 번 쉰다 */
 export function pray(run: Run): boolean {
   if (run.prayed) return false;
   run.prayed = true;
@@ -448,7 +448,7 @@ export function wearCharm(run: Run, uid: string, id: CharmId | null): void {
 
 // ───────── 쓰러짐과 다음 바퀴 ─────────
 
-/** 모두 쓰러졌을 때. 성황당에서 되살아나고 돈을 조금 잃는다. stay면 잃는 것 없이 쓰러진 자리에서 일어난다 */
+/** 모두 쓰러졌을 때. 서낭당에서 되살아나고 돈을 조금 잃는다. stay면 잃는 것 없이 쓰러진 자리에서 일어난다 */
 export function revive(run: Run, stay = false): number {
   const lost = stay ? 0 : Math.floor(run.coins * 0.2);
   run.coins -= lost;

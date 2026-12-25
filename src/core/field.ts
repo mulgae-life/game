@@ -368,7 +368,7 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   if (region.tier > 0) spot('peddler', SPOT_ODDS.peddler);
   for (const c of [...f.chests, ...f.spots]) f.block[at(f, c.x, c.y)] = 1;
   if (o.mate) {
-    // 가까우면서 나무나 성황당에 가리지 않는 자리에 세운다
+    // 가까우면서 나무나 서낭당에 가리지 않는 자리에 세운다
     const cost = (q: Pt): number => steps[at(f, q.x, q.y)]! + (covered(f, q) ? 50 : 0);
     const p = connected.filter((q) => walkable(f, q.x, q.y) && steps[at(f, q.x, q.y)]! >= 3 && steps[at(f, q.x, q.y)]! <= 7 && taken.every((t) => dist(t, q) > 1)).sort((a, b) => cost(a) - cost(b))[0];
     if (p) f.mate = { ...p, cls: o.mate };

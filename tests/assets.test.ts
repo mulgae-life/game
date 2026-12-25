@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
-import { ATLAS, bossSheet, mobSheet } from '../src/assets';
+import { ATLAS, bossSheet, mobSheet, STATUS_ICON } from '../src/assets';
 import { makeField } from '../src/core/field';
 import { makeRng } from '../src/core/rng';
 import { BESTIARY_IDS } from '../src/data/bestiary';
@@ -13,7 +13,6 @@ import { ITEMS } from '../src/data/items';
 import { isBoss } from '../src/data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
 import { TOWN_ROWS } from '../src/data/town';
-import { STATUS_ICON } from '../src/ui/PartyBar';
 import { GEAR_ICON } from '../src/ui/words';
 import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, strikeOf } from '../src/view/battle/acts';
 import { fieldTile, roadOf, townTile, type Tile } from '../src/view/ground';

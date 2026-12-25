@@ -26,7 +26,7 @@ import { innWindow, peddlerWindow, smithyWindow } from '../ui/shopWindows';
 import { learnedWindow, skillWindow } from '../ui/skillWindow';
 import { cairnWindow, mateWindow, shrineWindow, steleWindow, wellWindow } from '../ui/spotWindows';
 import { confirmWindow } from '../ui/window';
-import { josa } from '../ui/words';
+import { josa, subject } from '../ui/words';
 import type { FieldHooks } from '../view/FieldScene';
 import type { Ending } from './Ending';
 import type { Fight } from './Fight';
@@ -298,7 +298,7 @@ export class Walk implements FieldHooks {
     lowerFlag(run, `owe:${id}`);
     if (!uid) return;
     wearCharm(run, uid, id);
-    shell.log.add(`${josa(run.party.find((h) => h.uid === uid)!.name, '이', '가')} ${josa(CHARMS[id].name, '을', '를')} 달았다`, 'good');
+    shell.log.add(`${subject(run.party.find((h) => h.uid === uid)!.name)} ${josa(CHARMS[id].name, '을', '를')} 달았다`, 'good');
     this.h.refresh();
     this.h.save();
   }

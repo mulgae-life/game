@@ -53,13 +53,13 @@ export const MOBS: Record<MobId, MobDef> = {
   rabbit: M('rabbit', { name: '토끼', level: 5, hp: 80, atk: 30, def: 1, spd: 11, exp: 18, coins: [2, 7], row: 0, stances: { normal: 6, first: 2, counter: 1 }, skills: { kick: 0.25 }, drop: { meat: 0.35 }, gear: 0.06 }),
   pheasant: M('pheasant', { name: '장끼', level: 6, hp: 86, atk: 32, def: 1, spd: 17, evade: 0.1, exp: 18, coins: [3, 8], row: 1, stances: { normal: 5, first: 4 }, skills: { gust: 0.45 }, drop: { meat: 0.3 }, gear: 0.07 }),
   // 쥐굴
-  rat: M('rat', { name: '시궁쥐', level: 8, hp: 460, atk: 105, def: 3, spd: 13, exp: 13, coins: [5, 12], row: 0, stances: { normal: 5, assault: 3, guard: 2 }, skills: {}, drop: { meat: 0.12 }, gear: 0.1 }),
+  rat: M('rat', { name: '집쥐', level: 8, hp: 460, atk: 105, def: 3, spd: 13, exp: 13, coins: [5, 12], row: 0, stances: { normal: 5, assault: 3, guard: 2 }, skills: {}, drop: { meat: 0.12 }, gear: 0.1 }),
   bat: M('bat', { name: '박쥐', level: 8, hp: 320, atk: 92, def: 1, spd: 19, evade: 0.14, exp: 13, coins: [4, 10], row: 1, stances: { normal: 5, first: 4 }, skills: { leech: 0.45 }, gear: 0.09 }),
   snake: M('snake', { name: '뱀', level: 9, hp: 590, atk: 112, def: 4, spd: 8, exp: 15, coins: [6, 14], row: 0, stances: { normal: 4, counter: 4, assault: 1 }, skills: { venom: 0.45 }, drop: { wine: 0.15 }, gear: 0.12 }),
   // 여우굴
   fox: M('fox', { name: '여우', level: 12, hp: 1400, atk: 150, def: 5, spd: 17, exp: 12, coins: [10, 20], row: 0, stances: { normal: 3, first: 3, assault: 3 }, skills: { scratch: 0.3 }, coward: 0.2, drop: { meat: 0.2 }, gear: 0.12 }),
-  firefox: M('firefox', { name: '불여우', level: 12, hp: 1200, atk: 138, def: 4, spd: 12, exp: 13, coins: [12, 24], row: 1, stances: { normal: 4, assault: 3, guard: 2 }, skills: { wisp: 0.75 }, drop: { wine: 0.2 }, gear: 0.14 }),
-  whitefox: M('whitefox', { name: '백여우', level: 13, hp: 1120, atk: 122, def: 4, spd: 16, evade: 0.08, exp: 15, coins: [14, 26], row: 1, stances: { normal: 4, first: 3, guard: 2 }, skills: { foxrain: 0.5, charm: 0.35 }, drop: { wine: 0.2 }, gear: 0.15 }),
+  firefox: M('firefox', { name: '불씨여우', level: 12, hp: 1200, atk: 138, def: 4, spd: 12, exp: 13, coins: [12, 24], row: 1, stances: { normal: 4, assault: 3, guard: 2 }, skills: { wisp: 0.75 }, drop: { wine: 0.2 }, gear: 0.14 }),
+  whitefox: M('whitefox', { name: '눈여우', level: 13, hp: 1120, atk: 122, def: 4, spd: 16, evade: 0.08, exp: 15, coins: [14, 26], row: 1, stances: { normal: 4, first: 3, guard: 2 }, skills: { foxrain: 0.5, charm: 0.35 }, drop: { wine: 0.2 }, gear: 0.15 }),
   // 도깨비 고개
   dokbul: M('dokbul', { name: '도깨비불', level: 15, hp: 1650, atk: 241, def: 2, spd: 21, evade: 0.2, exp: 12, coins: [14, 26], row: 1, stances: { normal: 4, first: 5 }, skills: { catchfire: 0.6 }, drop: { wine: 0.15 }, gear: 0.1 }),
   broom: M('broom', { name: '빗자루도깨비', level: 15, hp: 2250, atk: 252, def: 5, spd: 14, exp: 13, coins: [16, 30], row: 0, stances: { normal: 4, counter: 2, first: 2 }, skills: { broomsweep: 0.4, merry: 0.22 }, drop: { meat: 0.15 }, gear: 0.12 }),

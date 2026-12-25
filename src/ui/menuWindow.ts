@@ -1,7 +1,7 @@
-import { isCalm, type Settings } from '../app/settings';
-import { fleeting } from '../app/store';
 import type { Run } from '../core/run';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../data/difficulty';
+import { isCalm, type Settings } from '../settings';
+import { fleeting } from '../store';
 import { button, el, hasMouse, keepFocus, uiSound } from './dom';
 import { inviteButton } from './invite';
 import { closeFoot, confirmWindow, openWindow } from './window';
@@ -144,10 +144,10 @@ export function helpWindow(): Promise<void> {
         el('dt', '', '자세'), el('dd', '', '맹공은 더 때리고 더 맞는다. 수비는 절반만 맞는다. 선공은 먼저 움직인다. 반격은 다가와서 때리는 적을 되받아친다. 멀리서 오는 기술에는 소용없다.'),
         el('dt', '', '기세'), el('dd', '', '때리고 맞을 때마다 찬다. 가득 차면 둘이 함께 합격기를 쓴다. 짝에 따라 기술이 다르다.'),
         el('dt', '', '앞뒤 줄'), el('dd', '', '앞줄이 살아 있으면 칼은 뒷줄에 닿지 않는다. 월영보와 불, 벼락은 닿는다.'),
-        el('dt', '', '마을'), el('dd', '', '성황당에 부딪히면 쉬거나 마을로 돌아간다. 주막에서 쉬고, 대장간에서 벼리고, 서당에서 승급한다.'),
+        el('dt', '', '마을'), el('dd', '', '서낭당에 부딪히면 쉬거나 마을로 돌아간다. 주막에서 쉬고, 대장간에서 벼리고, 서당에서 승급한다.'),
         mouse && el('dt', '', '단축키'), mouse && el('dd', '', '싸울 때는 1~5 명령, Q W E R T 자세, 방향키 대상, Enter 실행, C 합격기, B 가방, Z 쉬기, X 도망, V 지휘, A 자동, F 빠르게, Esc 되돌리기와 설정. 걸을 때는 I 인물, J 일지, Enter 들르기. 이야기는 Enter로 넘기고 Esc로 건너뛴다.'),
       ),
-      el('p', 'gear-sub', '그림과 소리는 모두 새로 만들었다. 글꼴 갈무리와 엔진 Phaser의 ', el('a', { attrs: { href: `${import.meta.env.BASE_URL}licenses.txt`, target: '_blank', rel: 'noopener' } }, '라이선스')),
+      el('p', 'gear-sub', '여기 나오는 온라인 게임과 사람들은 모두 지어낸 것이다. 그림과 소리는 모두 새로 만들었다. 글꼴 갈무리와 엔진 Phaser의 ', el('a', { attrs: { href: `${import.meta.env.BASE_URL}licenses.txt`, target: '_blank', rel: 'noopener' } }, '라이선스')),
       closeFoot(() => close(undefined)),
     ],
   });

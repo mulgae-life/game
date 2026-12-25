@@ -1,6 +1,6 @@
+import { STATUS_ICON } from '../assets';
 import type { StatusId } from '../core/types';
 import { el, icon } from './dom';
-import { STATUS_ICON } from './PartyBar';
 
 /** 주인의 체력. 숫자까지 보여 주어 마지막 싸움에서 0 하나가 지워지는 것을 볼 수 있다 */
 export class BossBar {

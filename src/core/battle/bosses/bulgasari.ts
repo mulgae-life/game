@@ -24,7 +24,7 @@ const NERVE = 15;
 
 /** 이름이 불려 온 네 사람. 답장하지 않았어도 온다 */
 const CALLED = ['f1', 'r2', 'son', 'dad'];
-/** 답장한 사람들이 거드는 크기. 화살비와 모두의 한 방은 불가살이의 체력, 기원은 일어나는 사람의 체력에 견준 몫 */
+/** 답장한 사람들이 거드는 크기. 화살비와 모두의 한 방은 불가살이의 체력, 축원은 일어나는 사람의 체력에 견준 몫 */
 const SHARE = { arrows: 0.02, rise: 0.6, together: 0.08 };
 
 /** 운영자가 고친 뒤의 진짜 싸움인지 */
@@ -204,7 +204,7 @@ export const bulgasari: BossRule = {
     ev.push({ t: 'maxhp', uid: u.uid, hp: u.hp, maxHp: u.maxHp }, { t: 'form', uid: u.uid, form: 1 });
     ev.push({ t: 'log', text: '불가살이의 체력에서 0 하나가 지워졌다', tone: 'server' }, { t: 'scene', id: 'void-go' });
     // 여기서부터가 진짜 첫 판이다. 모두 온전한 몸으로 시작한다
-    ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '뒤에 선 사람들이 한꺼번에 기원을 외운다', tone: 'good' });
+    ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '뒤에 선 사람들이 한꺼번에 축원을 외운다', tone: 'good' });
     for (const x of fallen(b, 'ally')) raise(ev, x, 1);
     for (const x of living(b, 'ally')) {
       cleanse(b, ev, x);
@@ -216,7 +216,7 @@ export const bulgasari: BossRule = {
   save(b, ev, u) {
     // 진짜 싸움에서는 많이 모았을 때만, 그것도 한 번만 일으켜 준다
     if (mended(u) && (b.helpers < AID_FROM.rise || !spend(u, 'rise'))) return false;
-    ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '돌아온 도사들이 한꺼번에 기원을 외운다', tone: 'chat' });
+    ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '돌아온 도사들이 한꺼번에 축원을 외운다', tone: 'chat' });
     for (const x of fallen(b, 'ally')) raise(ev, x, SHARE.rise);
     return true;
   },

@@ -450,7 +450,7 @@ export class FieldScene extends Phaser.Scene {
     s.play(`fx:${name}`).once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy());
   }
 
-  /** 일행 모두에게 효과를 띄운다. 샘과 성황당에서 쓴다 */
+  /** 일행 모두에게 효과를 띄운다. 샘과 서낭당에서 쓴다 */
   bless(name: string): void {
     for (const h of this.heroes) this.fx(name, h.x, h.y - 28);
   }
@@ -676,7 +676,7 @@ export class FieldScene extends Phaser.Scene {
     this.packs.push({ group: g, members });
   }
 
-  /** 일행을 지금 칸에 맞춰 세운다. 성황당에서 되살아나면 모두 한 칸에 모인다 */
+  /** 일행을 지금 칸에 맞춰 세운다. 서낭당에서 되살아나면 모두 한 칸에 모인다 */
   private place(): void {
     this.stride = null;
     if (!same(this.trail[0] ?? null, this.run.pos)) this.trail = [];
@@ -701,7 +701,7 @@ export class FieldScene extends Phaser.Scene {
     while (line.length < 6) {
       const last = line.at(-1)!;
       const free = (['left', 'right', 'down', 'up'] as const).map((k) => ({ x: last.x + DIRS[k].x, y: last.y + DIRS[k].y })).filter((p) => walkable(f, p.x, p.y) && !line.some((q) => same(q, p)) && !taken.some((q) => same(q, p)));
-      // 나무나 성황당 뒤에 서면 보이지 않는다
+      // 나무나 서낭당 뒤에 서면 보이지 않는다
       const next = free.find((p) => !covered(f, p)) ?? free[0];
       line.push(next ?? { ...last });
     }

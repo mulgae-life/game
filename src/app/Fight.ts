@@ -20,7 +20,7 @@ import { anyOf, type Host } from './host';
 const LESSONS: { id: string; text(b: Battle, cls: ClassId): string | null }[] = [
   {
     id: 'strike',
-    text: (_, cls) => (cls === 'mage' ? '적을 누르면 화염부가 나간다. 뒷줄에도 닿는다' : cls === 'taoist' ? '적을 눌러 때린다. 동료가 다치면 기원을 고르고 동료를 누른다' : '적을 눌러 때린다. 기술은 골라서 한 번 더 누른다'),
+    text: (_, cls) => (cls === 'mage' ? '적을 누르면 화염부가 나간다. 뒷줄에도 닿는다' : cls === 'taoist' ? '적을 눌러 때린다. 동료가 다치면 축원을 고르고 동료를 누른다' : '적을 눌러 때린다. 기술은 골라서 한 번 더 누른다'),
   },
   {
     id: 'omen',
@@ -38,7 +38,7 @@ const OWN_WAY: Record<ClassId, string> = {
   warrior: '크게 맞을 턴에는 수비로 받고, 무너졌을 때 건곤일척을 먹인다.',
   rogue: '크게 맞을 턴에는 수비로 받고, 무너졌을 때 월영보를 먹인다.',
   mage: '화염부로 때린다. 기를 모으면 선공 자세로 마비를 걸어 끊는다.',
-  taoist: '기원으로 앞줄부터 살린다. 쇠약부를 걸어 두면 모두의 한 방이 커진다.',
+  taoist: '축원으로 앞줄부터 살린다. 쇠약부를 걸어 두면 모두의 한 방이 커진다.',
 };
 const REST: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 
@@ -161,7 +161,7 @@ export class Fight {
     tallyBattle(run, b);
     const spoils = closeBattle(run, b, g);
     const fallen = result === 'lose' ? killerOf(b) : null;
-    // 사람들이 모두 와 준 뒤의 마지막 싸움에서는 혼자 성황당으로 돌려보내지 않는다
+    // 사람들이 모두 와 준 뒤의 마지막 싸움에서는 혼자 서낭당으로 돌려보내지 않는다
     const held = b.boss === 'bulgasari' && flagged(run, 'void-fixed');
     const lost = result === 'lose' ? revive(run, held) : 0;
     this.h.save();
@@ -183,7 +183,7 @@ export class Fight {
       await shell.cover(true, 700);
       // 지도에 돌아와서도 쓰러진 이름이 줄줄이 남아 있지 않게 한다
       shell.log.clear();
-      shell.log.add(held ? '누가 손을 잡아 일으켰다' : '성황당 앞에서 눈을 떴다');
+      shell.log.add(held ? '누가 손을 잡아 일으켰다' : '서낭당 앞에서 눈을 떴다');
     }
     shell.setMode('field');
     stage.show('field');

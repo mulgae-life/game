@@ -2,10 +2,10 @@ import { carve } from '../core/deeds';
 import { cleared, flagged, goTown, leader, nextLoop, raiseFlag, type Run } from '../core/run';
 import { songOf } from '../core/story';
 import { TOWN_START } from '../data/town';
+import { isCalm } from '../settings';
 import { creditsScreen } from '../ui/creditsScreen';
 import { againWindow, cutOffWindow, queueWindow } from '../ui/oldWindows';
 import type { Host } from './host';
-import { isCalm } from './settings';
 
 interface Desk extends Host {
   /** 지금 자리를 다시 펼친다 */

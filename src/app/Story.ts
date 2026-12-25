@@ -5,10 +5,10 @@ import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { noteOf, NOTE_LOOK } from '../data/story/notes';
 import type { Emote, Show, Speaker } from '../data/story/step';
+import { isCalm } from '../settings';
 import type { TalkStage } from '../ui/Talk';
 import { countdown } from './countdown';
 import type { Host } from './host';
-import { isCalm } from './settings';
 
 /** 서버의 역대 최고 접속자 수 */
 const RECORD = 1204;

@@ -1,8 +1,8 @@
 import type { Sound } from '../audio/Sound';
 import type { Run } from '../core/run';
+import type { Settings } from '../settings';
 import type { Shell } from '../ui/Shell';
 import type { Stage } from '../view/Stage';
-import type { Settings } from './settings';
 import type { Story } from './Story';
 
 /** 지도, 전투, 결말의 흐름이 함께 쓰는 것 */

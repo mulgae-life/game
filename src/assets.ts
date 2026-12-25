@@ -1,5 +1,5 @@
 import raw from './atlas.json';
-import type { ClassId, Dir, MobId, Rank, RegionId } from './core/types';
+import type { ClassId, Dir, MobId, Rank, RegionId, StatusId } from './core/types';
 
 /** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
 export interface Rect {
@@ -67,6 +67,12 @@ export const MOB_POSE = { idle: 0, breathe: 1, move: 2, strike: 3, hurt: 4 } as 
 
 /** 승급하면 옷이 바뀐다 */
 export const costume = (sheet: 'heroes_battle' | 'heroes_field', rank: Rank): string => (rank === 0 ? sheet : `${sheet}${rank + 1}`);
+
+/** 상태마다의 작은 그림. 버티는 중처럼 보여 주지 않는 것은 뺀다 */
+export const STATUS_ICON: Partial<Record<StatusId, string>> = {
+  double: 's_double', hide: 's_hide', curse: 's_curse', stun: 's_stun', poison: 's_poison', vajra: 's_vajra', charm: 's_charm', burn: 's_burn', frost: 's_frost', taunt: 's_taunt', dodge: 's_dodge',
+  vamp: 's_vamp', venom: 's_venom', echo: 's_echo', might: 's_might', fear: 's_fear', dragged: 's_dragged', eaten: 's_eaten', ward: 's_ward', broken: 's_broken',
+};
 
 /** 전투 배경. 앞의 세 사냥터는 먼저 그린 그림을 쓴다 */
 export const BACKDROP: Record<RegionId, string> = { meadow: 'bg_field', ratden: 'bg_cave', foxden: 'bg_den', goblin: 'bg_goblin', haunt: 'bg_haunt', lake: 'bg_lake', void: 'bg_void' };

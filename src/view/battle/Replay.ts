@@ -36,7 +36,7 @@ export interface Board extends Phaser.Scene {
 
 /** 뒤에 선 이들이 거드는 일의 이름과 덧붙이는 말 */
 const AIDS: Record<Extract<BattleEvent, { t: 'aid' }>['kind'], [name: string, sub: string]> = {
-  arrows: ['화살비', '뒤에서 쏜다'], all: ['모두의 한 방', '다 같이!'], rain: ['용의 비', '달아오른 쇠를 식힌다'], rise: ['모두의 기원', '다시 일어선다'],
+  arrows: ['화살비', '뒤에서 쏜다'], all: ['모두의 한 방', '다 같이!'], rain: ['용의 비', '달아오른 쇠를 식힌다'], rise: ['모두의 축원', '다시 일어선다'],
 };
 
 /** 위에서 떨어지거나 가운데가 정해진 효과라 뒤집지 않는다 */

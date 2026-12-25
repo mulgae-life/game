@@ -1,6 +1,6 @@
 """갈무리에서 자주 쓰는 글자만 추려 첫 화면을 빨리 연다.
 
-드문 글자는 원래 글꼴을 그때 받아 그린다(src/main.ts).
+드문 글자는 원래 글꼴을 그때 받아 그린다(src/fonts.ts).
 쓰기: python3 tools/font/subset.py   (fonttools와 brotli가 있어야 한다)
 """
 from pathlib import Path

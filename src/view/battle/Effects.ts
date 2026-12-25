@@ -144,20 +144,21 @@ export class Effects {
   /** 머리 위로 떠오르는 글자 */
   pop(v: Anchor, text: string, color: string, size: Size = 0, dy = 0): void {
     const { px, stroke, tall, rise, burst } = SIZES[size];
-    const { width } = this.scene.scale;
+    const { width, height } = this.scene.scale;
     const t = this.scene.add
       .text(v.home.x + Phaser.Math.Between(-5, 5), 0, text, { fontFamily: FONT, fontSize: `${px}px`, color, stroke: '#181010', strokeThickness: stroke })
       .setOrigin(0.5, 1)
       .setDepth(9600 + size);
     const half = t.width / 2;
     t.x = Phaser.Math.Clamp(t.x, half * burst + 1, Math.max(half * burst + 1, width - half * burst - 1));
-    const roof = this.ceiling(t.x - half) + tall + 4;
+    // 장소 이름과 같은 줄 가운데에 기술 이름 띠가 뜨므로 어디서든 그 줄 아래에 멈춘다
+    const roof = this.ceiling(0) + tall + 4;
     const free = (y: number): boolean => ![...this.floats].some((f) => t.x + half > f.left && t.x - half < f.right && y > f.top && y - tall < f.bottom);
-    // 보통은 위로 쌓고, 위쪽이 막혀 있으면 막힌 곳부터 아래로 쌓는다. 큰 주인은 몸 위에 겹쳐 띄운다
+    // 보통은 위로 쌓고, 위쪽이 막혀 있으면 막힌 곳부터 화면 아래 끝까지 쌓는다. 큰 주인은 몸 위에 겹쳐 띄운다
     const want = v.home.y - Math.min(v.tall, 84) + 6 + dy - rise;
     let end = want;
     while (end >= roof && !free(end)) end -= 2;
-    if (end < roof) for (end = Math.max(want, roof); !free(end); ) end += 2;
+    if (end < roof) for (end = Math.max(want, roof); !free(end) && end < height - 2; ) end += 2;
     t.y = end + rise;
     const place = new Phaser.Geom.Rectangle(t.x - half, end - tall, t.width, tall);
     this.floats.add(place);

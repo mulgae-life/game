@@ -258,7 +258,7 @@ def lie_head(who: str, tier: int, x: int, y: int) -> Cv:
     return lie_shade(lay, ramp, (x + 6, y + 11), 11)
 
 
-# ---------------------------------------------------------------- 전사: 검객, 대장군
+# ---------------------------------------------------------------- 전사: 선봉장, 대장군
 
 WAR_WEAR = {
     2: dict(coat=STEEL[1:], skirt=[STEEL[1], STEEL[2], STEEL[3], STEEL[3]], far=STEEL[0:3], arm=STEEL[1:4], sleeve=BLUE[0:3], pants=[NIGHT[0], NIGHT[1], NIGHT[2]], belt=BLUE[1:4], buckle=BRASS[1:],
@@ -440,7 +440,7 @@ def ko_warrior(tier: int) -> Cv:
     return b.done()
 
 
-# ---------------------------------------------------------------- 도적: 자객, 무영객
+# ---------------------------------------------------------------- 도적: 의적, 무영객
 
 ROG_WEAR = {
     2: dict(jacket=NIGHT[1:4], far=[NIGHT[0], NIGHT[1]], leg=[NIGHT[0], NIGHT[1], NIGHT[2]], scarf=[BLUE[1], BLUE[2], BLUE[3]], scarf2=BLUE[0:3],

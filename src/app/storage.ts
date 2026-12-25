@@ -7,7 +7,7 @@ import { ITEM_IDS } from '../data/items';
 import { BOSS_IDS, MOBS } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { NOTES } from '../data/story/notes';
-import { read, write } from './store';
+import { read, write } from '../store';
 
 // 같은 주소에 다른 페이지도 함께 올라가므로 이름을 겹치지 않게 짓는다
 const SLOT_KEY = 'last-night:slot:';
@@ -69,6 +69,18 @@ export function isRun(x: unknown): x is Run {
   return field(x.field, x.pos);
 }
 
+/** 이미 공개한 뒤에 이름을 새로 지은 장비 */
+const RENAMED: Record<string, string> = { '환두대도': '고리자루칼', '참마도': '사인검', '홍옥 지팡이': '산호 지팡이' };
+
+/** 장비의 이름은 저장본에 글자로 남으므로 읽을 때 지금 이름으로 바꾼다 */
+export function rename(run: Run): Run {
+  for (const g of [...run.loot, ...run.party.flatMap((h) => [h.weapon, h.armor])]) {
+    const old = Object.keys(RENAMED).find((name) => g?.name.endsWith(name));
+    if (g && old) g.name = g.name.slice(0, -old.length) + RENAMED[old];
+  }
+  return run;
+}
+
 export const saveRun = (slot: number, run: Run): boolean => write(SLOT_KEY + slot, run);
 export const clearRun = (slot: number): boolean => write(SLOT_KEY + slot, null);
 
@@ -80,7 +92,7 @@ export const hasShelved = (): boolean => shelved;
 export function loadRun(slot: number): Run | null {
   const data = read(SLOT_KEY + slot);
   if (data === null) return null;
-  if (isRun(data)) return data;
+  if (isRun(data)) return rename(data);
   // 새 캐릭터가 이 칸을 덮어써도 잃지 않게 옮겨 둔다
   console.warn(`${slot + 1}번 칸의 저장본이 지금 판과 맞지 않아 따로 치워 둡니다`);
   if (write(SHELF_KEY + slot, data)) write(SLOT_KEY + slot, null);

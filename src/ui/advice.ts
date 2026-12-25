@@ -25,7 +25,7 @@ const usable = (b: Battle, u: Unit, ids: SkillId[]): SkillId | null => ids.find(
 
 /** 무너진 주인에게 쏟을 기술 */
 const FINISHER: Record<ClassId, SkillId[]> = { warrior: ['taegeuk', 'skysplit', 'pierce'], rogue: ['dance', 'backstab'], mage: ['hell', 'fire', 'thunder'], taoist: ['curse', 'judge'] };
-/** 여의주를 깨는 기술. 전사는 앞의 이무기를 꿰뚫어 뒤의 여의주까지 친다 */
+/** 여의주를 깨는 기술. 전사는 앞의 이무기를 가르며 뒤의 여의주까지 친다 */
 const SHATTER: Record<ClassId, SkillId[]> = { warrior: ['pierce'], rogue: ['vital', 'backstab'], mage: ['hell', 'fire', 'thunder'], taoist: ['judge'] };
 /** 빛이 이만큼 찬 여의주부터 깨러 간다 */
 const LIT = 2;
@@ -68,7 +68,7 @@ function light(b: Battle, u: Unit): string | null {
   const { orb, skill } = found;
   const now = `여의주에 빛이 찬다(${orb.mem.light}/${ORB_FULL})`;
   if (skill === 'shock') return `${now}. 여의주에 마비를 걸면 빛이 한 턴 멎는다`;
-  if (skill === 'pierce') return `${now}. ${josa(SKILLS.pierce.name, '으로', '로')} 이무기를 치면 뒤의 여의주까지 꿰뚫는다`;
+  if (skill === 'pierce') return `${now}. ${josa(SKILLS.pierce.name, '으로', '로')} 이무기를 치면 뒤의 여의주까지 가른다`;
   if (skill) return `${now}. 다 차기 전에 ${josa(SKILLS[skill].name, '으로', '로')} 깨뜨린다`;
   const rogue = u.cls === 'warrior' && living(b, 'ally').find((x) => x.cls === 'rogue' && ready(b, u, x));
   return `${now}. ${rogue ? `${josa(rogue.name, '과', '와')} ${josa(COMBOS.cross.name, '을', '를')} 쓰면 여의주에도 닿는다` : '여의주는 동료에게 맡기고 이무기를 친다'}`;

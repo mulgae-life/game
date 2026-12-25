@@ -17,7 +17,7 @@ export interface NoteDef {
 const N = (id: string, region: RegionId, who: string, day: string, text: string[], reply: string, back: string[]): NoteDef => ({ id, region, who, day, text, reply, back });
 
 export const NOTES: NoteDef[] = [
-  N('m1', 'meadow', '다람쥐백정', '1999.11.3', ['다람쥐 4,217마리째.', '이 글을 보는 사람은 나 대신 4,218번째를 잡아 줘. 밥 먹으래.'],
+  N('m1', 'meadow', '다람쥐세는중', '1999.11.3', ['다람쥐 4,217마리째.', '이 글을 보는 사람은 나 대신 4,218번째를 잡아 줘. 밥 먹으래.'],
     '4,218번째, 방금 잡았습니다.', ['진짜 잡았어? 이십몇 년 만에 속이 다 시원하네.', '밥은 그날 먹었지. 볶음밥이었어.']),
   N('m2', 'meadow', '엄마몰래', '2000.7.19', ['엄마가 전화 쓴다고 끊으래.', '나 여기 서 있을게. 10분만 기다려 줘.'],
     '아직 여기 서 계시네요. 통화 끝나셨어요?', ['통화가 좀 길었지? 스물다섯 해쯤.', '요즘은 전화하면서도 접속이 된다며? 세상에.']),
