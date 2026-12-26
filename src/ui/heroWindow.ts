@@ -6,7 +6,7 @@ import { ARTS, BUILDS, CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
 import { CHARMS, FORGE_MAX, STAT, type StatId } from '../data/gear';
 import { FIELD_ITEMS, ITEMS } from '../data/items';
 import { MASTERY_NAMES, SKILLS } from '../data/skills';
-import { button, el, icon, keepFocus, uiSound } from './dom';
+import { about, button, el, icon, keepFocus, tab, uiSound } from './dom';
 import { skillLines } from './skillText';
 import { face, heroSprite } from './sprite';
 import { GEAR_ICON, gearStats, josa, statText } from './words';
@@ -30,11 +30,11 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
     escape: { value: undefined },
     fill: () => {
       let uid = first;
-      let tab: Tab = page;
+      let open: Tab = page;
       /** 갈아 끼우려고 고른 기술 자리 */
       let at: number | null = null;
       const people = el('div', { class: 'tabs', attrs: { role: 'tablist', 'aria-label': '일행' } });
-      const pages = el('div', { class: 'tabs text', attrs: { role: 'tablist' } });
+      const pages = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
       const redraw = (): void => keepFocus(draw);
       const changed = (): void => {
@@ -75,7 +75,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
       /** 권하는 짜임. 고를 것이 생긴 뒤에만 보인다 */
       const buildRow = (h: Hero): HTMLElement | null => {
         if (knownSkills(h.cls, h.level).length <= SLOTS) return null;
-        const now = wornBuild(h, run.flags);
+        const now = wornBuild(h);
         const yet = now < 0 ? [] : awaited(h.cls, h.level, now).map((id) => `${SKILLS[id].name} ${SKILLS[id].learn}레벨`);
         return el('div', 'set-row wide',
           el('div', '', el('p', '', '권하는 짜임'), el('p', 'gear-sub', BUILDS[h.cls][now]?.desc ?? '지금은 손수 고른 짜임이다'), yet.length > 0 && el('p', 'gear-sub', `아직 배우지 않은 기술: ${yet.join(', ')}`)),
@@ -109,7 +109,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         });
         const put = (id: SkillId): HTMLElement | null => {
           if (!known.includes(id)) return null;
-          const b = button('끼운다', () => {
+          const b = about(SKILLS[id].name, button('끼운다', () => {
             const seat = at ?? h.slots.length - 1;
             slotSkill(h, seat, id);
             h.picked = true;
@@ -118,12 +118,12 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
             changed();
             // 끼우고 나면 이 단추가 모두 사라진다. 이어서 다른 자리도 바꿀 수 있게 방금 바꾼 자리에 초점을 둔다
             body.querySelectorAll<HTMLElement>('.slot')[seat]?.focus({ preventScroll: true });
-          });
+          }));
           b.dataset.sound = 'none';
           return b;
         };
         return [
-          [el('p', 'gear-sub', at === null ? '전투에 들고 갈 기술 넷이다. 바꿀 자리를 누른다.' : '그 자리에 끼울 기술을 목록에서 고른다.'), el('div', 'slots', ...cells), buildRow(h)],
+          [el('p', 'gear-sub', at === null ? `전투에 들고 갈 기술 ${SLOTS}개다. 바꿀 자리를 누른다.` : '그 자리에 끼울 기술을 목록에서 고른다.'), el('div', 'slots', ...cells), buildRow(h)],
           [el('ul', 'skills', ...(at !== null && h.slots[at] ? [] : h.slots.map((id) => skillLine(h, id, null))), ...spare.map((id) => skillLine(h, id, at === null ? null : put(id))))],
         ];
       };
@@ -134,11 +134,11 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
           const c = CHARMS[id];
           const who = run.party.find((x) => x.charm === id);
           const mine = who?.uid === h.uid;
-          const b = button(mine ? '뗀다' : '단다', () => {
+          const b = about(c.name, button(mine ? '뗀다' : '단다', () => {
             wearCharm(run, h.uid, mine ? null : id);
             uiSound('equip');
             changed();
-          }, mine ? 'btn main' : 'btn');
+          }, mine ? 'btn main' : 'btn'));
           b.dataset.sound = 'none';
           return el('div', 'goods', icon(c.icon), el('div', '', el('p', '', c.name, who && !mine && el('span', 'info-note', ` ${who.name}`)), el('p', 'gear-sub', c.desc)), b);
         };
@@ -148,36 +148,23 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
       const draw = (): void => {
         const h = run.party.find((x) => x.uid === uid) ?? run.party[0]!;
         // 미뤄 둔 새 기술을 보았으므로 알림을 거둔다
-        if (tab === 'skills' && h === leader(run)) lowerFlag(run, 'skill-later');
+        if (open === 'skills' && h === leader(run)) lowerFlag(run, 'skill-later');
         people.replaceChildren(
-          ...run.party.map((x) => {
-            const t = button([face(x.cls, x.rank)], () => {
-              uid = x.uid;
-              at = null;
-              redraw();
-            }, 'tab');
-            t.dataset.sound = 'move';
-            t.setAttribute('role', 'tab');
-            t.setAttribute('aria-label', x.name);
-            t.setAttribute('aria-selected', String(x === h));
-            return t;
-          }),
+          ...run.party.map((x) => tab(face(x.cls, x.rank), x === h, () => {
+            uid = x.uid;
+            at = null;
+            redraw();
+          }, { name: x.name })),
         );
         pages.replaceChildren(
-          ...TABS.map(([id, name]) => {
-            const t = button(name, () => {
-              tab = id;
-              at = null;
-              redraw();
-            }, 'tab');
-            t.dataset.sound = 'move';
-            t.setAttribute('role', 'tab');
-            t.setAttribute('aria-selected', String(id === tab));
-            return t;
-          }),
+          ...TABS.map(([id, name]) => tab(name, id === open, () => {
+            open = id;
+            at = null;
+            redraw();
+          })),
         );
         const card = el('div', 'hero-card', heroSprite(h.cls, 'idle', h.rank), el('div', '', el('b', '', h.name), el('p', '', `${titleOf(h, run.flags)} ${h.level}레벨`), el('span', 'bar bar-exp', el('i', { class: 'fill', style: { width: `${(h.exp / EXP_PER_LEVEL) * 100}%` } })), el('p', 'gear-sub', `다음 레벨까지 ${EXP_PER_LEVEL - h.exp}`), h.charm && el('p', 'gear-sub', icon(CHARMS[h.charm].icon), CHARMS[h.charm].name)));
-        const [side, main] = tab === 'skills' ? skillsPage(h) : [[], tab === 'body' ? bodyPage(h) : charmPage(h)];
+        const [side, main] = open === 'skills' ? skillsPage(h) : [[], open === 'body' ? bodyPage(h) : charmPage(h)];
         body.replaceChildren(el('div', 'stack', people, card, pages, ...side), el('div', 'stack', ...main));
       };
       draw();

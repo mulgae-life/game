@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { forecast } from '../src/core/battle';
+import { CLASS_IDS } from '../src/data/classes';
 import { STATUSES } from '../src/data/status';
-import { SKILLS, STANCE_IDS, type SkillDef } from '../src/data/skills';
+import { COMBOS, SKILLS, STANCE_IDS, type SkillDef } from '../src/data/skills';
 import type { ArtId, Battle, StanceId, Unit } from '../src/core/types';
 import { all, calm, cast, damage, does, foe, freeze, hero, near, stage, still, sum } from './kit';
 
@@ -96,6 +97,18 @@ describe('모든 기술의 예상치', () => {
         const [heal] = all(still(b, { [s.cls]: o }), 'heal');
         expect(heal!.amount, s.name).toBe(guess);
       }
+    }
+  });
+
+  it('앞사람이 모두 쓰러뜨릴 것으로 그려 본 싸움에서도 합격기의 예상치를 셈한다', () => {
+    for (const c of Object.values(COMBOS).filter((x) => x.blow)) {
+      const b = stage({ heroes: CLASS_IDS, mobs: ['rat'] });
+      calm(b);
+      const [u, order] = [hero(b, c.pair[0]), does({ kind: 'combo', combo: c.id, mate: c.pair[1], target: foe(b).uid })];
+      const alone = forecast(b, u, order);
+      foe(b).hp = 0;
+      expect(forecast(b, u, order), c.name).toBe(alone);
+      expect(alone).toBeGreaterThan(0);
     }
   });
 

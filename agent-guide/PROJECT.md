@@ -90,7 +90,7 @@ game/
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
 | 전투 규칙 | `src/core/battle/{state,damage,skills,heroes,foes,combos,links}.ts` | 상태와 대상, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기, 연계 | 영역 |
 | 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙. 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
-| 전투 규칙 | `src/core/ai/{view,ideas,index}.ts` | 동료와 자동 전투의 판단. 이번 턴의 전망, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
+| 전투 규칙 | `src/core/ai/{foresee,view,ideas,index}.ts` | 동료와 자동 전투의 판단. 앞사람이 할 일을 그려 보기, 이번 턴의 전망, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
 | 전투 규칙 | `src/core/yard.ts`, `src/data/yard.ts`, `src/ui/yardWindow.ts` | 연습장. 기술과 갈래를 잃는 것 없이 시험하기 | 영역 |
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
 | 지도 | `src/app/Walk.ts`, `src/view/FieldScene.ts` | 부딪히거나 누른 것마다 할 일, 지도 그리기 | 영역 |
@@ -103,7 +103,7 @@ game/
 | 전투 화면 | `src/view/BattleScene.ts`, `src/view/battle/` | 사건 재생(`Replay`), 인물(`Fighter`), 효과(`Effects`), 화면의 크기에서 정하는 설 자리(`stand`) | 영역 |
 | 전투 화면 | `src/ui/{BattlePanel,advice,Momentum,BossBar,PartyBar}.ts` | 명령판, 귀띔, 기세, 체력 표시 | 영역 |
 | 창 | `src/ui/{Shell,window,dom}.ts`, `src/ui/*Window*.ts`, `src/ui/style/` | 화면 뼈대, 창과 단추의 공통 동작, 창마다의 내용 | 영역 |
-| 설명서 | `src/ui/guideWindow.ts`, `src/ui/guide/` | 설명서의 갈래와 쪽. 수치와 이름은 자료에서 읽어 그린다 | 영역 |
+| 설명서 | `src/ui/guideWindow.ts`, `src/ui/guide/` | 설명서의 장과 쪽. 수치와 이름은 자료에서 읽어 그린다 | 영역 |
 | 설명서 | `src/ui/{infoWindow,skillText,worldMap}.ts` | 싸우는 동안의 정보 창, 기술 설명, 사냥터 지도 그림 | 영역 |
 | 저장 | `src/app/{storage,transfer}.ts`, `src/{store,settings}.ts` | 저장본 검사, 글로 옮기기, 브라우저 저장소, 설정 | 영역 |
 | 소리 | `src/audio/Sound.ts` | 곡과 효과음 | 영역 |
@@ -123,10 +123,11 @@ npm run dev
 npm test
 # 타입 검사와 배포본
 npm run build
-# 자동 전투로 난이도 재기 (story, normal, spicy). LOOPS는 잴 바퀴 수, BUILD는 주인공이 끼우는 권하는 짜임(0~2), SKIP=build는 처음 배운 기술 넷을 그대로 쓰는 주인공, HERO=novice는 예고를 읽지 않는 초보
-VITE_SIM_N=60 VITE_SIM_DIFFICULTY=normal VITE_SIM_LOOPS=2 VITE_SIM_SKIP=build npm run sim
+# 자동 전투로 난이도 재기
+VITE_SIM_N=60 VITE_SIM_DIFFICULTY=spicy npm run sim
 ```
 
+- 난이도를 재는 조건은 환경 변수로 바꾼다. 이름과 뜻은 `tests/balance.sim.ts`의 맨 위에 있다
 - `main`에 푸시하면 검사를 거쳐 https://mulgae-life.github.io/game/ 에 배포된다
 - 개발 서버에서는 `window.__game`으로 상태를 들여다본다. 배포본에는 없다
 

@@ -43,7 +43,7 @@ export const LINKS: Record<LinkId, LinkDef> = {
   shadowed: L({ id: 'shadowed', name: '등잔 밑', pair: ['warrior', 'rogue'], mark: 'taunt', on: 'giver', from: ['roar'], by: ['backstab', 'vital'], rate: 1.5, when: '전사가 호령하는 동안 도적이 베면', then: '적이 전사만 보느라 등이 비어 {rate}배로 들어간다' }),
   shatter: L({ id: 'shatter', name: '얼음깨기', pair: ['mage', 'warrior'], mark: 'frost', on: 'foe', from: ['frost'], by: ['pierce', 'quake'], spent: true, rate: 1.8, when: '주술사가 얼린 적을 전사가 치면', then: '얼음이 깨지며 {rate}배로 들어간다' }),
   wildfire: L({ id: 'wildfire', name: '독불장군', pair: ['rogue', 'mage'], mark: 'poison', on: 'foe', from: ['venom'], by: ['fire', 'hell'], spent: true, burst: 1.5, when: '도적의 독이 묻은 적을 주술사가 태우면', then: '남은 독에 불이 붙어 {burst}배로 한꺼번에 터진다' }),
-  spirited: L({ id: 'spirited', name: '신바람', pair: ['taoist', 'warrior'], mark: 'might', on: 'taker', from: ['might'], by: ['taegeuk', 'pierce', 'last', 'oath'], thrift: 0.5, when: '강신을 받은 전사가 체력을 거는 기술을 쓰면', then: '신이 나서 거는 체력이 {thrift%} 준다' }),
+  spirited: L({ id: 'spirited', name: '신바람', pair: ['taoist', 'warrior'], mark: 'might', on: 'taker', from: ['might'], by: ['taegeuk', 'pierce', 'last', 'oath'], thrift: 0.5, when: '강신을 받은 전사가 체력을 거는 기술을 쓰면', then: '신이 나서 거는 체력이 {thrift%} 줄어든다' }),
   sharing: L({ id: 'sharing', name: '십시일반', pair: ['taoist', 'rogue'], mark: 'curse', on: 'foe', from: ['curse'], by: ['dance'], share: 0.3, when: '도사의 쇠약부가 붙은 적을 도적이 회심검무로 베면', then: '준 피해의 {share%}만큼 가장 다친 사람이 낫는다' }),
   piling: L({ id: 'piling', name: '엎친 데 덮친 격', pair: ['mage', 'taoist'], mark: 'burn', on: 'foe', from: ['ember'], by: ['judge'], longer: 1, when: '주술사의 불이 붙은 적에게 도사가 천벌을 내리면', then: '무너진 자세가 {longer}턴 더 간다' }),
 };

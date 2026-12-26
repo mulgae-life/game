@@ -7,7 +7,7 @@ import { knownRegions, newRun, openBattle, tally, enter, type Run } from '../src
 import { openYard, rivalsOf } from '../src/core/yard';
 import type { MobId, StanceId, StatusId } from '../src/core/types';
 import { BESTIARY_IDS } from '../src/data/bestiary';
-import { ARTS, BUILDS, CLASSES, CLASS_IDS } from '../src/data/classes';
+import { ARTS, BUILDS, CLASSES, CLASS_IDS, type ArtDef } from '../src/data/classes';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { AFFIX, CHARMS, RARITY } from '../src/data/gear';
@@ -136,6 +136,14 @@ describe('설명서의 글', () => {
   it('반격 자세에 되받아 맞는 기술을 적는다', () => {
     const text = leaf('fight/stance', reader(null));
     for (const s of Object.values(SKILLS)) if (s.follows) expect(text, s.name).toContain(s.name);
+  });
+
+  it('연계를 거는 재주도 적는다', () => {
+    const lines = entries(CHAPTERS.find((c) => c.id === 'fight')!.leaves.find((l) => l.id === 'link')!.fill(reader(null))!);
+    for (const l of Object.values(LINKS)) {
+      const told = lines.find((e) => e.name === l.name)!.notes.at(-1)!.text;
+      for (const a of Object.values<ArtDef>(ARTS)) expect(told.includes(`‘${a.name}’`), `${l.name}, ${a.name}`).toBe(a.adds?.gives.status === l.mark);
+    }
   });
 
   it('한 층뿐인 사냥터에는 층수를 적지 않는다', () => {

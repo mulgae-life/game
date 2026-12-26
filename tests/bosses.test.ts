@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEANS, ORB_FULL, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
+import { LEANS, ORB_FULL, brimming, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
 import { CLASS_IDS } from '../src/data/classes';
 import { MOBS } from '../src/data/mobs';
 import type { Battle, BattleEvent, BossId, ClassId, Order, StanceId, Unit } from '../src/core/types';
@@ -420,6 +420,19 @@ describe('이무기', () => {
     expect([orb(b).mem.light, orb(b).tell?.text]).toEqual([2, '빛이 멎었다']);
     turn(b);
     expect(orb(b).mem.light).toBe(3);
+  });
+
+  it('빛이 다 차기 직전에는 마비로 해일을 늦추지만, 다 찬 뒤에는 걸어도 온다', () => {
+    const waves = (light: number): string[] => {
+      const b = meet('imugi', ['mage']);
+      waitFor(b, () => orb(b).mem.light === light);
+      expect(brimming(orb(b))).toBe(light < ORB_FULL);
+      const shock = { mage: cast(hero(b, 'mage'), 'shock', orb(b), 1, 'first') };
+      const now = skills(turn(b, shock));
+      return [...now, foe(b).tell?.text ?? ''];
+    };
+    expect(waves(ORB_FULL - 1)).not.toContain('해일');
+    expect(waves(ORB_FULL)).toContain('tidal');
   });
 
   it('해일은 모두를 덮치고 상처를 씻고, 빛은 처음부터 다시 찬다', () => {

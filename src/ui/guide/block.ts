@@ -21,7 +21,6 @@ export interface Entry {
   name: string;
   /** 이름 옆에 작게 붙는 말 */
   tag?: string;
-  rarity?: Rarity;
   notes: Note[];
 }
 

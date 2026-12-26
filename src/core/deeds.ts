@@ -23,10 +23,8 @@ export function tallyRound(run: Run, b: Battle, ev: BattleEvent[]): void {
     else if (e.t === 'combo') {
       tally(run, 'combo');
       tally(run, `combo:${e.combo}`);
-    }
+    } else if (e.t === 'link') tally(run, `link:${e.link}`);
   }
-  // 여럿에게 한꺼번에 터진 연계는 한 번으로 친다
-  for (const link of new Set(ev.flatMap((e) => (e.t === 'link' && ally(e.by) ? [e.link] : [])))) tally(run, `link:${link}`);
 }
 
 /** 싸움이 끝난 뒤에만 알 수 있는 것 */

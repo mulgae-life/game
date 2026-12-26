@@ -10,16 +10,19 @@ import type { CharmId, ClassId, Difficulty, Hero } from '../src/core/types';
 
 // 예: VITE_SIM_N=100 VITE_SIM_DIFFICULTY=spicy npm run sim
 const env = import.meta.env as Record<string, string | undefined>;
+/** 직업마다 돌리는 판 수 */
 const N = Number(env.VITE_SIM_N ?? 40);
+/** 이어서 도는 바퀴 수 */
 const LOOPS = Number(env.VITE_SIM_LOOPS ?? 1);
+/** story, normal, spicy */
 const DIFFICULTY = (env.VITE_SIM_DIFFICULTY ?? 'normal') as Difficulty;
 /** 한 층에서 싸우는 무리의 비율. 1이면 모두 잡고 간다 */
 const CLEAR = Number(env.VITE_SIM_CLEAR ?? 1);
 /** 주인공이 끼우는 권하는 짜임. 0이 첫째 */
 const BUILD = Number(env.VITE_SIM_BUILD ?? 0);
-/** 하지 않고 넘어가는 준비. build, charm, forge, rank, goods, pray, note 가운데 쉼표로 이어 적는다. build를 빼면 주인공이 처음 배운 기술 넷을 끝까지 쓴다 */
+/** 하지 않고 넘어가는 준비. build, charm, forge, rank, goods, pray, note 가운데 쉼표로 이어 적는다. build를 적으면 주인공이 처음 배운 기술 넷을 끝까지 쓴다 */
 const SKIP = new Set((env.VITE_SIM_SKIP ?? '').split(',').filter(Boolean));
-/** 주인공을 모는 사람. novice는 예고를 읽지 않고 센 기술과 합격기만 쓴다 */
+/** 주인공을 모는 사람. novice는 예고를 읽지 않는다. 많이 다친 사람을 고치고, 그 밖에는 합격기와 센 기술만 쓴다 */
 const ordersOf = env.VITE_SIM_HERO === 'novice' ? noviceAll : autoAll;
 
 interface Tally {

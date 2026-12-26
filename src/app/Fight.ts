@@ -67,7 +67,7 @@ export class Fight {
   private gained = 0;
   /** 방금 쓴 기술에서 기록에 적은 연계 */
   private readonly linked = new Set<LinkId>();
-  /** 이번 싸움에서 적이 끊을 수 있는 기를 모은 적이 있다 */
+  /** 이번 싸움에서 적이 끊을 만한 기를 모은 적이 있다 */
   private charged = false;
   private now: Battle | null = null;
   /** 싸우는 모습이 나오는 사이에 정보를 눌러 두었다 */
@@ -117,6 +117,8 @@ export class Fight {
   /** 싸움판을 펴고 적을 알린다 */
   private async begin(b: Battle): Promise<void> {
     const { run, shell, stage, sound } = this.h;
+    // 지난 싸움이 끝난 뒤에 누른 정보는 잊는다
+    this.wait(false);
     this.score(b);
     shell.setMode('battle');
     stage.show('battle');
@@ -226,7 +228,7 @@ export class Fight {
   private announce(b: Battle): void {
     const { log } = this.h.shell;
     const boss = bossUnit(b);
-    log.add(boss ? `${subject(boss.name)} 천천히 돌아본다` : `${foeNames(b)} 앞을 막는다`, boss ? 'bad' : 'plain');
+    log.add(boss ? `${subject(boss.name)} 천천히 돌아본다` : b.yard ? '연습을 시작한다' : `${foeNames(b)} 앞을 막는다`, boss ? 'bad' : 'plain');
     if (boss && b.tired > 0) log.add('지난번 싸움으로 조금 지친 기색이다', 'good');
     if (!b.ambush) return;
     log.add('뒤를 잡았다! 적은 첫 턴에 움직이지 못한다', 'good');
@@ -317,7 +319,7 @@ export class Fight {
     /** 합격기를 고른 사람과 그 짝. 짝은 함께 나서므로 따로 묻지 않는다 */
     let pair: { by: string; mate: string } | null = null;
     // 씨름은 자세를 고르는 싸움이라 지휘를 꺼 두었어도 붙잡힌 사람에게 묻는다
-    const held = living(b, 'enemy').flatMap((f) => (f.plan?.kind === 'skill' && f.plan.skill === 'wrestle' ? [f.plan.target] : []));
+    const held = living(b, 'enemy').flatMap((f) => (f.plan?.kind === 'skill' && MOB_SKILLS[f.plan.skill].duel ? [f.plan.target] : []));
     // 고르는 도중에 지휘와 자동을 켜고 끌 수 있어 매번 다시 본다
     while (!this.switches.auto) {
       const u = able.find((x) => !orders[x.uid] && x.uid !== pair?.mate && (asked.length === 0 || this.switches.command || held.includes(x.uid)));
@@ -332,7 +334,7 @@ export class Fight {
       }
       orders[u.uid] = a.order;
       asked.push(u);
-      // 연습은 한 사람만 그만두어도 끝난다
+      // 한 사람이라도 그만두면 끝나므로 나머지에게는 묻지 않는다
       if (b.yard && a.order.cmd.kind === 'flee') break;
       if (a.order.cmd.kind === 'combo') pair = { by: u.uid, mate: a.order.cmd.mate };
     }
@@ -402,7 +404,7 @@ export class Fight {
         log.add(`${e.name}: ${e.text}`, 'chat');
         return;
       case 'charge':
-        if (e.skill !== 'wrestle') this.charged = true;
+        if (!MOB_SKILLS[e.skill].duel) this.charged = true;
         return;
       case 'mend':
         bar.mend(e.share);

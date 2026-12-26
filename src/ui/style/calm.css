@@ -1,21 +1,13 @@
-/* 움직임을 줄인 화면. 설정에서 켜거나 기기가 부탁할 때 */
+/* 움직임을 줄인 화면. 고른 적이 없으면 기기의 설정을 따라 Game.settle이 켠다 */
 .calm .act.nudge::after,
-.calm :is(.pick .hero-sprite, .rays, .combo-call, .momentum.full .fill, .talk-next.on, .caret, .loot .gear)::before,
+.calm .loot .gear::before,
 .calm :is(.pick .hero-sprite, .rays, .combo-call, .momentum.full .fill, .talk-next.on, .caret) {
   animation: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .pick .hero-sprite,
-  .rays,
-  .combo-call,
-  .momentum.full .fill,
-  .talk-next.on,
-  .caret,
-  .act.nudge::after,
-  .loot .gear::before {
-    animation: none;
-  }
-  .fill {
-    transition: none;
-  }
+/* 위급한 사람의 얼굴은 깜박이는 대신 붉은 채로 둔다 */
+.calm .mate.low .face {
+  animation: danger 0s both;
+}
+.calm .fill {
+  transition: none;
 }

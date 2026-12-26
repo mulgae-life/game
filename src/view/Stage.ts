@@ -107,7 +107,8 @@ export class Stage {
     return this.fit(Math.max(1, this.box.clientWidth), Math.max(1, this.box.clientHeight), window.devicePixelRatio || 1);
   }
 
-  private resize(): void {
+  /** 상자의 크기와 화소 밀도에 맞춘다 */
+  resize(): void {
     const { width, height, zoom } = this.measure();
     const s = this.game.scale;
     if (s.width === width && s.height === height && s.zoom === zoom) return;

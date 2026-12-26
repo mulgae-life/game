@@ -8,6 +8,7 @@ import { STANCES } from '../data/skills';
 import type { Emote, Speaker } from '../data/story/step';
 import { stack } from '../fonts';
 import type { Plate } from '../scale';
+import { flairOf } from './battle/acts';
 import { Effects } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
 import { bodyOf, Fighter, HUGE, type Body, type Pose, type Spot } from './battle/Fighter';
@@ -46,7 +47,7 @@ const NUDGES = [0, 6, 12, 18, 24, -6, -12];
 const LIFTS = [0, 15, 30];
 /** 나란한 글 사이에 두려는 틈. 맞닿으면 한 낱말로 읽힌다 */
 const APART = 4;
-/** 몸집이 큰 주인이 화면 밖으로 이만큼 못 되게 나가면 다 보이게 당기고, 넘으면 적어도 TUCK만큼 걸친다. 꼬리 끝만 조각처럼 남지 않는다 */
+/** 몸집이 큰 주인이 화면 밖으로 나가는 폭이 이보다 적으면 온몸이 보이게 당긴다. 이보다 많으면 적어도 TUCK만큼 내보내, 꼬리 끝만 잘린 것처럼 보이지 않게 한다 */
 const GRAZE = 14;
 const TUCK = 26;
 /** 두 네모가 겹친 넓이 */
@@ -88,14 +89,14 @@ export class BattleScene extends Phaser.Scene {
   /** 하늘에 뜬 용을 올려다보는 중 */
   private skyward = false;
 
-  /** 휴대폰을 눕혔을 때 왼쪽에서 카메라 구멍이 파고든 폭(도트). 뒷줄이 그 밑에 서지 않게 한다 */
-  private notch = 0;
-
   /** 캔버스 위쪽에 얹힌 판들을 왼쪽 것부터 알려 준다. 글자가 그 밑에 숨지 않게 한다 */
   plates: () => Plate[] = () => [];
 
   /** 캔버스 아래쪽에서 단추가 덮는 높이(CSS 픽셀)를 알려 준다. 사람이 그 위에 선다 */
   foot: () => number = () => 0;
+
+  /** 휴대폰을 눕혔을 때 왼쪽에서 카메라 구멍이 파고든 폭(CSS 픽셀)을 알려 준다. 뒷줄이 그 밑에 서지 않게 한다 */
+  notch: () => number = () => 0;
 
   constructor(sfx: (name: string, o?: Cue) => void) {
     super('battle');
@@ -198,8 +199,6 @@ export class BattleScene extends Phaser.Scene {
   private relayout(): void {
     if (!this.battle || this.bg.length === 0) return;
     const { width: w, height: h } = this.scale;
-    // 표시판은 구멍이 없으면 6px, 있으면 구멍 바로 옆에 붙는다
-    this.notch = Math.max(0, Math.round(((this.plates()[0]?.left ?? 0) - 8) / this.scale.zoom));
     const side = this.bg[0]!.width;
     const above = h - this.bg[0]!.height;
     // 낮은 화면에서는 볼거리가 있는 위쪽이 보이게 배경을 내린다. 맨 뒷사람의 발은 땅 위에 남긴다
@@ -268,7 +267,7 @@ export class BattleScene extends Phaser.Scene {
   slot(v: Fighter): Spot {
     const { width: w } = this.scale;
     const h = this.scale.height - Math.max(0, Math.round(this.foot() / this.scale.zoom) + HEEL - FRONT);
-    const ground: Ground = { left: this.notch, right: w, height: h, roof: (from, to) => this.roof(from, to) };
+    const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: h, roof: (from, to) => this.roof(from, to) };
     const yard = yardOf(v.side, ground);
     const { mid, spread, top, bottom, roof } = yard;
     const at = (x: number, y: number): Spot => ({ x: Math.round(x), y: Math.round(y) });
@@ -353,7 +352,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** 가만히 있을 때의 자세. 예고가 몸으로도 보이게 한다 */
   private restOf(u: Unit): Pose {
-    if (((u.status.stun ?? 0) > 0 || (u.status.broken ?? 0) > 0) && u.side === 'enemy') return u.mob === 'dokkaebi' ? 'fall' : 'stun';
+    if (((u.status.stun ?? 0) > 0 || (u.status.broken ?? 0) > 0) && u.side === 'enemy') return flairOf(u).broken?.pose ?? 'stun';
     const p = u.plan;
     if (p?.kind === 'skill' && p.skill === 'wrestle') return (['ready', 'lean', 'back'] as const)[u.mem.lean ?? 1] ?? 'lean';
     if (p?.kind === 'skill' && p.skill === 'rush') return 'ready';

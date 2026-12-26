@@ -19,6 +19,11 @@ describe('보여 주는 차례', () => {
     expect(kinds(arrange(list))).toEqual(['act:me', 'skill:me', 'damage:a', 'damage:b', 'miss:c', 'status:b', 'momentum', 'down:a', 'exp:me', 'act:b', 'damage:me']);
   });
 
+  it('연계는 맞기 전에 터진다', () => {
+    const list: BattleEvent[] = [{ t: 'skill', uid: 'me', skill: 'thunder', targets: ['a', 'b'], lv: 1 }, hit('a'), { t: 'link', link: 'piling', by: 'me', uid: 'b' }, hit('b')];
+    expect(kinds(arrange(list))).toEqual(['skill:me', 'link:b', 'damage:a', 'damage:b']);
+  });
+
   it('독과 화상, 뒤이은 다른 동작은 섞지 않는다', () => {
     const list: BattleEvent[] = [
       { t: 'mobskill', uid: 'b', skill: 'tidal', targets: ['me'] }, hit('me'), { t: 'damage', uid: 'me', amount: 2, hp: 3, kind: 'poison' }, hit('me', 1),

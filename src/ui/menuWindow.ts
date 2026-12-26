@@ -53,7 +53,7 @@ function wholeScreen(): HTMLElement | null {
 }
 
 /** 소리와 연출. 첫 화면에서도 연다 */
-export function settingRows(s: Settings, onChange: () => void, redraw: () => void): HTMLElement[] {
+function settingRows(s: Settings, onChange: () => void, redraw: () => void): HTMLElement[] {
   const put = (change: () => void) => (): void => {
     change();
     onChange();
@@ -104,7 +104,7 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, d
           ...settingRows(s, () => d.onChange(), () => keepFocus(draw)),
           ...(run
             ? [
-                el('div', 'set-row wide', el('div', '', el('p', '', '난이도'), el('p', 'gear-sub', DIFFICULTIES[run.difficulty].desc)), el('div', 'choice', ...DIFFICULTY_IDS.map((id) => {
+                el('div', 'set-row wide', el('div', '', el('p', '', '난이도'), el('p', 'gear-sub', DIFFICULTIES[run.difficulty].desc)), el('div', { class: 'choice', attrs: { role: 'group', 'aria-label': '난이도' } }, ...DIFFICULTY_IDS.map((id) => {
                   const b = button(DIFFICULTIES[id].name, () => {
                     run.difficulty = id;
                     keepFocus(draw);

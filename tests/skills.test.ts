@@ -250,13 +250,14 @@ describe('주술사', () => {
 });
 
 describe('도사', () => {
-  it('정화는 나쁜 상태를 모두 씻고 명부의 획도 하나 지운다', () => {
+  it('정화는 모두의 나쁜 상태를 씻고 명부의 획도 하나 지운다', () => {
     const b = yard(['taoist', 'warrior']);
-    const w = hero(b, 'warrior');
+    const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+    Object.assign(t, { status: { poison: 3 }, sting: { poison: 9 } });
     Object.assign(w, { hp: 100, status: { burn: 3, poison: 3, frost: 3, fear: 3, eaten: 3, curse: 3, double: 3 }, sting: { burn: 9, poison: 9 } });
     w.mem.named = 2;
-    const ev = turn(b, { taoist: cast(hero(b, 'taoist'), 'purify', w) });
-    expect(Object.keys(w.status)).toEqual(['double']);
+    const ev = turn(b, { taoist: cast(t, 'purify') });
+    expect([Object.keys(w.status), Object.keys(t.status)]).toEqual([['double'], []]);
     expect(all(ev, 'named')).toEqual([{ t: 'named', uid: 'warrior', count: 1 }]);
     expect(w.hp).toBeGreaterThan(200);
   });
@@ -321,6 +322,55 @@ describe('도사', () => {
     const ev = turn(b, { taoist: cast(hero(b, 'taoist'), 'judge', foe(b), 1, 'first'), warrior: hit(foe(b)) });
     expect(near(damage(ev, foe(b), 'hit')[0]! / hero(b, 'warrior').atk, 1.5)).toBe(true);
   });
+});
+
+describe('모으던 기를 끊는 것', () => {
+  /** 기를 모은 적. 터뜨릴 때까지 그대로 둔다 */
+  function load(b: Battle): Unit {
+    const f = foe(b);
+    Object.assign(f, { stance: 'normal', charging: { skill: 'stomp' }, plan: { kind: 'skill', skill: 'stomp' } });
+    return f;
+  }
+
+  it.each((['shock', 'vital', 'judge', 'quake'] as const).map((id) => [SKILLS[id].name, id] as const))('%s: 모으던 기를 끊는다', (_, id) => {
+    const { cls } = SKILLS[id];
+    const b = yard([cls]);
+    const u = hero(b, cls);
+    u.spd = 9999;
+    const f = load(b);
+    const ev = turn(b, { [cls]: cast(u, id, f) });
+    expect(all(ev, 'interrupt').map((e) => e.uid)).toEqual([f.uid]);
+    expect(all(ev, 'mobskill')).toEqual([]);
+  });
+
+  it('한 번 끊긴 적은 다음 한 번을 버텨 터뜨리고, 터뜨린 뒤에는 다시 끊긴다', () => {
+    const b = yard(['mage']);
+    const u = hero(b, 'mage');
+    u.spd = 9999;
+    const f = foe(b);
+    const zap = (): BattleEvent[] => {
+      // 앞서 묶인 것이 풀리기를 기다린다
+      for (let i = 0; i < 2; i++) still(b);
+      load(b);
+      u.cooldown = {};
+      return turn(b, { mage: cast(u, 'shock', f) });
+    };
+    const [first, second, third] = [zap(), zap(), zap()].map((ev) => [all(ev, 'interrupt').length, all(ev, 'status').some((e) => e.status === 'stun' && e.on), all(ev, 'mobskill').length]);
+    expect(first).toEqual([1, true, 0]);
+    // 버티는 동안에는 마비에도 묶이지 않는다
+    expect(second).toEqual([0, false, 1]);
+    expect(third).toEqual([1, true, 0]);
+  });
+});
+
+it('매복은 느린 도적이 써도 빠른 적보다 먼저 숨는다', () => {
+  const b = yard(['rogue', 'warrior']);
+  const [r, f] = [hero(b, 'rogue'), foe(b)];
+  r.spd = 1;
+  Object.assign(f, { spd: 900, plan: { kind: 'attack', target: r.uid } });
+  const ev = turn(b, { rogue: cast(r, 'hide', f) });
+  expect(at(ev, { t: 'skill', uid: r.uid })).toBeLessThan(at(ev, { t: 'melee', uid: f.uid }));
+  expect(all(ev, 'melee').find((e) => e.uid === f.uid)!.target).toBe('warrior');
 });
 
 describe('상태가 이어지는 턴', () => {

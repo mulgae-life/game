@@ -117,10 +117,18 @@ export function taken(slot: number, tab: string): boolean {
 const RECENT_KEY = 'last-night:recent';
 
 /** 마지막으로 하던 칸 */
-export function recentSlot(): number | null {
+function recentSlot(): number | null {
   const n = read(RECENT_KEY);
   return num(n) && Number.isInteger(n) && n >= 0 && n < SAVE_SLOTS ? n : null;
 }
 export const markRecent = (slot: number): boolean => write(RECENT_KEY, slot);
 
 export const loadRuns = (): (Run | null)[] => Array.from({ length: SAVE_SLOTS }, (_, i) => loadRun(i));
+
+/** 이어서 할 칸. 마지막으로 하던 캐릭터를 지웠으면 남은 것 가운데 앞의 것이고, 하나도 없으면 null이다 */
+export function slotToResume(saves: readonly (Run | null)[]): number | null {
+  const recent = recentSlot();
+  if (recent !== null && saves[recent]) return recent;
+  const first = saves.findIndex((s) => s !== null);
+  return first < 0 ? null : first;
+}

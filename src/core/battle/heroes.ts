@@ -9,8 +9,8 @@ import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
 import { hurt, lasting, lose, mend, raise, refill, rouse } from './damage';
 import { linksOn, timesOf } from './links';
-import { counterPower, blockedBy, burstOf, emberTick, extrasOf, force, healPower, inkCost, itemTargets, mpCost, mpSpend, poisonTick, skillTargets, stake, swings } from './skills';
-import { canAct, clearStatus, cleanse, has, living, ratio, reachable, setStatus, sting } from './state';
+import { behind, blockedBy, burstOf, counterPower, emberTick, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings } from './skills';
+import { canAct, clearStatus, cleanse, has, living, ratio, reachable, setStatus, sting, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -73,7 +73,7 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string): 
   if (landed > 0 && u.hp > 0 && u.mp < u.maxMp) refill(ev, u, u.maxMp * SWING_GAIN * landed);
 }
 
-/** 독칼을 바른 칼에 맞으면 독이 퍼진다. 번지는 독을 익혔으면 겹겹이 쌓인다 */
+/** 독을 바른 칼에 맞으면 중독된다. 번지는 독을 익혔으면 겹겹이 쌓인다 */
 export function coat(ev: BattleEvent[], u: Unit, to: Unit): void {
   if (!has(u, 'venom') || to.hp <= 0) return;
   const { status, turns } = SKILLS.venom.coat!;
@@ -95,16 +95,17 @@ export function smear(ev: BattleEvent[], u: Unit, id: SkillId, to: Unit): void {
 
 /** 한 턴에 되받아치는 수. 되갚기를 익히면 는다 */
 export const COUNTERS = 3;
+export const countersOf = (u: Unit): number => (u.arts.includes('riposte') ? ARTS.riposte.by : COUNTERS);
+/** from을 되받아칠 때 맞는 적. 되갚기를 익힌 전사는 앞줄을 한꺼번에 벤다 */
+export const struckBack = (b: Battle, u: Unit, from: Unit): Unit[] => [from, ...(u.arts.includes('riposte') ? reachable(b, u, 'near').filter((x) => x.uid !== from.uid) : [])];
 
-/** 반격 자세인 상대를 가까이서 때리면 되받아 맞는다. 되갚기를 익힌 전사는 앞줄을 한꺼번에 벤다 */
+/** 반격 자세인 상대를 가까이서 때리면 되받아 맞는다 */
 export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): void {
-  const wide = to.arts.includes('riposte');
-  if (to.stance !== 'counter' || !canAct(to) || to.counters >= (wide ? ARTS.riposte.by : COUNTERS) || from.hp <= 0) return;
+  if (to.stance !== 'counter' || !canAct(to) || to.counters >= countersOf(to) || from.hp <= 0) return;
   to.counters += 1;
   ev.push({ t: 'melee', uid: to.uid, target: from.uid, counter: true });
-  const others = wide ? reachable(b, to, 'near').filter((x) => x.uid !== from.uid) : [];
   const slain = b.slain.length;
-  for (const x of [from, ...others]) hurt(b, ev, to, x, counterPower(to), { kind: 'hit' });
+  for (const x of struckBack(b, to, from)) hurt(b, ev, to, x, counterPower(to), { kind: 'hit' });
   vanish(b, ev, to, slain);
   if (to.side === 'ally') rouse(b, 2);
 }
@@ -225,8 +226,8 @@ function strike(c: Cast, share = 1): void {
   };
   for (const x of targets) hit(x, c.base);
   if (s.through && share === 1) {
-    const behind = force(u, s.through, c.hp);
-    for (const x of living(b, 'enemy')) if (x.row === 1 && x.uid !== to.uid && !has(x, 'under')) hit(x, behind);
+    const base = force(u, s.through, c.hp);
+    for (const x of behind(b, to)) hit(x, base);
   }
 }
 
@@ -234,7 +235,7 @@ function strike(c: Cast, share = 1): void {
 function release(c: Cast, link: LinkDef, x: Unit, dealt: number, extra: number): void {
   const { b, ev, u } = c;
   if (extra > 0) lose(b, ev, x, extra);
-  if (link.share && dealt > 0) mend(ev, living(b, u.side).reduce((a, m) => (ratio(m) < ratio(a) ? m : a)), dealt * link.share);
+  if (link.share && dealt > 0) mend(ev, weakest(living(b, u.side))!, dealt * link.share);
   if (link.longer) c.longer = link.longer;
   if (link.spent && x.hp > 0) clearStatus(b, ev, x, link.mark);
 }
@@ -244,7 +245,7 @@ function feast({ b, ev, u, to }: Cast, most: number): void {
   const taken = to.hp;
   hurt(b, ev, u, to, taken, { kind: 'skill', raw: true, sure: true, drain: true });
   if (to.hp > 0) return;
-  const full = Math.round(Math.min(u.maxHp * most, u.hp + u.maxHp + taken));
+  const full = feasted(u, most, taken);
   ev.push({ t: 'heal', uid: u.uid, amount: full - u.hp, hp: full, from: to.uid });
   u.hp = full;
 }
@@ -265,8 +266,8 @@ function nurse({ b, ev, u, id, s, targets, boost }: Cast): void {
     healed += x.hp - before;
     if (low && s.target === 'ally' && x.uid !== u.uid && chance(b.rng, 0.4)) ev.push({ t: 'say', uid: x.uid, text: pick(b.rng, HEAL_THANKS) });
   }
-  const foes = reachable(b, u, 'any');
-  if (healed > 0 && foes.length > 0 && u.arts.includes('karma')) hurt(b, ev, u, foes.reduce((a, f) => (ratio(f) < ratio(a) ? f : a)), healed * ARTS.karma.by, { kind: 'skill', raw: true, sure: true });
+  const foe = karmaTo(b, u);
+  if (healed > 0 && foe) hurt(b, ev, u, foe, healed * ARTS.karma.by, { kind: 'skill', raw: true, sure: true });
 }
 
 /** 기술이 한 사람에게 거는 상태. longer는 연계 덕에 더 가는 턴이다 */

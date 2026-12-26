@@ -1,5 +1,6 @@
 import { PEDDLER_MARKUP, adviseOf } from '../../core/market';
 import { beaten, knownRegions, met } from '../../core/run';
+import { CLASS_IDS } from '../../data/classes';
 import { FLOORS, REGIONS, REGION_IDS } from '../../data/floors';
 import { MOBS } from '../../data/mobs';
 import { NOTES } from '../../data/story/notes';
@@ -9,7 +10,7 @@ import { josa } from '../words';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 import { folkOf } from './beasts';
 
-// 설명서의 다섯째 갈래: 사냥터, 길에서 만나는 것, 작은 지도 보는 법
+// 설명서의 다섯째 장: 사냥터, 길에서 만나는 것, 작은 지도 보는 법
 
 const lands = ({ run, region }: Reader): Block[] => {
   const r = REGIONS[region];
@@ -38,6 +39,7 @@ const road = ({ run }: Reader): Block[] => {
   const of: Entry[] = [
     { pic: { thing: 'shrine0' }, name: '서낭당', notes: [{ text: '층마다 입구에 있다. 층에 들어설 때마다 한 번, 모두의 체력과 마력을 채워 준다. 여기서 마을로 돌아간다.' }] },
     { pic: { thing: 'gate0' }, name: '문', notes: [{ text: '다음 층으로 간다. 무리를 모두 잡지 않아도 된다.' }] },
+    { pic: { icon: 'ui_user' }, name: '함께 갈 사람', notes: [{ text: `일행이 ${CLASS_IDS.length}명이 될 때까지 새 사냥터의 첫 층에서 한 사람씩 만난다. 말을 걸면 일행이 된다. 만나기 전에는 그 층의 문이 열리지 않는다.` }] },
     { pic: { thing: 'altar0' }, name: '제단', notes: [{ text: '마지막 층 끝에 있다. 그 앞에서 사냥터의 주인이 기다린다.' }] },
     { pic: { thing: 'chest0' }, name: '상자', notes: [{ text: `장비 하나와 돈이 들어 있다. 고기나 식혜, 부적이 나오기도 한다.${snappy.length > 0 ? ` ${snappy.join(', ')}의 상자는 가끔 덤벼든다.` : ''}` }] },
     { pic: { thing: 'spring0' }, name: '옹달샘', notes: [{ text: '한 번 마시면 모두의 체력과 마력이 가득 찬다.' }] },

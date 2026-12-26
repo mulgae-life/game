@@ -4,7 +4,7 @@ import type { Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS, ITEM_IDS } from '../data/items';
-import { button, el, icon, keepFocus, uiSound } from './dom';
+import { about, button, el, icon, keepFocus, uiSound } from './dom';
 import { face } from './sprite';
 import { GEAR_ICON, jeon } from './words';
 import { openWindow } from './window';
@@ -20,7 +20,7 @@ interface Trade {
 const purse = (run: Run): HTMLElement => el('p', 'purse', icon('it_coin'), `가진 돈 ${jeon(run.coins)}`);
 
 function goods(pic: string, name: string, desc: string, count: number, label: string, can: boolean, act: () => void): HTMLElement {
-  const b = button(label, act);
+  const b = about(name, button(label, act));
   b.disabled = !can;
   b.dataset.sound = 'none';
   return el('div', 'goods', icon(pic), el('div', '', el('p', '', name, el('span', 'goods-count', ` ${count}개`)), el('p', 'gear-sub', desc)), b);
@@ -117,13 +117,13 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
         const then = derive({ ...h, forge: { ...h.forge, [slot]: lv + 1 } }, h.level);
         const gain = slot === 'weapon' ? `벼리면 공격 +${then.atk - now.atk}, 마력 +${then.maxMp - now.maxMp}` : `벼리면 체력 +${then.maxHp - now.maxHp}, 방어 +${then.def - now.def}`;
         const full = lv >= FORGE_MAX || price === null;
-        const b = button(full ? '다 벼렸다' : lv >= limit ? '다음 사냥터부터' : `${jeon(price)}에 벼린다`, () => {
+        const b = about(`${h.name}의 ${slot === 'weapon' ? '무기' : '옷'}`, button(full ? '다 벼렸다' : lv >= limit ? '다음 사냥터부터' : `${jeon(price)}에 벼린다`, () => {
           if (!forge(run, h, slot)) return;
           uiSound('forge_ok');
           say.textContent = lv + 1 >= FORGE_MAX ? '“더는 손댈 데가 없다. 내 평생 제일 잘된 놈이다.”' : `“${h.name}, ${lv + 1}단이다. 조심해서 다뤄라.”`;
           t.onChange();
           keepFocus(draw);
-        });
+        }));
         b.disabled = full || lv >= limit || run.coins < (price ?? 0);
         b.dataset.sound = 'none';
         return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? (slot === 'weapon' ? '맨손' : '맨몸')), el('p', 'pips', ...Array.from({ length: FORGE_MAX }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);

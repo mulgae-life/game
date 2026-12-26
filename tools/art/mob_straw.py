@@ -9,8 +9,8 @@ from __future__ import annotations
 import math
 from typing import Sequence
 
-from mobs import WHITE, Art, Pt
-from mobs_new_a import FH, FW, ROPE, check, paint, rope
+from mobs import Art, Pt
+from mobs_new_a import FH, FW, ROPE, check, rope
 from pix import INK, PAL, save, sheet
 
 P = PAL
@@ -34,7 +34,7 @@ CALM = [
     "...k....k...",
     "....kkkk....",
 ]
-MARK = {"k": INK, "r": RED[3], "o": DIRT[1], "w": WHITE}
+MARK = {"k": INK, "r": RED[3], "o": DIRT[1]}
 
 
 def wisps(a: Art, x: float, y: float, ang: float, n: int = 5, long: float = 6) -> None:
@@ -78,9 +78,8 @@ def body(a: Art, mood: Sequence[str]) -> None:
     a.ell(24, 15, 7.4, 6.6, SACK, sep=INK, bias=0.1)
     a.line([(20, 21.6), (28, 21.6)], ROPE[0])
     a.line([(20, 22.6), (28, 22.6)], ROPE[2])
-    a.stamp(18, 15, [(i, j) for j, row in enumerate(mood) for i, c in enumerate(row) if c == "k"], MARK["k"])
-    a.stamp(18, 15, [(i, j) for j, row in enumerate(mood) for i, c in enumerate(row) if c == "r"], MARK["r"])
-    a.stamp(18, 15, [(i, j) for j, row in enumerate(mood) for i, c in enumerate(row) if c == "o"], MARK["o"])
+    for mark, ink in MARK.items():
+        a.stamp(18, 15, [(i, j) for j, row in enumerate(mood) for i, c in enumerate(row) if c == mark], ink)
     hat(a)
 
 

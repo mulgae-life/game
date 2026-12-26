@@ -22,7 +22,7 @@ export const auto: Choose = (b, u) => autoAll(b)[u.uid]!;
 
 /** 많이 다쳤다고 보고 살리기 시작하는 체력 */
 const HURT = 0.45;
-/** 예고를 읽지 않는 초보의 명령. 늘 보통 자세로, 기세가 차면 합격기를, 아니면 가장 세게 때리는 기술을 약한 적에게 쓴다 */
+/** 예고를 읽지 않는 초보의 명령. 늘 보통 자세다. 많이 다친 사람을 고치고, 기세가 차면 합격기를, 아니면 가장 세게 때리는 기술을 약한 적에게 쓴다 */
 function blunt(b: Battle, u: Unit): Command {
   const low = living(b, 'ally').reduce((a, c) => (ratio(c) < ratio(a) ? c : a));
   const usable = u.slots.filter((id) => blockedBy(b, u, id) === null);

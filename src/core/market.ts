@@ -5,7 +5,7 @@ import { REGIONS } from '../data/floors';
 import { LOOP_LEVELS } from '../data/mobs';
 import { questOf } from '../data/quests';
 import { healAll, lastNight, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
-import { keepShare, knownSkills, wayFlag, wornBuild, type Flags, type Step, type Way } from './party';
+import { keepShare, knownSkills, wayFlag, wornBuild, type Step, type Way } from './party';
 import type { Hero, ItemId, SlotId } from './types';
 
 // 마을에서 돈으로 하는 일과 승급
@@ -87,15 +87,15 @@ export type Chore = 'skill' | 'charm' | 'rank' | 'forge';
 const GEAR_SLOTS: SlotId[] = ['weapon', 'armor'];
 
 /** 배운 것이 더 있는데 처음 배운 기술만 그대로 끼우고 있는지. 그 가운데에서 짠 짜임이면 고른 것으로 본다 */
-const untouched = (h: Hero, flags: Flags): boolean =>
-  h.slots.length === SLOTS && knownSkills(h.cls, h.level).length > SLOTS && CLASSES[h.cls].skills.slice(0, SLOTS).every((id) => h.slots.includes(id)) && wornBuild(h, flags) < 0;
+const untouched = (h: Hero): boolean =>
+  h.slots.length === SLOTS && knownSkills(h.cls, h.level).length > SLOTS && CLASSES[h.cls].skills.slice(0, SLOTS).every((id) => h.slots.includes(id)) && wornBuild(h) < 0;
 
 /** 해 두면 세지는데 아직 하지 않은 일. 품이 덜 드는 것부터 */
 export function choresOf(run: Run): Chore[] {
   const spare = run.charms.some((c) => run.party.every((h) => h.charm !== c));
   const canForge = (h: Hero, slot: SlotId): boolean => h.forge[slot] < forgeLimit(run) && (forgePrice(h, slot) ?? Infinity) <= run.coins;
   const left: Record<Chore, boolean> = {
-    skill: run.party.some((h) => untouched(h, run.flags)),
+    skill: run.party.some(untouched),
     charm: spare && run.party.some((h) => !h.charm),
     rank: run.party.some(canRank),
     forge: run.party.some((h) => GEAR_SLOTS.some((s) => canForge(h, s))),

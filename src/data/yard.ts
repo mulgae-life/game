@@ -10,7 +10,7 @@ export interface DummyDef {
   rows: (0 | 1)[];
   /** 자료에 적힌 체력에 곱하는 배율 */
   tough: number;
-  /** 주인을 대신해 선다. 주인처럼 빨아들일 수 없다 */
+  /** 주인을 대신해 선다. 주인처럼 흡기공이 통하지 않고, 기세가 빨리 찬다 */
   lordly?: boolean;
 }
 

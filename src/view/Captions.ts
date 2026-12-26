@@ -88,7 +88,7 @@ export class Captions {
 
   constructor(private readonly scene: Phaser.Scene) {
     this.root.className = 'captions';
-    this.root.ariaHidden = 'true';
+    this.root.setAttribute('aria-hidden', 'true');
     scene.game.canvas.after(this.root);
     const { SLEEP, WAKE, RENDER } = Phaser.Scenes.Events;
     scene.events.on(RENDER, () => this.follow()).on(SLEEP, () => this.hide()).on(WAKE, () => (this.root.hidden = false));

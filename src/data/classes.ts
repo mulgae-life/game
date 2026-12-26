@@ -114,7 +114,7 @@ const B = (name: string, desc: string, ...order: SkillId[]): BuildDef => ({ name
 
 /**
  * 직업마다 셋. 첫째가 기본이라 동료는 처음에 이대로 끼운다.
- * 많은 판을 돌려, 서로 버티는 힘과 빠르기를 맞바꾸되 어느 것도 모두 처지지 않게 골랐다.
+ * 셋은 버티는 힘과 빠르기를 서로 맞바꾼다. 고치면 npm run sim으로 앞뒤를 잰다.
  */
 export const BUILDS: Record<ClassId, [BuildDef, BuildDef, BuildDef]> = {
   warrior: [
@@ -133,7 +133,7 @@ export const BUILDS: Record<ClassId, [BuildDef, BuildDef, BuildDef]> = {
     B('불씨 지키기', '불을 붙여 두고 꺼지지 않게 돌본다. 도사의 천벌과 어울린다.', 'ember', 'fire', 'meteor', 'thunder', 'hell', 'mana', 'shock', 'frost'),
   ],
   taoist: [
-    B('살려 내기', '쓰러진 사람을 일으키고 모두를 지킨다. 오래 걸려도 지지 않는다.', 'revive', 'vajra', 'heal', 'healall', 'curse', 'purify', 'might', 'judge'),
+    B('살려 내기', '쓰러진 사람을 일으키고 모두를 지킨다. 오래 걸려도 잘 버틴다.', 'revive', 'vajra', 'heal', 'healall', 'curse', 'purify', 'might', 'judge'),
     B('북돋기', '동료에게 신을 내리고 적을 무르게 해 모두를 세게 만든다', 'might', 'curse', 'revive', 'heal', 'healall', 'purify', 'vajra', 'judge'),
     B('꾸짖기', '천벌로 적의 자세를 무너뜨려 모두가 크게 치게 한다', 'judge', 'curse', 'revive', 'vajra', 'heal', 'purify', 'healall', 'might'),
   ],

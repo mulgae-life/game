@@ -31,6 +31,8 @@
   position: static;
   padding: 0 calc(1 * var(--u)) 0 0;
   background: none;
+  /* 켜진 단추의 밝은 바탕에서도 읽힌다 */
+  color: inherit;
 }
 .shell:not([data-mode='battle']) .modes {
   display: none;
@@ -39,7 +41,7 @@
   visibility: hidden;
 }
 
-/* 피해 숫자를 가리지 않게 위쪽 가운데에 띄운다 */
+/* 기술 이름을 적는 띠. 피해 숫자를 가리지 않게 위에 띄운다. 켜고 끄는 단추에 걸리면 왼쪽이나 그 아래로 비킨다 */
 .banner {
   position: absolute;
   top: var(--edge);
@@ -195,9 +197,6 @@
   line-height: 1.1;
   white-space: nowrap;
 }
-.boss-mend[hidden] {
-  display: none;
-}
 .boss-bar .boss-mend .bar {
   flex: 1;
   height: calc(5 * var(--u));
@@ -298,8 +297,8 @@
 }
 .momentum-bar {
   display: block;
-  /* 좁은 화면에서는 오른쪽에 떠 있는 가방, 쉬기, 도망의 앞까지만 온다 */
-  width: min(124 * var(--u), 100vw - 3 * var(--tap) - 2 * var(--fs-s) - 36 * var(--u));
+  /* 좁은 화면에서는 오른쪽에 떠 있는 단추 셋의 앞까지만 온다. 단추는 '무르기'처럼 세 글자가 들면 넓어진다 */
+  width: min(124 * var(--u), 100vw - 3 * max(var(--tap), 3 * var(--fs-s) + 10 * var(--u)) - 2 * var(--fs-s) - 36 * var(--u));
   height: calc(11 * var(--u));
   border: calc(3 * var(--u)) solid transparent;
   border-image: url('/assets/ui_bar.png') 3 fill / calc(3 * var(--u)) stretch;

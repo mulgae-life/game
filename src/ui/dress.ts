@@ -5,6 +5,14 @@ import type { Settings } from '../settings';
 const root = (): HTMLElement => document.documentElement;
 const FACES = ['--ff', '--ff-s', '--ff-l'];
 const density = (): number => window.devicePixelRatio || 1;
+/** 화소 밀도만 바뀌면 알린다. 배율이 다른 모니터로 창을 옮기면 크기는 그대로라 resize가 오지 않는다 */
+export function onDensity(fn: () => void): void {
+  const again = (): void => {
+    fn();
+    onDensity(fn);
+  };
+  window.matchMedia(`(resolution: ${density()}dppx)`).addEventListener('change', again, { once: true });
+}
 /** 창틀 도트 하나의 크기(px) */
 let unit = 1;
 

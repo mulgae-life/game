@@ -2,9 +2,10 @@ import { accept, finish, finished, fulfilled, posted, progress, underway } from 
 import { openRegions, type Run } from '../core/run';
 import { REGIONS, REGION_IDS } from '../data/floors';
 import { ITEMS, ITEM_IDS } from '../data/items';
+import { BOSS_IDS } from '../data/mobs';
 import { QUEST_LIMIT, type QuestDef } from '../data/quests';
 import { POSTS, viewsOf, type PostDef } from '../data/story/board';
-import { button, el, keepFocus, uiSound } from './dom';
+import { about, button, el, keepFocus, tab, uiSound } from './dom';
 import { openWindow } from './window';
 import { digits, jeon } from './words';
 
@@ -14,7 +15,7 @@ const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.f
 export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string): void }): Promise<void> {
   // 다음 날에는 열린 곳이 풀밭뿐이지만 붙어 있던 부탁까지 떼지는 않는다
   const tier = run.loop > 0 ? REGION_IDS.length - 1 : Math.max(...openRegions(run).map((r) => REGIONS[r].tier));
-  const fallen = run.loop > 0 ? 7 : run.beaten.length;
+  const fallen = run.loop > 0 ? BOSS_IDS.length : run.beaten.length;
   /** 마지막 날에 올라온 글은 다음 날부터 '그날 밤'의 글이다 */
   const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
   return openWindow<void>({
@@ -22,9 +23,9 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
     cls: 'board-window paged',
     escape: { value: undefined },
     fill: () => {
-      let tab: 'quests' | 'free' = 'quests';
+      let open: 'quests' | 'free' = 'quests';
       let reading: PostDef | null = null;
-      const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist' } });
+      const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
 
       const questRow = (q: QuestDef): HTMLElement => {
@@ -46,7 +47,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
                 keepFocus(draw);
               }, 'btn main')
             : null;
-        if (act) act.dataset.sound = 'none';
+        if (act) about(q.title, act).dataset.sound = 'none';
         if (act && !state) act.disabled = underway(run).length >= QUEST_LIMIT;
         return el('article', `quest ${done ? 'done' : ready ? 'ready' : ''}`,
           el('div', 'quest-top', el('b', '', q.title), el('small', '', `${q.who}, ${q.day}`)),
@@ -66,21 +67,15 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
       };
 
       const draw = (): void => {
-        body.classList.toggle('posts', tab === 'free' && !reading);
+        body.classList.toggle('posts', open === 'free' && !reading);
         tabs.replaceChildren(
-          ...([['quests', '부탁합니다'], ['free', '자유게시판']] as const).map(([id, name]) => {
-            const b = button(name, () => {
-              tab = id;
-              reading = null;
-              keepFocus(draw);
-            }, 'tab');
-            b.dataset.sound = 'move';
-            b.setAttribute('role', 'tab');
-            b.setAttribute('aria-selected', String(tab === id));
-            return b;
-          }),
+          ...([['quests', '부탁합니다'], ['free', '자유게시판']] as const).map(([id, name]) => tab(name, id === open, () => {
+            open = id;
+            reading = null;
+            keepFocus(draw);
+          })),
         );
-        if (tab === 'free' && reading) {
+        if (open === 'free' && reading) {
           const p = reading;
           const back = button('목록으로', () => {
             reading = null;
@@ -95,7 +90,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
           );
           return;
         }
-        if (tab === 'free') {
+        if (open === 'free') {
           body.replaceChildren(...POSTS.filter((p) => p.from <= fallen && (!p.flag || run.flags.includes(p.flag))).map(postRow));
           return;
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, forecast, living, resolveRound, startBattle, unitOf } from '../src/core/battle';
+import { COUNTERS, blockedBy, counterPower, forecast, living, plainDamage, resolveRound, startBattle, unitOf } from '../src/core/battle';
 import { chooseOrders } from '../src/core/ai';
 import { knownSkills, makeHero, suggest, wayFlag } from '../src/core/party';
 import { chance, int, makeRng, pick, shuffle, type Rng } from '../src/core/rng';
@@ -9,8 +9,9 @@ import { FLOORS, REGIONS } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
 import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
 import { comboOf, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
+import { STATUSES } from '../src/data/status';
 import type { Battle, BattleEvent, BossId, CharmId, ClassId, Command, FloorId, MobId, Order, Rank, StanceId, Unit } from '../src/core/types';
-import { chooseOrder } from './kit';
+import { chooseOrder, near } from './kit';
 
 const bag = () => ({ meat: 2, wine: 2, ginseng: 1, talisman: 1, acorn: 0 });
 
@@ -119,14 +120,21 @@ describe('줄과 자세', () => {
     expect(taken('guard')).toBeLessThan(taken('assault') * 0.5);
   });
 
-  it('반격 자세는 맞은 만큼 되받아친다', () => {
-    const b = setup(['warrior'], ['rat']);
+  it('반격 자세는 가까이서 때린 적을 정해진 수만큼 되받아친다', () => {
+    const b = setup(['warrior'], ['rat', 'rat', 'rat', 'rat']);
     dummy(b);
-    foe(b).atk = 10;
-    ally(b, 'warrior').evade = 0;
+    const w = ally(b, 'warrior');
+    Object.assign(w, { evade: 0, hp: 1e6, maxHp: 1e6 });
+    for (const f of living(b, 'enemy')) Object.assign(f, { atk: 10, row: 0 });
+    const blow = plainDamage({ ...w, stance: 'counter' }, foe(b), counterPower(w), { kind: 'hit' });
     const ev = resolveRound(b, { warrior: order({ kind: 'attack', target: foe(b).uid }, 'counter') });
-    expect(ev.some((e) => e.t === 'melee' && e.counter && e.uid === 'warrior')).toBe(true);
-    expect(dealt(ev, foe(b).uid)).toHaveLength(1);
+    expect(ev.filter((e) => e.t === 'melee' && e.uid !== 'warrior')).toHaveLength(4);
+    expect(ev.filter((e) => e.t === 'melee' && e.uid === 'warrior').every((e) => e.t === 'melee' && e.counter)).toBe(true);
+    const back = living(b, 'enemy').flatMap((f) => dealt(ev, f.uid));
+    expect(back).toHaveLength(COUNTERS);
+    // 되받아치는 힘은 맞은 피해가 아니라 제 공격에서 나온다
+    for (const n of back) expect(near(n, blow, 0.08)).toBe(true);
+    expect(counterPower(w)).toBeGreaterThan(w.atk);
   });
 
   it('반격 자세인 적은 기본 공격만 되받아치고 기술에는 반격하지 못한다', () => {
@@ -152,13 +160,15 @@ describe('줄과 자세', () => {
 });
 
 describe('상태와 보조', () => {
-  it('매복한 뒤의 첫 공격은 세 배이고 바로 드러난다', () => {
+  it('매복한 뒤의 첫 공격은 적힌 배율로 들어가고 바로 드러난다', () => {
     const b = setup(['rogue'], ['rat']);
     dummy(b);
     const plain = dealt(resolveRound(b, { rogue: order({ kind: 'attack', target: foe(b).uid }) }), foe(b).uid)[0]!;
     resolveRound(b, { rogue: order({ kind: 'skill', skill: 'hide' }) });
+    // 적은 턴마다 자세를 새로 잡는다
+    dummy(b);
     const ev = resolveRound(b, { rogue: order({ kind: 'attack', target: foe(b).uid }) });
-    expect(dealt(ev, foe(b).uid)[0]! / plain).toBeGreaterThan(2.5);
+    expect(near(dealt(ev, foe(b).uid)[0]! / plain, STATUSES.hide.by)).toBe(true);
     expect(ally(b, 'rogue').status.hide).toBeUndefined();
   });
 

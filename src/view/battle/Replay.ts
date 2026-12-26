@@ -8,7 +8,7 @@ import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { COMBO_ACTS, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, strikeOf, type Act, type Flair, type Weight } from './acts';
+import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, flairOf, strikeOf, type Act, type Weight } from './acts';
 import type { Effects } from './Effects';
 import type { Body, Fighter, Spot } from './Fighter';
 import { HUGE } from './Fighter';
@@ -56,7 +56,6 @@ const BREATH = 380;
 const STOP: Record<Weight, number> = { 0: 30, 1: 50, 2: 90, 3: 150 };
 /** 큰 기술을 쓸 때 모이는 기운의 빛깔 */
 const AURA: Record<ClassId | 'foe', number> = { warrior: 0xff9878, rogue: 0xa8f0dc, mage: 0xffb060, taoist: 0xfff4c0, foe: 0xff7860 };
-const flairOf = (v: Fighter): Flair => (v.mob && FLAIR[v.mob]) || {};
 const auraOf = (v: Fighter): number => (v.cls ? AURA[v.cls] : (flairOf(v).aura ?? AURA.foe));
 
 /** 규칙이 돌려준 사건을 몸짓, 효과, 소리로 보여 준다 */

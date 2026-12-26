@@ -19,7 +19,7 @@ import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
 import { TitleScreen, type TitlePick } from '../ui/titleScreen';
 import { receiveWindow, sendWindow } from '../ui/transferWindows';
-import { dress } from '../ui/dress';
+import { dress, onDensity } from '../ui/dress';
 import { snack } from '../ui/snack';
 import { dismissTop, haltWindow } from '../ui/window';
 import { Stage } from '../view/Stage';
@@ -28,7 +28,7 @@ import { guardBack } from './back';
 import { Ending } from './Ending';
 import { Fight } from './Fight';
 import type { Host } from './host';
-import { canSave, claim, clearRun, hasShelved, loadRuns, markRecent, recentSlot, saveRun, taken } from './storage';
+import { canSave, claim, clearRun, hasShelved, loadRuns, markRecent, saveRun, slotToResume, taken } from './storage';
 import { Story } from './Story';
 import { packRun, unpackRun } from './transfer';
 import { Walk } from './Walk';
@@ -82,6 +82,7 @@ export class Game implements Host {
     this.stage = new Stage(this.shell.stageBox, { sfx: (name, o) => this.sound.play(name, o), onProgress: (share, cut) => (this.loaded = { share, cut }), onLost: () => this.blackout(), fonts });
     this.shell.connect(this.stage.battle, this.switches);
     this.stage.battle.plates = () => this.shell.plates();
+    this.stage.battle.notch = () => this.shell.notch();
     this.stage.field.lids = () => this.shell.lids();
     this.stage.field.headCover = () => this.shell.headCover();
     this.stage.field.thin = (under) => this.shell.thin(under);
@@ -94,6 +95,13 @@ export class Game implements Host {
     window.addEventListener('keyup', (e) => this.onKeyUp(e));
     window.addEventListener('blur', () => this.releaseKeys());
     window.addEventListener('resize', () => dress(this.settings));
+    onDensity(() => {
+      dress(this.settings);
+      this.stage.resize();
+      this.title?.fit();
+    });
+    const eye = window.visualViewport;
+    eye?.addEventListener('resize', () => document.documentElement.classList.toggle('zoomed', eye.scale > 1.01));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && !this.fight.live) this.save();
     });
@@ -123,7 +131,7 @@ export class Game implements Host {
       : app ? `${app} 안에서 열었다. 저장이 따로 남으니 브라우저로 여는 편이 낫다.`
       : fleeting() && saves.some((s) => s !== null && s.beaten.length > 0) ? '이 기기는 7일 동안 열지 않은 저장을 지울 수 있다. 막는 법은 설정에 있다.'
       : '';
-    this.title.open(this.shell.root, saves, recentSlot(), warn);
+    this.title.open(this.shell.root, saves, slotToResume(saves), warn);
   }
 
   private async choose(p: TitlePick): Promise<void> {
@@ -313,9 +321,10 @@ export class Game implements Host {
 
   // ───────── 설정과 설명서 ─────────
 
-  /** 첫 화면에서 펴면 마지막에 하던 판이 아는 만큼 보여 준다 */
+  /** 첫 화면에서 펴면 이어서 할 판이 아는 만큼 보여 준다 */
   guide(at?: string): Promise<void> {
-    return guideWindow({ run: this.now ?? loadRuns()[recentSlot() ?? 0] ?? null, inside: this.now !== null, at });
+    const saves = loadRuns();
+    return guideWindow({ run: this.now ?? saves[slotToResume(saves) ?? 0] ?? null, inside: this.now !== null, at });
   }
 
   tune(): Promise<void> {

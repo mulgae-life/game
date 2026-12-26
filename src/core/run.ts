@@ -61,7 +61,7 @@ export interface Run {
   feats: FeatId[];
   /** 무엇을 몇 번 했는지. 의뢰, 도감, 기록이 함께 본다 */
   tally: Record<string, number>;
-  /** 지나온 이야기 장면과 고른 답 */
+  /** 본 장면, 고른 답, 고른 갈래와 짜임, 이미 알린 것, 아직 건네지 않은 것 */
   flags: string[];
   /** 놀이 시간(초) */
   seconds: number;
@@ -100,9 +100,9 @@ export const cleared = (run: Run): boolean => run.beaten.includes('bulgasari');
 export const openRegions = (run: Run): RegionId[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
 /** 이름을 아는 사냥터. 한 바퀴를 돌았으면 모두 안다 */
 export const knownRegions = (run: Run): RegionId[] => (run.loop > 0 ? REGION_IDS : openRegions(run));
-/** 물리쳤거나 진 적이 있는 적. 주인 곁에 있던 것은 주인과 함께 안다 */
+/** 싸워 본 적이 있는 적. 주인 곁에 있던 것은 주인과 함께 안다. meet를 적기 전의 저장본은 물리친 것과 진 것으로 안다 */
 export function met(run: Run, mob: MobId): boolean {
-  if (count(run, `kill:${mob}`) > 0 || count(run, `lose:${mob}`) > 0) return true;
+  if (['meet', 'kill', 'lose'].some((k) => count(run, `${k}:${mob}`) > 0)) return true;
   const lord = BOSS_IDS.find((b) => BOSS_SIDE[b]?.includes(mob));
   return lord !== undefined && met(run, lord);
 }
@@ -286,6 +286,7 @@ function pocket(run: Run, got: Spoils): Spoils {
 export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   // 싸우다 닫으면 처음부터 다시 싸우므로, 쓴 물건과 소원은 끝난 뒤에 줄어든다
   tally(run, 'battle');
+  for (const mob of new Set(g.mobs)) tally(run, `meet:${mob}`);
   run.bag = b.bag;
   if (run.wish && --run.wish.left <= 0) run.wish = null;
   for (const h of run.party) {

@@ -8,7 +8,7 @@ import { count, drinkSpring, enter, healAll, leader, pickNote, raiseFlag, replyN
 import { sceneFor } from '../src/core/story';
 import type { Difficulty, MobId } from '../src/core/types';
 import { FEATS, type FeatId } from '../src/data/feats';
-import { LINKS } from '../src/data/links';
+import { LINKS, LINK_IDS } from '../src/data/links';
 import { firstFloor, FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { QUEST_LIMIT, QUESTS, questOf, type QuestId } from '../src/data/quests';
 import { comboOf } from '../src/data/skills';
@@ -78,7 +78,7 @@ function labor(run: Run, id: QuestId): void {
 // ───────── 의뢰 ─────────
 
 describe('의뢰', () => {
-  it('한꺼번에 셋까지만 맡는다', () => {
+  it('한꺼번에 맡을 수 있는 수까지만 맡는다', () => {
     const run = squad('warrior', 9);
     const got = QUESTS.map((q) => accept(run, q.id));
     expect(got.filter(Boolean)).toHaveLength(QUEST_LIMIT);
@@ -240,6 +240,15 @@ function letters(run: Run, n: number): void {
 }
 
 describe('기록', () => {
+  it('연계의 기록은 여섯 가지를 모두 터뜨려야 새긴다', () => {
+    const run = squad('warrior', 9);
+    for (const id of LINK_IDS) {
+      expect(carve(run), id).not.toContain('link6');
+      tally(run, `link:${id}`);
+    }
+    expect(carve(run)).toContain('link6');
+  });
+
   it('아무것도 하지 않았으면 새기지 않는다', () => {
     expect(carve(squad('warrior', 9))).toEqual([]);
   });

@@ -62,9 +62,9 @@ export type StatusId =
   | 'dodge'
   /** 준 피해의 일부를 체력으로 되찾는다 */
   | 'vamp'
-  /** 독칼. 기본 공격에 독이 묻는다 */
+  /** 독칼. 칼에 맞은 적에게 독이 묻는다 */
   | 'venom'
-  /** 분신. 기술이 한 번 더 나간다 */
+  /** 분신. 공격과 기술이 한 번 더 나간다 */
   | 'echo'
   /** 강신. 주는 피해가 는다 */
   | 'might'
@@ -271,8 +271,15 @@ export interface Battle {
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
   wish: WishKind | null;
   growth: Record<string, Growth>;
-  /** 연습장에서 겨루는 중. 적을 이 레벨까지 올리고 체력에 tough를 곱한다. lordly면 주인처럼 빨아들일 수 없고 기세가 빨리 찬다. 얻는 것이 없다 */
-  yard: { level: number; tough: number; lordly?: boolean } | null;
+  /** 연습장에서 겨루는 중이면 적을 맞추는 값. 연습에서는 얻는 것이 없다 */
+  yard: {
+    /** 적을 이 레벨까지 올린다 */
+    level: number;
+    /** 적의 체력에 곱한다 */
+    tough: number;
+    /** 주인처럼 흡기공이 통하지 않고 기세가 빨리 찬다 */
+    lordly?: boolean;
+  } | null;
 }
 
 /** 레벨과 함께 능력치를 정하는 것. 전투 중 레벨이 오를 때 다시 셈하는 데 쓴다 */

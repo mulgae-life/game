@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { blockedBy, has, inkCost, mpCost, poisonTick } from '../src/core/battle';
+import { countered } from '../src/core/battle/heroes';
 import { artsOf, titleOf, wayFlag } from '../src/core/party';
 import { ARTS, CLASS_IDS, CLASSES } from '../src/data/classes';
 import { SKILLS } from '../src/data/skills';
-import type { ArtId, Battle, ClassId, MobId } from '../src/core/types';
+import type { ArtId, Battle, BattleEvent, ClassId, MobId } from '../src/core/types';
 import { all, calm, cast, damage, foe, foes, hero, hit, near, stage, still, turn } from './kit';
 
 const FRONT = 'lostwarrior';
@@ -48,6 +49,11 @@ describe('승급의 갈래', () => {
     const [a, c, back] = foes(b).map((f) => damage(ev, f, 'hit').length);
     // 둘이 한 번씩 때렸으므로 앞줄은 두 번씩 맞고, 뒷줄은 맞지 않는다
     expect([a, c, back]).toEqual([2, 2, 0]);
+    // 적힌 수보다 많이 맞아도 거기까지만 되받아친다
+    Object.assign(u, { stance: 'counter', counters: 0 });
+    const more: BattleEvent[] = [];
+    for (let i = 0; i < ARTS.riposte.by + 2; i++) countered(b, more, foe(b), u);
+    expect(damage(more, foe(b), 'hit')).toHaveLength(ARTS.riposte.by);
   });
 
   it('배수진은 다칠수록 체력을 거는 기술을 세게 한다', () => {

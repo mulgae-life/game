@@ -292,7 +292,7 @@ input[type='text'] {
   --grey: #c0c0c0;
   --sheet: var(--grey);
   --lacquer: #000;
-  width: min(max(calc(230 * var(--u) + 24px), 304px), calc(100vw - 24px));
+  width: min(max(calc(230 * var(--u) + 24px), 304px), calc(var(--safe-w) - 24px));
   padding: calc(3 * var(--u));
   border: 0;
   background: var(--grey);

@@ -8,7 +8,7 @@ import { PLACES } from '../../data/town';
 import { ended, josa, listed } from '../words';
 import { change, head, percent, say, type Block, type Chapter, type Reader } from './block';
 
-// 설명서의 첫째 갈래: 조작, 성장, 마을, 저장
+// 설명서의 첫째 장: 조작, 성장, 마을, 승패와 난이도, 저장
 
 /** 언제 어떤 글쇠가 무엇을 하는지 */
 const KEYS: [when: string, keys: [key: string, does: string][]][] = [
@@ -49,11 +49,11 @@ const lasting = (key: 'each' | 'ripe'): string => named((s) => s.gives?.[key] !=
 const odd = (): string => [
   `기본 공격으로 이어지는 ${josa(named((s) => s.follows === true), '은', '는')} 위력이 그대로다.`,
   `마력을 비율로 태우는 ${josa(named((s) => s.mpShare !== undefined), '은', '는')} 드는 마력이 그대로다.`,
-  `마력이 들지 않는 ${josa(named((s) => s.mp === 0), '은', '는')} 대신 거는 체력이 준다.`,
+  `마력이 들지 않는 ${josa(named((s) => s.mp === 0), '은', '는')} 대신 거는 체력이 줄어든다.`,
 ].join(' ');
 
 const growth = (): Block[] => [
-  say('적을 쓰러뜨리면 경험치가 들어온다. 저보다 레벨이 높은 적일수록 많이 주고, 한참 낮은 적은 거의 주지 않는다. 레벨이 오르면 체력과 마력이 가득 찬다.'),
+  say('적을 쓰러뜨리면 경험치가 들어온다. 나보다 레벨이 높은 적일수록 많이 주고, 한참 낮은 적은 거의 주지 않는다. 레벨이 오르면 체력과 마력이 가득 찬다.'),
   say('경험치는 나누지 않고 서 있는 사람마다 그대로 받는다. 쓰러져 있으면 주인을 이겼을 때만 받는다.'),
   {
     kind: 'list',

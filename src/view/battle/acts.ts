@@ -121,6 +121,7 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   orb: { aura: 0x90c8ff },
   bulgasari: { spark: 'ember', last: 'coins' },
 };
+export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
 
 /** 별명이 지워진 이용자들은 옛 직업대로 싸운다 */
 const LOST: Partial<Record<MobId, ClassId>> = { lostwarrior: 'warrior', lostrogue: 'rogue', lostmage: 'mage', losttaoist: 'taoist' };

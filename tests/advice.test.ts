@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ORB_FULL, living, reachable, readyLinks } from '../src/core/battle';
+import { look } from '../src/core/ai/view';
+import { LEANS, ORB_FULL, living, reachable, readyLinks } from '../src/core/battle';
 import { advice, breaks, chain, dueFoe, hindsight, readStance, shatter, urge } from '../src/ui/advice';
 import { LINKS } from '../src/data/links';
-import type { Battle, SkillId, Unit } from '../src/core/types';
-import { SKILLS } from '../src/data/skills';
+import type { Battle, Order, SkillId, Unit } from '../src/core/types';
+import { SKILLS, STANCES } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, stage, turn } from './kit';
 
 describe('주인에게 졌을 때 짚어 주는 것', () => {
@@ -62,6 +63,29 @@ describe('기를 모은 적이 다른 적과 함께 있을 때', () => {
     expect(breaks(b)).toMatch(/지금 쓰면 뒤 도깨비.* 끊는다/);
     two!.charging = null;
     expect(breaks(b, wisp)).toBeNull();
+  });
+
+  it('그 적보다 늦을 수 있으면 끊는다고 단정하지 않는다', () => {
+    const { b, full: [one] } = scene(false);
+    expect(breaks(b, one, () => 1)).toContain('끊는다');
+    expect(breaks(b, one, () => 0.6)).toMatch(/^늦을 수 있다/);
+    expect(advice(b, hero(b, 'mage'), false)).toContain('선공 자세로 마비를 쓰면 끊긴다');
+  });
+
+  it('앞사람이 끊기로 한 적은 다시 시키지 않고, 남은 적을 끊게 한다', () => {
+    const b = stage({ heroes: ['mage', 'rogue'], mobs: ['onefoot', 'onefoot'] });
+    calm(b);
+    for (const f of foes(b)) Object.assign(f, { charging: { skill: 'stomp' }, plan: { kind: 'skill', skill: 'stomp' } });
+    const r = hero(b, 'rogue');
+    r.slots = ['vital'];
+    const first = cast(hero(b, 'mage'), 'shock', foe(b, 0), 1, 'first');
+    const soon = look(b, r, { mage: first });
+    expect(dueFoe(soon.b, soon.me, 'vital', [], living(soon.b, 'enemy'))?.uid).toBe(foe(b, 1).uid);
+    // 하나뿐이면 더 끊을 것이 없다
+    foe(b, 1).hp = 0;
+    const done = look(b, r, { mage: first });
+    expect([urge(b, r), urge(done.b, done.me)]).toEqual(['vital', null]);
+    expect(advice(done.b, done.me, true)).toBeNull();
   });
 });
 
@@ -133,6 +157,33 @@ describe('명령판의 귀띔', () => {
     expect(advice(b, u, false)).toContain('여의주에 마비를 걸면');
   });
 
+  it('빛이 다 찬 턴에는 마비가 소용없으므로 깨는 기술을 권한다', () => {
+    const { b, u } = lit(ORB_FULL);
+    expect(shatter(b, u)!.skill).not.toBe('shock');
+    expect(SKILLS[urge(b, u)!].blow).toBeDefined();
+  });
+
+  it('숨어 있는 도적에게는 숨은 덕을 버리는 기술을 권하지 않는다', () => {
+    const b = stage({ heroes: ['rogue'], mobs: ['gumiho'], boss: 'gumiho' });
+    foe(b).status.broken = 2;
+    const u = hero(b, 'rogue');
+    const best = (...slots: SkillId[]): SkillId | null => (Object.assign(u, { slots }), urge(b, u));
+    expect(best('dance', 'backstab')).toBe('dance');
+    u.status.hide = 2;
+    expect(best('dance', 'backstab')).toBe('backstab');
+    expect(best('dance')).toBeNull();
+    expect(advice(b, u, false)).not.toContain(SKILLS.dance.name);
+  });
+
+  it('앞사람이 마력을 채워 주기로 했으면, 스스로 마력을 채우는 기술은 권하지 않는다', () => {
+    const b = stage({ heroes: ['mage', 'warrior'], mobs: ['gumiho'], boss: 'gumiho' });
+    foe(b).status.broken = 2;
+    const u = hero(b, 'mage');
+    Object.assign(u, { slots: ['mana', 'fire'], mp: Math.round(u.maxMp * 0.5) });
+    const best = (given: Record<string, Order>): SkillId | null => urge(look(b, u, given).b, u);
+    expect([best({}), best({ warrior: does({ kind: 'item', item: 'wine', target: u.uid }) })]).toEqual(['mana', 'fire']);
+  });
+
   it('여의주가 마비를 버티는 중이면 깨는 기술을 권한다', () => {
     const { b, u, orb } = lit(ORB_FULL - 1);
     orb.status.steady = 3;
@@ -164,6 +215,26 @@ describe('명령판의 귀띔', () => {
       expect(advice(b, u, false)).toContain('마비를 아껴 두었다가');
     });
 
+    it.each(['gumiho', 'onefoot'] as const)('%s가 기를 모으는 턴에도 아껴 두라고 한다', (mob) => {
+      const b = stage({ heroes: ['mage'], mobs: [mob], boss: mob === 'gumiho' ? mob : undefined });
+      const u = hero(b, 'mage');
+      cast(u, 'shock');
+      Object.assign(foe(b), { form: 1, plan: { kind: 'charge', skill: mob === 'gumiho' ? 'foxstorm' : 'stomp' } });
+      expect(advice(b, u, false)).toMatch(/기를 모은다.*마비를 아껴 두었다가/);
+      u.slots = ['fire'];
+      expect(advice(b, u, false)).toMatch(/기를 모은다.*수비로 받는다/);
+    });
+
+    it('쓰러지려는 사람이 있으면 살리는 것부터 알린다', () => {
+      const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['onefoot'] });
+      const u = hero(b, 'taoist');
+      cast(u, 'heal');
+      Object.assign(foe(b), { form: 1, plan: { kind: 'charge', skill: 'stomp' } });
+      expect(advice(b, u, false)).toContain('기를 모은다');
+      hero(b, 'warrior').hp = 1;
+      expect(advice(b, u, false)).toMatch(/위험하다.*살린다/);
+    });
+
     it('오기를 부리는 적에게는 끊지 말고 받으라고 한다', () => {
       const { b, u, lord } = pawing();
       lord.status.grit = 9;
@@ -185,6 +256,16 @@ describe('명령판의 귀띔', () => {
     });
   });
 
+  it('남이 붙잡힌 씨름도 어느 자세로 맞서야 이기는지 알려 준다', () => {
+    for (const [lean, { beat }] of LEANS.entries()) {
+      const b = stage({ heroes: ['warrior', 'mage'], mobs: ['dokkaebi'], boss: 'dokkaebi' });
+      Object.assign(foe(b), { plan: { kind: 'skill', skill: 'wrestle', target: 'warrior' } });
+      foe(b).mem.lean = lean;
+      for (const u of living(b, 'ally')) expect(advice(b, u, true), u.name).toContain(`${STANCES[beat].name} 자세로 맞붙으면 이긴다`);
+      expect(advice(b, hero(b, 'mage'), true)).toContain(`${hero(b, 'warrior').name}의 샅바`);
+    }
+  });
+
   describe('적의 자세를 읽어 줄 때', () => {
     it('끼운 기술 가운데 되받아 맞는 것만 짚는다', () => {
       const b = stage({ heroes: ['warrior', 'mage'], mobs: ['turtle', 'turtle'] });
@@ -195,6 +276,14 @@ describe('명령판의 귀띔', () => {
       w.slots = ['taegeuk', 'pierce', 'last'];
       expect(readStance(b, w, foe(b))).toMatch(/되받아친다\. 기술로 친다$/);
       expect(readStance(b, m, foe(b))).toMatch(/되받아친다\. 기술로 친다$/);
+    });
+
+    it('굳은 적은 되받아치지 못하므로 조심시키지 않는다', () => {
+      const b = stage({ heroes: ['warrior'], mobs: ['turtle'] });
+      foe(b).stance = 'counter';
+      expect(readStance(b, hero(b, 'warrior'), foe(b))).toContain('되받아친다');
+      foe(b).status.stun = 1;
+      expect(readStance(b, hero(b, 'warrior'), foe(b))).toBeNull();
     });
 
     it('때리는 기술이 없으면 기술로 치라거나 아껴 두라고 하지 않는다', () => {

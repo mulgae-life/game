@@ -6,10 +6,10 @@ import { stepMobs, type Spot } from '../src/core/field';
 import { gearStep, rollGear, stepOf } from '../src/core/loot';
 import { slotSkill, statsOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, leader, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
+import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, knownRegions, leader, met, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, placeOf, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
 import { markSeen, sceneFor } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
-import { firstFloor, FLOORS, REGION_IDS } from '../src/data/floors';
+import { firstFloor, FLOORS, REGION_IDS, REGIONS } from '../src/data/floors';
 import { NOTES, noteOf } from '../src/data/story/notes';
 import { chooseOrder } from './kit';
 import { clearFloor, copy, errands, outfit, place, squad, win } from './play';
@@ -368,6 +368,25 @@ describe('지거나 달아났을 때', () => {
     expect(g.calm).toBeGreaterThan(0);
   });
 
+  it('이기지 못했어도 맞선 적은 만난 것으로 안다', () => {
+    for (const over of ['flee', 'lose', 'win'] as const) {
+      const run = enter(newRun('mage', 3), 0);
+      const g = place(run, ['rabbit', 'pheasant']);
+      expect([met(run, 'rabbit'), met(run, 'pheasant')]).toEqual([false, false]);
+      const b = openBattle(run, g, false);
+      b.over = over;
+      closeBattle(run, b, g);
+      expect([met(run, 'rabbit'), met(run, 'pheasant'), met(run, 'squirrel')], over).toEqual([true, true, false]);
+    }
+  });
+
+  it('주인과 싸워 보았으면 그 곁에 있던 것도 안다', () => {
+    const run = squad('mage', 20);
+    expect(met(run, 'orb')).toBe(false);
+    tally(run, 'kill:imugi');
+    expect(met(run, 'orb')).toBe(true);
+  });
+
   it('이기지 못한 싸움에서 잡은 몹은 세지 않는다', () => {
     const run = enter(newRun('mage', 3), 0);
     const g = place(run, ['rabbit', 'rabbit']);
@@ -411,6 +430,23 @@ describe('지거나 달아났을 때', () => {
     b.over = 'lose';
     closeBattle(run, b, g);
     expect(run.bag.meat).toBe(before - 1);
+  });
+
+  it('한 바퀴를 돌면 아직 문이 열리지 않은 사냥터도 이름을 안다', () => {
+    const run = squad('warrior', 25);
+    expect(knownRegions(run)).toEqual(openRegions(run));
+    nextLoop(run);
+    expect(openRegions(run)).toHaveLength(1);
+    expect(knownRegions(run)).toEqual(REGION_IDS);
+  });
+
+  it('한 층뿐인 사냥터에는 층을 적지 않는다', () => {
+    const run = squad('warrior', 25);
+    FLOORS.forEach((f, i) => {
+      enter(run, i);
+      const { name } = REGIONS[f.region];
+      expect(placeOf(run)).toBe(FLOORS.filter((x) => x.region === f.region).length > 1 ? `${name} ${f.stage + 1}층` : name);
+    });
   });
 
   it('쌓인 기세는 다음 싸움으로 이어진다', () => {

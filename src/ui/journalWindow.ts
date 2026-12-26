@@ -7,7 +7,7 @@ import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS } from '../data/floors';
 import { MOBS, isLordly } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
-import { button, el, keepFocus } from './dom';
+import { button, el, keepFocus, tab } from './dom';
 import { paper } from './noteWindows';
 import { featList } from './spotWindows';
 import { SEAT, portrait } from './sprite';
@@ -33,9 +33,9 @@ export function journalWindow(run: Run): Promise<void> {
     sound: 'page',
     escape: { value: undefined },
     fill: () => {
-      let tab: Tab = 'todo';
+      let open: Tab = 'todo';
       let mob: MobId | null = null;
-      const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist' } });
+      const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
 
       const todo = (): HTMLElement[] => {
@@ -93,19 +93,13 @@ export function journalWindow(run: Run): Promise<void> {
 
       const draw = (): void => {
         tabs.replaceChildren(
-          ...TABS.map(([id, name]) => {
-            const b = button(name, () => {
-              tab = id;
-              keepFocus(draw);
-              body.closest('.window-body')?.scrollTo({ top: 0 });
-            }, 'tab');
-            b.dataset.sound = 'move';
-            b.setAttribute('role', 'tab');
-            b.setAttribute('aria-selected', String(tab === id));
-            return b;
-          }),
+          ...TABS.map(([id, name]) => tab(name, id === open, () => {
+            open = id;
+            keepFocus(draw);
+            body.closest('.window-body')?.scrollTo({ top: 0 });
+          })),
         );
-        body.replaceChildren(...(tab === 'todo' ? todo() : tab === 'notes' ? notes() : tab === 'beasts' ? beasts() : deeds()));
+        body.replaceChildren(...{ todo, notes, beasts, feats: deeds }[open]());
       };
       draw();
       return [tabs, body];

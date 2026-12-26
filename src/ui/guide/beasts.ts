@@ -11,7 +11,7 @@ import { statusOf } from '../../data/status';
 import type { Note } from '../skillText';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
-// 설명서의 여섯째 갈래: 사냥터마다 사는 몹과 주인. 만나 본 것만 풀어 쓴다
+// 설명서의 여섯째 장: 사냥터마다 사는 몹과 주인. 만나 본 것만 풀어 쓴다
 
 /** 이 사냥터에 사는 것 모두. 주인과 그 곁에 있는 것이 끝에 온다 */
 export const folkOf = (r: RegionId): MobId[] => [...dwellers(r), REGIONS[r].boss, ...(BOSS_SIDE[REGIONS[r].boss] ?? [])];

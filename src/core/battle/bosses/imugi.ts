@@ -10,6 +10,9 @@ export const ORB_FULL = 5;
 /** 여의주를 잃고 다시 빚기까지의 턴 */
 const ORB_BACK = 3;
 
+/** 이번 턴이 끝나면 빛이 다 차는 여의주인지. 지금 굳히면 빛이 한 턴 멎는다. 이미 다 찼으면 해일이 정해져 있어 깨는 수밖에 없다 */
+export const brimming = (u: Unit): boolean => u.mob === 'orb' && u.mem.light === ORB_FULL - 1;
+
 const orbOf = (b: Battle): Unit | undefined => living(b, 'enemy').find((x) => x.mob === 'orb');
 
 /** 여의주의 빛이 한 칸 찬다 */

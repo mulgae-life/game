@@ -1,5 +1,5 @@
 /* 걸을 때 지도 위에 띄우는 작은 판들. 위에는 일행과 작은 지도, 아래에는 스틱과 기록과 단추.
-   자리는 모두 grid가 정한다. 크기를 바꾸려면 아래 변수만 고친다 */
+   자리는 flex와 grid가 정한다. 크기를 바꾸려면 아래 변수만 고친다 */
 .hud {
   /* 판 사이의 간격 */
   --gap: calc(4 * var(--u));
@@ -336,7 +336,7 @@
 }
 
 /* 손가락으로 쓰는 화면에서는 읽을 만큼 지난 기록을 지워 지도를 비운다. 싸우고 돌아오면 마지막 기록이 다시 보인다 */
-@media not ((hover: hover) and (pointer: fine)) {
+@media (hover: none), (pointer: coarse), (pointer: none) {
   .hud .log p {
     animation: wane 1.4s 9s both;
   }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { claim, clearRun, hasShelved, isRun, loadRun, loadRuns, saveRun, taken } from '../src/app/storage';
+import { claim, clearRun, hasShelved, isRun, loadRun, loadRuns, markRecent, saveRun, slotToResume, taken } from '../src/app/storage';
 import { enter, goTown, newRun, nextLoop, openChest, pickNote, replyNote, stackCairn, type Run } from '../src/core/run';
 import { accept } from '../src/core/deeds';
 import { FLOORS } from '../src/data/floors';
@@ -98,6 +98,15 @@ describe('저장과 이어하기', () => {
     expect(loadRuns().map((r) => r?.party[0]!.cls ?? null)).toEqual(['mage', null, 'rogue']);
     clearRun(0);
     expect(loadRuns().map((r) => r?.party[0]!.cls ?? null)).toEqual([null, null, 'rogue']);
+  });
+
+  it('이어서 할 칸은 마지막으로 하던 칸이고, 그것을 지웠으면 남은 것 가운데 앞의 것이다', () => {
+    expect(slotToResume(loadRuns())).toBeNull();
+    for (const slot of [1, 2]) saveRun(slot, newRun('mage', slot));
+    markRecent(2);
+    expect(slotToResume(loadRuns())).toBe(2);
+    clearRun(2);
+    expect(slotToResume(loadRuns())).toBe(1);
   });
 
   it('글자가 깨진 저장본은 빈 칸으로 친다', () => {

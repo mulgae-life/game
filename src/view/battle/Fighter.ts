@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { bossSheet, costume, HERO_ROW, MOB_POSE, mobSheet, POSE } from '../../assets';
+import { bossSheet, costume, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet, POSE } from '../../assets';
 import type { Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { isBoss } from '../../data/mobs';
 import { statusOf } from '../../data/status';
@@ -66,7 +66,7 @@ function bossBody(scene: Phaser.Scene, id: string, form: number): Body {
 function mobBody(u: Unit): Body {
   const m = mobSheet(u.mob!);
   // 그슨대는 자랄 때마다 다음 줄의 그림을 쓴다
-  const base = (m.row + (u.mob === 'shade' ? u.form : 0)) * 5;
+  const base = (m.row + (u.mob === 'shade' ? u.form : 0)) * MOB_POSES;
   const pose = { ...MOB_POSE, ready: MOB_POSE.move, cast: MOB_POSE.move } as Partial<Record<Pose, number>>;
   const at = (p: Pose): number => pose[p] ?? (INSTEAD[p] ? at(INSTEAD[p]!) : 0);
   return { sheet: m.sheet, ox: 0.5, oy: m.oy / m.fh, flip: false, tall: m.tall + (u.mob === 'shade' ? u.form * 14 : 0), wide: wideOf(m.box, m.fw / 2), shadow: u.mob === 'drowned' ? 0 : 26, tint: null, frame: (p) => base + at(p) };

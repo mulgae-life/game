@@ -9,6 +9,7 @@ import { beastEntry } from './guide/beasts';
 import { head, say, type Block, type Entry } from './guide/block';
 import { draw, type Turn } from './guide/draw';
 import { openWindow } from './window';
+import { WASHERS, josa } from './words';
 
 /** 처음 맞서는 주인은 요령을 미리 풀어 주지 않는다 */
 const stranger = (id: MobId, level: number): Entry => ({ ...beastEntry(id, level, { fighting: true }), notes: [{ text: '처음 맞서는 주인이다. 머리 위에 뜨는 예고를 보고 자세를 고른다.' }] });
@@ -16,7 +17,7 @@ const stranger = (id: MobId, level: number): Entry => ({ ...beastEntry(id, level
 /** 저승 명부에 그어진 획. 상태는 아니지만 얼굴 옆에 함께 뜬다 */
 function strokes(who: Unit[]): Entry[] {
   const named = who.filter((u) => (u.mem.named ?? 0) > 0);
-  return named.length > 0 ? [{ pic: { icon: 's_named1' }, name: '명부', tag: named.map((u) => `${u.name} ${u.mem.named}획`).join(', '), notes: [{ text: `저승사자가 이름을 부른 차례에 움직이면 한 획씩 그어진다. ${NAMED_MAX}획이면 쓰러진다. 정화나 부적으로 한 획을 지운다.` }] }] : [];
+  return named.length > 0 ? [{ pic: { icon: 's_named1' }, name: '명부', tag: named.map((u) => `${u.name} ${u.mem.named}획`).join(', '), notes: [{ text: `저승사자가 이름을 부른 차례에 움직이면 한 획씩 그어진다. ${NAMED_MAX}획이면 쓰러진다. ${josa(WASHERS, '으로', '로')} 한 획을 지운다.` }] }] : [];
 }
 
 /** 지금 맞선 적과 모두에게 걸린 상태 */

@@ -8,6 +8,7 @@ import { button, el, icon, keepFocus } from './dom';
 import { heroWindow } from './heroWindow';
 import { SEAT, face, portrait } from './sprite';
 import { openWindow } from './window';
+import { josa } from './words';
 
 /** 방금 겨룬 것. before는 같은 상대와 그 전에 겨룬 결과다 */
 export interface Past {
@@ -80,7 +81,7 @@ export function yardWindow(run: Run, past: Past | null, onChange: () => void): P
             run.party.length > 1 && linkLine(run),
             el('p', 'gear-sub', '사람을 누르면 기술을 바꿔 끼운다.'),
           ),
-          el('div', 'stack', el('h3', 'sub-title', '겨룰 상대', el('small', '', `${leader(run).level}레벨에 맞춘다`)), ...rivalsOf(run).map(rival)),
+          el('div', 'stack', el('h3', 'sub-title', '겨룰 상대', el('small', '', `레벨이 낮으면 ${josa(String(leader(run).level), '으로', '로')} 올린다`)), ...rivalsOf(run).map(rival)),
         );
       };
       draw();

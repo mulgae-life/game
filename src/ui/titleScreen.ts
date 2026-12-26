@@ -30,15 +30,13 @@ export class TitleScreen {
     this.sizer = new ResizeObserver(() => this.fit());
   }
 
-  /** 저장된 판에 맞춰 단추를 놓는다. recent는 마지막으로 하던 칸, warn은 저장에 관해 알릴 것 */
-  open(parent: HTMLElement, saves: (Run | null)[], recent: number | null, warn: string): void {
+  /** 저장된 판에 맞춰 단추를 놓는다. at은 이어서 할 칸, warn은 저장에 관해 알릴 것 */
+  open(parent: HTMLElement, saves: (Run | null)[], at: number | null, warn: string): void {
     this.warn.textContent = warn;
-    // 마지막으로 하던 캐릭터를 지웠으면 남은 것 가운데 앞의 것을 권한다
-    const at = recent !== null && saves[recent] ? recent : saves.findIndex((s) => s !== null);
-    const run = saves[at] ?? null;
+    const run = at === null ? null : saves[at]!;
     const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'new'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
     const go = run
-      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at }), 'btn main go')
+      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at! }), 'btn main go')
       : button('접속한다', () => this.pick({ kind: 'new' }), 'btn main go');
     this.menu.replaceChildren(go, small(run ? '캐릭터' : '설명서', run ? 'slots' : 'help'), small('설정', 'settings'));
     parent.append(this.root);
@@ -63,7 +61,7 @@ export class TitleScreen {
     this.note.replaceChildren('버들 서버 종료까지 ', el('b', '', `${two(this.left / 3600)}:${two((this.left / 60) % 60)}:${two(this.left % 60)}`));
   }
 
-  private fit(): void {
+  fit(): void {
     const { clientWidth: w, clientHeight: h } = this.root;
     if (w === 0 || h === 0) return;
     const { logo } = this.art.fit(w, h, h - this.menu.offsetTop);

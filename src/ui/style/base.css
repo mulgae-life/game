@@ -22,6 +22,9 @@
   /* 글만 놓이는 판. 뒤의 이름과 말풍선이 글에 섞이지 않을 만큼 짙다 */
   --glass-deep: rgb(22 13 11 / 90%);
   --glass-line: rgb(208 168 56 / 46%);
+  /* 카메라 구멍과 상태 막대를 비킨 화면의 폭과 높이 */
+  --safe-w: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  --safe-h: calc(100dvh - env(safe-area-inset-top));
   --u: 1px;
   --pic: 1px;
   --grip: 1.6px;
@@ -142,7 +145,7 @@ button:disabled {
   outline: none;
 }
 /* 어두운 바탕에서는 놋쇠색이라야 보인다 */
-:is(.btn, .tile, .pick, .map-spot, .act, .stance, .mate, .goal, .act-here):focus-visible,
+:is(.btn, .tile, .pick, .map-spot, .act, .stance, .mate, .goal, .act-here, .map-look):focus-visible,
 :is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true']):focus-visible {
   outline-color: var(--brass-light);
 }

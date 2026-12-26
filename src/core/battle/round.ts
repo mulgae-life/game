@@ -7,10 +7,10 @@ import { chance, next, type Rng } from '../rng';
 import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StanceId, StatusId, Unit, WishKind } from '../types';
 import { ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
-import { hurt, lose, mend, raise, refill, smart, wishedAtk } from './damage';
+import { hurt, lose, mend, raise, refill, tickOf, wishedAtk } from './damage';
 import { foeAct, planFoe, takeStance } from './foes';
 import { attack, charmed, heroAct, kindle, vanish } from './heroes';
-import { bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, ratio, spend, unitOf } from './state';
+import { bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, spend, unitOf, weakest } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
@@ -104,6 +104,11 @@ function beginRound(b: Battle, ev: BattleEvent[]): void {
 export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEvent[] {
   if (b.over) throw new Error('이미 끝난 전투입니다');
   const ev: BattleEvent[] = [];
+  // 연습은 한 사람만 그만두어도 그 자리에서 끝난다
+  if (b.yard && Object.values(orders).some((o) => o.cmd.kind === 'flee')) {
+    finish(b, ev, 'flee');
+    return ev;
+  }
   const cmds = new Map<string, Command>();
   /** 합격기에 함께 나서느라 제 차례를 쓰는 사람 */
   let partner: string | null = null;
@@ -202,7 +207,6 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command {
 const alone = (b: Battle, target?: string): Command => ({ kind: 'attack', target: target ?? living(b, 'enemy')[0]!.uid });
 
 function flee(b: Battle, ev: BattleEvent[], u: Unit): void {
-  if (b.yard) return finish(b, ev, 'flee');
   if (b.boss) {
     ev.push({ t: 'log', text: '등을 보일 수 없다', tone: 'bad' });
     return;
@@ -270,7 +274,7 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
     for (const s of ['burn', 'poison'] as const) {
       if (!has(u, s) || has(u, 'under') || has(u, 'vajra')) continue;
       // 아군은 독과 화상만으로 쓰러지지 않는다
-      lose(b, ev, u, smart(u, s, u.sting[s] ?? u.maxHp * 0.06), s, u.side === 'enemy');
+      lose(b, ev, u, tickOf(u, s), s, u.side === 'enemy');
     }
     if (u.hp <= 0) continue;
     if (u.side === 'ally' && u.mp < u.maxMp) refill(ev, u, Math.max(1, u.maxMp * (SEEP + (u.arts.includes('manaflow') ? ARTS.manaflow.by : 0))));
@@ -308,7 +312,7 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
 function care(b: Battle, ev: BattleEvent[]): void {
   const by = living(b, 'ally').find((u) => u.arts.includes('care'));
   if (!by) return;
-  const low = living(b, 'ally').reduce((a, c) => (ratio(c) < ratio(a) ? c : a));
+  const low = weakest(living(b, 'ally'))!;
   mend(ev, low, low.maxHp * ARTS.care.by, { by: by.uid });
 }
 

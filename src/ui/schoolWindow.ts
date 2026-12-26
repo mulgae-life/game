@@ -3,7 +3,7 @@ import { artsOf, titleOf, wayOf, type Step, type Way } from '../core/party';
 import type { Run } from '../core/run';
 import type { Hero } from '../core/types';
 import { ARTS, CLASSES, RANK_LEVELS } from '../data/classes';
-import { button, el, keepFocus, uiSound } from './dom';
+import { button, el, keepFocus, tab, uiSound } from './dom';
 import { face, heroSprite } from './sprite';
 import { josa } from './words';
 import { closeFoot, openWindow } from './window';
@@ -69,22 +69,15 @@ export function schoolWindow(run: Run, greeting: string, t: { onChange(): void; 
       const draw = (): void => {
         const h = run.party.find((x) => x.uid === uid) ?? run.party[0]!;
         people.replaceChildren(
-          ...run.party.map((x) => {
-            const b = button([face(x.cls, x.rank)], () => {
-              uid = x.uid;
-              redraw();
-            }, `tab${canRank(x) ? ' news' : ''}`);
-            b.dataset.sound = 'move';
-            b.setAttribute('role', 'tab');
-            b.setAttribute('aria-label', `${x.name}${canRank(x) ? ', 승급할 수 있다' : ''}`);
-            b.setAttribute('aria-selected', String(x === h));
-            return b;
-          }),
+          ...run.party.map((x) => tab(face(x.cls, x.rank), x === h, () => {
+            uid = x.uid;
+            redraw();
+          }, canRank(x) ? { cls: 'tab news', name: `${x.name}, 승급할 수 있다` } : { name: x.name })),
         );
         name.replaceChildren(el('b', '', h.name), `${titleOf(h, run.flags)} ${h.level}레벨`);
         body.replaceChildren(
           el('div', 'ranks', ...STEPS.map(([step, name]) => el('section', 'stack',
-            el('h3', 'sub-title', name, el('small', '', step < h.rank ? '바꿀 수 있다' : step === h.rank && canRank(h) ? '하나를 고른다' : `${RANK_LEVELS[step]}레벨부터`)),
+            el('h3', 'sub-title', name, el('small', '', step < h.rank ? '바꿀 수 있다' : h.level < RANK_LEVELS[step] ? `${RANK_LEVELS[step]}레벨부터` : step === h.rank ? '하나를 고른다' : `${STEPS[h.rank]![1]}부터 고른다`)),
             el('div', { class: 'ways', attrs: { role: 'group', 'aria-label': name } }, card(h, step, 0), card(h, step, 1)),
           ))),
           el('p', 'gear-sub', '갈래는 서당에서 언제든 다시 고른다. 값은 받지 않는다.'),

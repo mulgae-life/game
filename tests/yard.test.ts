@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FULL, blockedBy, canAct, has, living, resolveRound, skillTargets } from '../src/core/battle';
 import { chooseOrders } from '../src/core/ai';
 import { rouse } from '../src/core/battle/damage';
-import { makeHero, planOf, statsOf } from '../src/core/party';
+import { makeHero, planOf, statsOf, wayFlag } from '../src/core/party';
 import { newRun, type Run } from '../src/core/run';
 import { Ledger, openYard, rivalsOf, type Drill, type Rival } from '../src/core/yard';
 import { BUILDS, CLASS_IDS, RANK_LEVELS } from '../src/data/classes';
@@ -145,10 +145,11 @@ describe('연습장의 규칙', () => {
     for (const r of rivalsOf(run)) {
       for (let seed = 1; seed <= 5; seed++) {
         const b = openYard(run, r, seed);
-        // 적이 먼저 움직여 쓰러지는 일이 없게 가장 빠르게 해 둔다
-        for (const u of living(b, 'ally')) u.spd = 9999;
-        resolveRound(b, Object.fromEntries(living(b, 'ally').map((u, i) => [u.uid, i === 0 ? does({ kind: 'flee' }) : REST])));
+        // 먼저 움직이는 적이 있어도 아무 일도 벌어지지 않는다
+        for (const u of living(b, 'enemy')) u.spd = 9999;
+        const ev = resolveRound(b, Object.fromEntries(living(b, 'ally').map((u, i) => [u.uid, i === 0 ? does({ kind: 'flee' }) : REST])));
         expect(b.over, r.name).toBe('flee');
+        expect(ev.map((e) => e.t), r.name).toEqual(['over']);
       }
     }
   });
@@ -158,7 +159,7 @@ describe('저마다 한 일', () => {
   it('준 피해를 모두 더하면 적이 잃은 체력과 같다', () => {
     for (let build = 0; build < 3; build++) {
       const run = runAt(27, CLASS_IDS, build);
-      run.flags = CLASS_IDS.map((c) => `way:${c}:0`);
+      run.flags = CLASS_IDS.map((c) => wayFlag(c, 0));
       for (const r of rivalsOf(run)) {
         const hp = new Map<string, number>();
         let lost = 0;
@@ -201,6 +202,13 @@ describe('저마다 한 일', () => {
       { t: 'damage', uid: f.uid, amount: 200, hp: f.hp - 380, kind: 'skill' },
     ]);
     const { people } = ledger.drill;
+    // 노리개로 되돌려 준 피해는 맞은 사람의 몫이다
+    ledger.read([
+      { t: 'act', uid: f.uid },
+      { t: 'damage', uid: r, amount: 10, hp: statsOf(run.party[1]!).maxHp - 10, kind: 'hit' },
+      { t: 'damage', uid: f.uid, amount: 25, hp: f.hp - 405, kind: 'hit' },
+    ]);
+    expect(ledger.drill.people[r]).toEqual({ dealt: 55, taken: 10, mended: 0 });
     expect(people[w]).toEqual({ dealt: 200, taken: 40, mended: 0 });
     expect(people[r]).toEqual({ dealt: 30, taken: 0, mended: 0 });
     expect(people[m]).toEqual({ dealt: 150, taken: 0, mended: 0 });

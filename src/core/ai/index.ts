@@ -1,10 +1,11 @@
-import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS } from '../../data/skills';
-import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterPower, has, living, plainDamage, poised, reachable, skillTargets } from '../battle';
+import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
+import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterPower, countersOf, dueling, has, living, plainDamage, poised, skillTargets, struckBack, unitOf } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
-import { ideasOf, restIdea, type Idea } from './ideas';
-import { SURE, blowWorth, counters, hpWorth, incoming, leans, lifeWorth, look, markOf, peril, sooner, spared, type Orders, type View } from './view';
+import { comboIdeas, ideasOf, partners, restIdea, type Idea } from './ideas';
+import { SURE, partnerIn, without, type Orders } from './foresee';
+import { blowWorth, hpWorth, incoming, leans, lifeWorth, look, markOf, peril, sooner, spared, type View } from './view';
 
-export type { Orders } from './view';
+export type { Orders } from './foresee';
 
 // 동료가 스스로 고르는 명령. 자동 전투에서는 주인공도 이것을 쓴다
 
@@ -17,7 +18,7 @@ const hushed = (b: Battle, u: Unit): boolean => called(b, u) && (u.uid !== 'me' 
 
 /** 나와 씨름하려는 적이 있으면 잡을 자세. 몸이 쏠린 쪽은 두 번에 한 번만 알아본다. 사람이 보고 고르는 보람을 남긴다 */
 function leanOf(v: View): StanceId | null {
-  const f = v.acting.find((x) => x.plan?.kind === 'skill' && x.plan.skill === 'wrestle' && markOf(v.b, x)?.uid === v.me.uid);
+  const f = v.acting.find((x) => dueling(x) && markOf(v.b, x)?.uid === v.me.uid);
   return f ? (v.b.round % 2 === 0 ? LEANS[f.mem.lean ?? 1]!.beat : 'normal') : null;
 }
 
@@ -34,8 +35,9 @@ const heavies = (v: View): Unit[] =>
 
 /** 이 적이 움직이기 전에 확실히 쓰러뜨리거나, 기대는 것을 없애거나, 싸움을 끝내는지 */
 function fells(v: View, i: Idea, stance: StanceId, f: Unit): boolean {
-  if (sooner(v, stance, i.cmd, f) < 1 || (i.cmd.kind === 'skill' && SKILLS[i.cmd.skill].later)) return false;
-  const down = i.hits.filter((h) => h.n * STANCES[stance].deal * SURE >= h.to.hp).map((h) => h.to);
+  if (i.later || sooner(v, stance, i.cmd, f) < 1) return false;
+  // 나보다 늦게 움직이는 사람이 깎을 몫은 아직 남아 있다
+  const down = i.hits.filter((h) => h.n * STANCES[stance].deal * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
   return down.some((x) => x.uid === f.uid || x.mob === v.b.boss || leans(f, x));
 }
 
@@ -47,27 +49,30 @@ function quiet(b: Battle, u: Unit): Order {
 }
 
 /** 이 자세로 이 일을 할 때의 값어치 */
-function score(v: View, i: Idea, stance: StanceId): number {
-  const { deal } = STANCES[stance];
+function score(v: View, idea: Idea, stance: StanceId): number {
+  // 반격 자세로는 기본 공격 대신 기다렸다가 되받아친다. 칼에 바른 독도 묻지 않고, 되받아 맞을 것도 없다
+  const i = stance === 'counter' && idea.cmd.kind === 'attack' ? { ...idea, hits: [], gain: 0, draws: 0 } : idea;
+  // 턴 끝에 떨어지는 것은 자세와 상관없이 들어간다
+  const deal = i.later ? 1 : STANCES[stance].deal;
   let n = i.gain;
   let dealt = 0;
   /** 먼저 쓰러뜨려 이번 턴에 때리지 못하게 될 적과 그 확률 */
   const spare = new Map<string, number>();
   if (stance === 'counter') n += riposte(v, i.pulls);
-  // 반격 자세로는 기본 공격 대신 기다렸다가 되받아친다
-  if (stance !== 'counter' || i.cmd.kind !== 'attack') for (const h of i.hits) {
-    const amount = h.n * deal;
-    dealt += Math.min(h.to.hp, amount);
+  for (const h of i.hits) {
+    const amount = h.n * deal + (h.burst ?? 0);
+    dealt += Math.min(h.to.hp, h.n * deal);
     n += blowWorth(v, h.to, amount);
     // 움직이기 전에 쓰러뜨리면 이번 턴에 맞을 것도 없어진다
-    if (amount >= h.to.hp) for (const { than, worth } of spared(v, h.to)) {
+    if (!i.later && amount >= h.to.hp) for (const { than, worth } of spared(v, h.to)) {
       const odds = sooner(v, stance, i.cmd, than);
       n += worth * odds;
       spare.set(than.uid, odds);
     }
   }
   for (const h of i.haste) n += h.worth * sooner(v, stance, i.cmd, h.than);
-  const hp = v.me.hp - i.paid;
+  // 버티는 것은 이번 턴에 받을 것까지 모두 받은 몸으로 셈한다
+  const hp = unitOf(v.b, v.me.uid).hp - i.paid;
   if (dealt > 0 && i.back > 0) n += hpWorth(v, v.me, hp, Math.min(v.me.maxHp, hp + dealt * i.back));
   const take = braceOf(v.me, stance);
   n -= hpWorth(v, v.me, hp - Math.max(0, incoming(v, v.me.uid) + i.draws) * take, hp);
@@ -78,7 +83,7 @@ function score(v: View, i: Idea, stance: StanceId): number {
 /** 반격 자세로 되받아치는 값어치. pulls면 남을 노리던 적까지 나에게 온다 */
 function riposte(v: View, pulls: boolean): number {
   const { me } = v;
-  let left = counters(me);
+  let left = countersOf(me);
   let n = 0;
   for (const t of v.threats) {
     if (left <= 0) break;
@@ -87,32 +92,40 @@ function riposte(v: View, pulls: boolean): number {
     // 노릴 사람이 여럿이면 나에게 올 몫만 친다
     const odds = Math.min(1, left, t.odds);
     left -= odds;
-    const others = me.arts.includes('riposte') ? reachable(v.b, me, 'near').filter((x) => x.uid !== f.uid) : [];
-    for (const x of [f, ...others]) n += blowWorth(v, x, plainDamage(me, x, counterPower(me), { kind: 'hit' }, 'counter')) * odds;
+    for (const x of struckBack(v.b, me, f)) n += blowWorth(v, x, plainDamage(me, x, counterPower(me), { kind: 'hit' }, 'counter')) * odds;
   }
   return n;
+}
+
+/** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다 */
+function survey(b: Battle, u: Unit, given: Orders, mine?: Order): View {
+  const v = look(b, u, given, mine);
+  return v.foes.length > 0 ? v : look(b, u, {});
+}
+
+/** 이 전망에서 할 만한 일과 자세마다의 값어치 */
+function weigh(v: View, ideas: Idea[]): { order: Order; n: number }[] {
+  const lean = leanOf(v);
+  // 자세는 턴이 시작될 때 정해진다. 앞사람이 겁을 씻어 주기로 했어도 이번 턴에는 잡지 못한다
+  const poses: StanceId[] = !poised(unitOf(v.now, v.me.uid)) ? ['normal'] : lean ? [lean] : STANCE_IDS;
+  // 막을 수 없으면 큰 한 방이 와도 할 일을 한다
+  const threats = poses.includes('guard') ? heavies(v) : [];
+  return ideas.flatMap((i) =>
+    poses.filter((stance) => stance === 'guard' || i.cut || threats.every((f) => fells(v, i, stance, f))).map((stance) => ({ order: { stance, cmd: i.cmd }, n: score(v, i, stance) })));
 }
 
 function decide(b: Battle, u: Unit, given: Orders, lead: boolean): Order {
   if (hushed(b, u)) return quiet(b, u);
   if (!canAct(u) || has(u, 'charm') || living(b, 'enemy').length === 0) return REST;
-  // 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다
-  const planned = look(b, u, given);
-  const v = planned.foes.length > 0 ? planned : look(b, u, {});
-  const lean = leanOf(v);
-  const threats = lean ? [] : heavies(v);
-  const poses: StanceId[] = lean ? [lean] : !poised(u) ? ['normal'] : STANCE_IDS;
+  const v = survey(b, u, given);
   // 합격기의 짝은 함께 나서므로 자세만 고른다
-  const paired = Object.values(given).some((o) => o.cmd.kind === 'combo' && o.cmd.mate === u.uid);
-  let best: { order: Order; n: number } | null = null;
-  for (const i of paired ? [restIdea(v)] : ideasOf(v, lead)) {
-    for (const stance of poses) {
-      if (stance !== 'guard' && !i.cut && !threats.every((f) => fells(v, i, stance, f))) continue;
-      const n = score(v, i, stance);
-      if (!best || n > best.n) best = { order: { stance, cmd: i.cmd }, n };
-    }
+  const list = weigh(v, partnerIn(given) === u.uid ? [restIdea(v)] : ideasOf(v, lead));
+  // 데려간 사람이 하려던 일은 벌어지지 않고, 합격기는 다른 사람들보다 먼저 나간다. 짝마다 그에 맞게 다시 내다본다
+  if (lead) for (const mate of partners(b, u)) {
+    const both = survey(b, u, without(given, mate.uid), { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid } });
+    list.push(...weigh(both, comboIdeas(both, mate)));
   }
-  return best?.order ?? REST;
+  return list.reduce<(typeof list)[0] | null>((a, x) => (a === null || x.n > a.n ? x : a), null)?.order ?? REST;
 }
 
 /** 두 번 훑는다. 두 번째에는 서로가 고른 것을 알고 다시 고른다 */
@@ -123,10 +136,7 @@ export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: U
   const plan: Orders = { ...given };
   // 혼자 고를 때는 다시 볼 것이 없다
   for (let pass = who.length > 1 ? 0 : PASSES - 1; pass < PASSES; pass++) {
-    for (const u of who) {
-      const { [u.uid]: _, ...others } = plan;
-      plan[u.uid] = decide(b, u, others, u === lead);
-    }
+    for (const u of who) plan[u.uid] = decide(b, u, without(plan, u.uid), u === lead);
   }
   return Object.fromEntries(who.map((u) => [u.uid, plan[u.uid]!]));
 }

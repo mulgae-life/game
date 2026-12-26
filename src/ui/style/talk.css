@@ -151,9 +151,6 @@
   font-size: var(--fs-s);
   visibility: visible;
 }
-.talk-stamp[hidden] {
-  display: none;
-}
 .talk-stamp b {
   color: var(--ink);
   font-family: var(--ff-l);

@@ -1,13 +1,13 @@
 import { beaten, knownRegions, regionOf, type Run } from '../core/run';
 import type { RegionId } from '../core/types';
 import { REGION_IDS } from '../data/floors';
-import { button, el, hasMouse, icon, keepFocus } from './dom';
+import { el, hasMouse, icon, keepFocus, tab } from './dom';
 import { CHAPTERS } from './guide';
 import type { Reader } from './guide/block';
 import { draw, type Turn } from './guide/draw';
 import { openWindow } from './window';
 
-/** 갈래마다 마지막으로 보던 쪽. 다시 펴면 거기서 잇는다 */
+/** 장마다 마지막으로 보던 쪽. 다시 펴면 거기서 잇는다 */
 const seen = new Map<string, string>();
 let last = CHAPTERS[0]!.id;
 
@@ -23,11 +23,11 @@ export interface Opening {
   run: Run | null;
   /** 판 안에서 펴는지. 첫 화면에서는 run이 있어도 false다 */
   inside: boolean;
-  /** 곧장 펼 쪽. '갈래/쪽'으로 적는다 */
+  /** 곧장 펼 쪽. '장/쪽'으로 적는다 */
   at?: string;
 }
 
-/** 설명서. 갈래와 쪽을 고르면 그 자리에서 바뀐다 */
+/** 설명서. 장과 쪽을 고르면 그 자리에서 바뀐다 */
 export function guideWindow({ run, inside, at }: Opening): Promise<void> {
   return openWindow<void>({
     title: '설명서',
@@ -37,7 +37,7 @@ export function guideWindow({ run, inside, at }: Opening): Promise<void> {
     escape: { value: undefined },
     fill: () => {
       const reader: Reader = { run, inside, mouse: hasMouse(), region: regionNow(run) };
-      const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '갈래' } });
+      const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '장' } });
       const leaves = el('div', { class: 'leaves', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const page = el('div', { class: 'stack page', attrs: { role: 'tabpanel' } });
 
@@ -46,18 +46,10 @@ export function guideWindow({ run, inside, at }: Opening): Promise<void> {
         const pages = c.leaves.map((leaf) => ({ leaf, blocks: leaf.fill(reader) }));
         const wanted = [seen.get(c.id), c.home?.(reader)];
         const now = wanted.map((id) => pages.find((p) => p.leaf.id === id && p.blocks)).find((x) => x) ?? pages.find((p) => p.blocks)!;
-        const tab = (cls: string, face: string | HTMLElement, name: string, on: boolean, go: () => void): HTMLButtonElement => {
-          const b = button(face, go, cls);
-          b.dataset.sound = 'move';
-          b.setAttribute('role', 'tab');
-          b.setAttribute('aria-label', name);
-          b.setAttribute('aria-selected', String(on));
-          return b;
-        };
-        tabs.replaceChildren(...CHAPTERS.map((x) => tab('tab', x.name, x.name, x === c, () => open(x.id))));
+        tabs.replaceChildren(...CHAPTERS.map((x) => tab(x.name, x === c, () => open(x.id))));
         leaves.replaceChildren(
           ...pages.map(({ leaf, blocks }) => {
-            const b = tab('leaf', blocks ? leaf.name : icon('ui_lock'), blocks ? leaf.name : '아직 모르는 쪽', leaf === now.leaf, () => open(c.id, leaf.id));
+            const b = tab(blocks ? leaf.name : icon('ui_lock'), leaf === now.leaf, () => open(c.id, leaf.id), { cls: 'leaf', name: blocks ? undefined : '아직 모르는 쪽' });
             b.disabled = blocks === null;
             return b;
           }),

@@ -8,8 +8,12 @@
   position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-  /* 명령판에서 두 손가락이 벌어져 화면이 커지면 지도 위에서는 되돌릴 수 없다. 창은 이 밖에 있어 키워 볼 수 있다 */
+  /* 명령판에서 두 손가락이 벌어져도 화면이 커지지 않게 한다. 창은 이 밖에 있어 키워 볼 수 있다 */
   touch-action: pan-x pan-y;
+}
+/* 창에서 키운 채 닫았을 때. 지도에서 오므리거나 밀어 되돌릴 수 있게 막은 것을 푼다 */
+.zoomed :is(.shell, .stage-box) {
+  touch-action: auto;
 }
 /* 긴 화면에서는 싸움터의 위쪽이 비지 않게 높이를 묶고, 남는 자리는 명령판이 기록으로 채운다 */
 @media (orientation: portrait) {
@@ -33,7 +37,7 @@
 .stage-box canvas {
   display: block;
   /*
-   * 크로뮴은 불투명한 상자에 가린 만큼 캔버스를 덜 그리는데, WebGL 그림이 위아래로 뒤집혀 있는 것을 셈하지 않아 거울처럼 뒤집힌 자리를 비운다(159에서 확인).
+   * 크로미엄은 불투명한 상자에 가린 만큼 캔버스를 덜 그리는데, WebGL 그림이 위아래로 뒤집혀 있는 것을 셈하지 않아 거울처럼 뒤집힌 자리를 비운다(159판에서 확인).
    * 캔버스가 조금이라도 비치면 덜어 내지 않는다
    */
   opacity: 0.999;
@@ -57,8 +61,6 @@
 }
 .captions > .name {
   text-shadow: var(--rimmed), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink);
-}
-.captions > .name {
   transition: opacity 0.15s;
 }
 .captions > .ducked {
@@ -200,9 +202,6 @@
 }
 .watching .numeral {
   top: calc(14 * var(--u) + 2.2 * var(--fs-l));
-}
-.numeral[hidden] {
-  display: none;
 }
 .numeral b {
   font-family: var(--ff-l);

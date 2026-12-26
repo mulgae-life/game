@@ -1,4 +1,6 @@
 import { GEAR_STATS, STAT, type StatId } from '../data/gear';
+import { ITEMS } from '../data/items';
+import { COMBOS, SKILLS } from '../data/skills';
 import type { ClassId, Gear } from '../core/types';
 
 export { digits, ended, jeon, josa, listed, subject, tidy } from '../core/korean';
@@ -9,6 +11,9 @@ export const GEAR_ICON: Record<ClassId, { weapon: string; armor: string }> = {
   mage: { weapon: 'it_staff', armor: 'it_robe' },
   taoist: { weapon: 'it_whisk', armor: 'it_robe' },
 };
+
+/** 나쁜 상태를 씻는 기술과 합격기, 물건의 이름 */
+export const WASHERS = [SKILLS, COMBOS, ITEMS].flatMap((all) => Object.values<{ name: string; washes?: boolean }>(all)).filter((x) => x.washes).map((x) => x.name).join(', ');
 
 export const statText = (id: StatId, n: number): string => `${n}${STAT[id].unit}`;
 

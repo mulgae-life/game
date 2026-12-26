@@ -4,7 +4,7 @@ import { CLASSES, CLASS_IDS } from '../data/classes';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../data/difficulty';
 import { NICKS, NICK_MAX, nickProblem } from '../data/nicks';
 import { SKILLS } from '../data/skills';
-import { button, el, icon, keepFocus, uiSound } from './dom';
+import { about, button, el, icon, keepFocus, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { saveLine } from './transferWindows';
 import { josa } from './words';
@@ -157,11 +157,11 @@ export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
       ...saves.map((run, slot) => {
         if (!run) return el('div', 'save empty', el('p', 'save-line', '빈 자리'), el('div', 'save-acts', button('새로 만든다', () => close({ kind: 'new', slot })), button('옮겨 온다', () => close({ kind: 'receive', slot }), 'btn minor')));
         const h = run.party[0]!;
-        const erase = button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase');
+        const erase = about(h.name, button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase'));
         return el('div', 'save',
           heroSprite(h.cls, 'idle', h.rank),
           saveLine(run),
-          el('div', 'save-acts', button('이어서', () => close({ kind: 'resume', slot }), 'btn main'), el('div', 'save-more', button('옮긴다', () => close({ kind: 'send', slot }), 'btn minor'), erase)));
+          el('div', 'save-acts', about(h.name, button('이어서', () => close({ kind: 'resume', slot }), 'btn main')), el('div', 'save-more', about(h.name, button('옮긴다', () => close({ kind: 'send', slot }), 'btn minor')), erase)));
       }),
     ],
   });

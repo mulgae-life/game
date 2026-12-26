@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ACORN_PRICE, adviseOf, buy, canRank, choresOf, forge, forgeLimit, forgePrice, rankUp, restAtInn, roomPrice, sellAcorns } from '../src/core/market';
+import { ACORN_PRICE, adviseOf, buy, canRank, choresOf, forge, forgeLimit, forgePrice, rankUp, restAtInn, roomPrice, sellAcorns, takeWay } from '../src/core/market';
 import { accept, finish } from '../src/core/deeds';
 import { artsOf, equip, statsOf, titleOf } from '../src/core/party';
 import { enter, leader, newRun, nextLoop, takeBuild, type Run } from '../src/core/run';
 import type { Gear } from '../src/core/types';
-import { BUILDS, CLASSES, CLASS_IDS, SLOTS } from '../src/data/classes';
+import { BUILDS, CLASSES, CLASS_IDS, RANK_LEVELS, SLOTS } from '../src/data/classes';
 import { FLOORS, REGIONS } from '../src/data/floors';
 import { FORGE_MAX } from '../src/data/gear';
 import { ITEMS, ITEM_IDS } from '../src/data/items';
@@ -157,6 +157,21 @@ describe('승급', () => {
     }).filter(Boolean);
     expect(ranks).toEqual([[12, '선봉장'], [20, '대장군']]);
     expect(artsOf(h, run.flags)).toEqual(['callus', 'unyield']);
+  });
+
+  it('둘째 갈래로도 승급하고, 이미 한 승급의 갈래만 다시 고른다', () => {
+    const run = rich();
+    const h = leader(run);
+    h.level = RANK_LEVELS[1];
+    const [first, second] = CLASSES[h.cls].ranks;
+    rankUp(run, h, 1);
+    expect(titleOf(h, run.flags)).toBe(first[1].name);
+    expect(() => takeWay(run, h, 1, 1)).toThrow();
+    takeWay(run, h, 0, 0);
+    expect(titleOf(h, run.flags)).toBe(first[0].name);
+    rankUp(run, h, 1);
+    expect(titleOf(h, run.flags)).toBe(second[1].name);
+    expect(artsOf(h, run.flags)).toEqual([first[0].art, second[1].art]);
   });
 
   it('레벨이 모자라면 승급하지 못한다', () => {

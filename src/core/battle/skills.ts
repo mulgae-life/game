@@ -4,10 +4,10 @@ import { ITEMS } from '../../data/items';
 import { LINKS_BY, type LinkDef } from '../../data/links';
 import { COMBOS, MP_GROWTH, SKILLS, costAt, masteryBoost, thrift, type Blow, type ComboBlow, type Give } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
-import type { Battle, ItemId, Order, SkillId, StatusId, Unit } from '../types';
+import type { Battle, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { critRate, lasting, plainDamage, smart } from './damage';
 import { linksOn, timesOf } from './links';
-import { BAD, fallen, has, living, reachable, seen, unitOf } from './state';
+import { BAD, fallen, has, living, poised, reachable, seen, unitOf, weakest } from './state';
 
 // 아군 기술의 값, 대상, 위력. 명령 화면의 예상치도 여기서 나온다
 
@@ -65,6 +65,18 @@ export function stake(u: Unit, id: SkillId, ease = 1, hp = u.hp): number {
   return hp - (share >= 1 ? Math.min(hp, DREGS) : Math.max(1, Math.round(hp * (1 - share))));
 }
 
+/** 숨어서 치면 더 세지는 기술도 아니면서 숨은 것만 풀리게 하는지 */
+export const wastesHide = (u: Unit, id: SkillId): boolean => has(u, 'hide') && SKILLS[id].shows === true && !SKILLS[id].blow?.hidden;
+
+/** 이 기술을 쓰느라 내는 체력. 모자란 마력을 메우는 것과 거는 것을 더한다 */
+export function hpSpend(b: Battle, u: Unit, id: SkillId, to: Unit): number {
+  const ink = inkCost(u, id) ?? 0;
+  return ink + stake(u, id, timesOf(linksOn(b, u, id, to), 'thrift'), u.hp - ink);
+}
+
+/** 적의 체력을 taken만큼 빨아들인 뒤의 체력. 최대치의 most배까지 분다 */
+export const feasted = (u: Unit, most: number, taken: number): number => Math.round(Math.min(u.maxHp * most, u.hp + u.maxHp + taken));
+
 /** 흡기공으로 빨아들일 수 없는 적. 주인과 그 곁에 있는 것, 주인을 대신하는 허수아비다 */
 export const undrained = (b: Battle, f: Unit): boolean => isLordly(f.mob) || b.yard?.lordly === true;
 
@@ -108,11 +120,37 @@ export function blockedBy(b: Battle, u: Unit, id: SkillId): string | null {
   return living(b, 'enemy').every((f) => undrained(b, f)) ? '주인에게는 안 통한다' : '약해진 적이 없다';
 }
 
-/** 지금 이 사람이 터뜨릴 수 있는 연계와, 어느 기술로 누구를 쳐야 하는지 */
-export const readyLinks = (b: Battle, u: Unit): { link: LinkDef; skill: SkillId; to: Unit }[] =>
-  u.slots.flatMap((skill) =>
-    (LINKS_BY[skill] && blockedBy(b, u, skill) === null ? skillTargets(b, u, skill) : []).flatMap((to) => linksOn(b, u, skill, to).map((link) => ({ link, skill, to }))));
+/** 지금 이 사람이 터뜨릴 수 있는 연계와, 어느 기술로 누구를 쳐야 하는지. 쓸 수 있는 기술과 겨눌 수 있는 적은 b에서, 걸려 있는 것은 soon에서 본다 */
+export function readyLinks(b: Battle, u: Unit, soon = b): { link: LinkDef; skill: SkillId; to: Unit }[] {
+  const me = soon === b ? u : unitOf(soon, u.uid);
+  return u.slots.flatMap((skill) =>
+    (LINKS_BY[skill] && blockedBy(b, u, skill) === null ? skillTargets(b, u, skill) : []).flatMap((x) => {
+      const to = unitOf(soon, x.uid);
+      // 다른 사람이 쓰러뜨릴 적의 표시는 세지 않는다. 사람에게 걸린 것은 누구를 쳐도 터진다
+      return linksOn(soon, me, skill, to).filter((link) => link.on !== 'foe' || to.hp > 0).map((link) => ({ link, skill, to }));
+    }));
+}
 
+/** 앞뒤로 가르는 기술에 겨눈 적과 함께 베이는 뒷줄의 적 */
+export const behind = (b: Battle, to: Unit): Unit[] => living(b, to.side).filter((x) => x.row === 1 && x.uid !== to.uid && !has(x, 'under'));
+/** 그 적들이 저마다 입을 피해의 예상치 */
+export function pierced(b: Battle, u: Unit, id: SkillId, to: Unit, pose: StanceId): { to: Unit; n: number }[] {
+  const { blow, through } = SKILLS[id];
+  if (!blow || !through) return [];
+  const power = force(u, through) * masteryBoost(masteryLv(u, id));
+  return behind(b, to).map((x) => ({ to: x, n: plainDamage(u, seen(x), power * timesOf(linksOn(b, u, id, x), 'rate'), { kind: 'skill', raw: blow.raw, fire: blow.fire }, pose) }));
+}
+
+/** 인과응보를 익힌 도사가 고칠 때 다치는 적. 가장 약해진 적이다 */
+export const karmaTo = (b: Battle, u: Unit): Unit | null => (u.arts.includes('karma') ? weakest(reachable(b, u, 'any')) : null);
+
+/** 맞은 적이 턴마다 입을 피해와, 꺼질 때까지 모두 더한 것 */
+export function searOf(u: Unit, id: SkillId, to: Unit): { tick: number; all: number } {
+  const { sting } = SKILLS[id];
+  if (!sting) return { tick: 0, all: 0 };
+  const tick = smart(to, sting.status, lasting(u, force(u, sting.blow))) * masteryBoost(masteryLv(u, id));
+  return { tick, all: tick * (sting.turns + 1) };
+}
 /** 화상과 독이 턴마다 주는 피해 */
 export const emberTick = (u: Unit): number => lasting(u, force(u, SKILLS.ember.sting!.blow));
 export const poisonTick = (u: Unit): number => lasting(u, force(u, SKILLS.venom.coat!.blow));
@@ -142,8 +180,8 @@ const later = (u: Unit): Unit => ({ ...u, stance: 'normal', status: Object.fromE
 
 /** 명령을 고르는 화면에 보여 줄 예상치. 피해나 회복이 없는 명령은 null */
 export function forecast(b: Battle, u: Unit, o: Order): number | null {
-  // 겁먹은 사람은 고른 자세를 잡지 못한다
-  const pose = has(u, 'fear') ? 'normal' : o.stance;
+  // 자세를 잡지 못하는 사람은 보통 자세로 친다
+  const pose = poised(u) ? o.stance : 'normal';
   const { cmd } = o;
   const facing = (uid: string): Unit => seen(unitOf(b, uid));
   const swing = (target: string, given?: StatusId): number => {
@@ -154,7 +192,8 @@ export function forecast(b: Battle, u: Unit, o: Order): number | null {
   if (cmd.kind === 'combo') {
     const { blow } = COMBOS[cmd.combo];
     if (!blow || !cmd.target) return null;
-    const foes = reachable(b, u, 'any').length;
+    // 앞사람이 모두 쓰러뜨릴 것으로 그려 본 싸움에는 닿는 적이 없다. 겨눈 적 하나로 셈한다
+    const foes = Math.max(1, reachable(b, u, 'any').length);
     // 여러 번 터지는 것은 적들에게 흩어지므로 한 명 몫만 셈한다
     const rate = comboRate(blow, foes) * ((blow.times ?? foes) / foes);
     return Math.round(plainDamage(u, facing(cmd.target), comboForce(u, unitOf(b, cmd.mate)) * rate, { kind: 'skill', raw: true, pure: blow.pure, fire: blow.fire }, pose));
@@ -166,7 +205,7 @@ export function forecast(b: Battle, u: Unit, o: Order): number | null {
   if (!cmd.target) return null;
   if (s.follows) return swing(cmd.target, s.gives!.status);
   const to = facing(cmd.target);
-  const seared = s.sting ? smart(to, s.sting.status, lasting(u, force(u, s.sting.blow))) * boost * (s.sting.turns + 1) : 0;
+  const seared = searOf(u, cmd.skill, to).all;
   if (!s.blow) return seared ? Math.round(seared) : null;
   const how = { kind: 'skill', raw: s.blow.raw, fire: s.blow.fire } as const;
   if (s.later) return Math.round(plainDamage(later(u), later(to), force(u, s.blow) * boost, how));
@@ -174,11 +213,13 @@ export function forecast(b: Battle, u: Unit, o: Order): number | null {
   // 치기 전에 제 몸에 거는 힘은 이번 한 방부터 듣는다
   const lift = s.own === 'first' && s.gives && !has(u, s.gives.status) ? (statusOf(s.gives.status).deals ?? 1) : 1;
   const once = plainDamage(u, to, force(u, s.blow) * boost * lift * timesOf(links, 'rate'), how, pose) * (s.blow.crit ? critRate(u) : 1);
-  return Math.round(once * (has(u, 'echo') ? 1 + STATUSES.echo.by : 1) + links.reduce((n, l) => n + (l.burst ? burstOf(to, l.burst) : 0), 0) + seared);
+  return Math.round(once * (has(u, 'echo') ? 1 + STATUSES.echo.by : 1) + burstBy(links, to) + seared);
 }
 
 /** 묻어 있는 독이 한꺼번에 터질 때의 피해 */
 export const burstOf = (to: Unit, rate: number): number => smart(to, 'poison', to.sting.poison ?? 0) * (to.status.poison ?? 0) * rate;
+/** 이 연계들로 터지는 독을 모두 더한 피해 */
+export const burstBy = (links: LinkDef[], to: Unit): number => links.reduce((n, l) => n + (l.burst ? burstOf(to, l.burst) : 0), 0);
 
 /** 씻어 낼 것이 있는지 */
 export const tainted = (u: Unit): boolean => BAD.some((s) => has(u, s)) || (u.mem.named ?? 0) > 0;

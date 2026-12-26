@@ -65,6 +65,22 @@ export function button(label: Child | Child[], onClick: () => void, cls = 'btn')
   return b;
 }
 
+/** 창의 탭 하나. name은 그림만 있거나 덧붙일 말이 있을 때 낭독기에 알리는 이름이다 */
+export function tab(face: Child | Child[], on: boolean, go: () => void, { cls = 'tab', name }: { cls?: string; name?: string } = {}): HTMLButtonElement {
+  const b = button(face, go, cls);
+  b.dataset.sound = 'move';
+  b.setAttribute('role', 'tab');
+  b.setAttribute('aria-selected', String(on));
+  if (name) b.setAttribute('aria-label', name);
+  return b;
+}
+
+/** 여럿이 늘어선 같은 단추를 낭독기가 가려 읽게, 무엇에 대한 단추인지를 이름 앞에 붙인다 */
+export function about<T extends HTMLElement>(of: string, b: T): T {
+  b.setAttribute('aria-label', `${of}, ${b.textContent}`);
+  return b;
+}
+
 /** 창 안을 다시 그려도 키보드 초점이 같은 순서의 단추에 남게 한다. 그 자리에 누를 단추가 없으면 창이 받는다 */
 export function keepFocus(draw: () => void): void {
   const now = document.activeElement;

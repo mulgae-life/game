@@ -9,6 +9,7 @@ import * as links from '../src/data/links';
 import * as mobs from '../src/data/mobs';
 import * as skills from '../src/data/skills';
 import * as status from '../src/data/status';
+import * as wishes from '../src/data/wishes';
 import * as yard from '../src/data/yard';
 
 /** 자료 속의 글을 모두 꺼낸다. 어디에 있던 것인지 함께 적는다 */
@@ -17,7 +18,7 @@ function textsIn(x: unknown, at: string): [string, string][] {
   if (typeof x !== 'object' || x === null) return [];
   return Object.entries(x).flatMap(([k, v]) => textsIn(v, `${at}.${k}`));
 }
-const ALL = textsIn({ bestiary, classes, difficulty, feats, gear, items, links, mobs, skills, status, yard }, '');
+const ALL = textsIn({ bestiary, classes, difficulty, feats, gear, items, links, mobs, skills, status, wishes, yard }, '');
 
 describe('자료의 글', () => {
   it('수를 채우지 못한 자리가 남지 않는다', () => {
@@ -55,7 +56,7 @@ describe('자료의 글', () => {
 
   it('덜 드는 것은 줄어드는 몫으로 적는다', () => {
     const { thrift, then } = links.LINKS.spirited;
-    expect(then).toContain(`${Math.round((1 - thrift!) * 100)}% 준다`);
+    expect(then).toContain(`${Math.round((1 - thrift!) * 100)}% 줄어든다`);
   });
 
   it('이름이 서로 겹치지 않는다', () => {

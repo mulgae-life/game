@@ -74,7 +74,7 @@ export interface SkillDef {
   through?: Blow;
   /** 맞은 적이 턴마다 입는 피해 */
   sting?: Sting;
-  /** 칼에 발라 두는 것. 기본 공격에 맞은 적이 턴마다 다친다 */
+  /** 칼에 발라 두는 것. 기본 공격이나 coats가 붙은 기술에 맞은 적이 턴마다 다친다 */
   coat?: Sting;
   /** 대상에게 거는 상태 */
   gives?: Give;
@@ -98,7 +98,7 @@ export interface SkillDef {
   cuts?: boolean;
   /** 다음 턴이 끝날 때 떨어진다 */
   later?: boolean;
-  /** 칼에 바른 독이 묻는다 */
+  /** 등 뒤로 넘어가 칼로 벤다. 근접 공격의 연출로 보여 주고, 칼에 바른 독도 묻는다 */
   coats?: boolean;
   /** 숨어 있던 것이 드러난다 */
   shows?: boolean;
@@ -110,10 +110,10 @@ export interface SkillDef {
   tell(lv: number): string;
 }
 
-/** 배운 레벨에서 한 레벨 멀어질 때마다 드는 마력이 느는 몫. 마력이 커져도 아껴 쓸 까닭을 남긴다 */
+/** 배운 뒤로 레벨이 하나 오를 때마다 드는 마력이 느는 몫. 최대 마력이 늘어도 아껴 쓰게 한다 */
 export const MP_GROWTH = 0.08;
 
-/** 거는 체력의 비율. 마력이 들지 않는 기술은 숙련의 보람이 없으므로 체력을 덜 쓰게 한다 */
+/** 거는 체력의 비율. 마력이 들지 않는 기술은 숙련하면 마력 대신 체력을 덜 쓴다 */
 export const costAt = ({ mp, hpCost = 0 }: Pick<SkillDef, 'mp' | 'hpCost'>, lv: number): number => hpCost * (mp === 0 ? thrift(lv) : 1);
 
 /** 쓰러진 사람을 일으킬 때 채우는 체력의 비율 */
@@ -194,7 +194,7 @@ export interface ComboDef {
   name: string;
   target: 'enemy' | 'foes' | 'allies';
   blow?: ComboBlow;
-  /** 맞은 적에게 붙는 화상. 술사의 잔불에 견준 힘과 턴 */
+  /** 맞은 적에게 붙는 화상. share는 주술사의 잔불에 견준 힘이다 */
   sears?: { share: number; turns: number };
   gives?: Give;
   cuts?: boolean;
@@ -207,12 +207,12 @@ export interface ComboDef {
   desc: string;
 }
 
-const C = (id: ComboId, d: Omit<ComboDef, 'id' | 'icon'>): ComboDef => ({ id, icon: `cb_${id}`, ...d, desc: fill(d.desc, { ...d, ...d.blow, turns: d.gives && d.gives.turns + 1 }) });
+const C = (id: ComboId, d: Omit<ComboDef, 'id' | 'icon'>): ComboDef => ({ id, icon: `cb_${id}`, ...d, desc: fill(d.desc, { ...d, ...d.blow, turns: d.gives && d.gives.turns + 1, ...(d.gives && effect(d.gives.status)) }) });
 
 export const COMBOS: Record<ComboId, ComboDef> = {
   cross: C('cross', { pair: ['warrior', 'rogue'], name: '십자베기', target: 'enemy', blow: { rate: 14, pure: true }, desc: '앞뒤에서 함께 베어 적 하나를 크게 가른다. 적의 자세도 방어도 소용없다.' }),
   flamesword: C('flamesword', { pair: ['warrior', 'mage'], name: '불칼', target: 'foes', blow: { rate: 4.2, fire: true, gather: true }, sears: { share: 0.8, turns: 3 }, desc: '불붙은 칼로 적 모두를 휩쓸고 화상을 남긴다. 적이 적을수록 세다.' }),
-  bulwark: C('bulwark', { pair: ['warrior', 'taoist'], name: '철옹성', target: 'allies', heals: 0.35, gives: { status: 'ward', turns: 1 }, desc: '모두 체력을 {heals%} 채우고, {turns}턴 동안 받는 피해가 절반이 된다' }),
+  bulwark: C('bulwark', { pair: ['warrior', 'taoist'], name: '철옹성', target: 'allies', heals: 0.35, gives: { status: 'ward', turns: 1 }, desc: '모두 체력을 {heals%} 채우고, {turns}턴 동안 받는 피해가 {takes%} 줄어든다' }),
   firedance: C('firedance', { pair: ['rogue', 'mage'], name: '불꽃놀이', target: 'foes', blow: { rate: 1.7, times: 8, fire: true }, desc: '적들 사이로 불꽃이 {times}번 터진다' }),
   lifeline: C('lifeline', { pair: ['rogue', 'taoist'], name: '명줄잇기', target: 'allies', raise: 0.5, washes: true, heals: 0.25, prays: true, desc: '쓰러진 동료를 모두 일으키고, 체력을 채우고, 나쁜 상태를 씻는다' }),
   stormcall: C('stormcall', { pair: ['mage', 'taoist'], name: '천둥기도', target: 'foes', blow: { rate: 3.4, gather: true }, cuts: true, gives: { status: 'curse', turns: 4 }, desc: '적 모두에게 벼락을 내려 쇠약하게 만들고, 모으던 기를 끊는다. 적이 적을수록 세다.' }),
@@ -244,6 +244,8 @@ export interface MobSkillDef {
   needs?: MobId;
   /** 한 사람을 노리는 큰 한 방. 수비로 받아 낸다 */
   brace?: true;
+  /** 잡은 자세로 이기고 진다. 끊기보다 자세로 맞선다 */
+  duel?: true;
 }
 
 export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
@@ -292,7 +294,7 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
   ratheal: { name: '흉내 낸 축원', fx: 'heal', reach: 'self', power: 0, heal: 0.07 },
 
   club: { name: '방망이질', fx: 'slam', reach: 'near', power: 1.55 },
-  wrestle: { name: '씨름 한판', fx: 'slam', reach: 'any', power: 1.9, brace: true },
+  wrestle: { name: '씨름 한판', fx: 'slam', reach: 'any', power: 1.9, brace: true, duel: true },
   gold: { name: '금 나와라 뚝딱', fx: 'coins', reach: 'all', power: 0.8 },
   calldokbul: { name: '도깨비불 부르기', fx: 'poof', reach: 'self', power: 0 },
 

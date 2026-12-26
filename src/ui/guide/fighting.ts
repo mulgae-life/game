@@ -1,15 +1,14 @@
 import { COUNTERS, REST_GAIN, SEEP, SWING_GAIN } from '../../core/battle';
 import type { StanceId, StatusId } from '../../core/types';
 import { ARTS, CLASSES, CLASS_IDS, type ArtDef } from '../../data/classes';
-import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
 import { COMBOS, SKILLS, STANCES, STANCE_IDS, type SkillDef } from '../../data/skills';
 import { STATUS_IDS, statusOf } from '../../data/status';
 import { facing } from '../advice';
-import { josa, listed } from '../words';
+import { WASHERS, josa, listed } from '../words';
 import { head, percent, say, type Block, type Chapter, type Entry } from './block';
 
-// 설명서의 둘째 갈래: 한 턴의 흐름, 자세, 기 끊기, 합격기, 연계, 상태
+// 설명서의 둘째 장: 한 턴의 흐름, 자세, 기 끊기, 합격기, 연계, 상태
 
 const ALL = Object.values(SKILLS);
 const pick = (want: (s: SkillDef) => boolean): string[] => ALL.filter(want).map((s) => s.name);
@@ -21,7 +20,7 @@ const round = (): Block[] => [
   { kind: 'terms', of: [['예고', '적의 머리 위에 자세가 뜬다. 아무것도 없으면 보통 자세다. 큰 기술을 쓰려 할 때는 무엇을 할지도 뜨고, 위험한 사람에게 붉은 느낌표가 붙는다.']] },
   head('두 줄'),
   { kind: 'ranks', ours: [['mage', 'taoist'], ['warrior', 'rogue']], foes: ['squirrel', 'pheasant'] },
-  say('앞줄이 하나라도 서 있으면 가까이서 치는 공격은 뒷줄에 닿지 않는다. 앞줄이 모두 쓰러지면 닿는다.'),
+  say('앞줄이 하나라도 서 있으면 가까이서 치는 공격은 뒷줄에 닿지 않는다. 앞줄이 모두 쓰러지거나 숨으면 닿는다.'),
   { kind: 'terms', of: [['뒷줄까지 닿는 기술', named((s) => hostile(s) && s.reach === 'any')], ['뒷줄까지 가르는 기술', named((s) => s.through !== undefined)]] },
   head('단단한 적'),
   say('상대의 방어가 높을수록 기본 공격이 덜 들어간다. 아래 기술은 방어를 무시한다.'),
@@ -75,9 +74,18 @@ const combos = (): Block[] => [
   { kind: 'list', of: Object.values(COMBOS).map((c): Entry => ({ pic: { faces: c.pair }, name: c.name, tag: c.pair.map((x) => CLASSES[x].name).join(', '), notes: [{ text: c.desc }] })) },
 ];
 
+/** 이 상태를 거는 재주 */
+const artsFor = (s: StatusId): string[] => Object.values(ARTS as Record<string, ArtDef>).filter((a) => a.adds?.gives.status === s).map((a) => a.name);
+
 const links = (): Block[] => [
   say('한 사람이 걸어 둔 것을 다른 사람이 쳐서 터뜨린다. 지금 이을 수 있는 기술에는 고리 표시가 붙는다.'),
-  { kind: 'list', of: Object.values(LINKS).map((l): Entry => ({ pic: { faces: l.pair }, name: l.name, tag: l.pair.map((x) => CLASSES[x].name).join(', '), notes: [{ text: `${l.when} ${l.then}` }, { text: `${l.from.map((id) => SKILLS[id].name).join(', ')} 다음에 ${l.by.map((id) => SKILLS[id].name).join(', ')}`, tone: 'link' }] })) },
+  {
+    kind: 'list',
+    of: Object.values(LINKS).map((l): Entry => {
+      const from = [...l.from.map((id) => SKILLS[id].name), ...artsFor(l.mark).map((name) => `재주 ‘${name}’`)].join(', ');
+      return { pic: { faces: l.pair }, name: l.name, tag: l.pair.map((x) => CLASSES[x].name).join(', '), notes: [{ text: `${l.when} ${l.then}` }, { text: `${from} 다음에 ${l.by.map((id) => SKILLS[id].name).join(', ')}`, tone: 'link' }] };
+    }),
+  },
 ];
 
 /** 이 상태를 거는 우리 편의 기술과 재주. 이름이 같은 기술 하나뿐이면 적지 않는다 */
@@ -85,7 +93,7 @@ function givers(s: StatusId): string | undefined {
   const list = [
     ...ALL.filter((x) => [x.gives, x.sting, x.coat].some((g) => g?.status === s)).map((x) => x.name),
     ...Object.values(COMBOS).filter((c) => c.gives?.status === s || (s === 'burn' && c.sears)).map((c) => c.name),
-    ...Object.values(ARTS as Record<string, ArtDef>).filter((a) => a.adds?.gives.status === s).map((a) => a.name),
+    ...artsFor(s),
   ];
   return list.length > 1 || (list.length === 1 && list[0] !== statusOf(s).name) ? list.join(', ') : undefined;
 }
@@ -97,11 +105,10 @@ const statuses = (): Block[] => {
     kind: 'list',
     of: shown.filter((id) => statusOf(id).good === good).map((id): Entry => ({ pic: { icon: statusOf(id).icon! }, name: statusOf(id).name, tag: givers(id), notes: [{ text: statusOf(id).desc }] })),
   });
-  const washers = [...ALL, ...Object.values(COMBOS), ...Object.values(ITEMS)].filter((x) => x.washes).map((x) => x.name);
   return [
     say('머리 위와 얼굴 옆에 작은 그림으로 뜬다. 싸우는 동안에는 ‘정보’에서 걸린 것만 모아 본다.'),
     head('해로운 것'),
-    say(`${josa(washers.join(', '), '으로', '로')} 씻는다.`),
+    say(`${josa(WASHERS, '으로', '로')} 씻는다.`),
     list(false),
     head('이로운 것'),
     list(true),

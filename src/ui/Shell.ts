@@ -6,6 +6,7 @@ import { BossBar } from './BossBar';
 import { Cheers } from './Cheers';
 import { CutIn } from './CutIn';
 import { button, el, icon, keycap } from './dom';
+import { dots } from './dress';
 import { LogView } from './LogView';
 import { Minimap } from './Minimap';
 import { Momentum } from './Momentum';
@@ -17,6 +18,9 @@ import { Toasts } from './Toasts';
 import { digits, jeon } from './words';
 
 export type Mode = 'title' | 'town' | 'field' | 'battle';
+
+/** 판이 화면의 끝에서 떨어지는 도트. shell.css의 --left와 같다 */
+const EDGE = 8;
 
 export interface ShellHooks {
   onHold(dir: Dir | null): unknown;
@@ -213,6 +217,11 @@ export class Shell {
   /** 싸움터 위쪽에 얹힌 판들 */
   plates(): Plate[] {
     return this.spread([this.boss.root.hidden ? this.place : this.boss.root, this.battle.modes]);
+  }
+
+  /** 카메라 구멍이 왼쪽 판을 밀어낸 폭(CSS 픽셀). 구멍이 없으면 판은 끝에서 EDGE만큼만 떨어진다 */
+  notch(): number {
+    return Math.max(0, this.plates()[0]!.left - dots(EDGE));
   }
 
   /** 걸을 때 위쪽에 얹힌 판들. 걸음마다 다시 재지 않게 크기가 바뀔 때 재어 둔다 */

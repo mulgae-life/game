@@ -44,17 +44,24 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
   for (const x of c.target === 'allies' ? living(b, 'ally') : targets) {
     if (blow && (hit(x) === 0 || x.hp <= 0)) continue;
     if (c.washes) wash(b, ev, x);
-    if (c.heals) mend(ev, x, x.maxHp * c.heals + (c.prays ? healPower(casterOf('taoist', u, mate), 'healall') : 0));
+    if (c.heals) mend(ev, x, comboHeal(u, mate, id, x));
     if (c.cuts) interrupt(ev, x);
     leave(ev, u, mate, id, x);
   }
 }
 
 const casterOf = (cls: ClassId, u: Unit, mate: Unit): Unit => (u.cls === cls ? u : mate);
+/** 합격기가 한 사람에게 채우는 체력 */
+export function comboHeal(u: Unit, mate: Unit, id: ComboId, x: Unit): number {
+  const { heals = 0, prays } = COMBOS[id];
+  return x.maxHp * heals + (prays ? healPower(casterOf('taoist', u, mate), 'healall') : 0);
+}
+/** 합격기가 붙이는 불의 세기 */
+export const comboSear = (u: Unit, mate: Unit, id: ComboId): number => emberTick(casterOf('mage', u, mate)) * (COMBOS[id].sears?.share ?? 0);
 
 /** 합격기가 한 사람에게 남기는 상태 */
 export function leave(ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, x: Unit): void {
   const { sears, gives } = COMBOS[id];
-  if (sears) sting(ev, x, 'burn', sears.turns, emberTick(casterOf('mage', u, mate)) * sears.share);
+  if (sears) sting(ev, x, 'burn', sears.turns, comboSear(u, mate, id));
   if (gives) setStatus(ev, x, gives.status, gives.turns);
 }

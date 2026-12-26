@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closeBattle, followPlans, newRun, nextLoop, openBattle, raiseFlag, takeBuild } from '../src/core/run';
-import { buildFlag, buildOf, knownSkills, linksOf, makeHero, planOf, suggest } from '../src/core/party';
+import { awaited, buildFlag, buildOf, knownSkills, linksOf, makeHero, planOf, suggest } from '../src/core/party';
 import type { MobGroup } from '../src/core/field';
 import { BUILDS, CLASS_IDS, CLASSES, SLOTS, START_LEVEL } from '../src/data/classes';
 import { LINK_IDS } from '../src/data/links';
@@ -97,5 +97,19 @@ describe('권하는 짜임', () => {
     raiseFlag(run, buildFlag('rogue', 2));
     fight(SKILLS.smoke.learn);
     expect(rogue.slots).toEqual(mine);
+    // 권하는 짜임을 다시 눌러 주면 그때부터 또 따라 바뀐다
+    takeBuild(run, rogue, 0);
+    expect(planOf('rogue', SKILLS.vital.learn, 0)).not.toEqual(rogue.slots);
+    fight(SKILLS.vital.learn);
+    expect(rogue.slots).toEqual(planOf('rogue', SKILLS.vital.learn, 0));
+  });
+
+  it('짜임이 제대로 서려면 더 배워야 하는 기술을 먼저 배우는 것부터 알린다', () => {
+    for (const { cls, i, build } of EACH) {
+      const left = awaited(cls, START_LEVEL, i);
+      expect(left, build.name).toEqual(build.order.slice(0, SLOTS).filter((id) => SKILLS[id].learn > START_LEVEL).sort((a, b) => SKILLS[a].learn - SKILLS[b].learn));
+      expect(awaited(cls, TOP, i), build.name).toEqual([]);
+    }
+    expect(EACH.some(({ cls, i }) => awaited(cls, START_LEVEL, i).length > 1)).toBe(true);
   });
 });

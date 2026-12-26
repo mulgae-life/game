@@ -42,7 +42,7 @@ const closed = (n: Note): Note => (n.tone === 'cost' || n.tone === 'link' ? n : 
 const entry = (e: Entry): HTMLElement =>
   el('li', '',
     el('span', 'entry-pic', picture(e.pic)),
-    el('div', 'entry-text', el('p', 'entry-top', el('b', e.rarity === undefined ? '' : `r${e.rarity}`, e.name), e.tag && el('span', 'info-note', e.tag)), ...e.notes.map((n) => noteLine(closed(n)))));
+    el('div', 'entry-text', el('p', 'entry-top', el('b', '', e.name), e.tag && el('span', 'info-note', e.tag)), ...e.notes.map((n) => noteLine(closed(n)))));
 
 /** 한 쪽이 whole만큼 넓으면 지도 옆에 글을 놓고, 글에는 text만큼을 남긴다. frame은 위아래로 창틀과 단추가 덮는 높이다. 모두 본문 글자 수 */
 const BESIDE = { whole: 30, text: 15, frame: 6.5 };

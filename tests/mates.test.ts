@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
-import { ideasOf } from '../src/core/ai/ideas';
+import { ideasOf, partners } from '../src/core/ai/ideas';
 import { look } from '../src/core/ai/view';
-import { has, living, resolveRound } from '../src/core/battle';
+import { ORB_FULL, burstOf, forecast, has, living, resolveRound } from '../src/core/battle';
 import { planOf } from '../src/core/party';
+import { LINKS } from '../src/data/links';
 import { SKILLS, STANCES } from '../src/data/skills';
 import type { Battle, ClassId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
-import { all, calm, cast, does, foe, foes, hero, stage } from './kit';
+import { all, calm, cast, does, foe, foes, hero, hit, stage } from './kit';
 
 // 동료의 판단. 어떤 형편에서 무엇을 골라야 하는지 하나씩 본다
 
@@ -97,6 +98,18 @@ describe('크게 맞을 턴', () => {
   });
 });
 
+it('여의주에 거는 마비는 빛이 다 차기 직전에만 값지게 본다. 다 찬 뒤에는 걸어도 해일이 온다', () => {
+  const worth = (light: number): number => {
+    const b = stage({ heroes: ['mage'], mobs: ['imugi', 'orb'], boss: 'imugi', more: { bag: NONE } });
+    const [m, orb] = [hero(b, 'mage'), foe(b, 1)];
+    m.slots = ['shock'];
+    orb.mem.light = light;
+    return ideasOf(look(b, m, {}), false).find((i) => i.cmd.kind === 'skill' && i.cmd.target === orb.uid)!.haste.reduce((n, h) => n + h.worth, 0);
+  };
+  expect(worth(ORB_FULL - 1)).toBeGreaterThan(worth(2));
+  expect(worth(ORB_FULL)).toBe(worth(2));
+});
+
 describe('차례를 보고 고른다', () => {
   const pair = (heroes: ClassId[]): Battle => {
     const b = stage({ heroes, mobs: ['lostwarrior'], more: { bag: { ...NONE, meat: 3 } } });
@@ -121,11 +134,10 @@ describe('차례를 보고 고른다', () => {
     const [w, r, t] = [hero(b, 'warrior'), hero(b, 'rogue'), hero(b, 'taoist')];
     b.momentum = 100;
     r.hp = 0;
-    const ideas = (stance: StanceId): string[] => ideasOf(look(b, w, { taoist: cast(t, 'revive', r, 1, stance) }), true).flatMap((i) => (i.cmd.kind === 'combo' ? [`combo ${i.cmd.mate}`] : i.cmd.kind === 'item' ? [`${i.cmd.item} ${i.cmd.target}`] : []));
-    expect(ideas('first')).toContain('meat rogue');
-    expect(ideas('guard')).not.toContain('meat rogue');
-    for (const stance of ['first', 'guard'] as const) expect(ideas(stance)).not.toContain('combo rogue');
-    expect(ideas('first')).toContain('combo taoist');
+    const items = (stance: StanceId): string[] => ideasOf(look(b, w, { taoist: cast(t, 'revive', r, 1, stance) }), true).flatMap((i) => (i.cmd.kind === 'item' ? [`${i.cmd.item} ${i.cmd.target}`] : []));
+    expect(items('first')).toContain('meat rogue');
+    expect(items('guard')).not.toContain('meat rogue');
+    expect(partners(b, w).map((x) => x.uid)).toEqual(['taoist']);
   });
 
   it('일으키기로 한 사람을 두 번 일으키지 않는다', () => {
@@ -137,7 +149,286 @@ describe('차례를 보고 고른다', () => {
   });
 });
 
+describe('산삼을 아낀다', () => {
+  const roots = (ready: boolean, down: ClassId[], held?: (b: Battle, t: Unit) => void): number => {
+    const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs: ['lostwarrior'], more: { bag: { ...NONE, ginseng: 3 } } });
+    calm(b, 10_000);
+    const t = hero(b, 'taoist');
+    t.slots = ['revive', 'heal', 'curse', 'judge'];
+    if (!ready) t.cooldown.revive = 3;
+    for (const c of down) hero(b, c).hp = 0;
+    held?.(b, t);
+    return ideasOf(look(b, hero(b, 'warrior'), {}), true).filter((i) => i.cmd.kind === 'item' && i.cmd.item === 'ginseng').length;
+  };
+
+  it('소생을 쓸 수 있는 도사가 있으면 꺼내지 않는다', () => {
+    expect(roots(true, ['rogue'])).toBe(0);
+  });
+
+  it('소생을 기다려야 하거나 여럿이 쓰러졌으면 꺼낸다', () => {
+    expect(roots(false, ['rogue'])).toBe(1);
+    expect(roots(true, ['rogue', 'mage'])).toBe(2);
+  });
+
+  it('도사가 홀렸거나 이름이 불려 나서지 못하는 턴에도 꺼낸다', () => {
+    expect(roots(true, ['rogue'], (_, t) => void (t.status.charm = 2))).toBe(1);
+    expect(roots(true, ['rogue'], (b, t) => void (t.mem.called = b.round))).toBe(1);
+  });
+});
+
+describe('합격기를 쓸 때', () => {
+  it('큰 한 방을 끊기로 한 사람을 데려가 놓고 맨몸으로 맞지 않는다', () => {
+    let calls = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const b = stage({ heroes: ['warrior', 'mage'], mobs: ['gumiho'], level: 13, seed, boss: 'gumiho', more: { bag: NONE } });
+      Object.assign(foe(b), { form: 1, spent: ['beast'], hp: 9000 });
+      unleash(foe(b), 'foxstorm');
+      const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
+      m.slots = ['shock', 'fire'];
+      b.momentum = 100;
+      // 맞으면 쓰러지고, 끊으면 멀쩡하다
+      for (const u of [w, m]) u.hp = Math.round(u.maxHp * 0.3);
+      const o = chooseOrders(b, [w, m], {}, w);
+      calls += Number(o.warrior!.cmd.kind === 'combo');
+      resolveRound(b, o);
+      expect(living(b, 'ally'), `${seed}`).toHaveLength(2);
+    }
+    expect(calls).toBeLessThan(30);
+  });
+
+  it('앞사람이 걸 강신보다 먼저 나가므로, 그 몫까지 넣어 끝낼 수 있다고 믿지 않는다', () => {
+    /** 남은 체력이 십자베기 피해의 share배인 적이 큰 한 방을 준비했다 */
+    const pick = (share: number): Order => {
+      const b = stage({ heroes: ['warrior', 'rogue', 'taoist'], mobs: ['onefoot'], more: { bag: NONE } });
+      calm(b);
+      const [w, t] = [hero(b, 'warrior'), hero(b, 'taoist')];
+      Object.assign(b, { round: 3, momentum: 100 });
+      w.slots = ['pierce'];
+      t.spd = 200;
+      const hp = Math.round(forecast(b, w, does({ kind: 'combo', combo: 'cross', mate: 'rogue', target: foe(b).uid }))! * share);
+      Object.assign(foe(b), { hp, atk: 60 });
+      unleash(foe(b), 'stomp', 'warrior');
+      return chooseOrders(b, [w], { taoist: cast(t, 'might', w) }, w).warrior!;
+    };
+    expect(pick(0.9)).toMatchObject({ stance: 'normal', cmd: { kind: 'combo' } });
+    expect(pick(1.25).stance).toBe('guard');
+  });
+
+  it('기를 끊는 합격기는 먼저 나가므로 수비 자세로 약하게 쓰지 않는다', () => {
+    const b = stage({ heroes: ['mage', 'taoist'], mobs: ['gumiho'], level: 13, boss: 'gumiho', more: { bag: NONE } });
+    Object.assign(foe(b), { form: 1, spent: ['beast'], hp: 9000 });
+    unleash(foe(b), 'foxstorm');
+    const [m, t] = [hero(b, 'mage'), hero(b, 'taoist')];
+    m.slots = ['fire'];
+    t.slots = ['heal'];
+    b.momentum = 100;
+    const { stance, cmd } = chooseOrders(b, [m, t], {}, m).mage!;
+    expect(cmd).toMatchObject({ kind: 'combo', combo: 'stormcall' });
+    expect(STANCES[stance].deal).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('자세에 따라 달라지는 것', () => {
+  it('별똥별은 어느 자세로 불러도 똑같이 떨어지므로, 멀리서 때리는 적 앞에서는 막으며 부른다', () => {
+    const b = stage({ heroes: ['mage'], mobs: ['lostmage'], more: { bag: NONE } });
+    Object.assign(foe(b), { hp: 1e5, maxHp: 1e5, atk: 80, stance: 'normal', plan: { kind: 'skill', skill: 'lostfire', target: 'mage' }, tell: { text: '노린다', tone: 'warn', target: 'mage' } });
+    const m = hero(b, 'mage');
+    m.slots = ['meteor'];
+    expect(chooseOrders(b, [m]).mage).toEqual({ stance: 'guard', cmd: { kind: 'skill', skill: 'meteor' } });
+  });
+
+  it('흡기공은 막는 자세로도 남은 체력을 모두 빼앗으므로, 큰 한 방 앞에서도 숨지 않고 빨아들인다', () => {
+    const b = stage({ heroes: ['rogue', 'warrior'], mobs: ['onefoot', 'lostrogue'], more: { bag: NONE } });
+    unleash(foe(b), 'stomp', 'rogue');
+    const [u, prey] = [hero(b, 'rogue'), foe(b, 1)];
+    prey.hp = Math.round(prey.maxHp * SKILLS.drain.prey! * 0.9);
+    u.slots = ['drain', 'hide'];
+    expect(chooseOrders(b, [u]).rogue).toEqual({ stance: 'guard', cmd: { kind: 'skill', skill: 'drain', target: prey.uid } });
+  });
+
+  it('나보다 늦게 치는 사람의 몫까지 셈해 먼저 쓰러뜨릴 수 있다고 믿지 않는다', () => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: ['onefoot'], more: { bag: NONE } });
+    unleash(foe(b), 'stomp', 'warrior');
+    const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
+    Object.assign(w, { slots: [], spd: 1000, hp: w.maxHp });
+    const fire = (stance: StanceId): Order => cast(m, 'fire', foe(b), 1, stance);
+    const [mine, hers] = [forecast(b, w, hit(foe(b)))!, forecast(b, m, fire('normal'))!];
+    // 둘이 함께 쳐야 쓰러진다
+    foe(b).hp = Math.round(mine + hers * 0.5);
+    const pose = (stance: StanceId, spd: number): StanceId => {
+      m.spd = spd;
+      return chooseOrders(b, [w], { mage: fire(stance) }).warrior!.stance;
+    };
+    // 주술사가 전사보다 먼저 치면 전사가 마저 쓰러뜨리고, 나중에 치면 그 전에 맞는다
+    expect(pose('normal', 3000) === 'guard').toBe(false);
+    expect(pose('normal', 1)).toBe('guard');
+  });
+
+  it('반격 자세로 기다리는 턴에는 칼에 바른 독이 묻을 것으로 치지 않는다', () => {
+    const wait = (coated: boolean): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const b = stage({ heroes: ['rogue'], mobs: ['lostwarrior'], seed, more: { bag: NONE } });
+        Object.assign(foe(b), { hp: 1e4, maxHp: 1e4, atk: 60, def: 0, stance: 'normal', plan: { kind: 'attack', target: 'rogue' }, tell: { text: '노린다', tone: 'warn', target: 'rogue' } });
+        const u = hero(b, 'rogue');
+        Object.assign(u, { slots: [], status: coated ? { venom: 3 } : {} });
+        n += Number(chooseOrders(b, [u]).rogue!.stance === 'counter');
+      }
+      return n;
+    };
+    expect(wait(true)).toBeLessThanOrEqual(wait(false));
+    expect(wait(true)).toBe(0);
+  });
+});
+
+describe('덕을 볼 만큼만 친다', () => {
+  it('이번 턴에 나서지 못하는 동료보다 앞서려고 서두르지 않는다', () => {
+    const rush = (held?: (b: Battle, w: Unit) => void): number => {
+      const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['lostwarrior'], more: { bag: NONE } });
+      calm(b, 10_000);
+      const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+      t.slots = ['curse', 'might', 'judge'];
+      held?.(b, w);
+      return ideasOf(look(b, t, {}), false).flatMap((i) => i.haste).filter((h) => h.than.uid === w.uid).length;
+    };
+    expect(rush()).toBeGreaterThan(0);
+    expect(rush((_, w) => void (w.status.stun = 2))).toBe(0);
+    expect(rush((_, w) => void (w.status.charm = 2))).toBe(0);
+    expect(rush((b, w) => void (w.mem.called = b.round))).toBe(0);
+  });
+
+  it('반격 자세인 적을 나보다 늦게 마비시킬 사람은 믿지 않는다. 먼저 치면 되받아 맞는다', () => {
+    const draws = (spd: number): number => {
+      const b = stage({ heroes: ['rogue', 'mage'], mobs: ['turtle'], more: { bag: NONE } });
+      calm(b);
+      Object.assign(foe(b), { stance: 'counter', atk: 100 });
+      const [r, m] = [hero(b, 'rogue'), hero(b, 'mage')];
+      r.spd = 500;
+      m.spd = spd;
+      return ideasOf(look(b, r, { mage: cast(m, 'shock', foe(b)) }), false).find((i) => i.cmd.kind === 'attack')!.draws;
+    };
+    expect(draws(1000)).toBe(0);
+    expect(draws(300)).toBeGreaterThan(0);
+  });
+
+  it('연계로 터지는 독은 때린 피해와 따로 적는다. 자세를 타지 않고 체력으로 되찾지도 못한다', () => {
+    const blow = (poison: number): { n: number; burst?: number } => {
+      const b = stage({ heroes: ['mage'], mobs: ['lostwarrior'], more: { bag: NONE } });
+      calm(b, 10_000);
+      if (poison) Object.assign(foe(b), { status: { poison: 3 }, sting: { poison } });
+      hero(b, 'mage').slots = ['fire'];
+      return ideasOf(look(b, hero(b, 'mage'), {}), false).find((i) => i.cmd.kind === 'skill')!.hits[0]!;
+    };
+    expect(blow(0).burst).toBe(0);
+    expect(blow(50).burst).toBe(3 * 50 * LINKS.wildfire.burst!);
+    expect(blow(50).n).toBeCloseTo(blow(0).n, 0);
+  });
+
+  it('터질 독은 운을 타지 않으므로 줄여 잡지 않는다. 확실히 쓰러뜨릴 적 앞에서는 막지 않는다', () => {
+    /** 남은 체력이 화염부 피해의 share배에 터질 독을 더한 만큼인 적이 큰 한 방을 준비했다 */
+    const blaze = (share: number): { b: Battle; m: Unit; f: Unit } => {
+      const b = stage({ heroes: ['mage', 'rogue'], mobs: ['onefoot'], more: { bag: NONE } });
+      const [m, f] = [hero(b, 'mage'), foe(b)];
+      Object.assign(m, { slots: ['fire'], spd: 5000 });
+      Object.assign(f, { status: { poison: 3 }, sting: { poison: 200 } });
+      unleash(f, 'stomp', 'mage');
+      const burst = burstOf(f, LINKS.wildfire.burst!);
+      f.hp = Math.round((forecast(b, m, cast(m, 'fire', f))! - burst) * share + burst);
+      return { b, m, f };
+    };
+    const guards = (share: number): boolean => {
+      const { b, m } = blaze(share);
+      return chooseOrders(b, [m]).mage!.stance === 'guard';
+    };
+    expect([guards(1.1), guards(1.3)]).toEqual([false, true]);
+    const { b, m, f } = blaze(0.9);
+    hero(b, 'rogue').spd = 1;
+    expect(look(b, hero(b, 'rogue'), { mage: cast(m, 'fire', f) }).onTurn.get(f.uid)).toBe(0);
+  });
+
+  it('쓰러지지 않을 적이면, 터질 독이 묻어 있어도 자세를 다르게 잡지 않는다', () => {
+    const pose = (poison: number): StanceId => {
+      const b = stage({ heroes: ['mage'], mobs: ['lostwarrior'], more: { bag: NONE } });
+      calm(b, 10_000);
+      const m = hero(b, 'mage');
+      m.slots = ['fire'];
+      Object.assign(foe(b), { atk: Math.round(m.maxHp * 0.1), plan: { kind: 'attack', target: 'mage' }, tell: { text: '노린다', tone: 'warn', target: 'mage' } });
+      if (poison) Object.assign(foe(b), { status: { poison: 3 }, sting: { poison } });
+      return chooseOrders(b, [m]).mage!.stance;
+    };
+    expect(pose(200)).toBe(pose(0));
+  });
+
+  it('제 몸에 거는 힘의 값어치는 회복이 먼저 오든 늦게 오든 같다', () => {
+    const gain = (spd: number): number => {
+      const b = stage({ heroes: ['warrior', 'taoist'], mobs: ['lostwarrior'], more: { bag: NONE } });
+      calm(b, 20_000);
+      const [w, t] = [hero(b, 'warrior'), hero(b, 'taoist')];
+      Object.assign(w, { slots: ['double', 'last'], hp: Math.round(w.maxHp * 0.3), spd: 500 });
+      t.spd = spd;
+      return ideasOf(look(b, w, { taoist: cast(t, 'heal', w, 4) }), false).find((i) => i.cmd.kind === 'skill' && i.cmd.skill === 'double')!.gain;
+    };
+    expect(gain(1)).toBeCloseTo(gain(5000), 3);
+  });
+});
+
 describe('사람이 고른 명령을 보고', () => {
+  it('체력을 모두 걸기로 한 사람은 맞기 전에 지키거나 살린다', () => {
+    const helped = (order: (w: Unit, f: Unit) => Order): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const b = stage({ heroes: ['warrior', 'taoist'], mobs: ['lostwarrior', 'lostrogue'], seed, more: { bag: NONE } });
+        const [w, t] = [hero(b, 'warrior'), hero(b, 'taoist')];
+        // 전사가 먼저 치고, 도사가 거들고, 그다음에 적이 전사를 때린다. 멀쩡한 전사에게는 따끔할 뿐이다
+        Object.assign(w, { spd: 1000 });
+        Object.assign(t, { spd: 500, slots: ['heal', 'vajra', 'curse', 'judge'] });
+        for (const f of foes(b)) Object.assign(f, { hp: 1e5, maxHp: 1e5, atk: 40, stance: 'normal', plan: { kind: 'attack', target: w.uid }, tell: null });
+        const id = skillOf(chooseOrders(b, [t], { warrior: order(w, foe(b)) }).taoist!);
+        n += Number(id === 'heal' || id === 'vajra');
+      }
+      return n;
+    };
+    expect(helped((_, f) => hit(f))).toBe(0);
+    expect(helped((w, f) => cast(w, 'last', f))).toBe(20);
+  });
+
+  it('늦게 올 회복을 믿고, 남은 체력으로 치는 기술을 먼저 쓰지 않는다', () => {
+    const pick = (spd: number): SkillId | null => {
+      const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['lostwarrior'], more: { bag: NONE } });
+      calm(b, 100_000);
+      const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+      Object.assign(w, { slots: ['taegeuk'], hp: Math.round(w.maxHp * 0.2), spd: 500 });
+      t.spd = spd;
+      return skillOf(chooseOrders(b, [w], { taoist: cast(t, 'heal', w, 4) }).warrior!);
+    };
+    expect([pick(1000), pick(1)]).toEqual(['taegeuk', null]);
+  });
+
+  it('곧 고쳐 줄 사람이 있으면 버틸 수 있으므로, 쉬지 않고 친다', () => {
+    const kind = (healed: boolean): string => {
+      const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['lostwarrior'], more: { bag: NONE } });
+      calm(b, 3000);
+      const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+      Object.assign(foe(b), { atk: 160, spd: 1, plan: { kind: 'attack', target: 'warrior' }, tell: { text: '노린다', tone: 'warn', target: 'warrior' } });
+      Object.assign(w, { slots: ['pierce'], hp: Math.round(w.maxHp * 0.25), spd: 900 });
+      t.spd = 500;
+      return chooseOrders(b, [w], healed ? { taoist: cast(t, 'heal', w, 4) } : {}).warrior!.cmd.kind;
+    };
+    expect([kind(true), kind(false)]).toEqual(['skill', 'rest']);
+  });
+
+  it('겁을 씻어 주기로 했어도 이번 턴에는 막지 못하므로, 큰 한 방 앞에서도 할 일을 한다', () => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: ['onefoot'], more: { bag: { ...NONE, talisman: 1 } } });
+    unleash(foe(b), 'stomp', 'mage');
+    const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
+    w.spd = 5000;
+    m.slots = ['fire'];
+    const order = (): Order => chooseOrders(b, [m], { warrior: does({ kind: 'item', item: 'talisman', target: 'mage' }) }).mage!;
+    expect(order().stance).toBe('guard');
+    m.status.fear = 3;
+    expect(order()).toMatchObject({ stance: 'normal', cmd: { kind: 'skill', skill: 'fire' } });
+  });
+
   it('이미 끊기로 한 적을 또 끊지 않는다', () => {
     const b = stage({ heroes: ['mage', 'rogue'], mobs: ['onefoot'], more: { bag: NONE } });
     const r = hero(b, 'rogue');

@@ -202,6 +202,29 @@ describe('연계', () => {
     expect(readyLinks(b, hero(b, 'rogue'))).toEqual([]);
   });
 
+  it('앞사람의 일까지 그려 볼 때는, 지금 겨눌 수 있고 그때까지 서 있을 적의 표시만 센다', () => {
+    const { sharing, spirited } = LINKS;
+    const ready = (l: LinkDef, change: (soon: Battle) => void): number => {
+      const b = duo(l, [FRONT, BACK]);
+      const u = hero(b, l.pair[1]);
+      u.slots = [l.by[0]!];
+      const soon = structuredClone(b);
+      change(soon);
+      return readyLinks(b, u, soon).length;
+    };
+    const mark = (i: number, down: boolean) => (soon: Battle): void => {
+      foe(soon, i).status[sharing.mark] = 3;
+      if (down) foe(soon).hp = 0;
+    };
+    expect([ready(sharing, mark(0, false)), ready(sharing, mark(0, true)), ready(sharing, mark(1, true))]).toEqual([1, 0, 0]);
+    // 사람에게 걸린 것은 누구를 쳐도 터진다
+    const zeal = (soon: Battle): void => {
+      hero(soon, 'warrior').status[spirited.mark] = 3;
+      foe(soon).hp = 0;
+    };
+    expect(ready(spirited, zeal)).toBe(1);
+  });
+
   it('두 사람이 저마다 걸어 두었으면 한 번에 함께 터진다', () => {
     const [ice, zeal] = [LINKS.shatter, LINKS.spirited];
     const by = ice.by.find((id) => zeal.by.includes(id))!;

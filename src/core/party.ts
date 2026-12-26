@@ -50,12 +50,8 @@ export const buildOf = (cls: ClassId, flags: Flags): number => Math.max(0, BUILD
 export const planOf = (cls: ClassId, level: number, i: number): SkillId[] => BUILDS[cls][i]!.order.filter((id) => SKILLS[id].learn <= level).slice(0, SLOTS);
 /** 그 짜임이 제대로 서려면 더 배워야 하는 기술. 먼저 배우는 것부터 */
 export const awaited = (cls: ClassId, level: number, i: number): SkillId[] => BUILDS[cls][i]!.order.slice(0, SLOTS).filter((id) => SKILLS[id].learn > level).sort((a, b) => SKILLS[a].learn - SKILLS[b].learn);
-/** 지금 끼운 기술이 몇 째 짜임인지. 손수 고른 것이면 -1. 배운 것이 적을 때는 두 짜임이 같은 기술을 권하기도 해서 고른 쪽부터 본다 */
-export function wornBuild(h: Hero, flags: Flags): number {
-  const fits = (i: number): boolean => planOf(h.cls, h.level, i).every((id) => h.slots.includes(id));
-  const mine = buildOf(h.cls, flags);
-  return fits(mine) ? mine : BUILDS[h.cls].findIndex((_, i) => fits(i));
-}
+/** 지금 끼운 기술이 몇째 짜임인지. 손수 고른 것이면 -1. 자리보다 많이 배워야 짜임끼리 달라지므로 그때만 묻는다 */
+export const wornBuild = (h: Hero): number => BUILDS[h.cls].findIndex((_, i) => planOf(h.cls, h.level, i).every((id) => h.slots.includes(id)));
 /** 이 레벨에 권하는 기술 */
 export const suggest = (cls: ClassId, level: number, flags: Flags = []): SkillId[] => planOf(cls, level, buildOf(cls, flags));
 
@@ -79,7 +75,7 @@ export const linksOf = (party: readonly Worn[], flags: Flags): LinkDef[] =>
     return giver && taker && (giver.slots.some((id) => l.from.includes(id)) || marksByArt(giver, l.mark, flags)) && taker.slots.some((id) => l.by.includes(id));
   });
 
-/** 마지막에 익힌 재주로 안 직업 이름 */
+/** 그 재주가 딸린 갈래의 이름. 재주가 없으면 처음 직업의 이름 */
 export const nameByArt = (cls: ClassId, art: ArtId | undefined): string => CLASSES[cls].ranks.flat().find((w) => w.art === art)?.name ?? CLASSES[cls].name;
 
 /** 승급에 따라 달라지는 직업 이름 */

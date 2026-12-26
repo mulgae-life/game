@@ -1,0 +1,249 @@
+import { ARTS } from '../../data/classes';
+import { ITEMS } from '../../data/items';
+import type { LinkDef } from '../../data/links';
+import { COMBOS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
+import { STATUSES, statusOf } from '../../data/status';
+import {
+  backOf, bestow, burstBy, canAct, clearStatus, coat, comboHeal, extrasOf, fallen, feasted, foil, force, forecast, has, healPower, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, linksOn, living, masteryLv, mpSpend, pierced, plainDamage, raise, reachable, refill, searOf, seen, setStatus, skillTargets, smear, spread, sting, swings, turnOf, unitOf, vanish, wash, weakest,
+  REST_GAIN, SWING_GAIN,
+} from '../battle';
+import type { Battle, BattleEvent, Command, Order, StanceId, Unit } from '../types';
+
+// 앞사람이 정한 일이 벌어진 뒤를 그려 본다. 규칙의 함수를 규칙과 같은 차례로 불러, 그린 것이 실제와 어긋나지 않게 한다
+
+export type Orders = Record<string, Order>;
+/** 이 사람의 명령을 뺀 나머지 */
+export const without = (given: Orders, uid: string): Orders => {
+  const { [uid]: _, ...rest } = given;
+  return rest;
+};
+/** 합격기에 함께 나서느라 제 차례를 쓰는 사람. 합격기는 한 턴에 한 번뿐이다 */
+export const partnerIn = (given: Orders): string | undefined => Object.values(given).map((o) => o.cmd).find((c) => c.kind === 'combo')?.mate;
+
+export interface Sketch {
+  /** 지금의 싸움 */
+  now: Battle;
+  /** 내 차례가 왔을 때의 싸움. 나보다 늦게 움직이는 사람이 할 일은 아직 벌어지지 않았다 */
+  turn: Battle;
+  /** 다른 사람들이 정한 일을 모두 끝낸 싸움. 나보다 늦게 움직이는 사람이 거는 상태와 거는 체력은 내가 움직일 때 아직 없으므로 넣지 않는다. 적이 움직이기 전에 확실히 거는 마비와 겁만 넣는다 */
+  b: Battle;
+  /** 내 차례가 왔을 때 적마다 남아 있을 체력. 앞사람의 피해를 적게 잡아, 이것까지 깎으면 확실히 쓰러진다 */
+  onTurn: Map<string, number>;
+  /** 때리기로 한 적이 맞기 전에 먼저 움직일 확률 */
+  slip: Map<string, number>;
+}
+
+/** 명령 하나를 그리는 동안 함께 보는 것 */
+interface Deed extends Omit<Sketch, 'turn'> {
+  u: Unit;
+  stance: StanceId;
+  cmd: Command;
+  /** 나보다 먼저 움직이는지 */
+  ahead: boolean;
+  /** 규칙의 함수가 내는 사건. 보여 줄 데가 없어 버린다 */
+  ev: BattleEvent[];
+}
+
+/** 확실히 쓰러진다고 보는 몫. 피해는 운에 따라 7%까지 덜 들어간다 */
+export const SURE = 0.93;
+
+/** 이 명령을 고른 사람이 than보다 먼저 움직일 확률. 차례는 턴이 시작될 때의 모습으로 한 번만 정해지므로 그려 본 싸움이 아니라 지금의 싸움으로 셈한다 */
+export function leads(now: Battle, u: Unit, stance: StanceId, cmd: Command, than: Unit): number {
+  const [a, c] = [unitOf(now, u.uid), unitOf(now, than.uid)];
+  const gap = turnOf(now, a, stance, cmd) - turnOf(now, c, seen(c).stance);
+  return Math.max(0, Math.min(1, 0.5 + gap / (0.2 * (a.spd + c.spd))));
+}
+
+/** 인과응보를 익힌 도사가 이만큼 고칠 때 그 적이 입는 피해 */
+export const karma = (u: Unit, to: Unit, healed: number, stance: StanceId): number => plainDamage(u, to, healed * ARTS.karma.by, { kind: 'skill', raw: true }, stance);
+
+/** mine은 내가 하려는 일이다. 누구보다 먼저 움직이는지를 셈하는 데만 쓴다 */
+export function foresee(now: Battle, me: Unit, given: Orders, mine: Order): Sketch {
+  // 통째로 베껴 그린다. 난수도 따로 굴러 진짜 싸움은 그대로다
+  const b = structuredClone(now);
+  // 아직 정하지 않은 사람은 보통 자세로 친다. 지난 턴의 자세는 이번 턴과 상관없다
+  for (const u of b.units) if (u.side === 'ally') u.stance = given[u.uid]?.stance ?? 'normal';
+  const k: Omit<Sketch, 'turn'> = { now, b, onTurn: new Map(living(now, 'enemy').map((f) => [f.uid, f.hp])), slip: new Map() };
+  const mySpeed = turnOf(now, me, mine.stance, mine.cmd);
+  // 합격기에 따라나선 사람이 따로 골라 둔 일은 벌어지지 않는다
+  const partner = partnerIn(given);
+  const acts = Object.entries(given).filter(([uid]) => uid !== me.uid && uid !== partner)
+    .map(([uid, { stance, cmd }]) => ({ u: unitOf(b, uid), stance, cmd, speed: turnOf(now, unitOf(now, uid), stance, cmd) }))
+    .sort((x, y) => y.speed - x.speed);
+  const play = (ahead: boolean): void => {
+    for (const { u, stance, cmd, speed } of acts) if (speed > mySpeed === ahead && canAct(u) && !has(u, 'charm')) happen({ ...k, u, stance, cmd, ahead, ev: [] });
+  };
+  play(true);
+  // 나보다 늦은 사람이 없으면 두 싸움은 같다
+  const turn = acts.some((x) => x.speed <= mySpeed) ? structuredClone(b) : b;
+  play(false);
+  return { ...k, turn };
+}
+
+function happen(d: Deed): void {
+  const { b, u, stance, cmd } = d;
+  const slain = b.slain.length;
+  if (cmd.kind === 'attack') {
+    const to = reachable(b, u, 'near').find((x) => x.uid === cmd.target);
+    // 반격 자세면 맞을 때까지 기다린다
+    if (to && stance !== 'counter') swing(d, cmd, to);
+  } else if (cmd.kind === 'rest') refill(d.ev, u, u.maxMp * REST_GAIN);
+  else if (cmd.kind === 'item') use(d, cmd);
+  else if (cmd.kind === 'combo') together(d, cmd);
+  else if (cmd.kind === 'skill') cast(d, cmd);
+  // 먼저 움직일 수 있는 적은 다시 숨기 전에 때린다
+  if (outruns(d)) for (const x of cmd.kind === 'combo' ? [u, unitOf(b, cmd.mate)] : [u]) vanish(b, d.ev, x, slain);
+}
+
+/** 적이 움직이기 전에 확실히 닿는지. 늦으면 이번 턴에는 막지 못한다 */
+const intime = ({ now, u, stance, cmd }: Deed, to: Unit): boolean => leads(now, u, stance, cmd, to) >= 1;
+/** 움직일 수 있는 적 모두보다 확실히 먼저인지. 앞사람이 쓰러뜨릴 적도 그 전에 움직일 수 있으면 센다 */
+const outruns = (d: Deed): boolean =>
+  living(d.now, 'enemy').map((f) => unitOf(d.b, f.uid)).every((f) => has(f, 'stun') || intime(d, f) || (f.hp <= 0 && !d.slip.get(f.uid)));
+
+type Doing<K extends Command['kind']> = Extract<Command, { kind: K }>;
+/** 맞는 순간 들어갈 피해의 어림. 턴마다 탈 몫은 뺀다 */
+function guess({ b, u, stance }: Deed, cmd: Doing<'attack' | 'skill' | 'combo'>, to: Unit): number {
+  const n = forecast(b, u, { stance, cmd: { ...cmd, target: to.uid } }) ?? 0;
+  return cmd.kind === 'skill' ? n - searOf(u, cmd.skill, to).all : n;
+}
+
+/** 체력을 채우고, 채운 만큼을 돌려준다 */
+function lift(x: Unit, n: number): number {
+  const gain = x.hp > 0 ? Math.max(0, Math.min(x.maxHp - x.hp, n)) : 0;
+  x.hp += gain;
+  return gain;
+}
+/** 나쁜 상태를 씻는다. 적이 먼저 움직일 수 있으면, 끌려 나온 사람은 앞줄에 선 채로 맞는다 */
+function rinse(d: Deed, x: Unit): void {
+  const { row, lane } = x;
+  wash(d.b, d.ev, x);
+  if (!outruns(d)) Object.assign(x, { row, lane });
+}
+
+/** 적의 체력을 깎고, 그 피해에서 되찾을 것을 되찾는다. all이면 남은 체력이 얼마든 모두 깎는다. burst는 함께 터지는 독이라 운을 타지 않고 되찾지도 못한다. back이 false면 되찾지 않는다 */
+function land(d: Deed, to: Unit, n: number, { all = false, burst = 0, back = true } = {}): void {
+  const { now, b, u, stance, cmd, ahead, onTurn, slip } = d;
+  if (n <= 0) return;
+  if (ahead && back) lift(u, n * backOf(u));
+  const least = n * SURE + burst;
+  const left = (hp: number, dealt: number): number => (all || least >= hp ? 0 : Math.max(1, hp - dealt));
+  const stood = to.hp > 0;
+  to.hp = left(to.hp, n + burst);
+  slip.set(to.uid, Math.max(slip.get(to.uid) ?? 0, 1 - leads(now, u, stance, cmd, to)));
+  if (ahead) onTurn.set(to.uid, left(onTurn.get(to.uid)!, least));
+  if (!stood || to.hp > 0 || !to.mob) return;
+  for (const f of living(b, 'enemy')) if (intime(d, f)) foil(f, to.mob);
+  if (!ahead) return;
+  spread(b, d.ev, to);
+  b.slain.push(to.mob);
+}
+
+/** 여러 대로 나누어 치는 피해. shares는 대마다의 배율이다. 앞의 칼에 묻은 독이 다음 칼에 쓰러질 때 옮으므로 한 대씩 넣는다 */
+const split = (n: number, shares: number[]): number[] => shares.map((x) => (n * x) / shares.reduce((sum, s) => sum + s, 0));
+
+/** 기본 공격. 맞힐 때마다 마력이 돌아오고 칼에 바른 독이 묻는다. 숨어 있던 것은 드러난다 */
+function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
+  const { b, u, ahead, ev } = d;
+  const blows = split(guess(d, cmd, to), swings(u));
+  for (const n of blows) {
+    land(d, to, n);
+    if (ahead) coat(ev, u, to);
+  }
+  refill(ev, u, u.maxMp * SWING_GAIN * blows.length);
+  if (ahead) clearStatus(b, ev, u, 'hide');
+}
+
+function use(d: Deed, { item, target }: Doing<'item'>): void {
+  const { b, u, ev } = d;
+  const it = ITEMS[item];
+  const pool = itemTargets(b, u, item);
+  const to = pool.find((x) => x.uid === target) ?? (it.raise ? pool[0] : u);
+  if (!to || b.bag[item] <= 0) return;
+  b.bag[item] -= 1;
+  if (it.raise) raise(ev, to, it.raise);
+  if (it.washes) rinse(d, to);
+  if (it.hp) lift(to, to.maxHp * it.hp);
+  if (it.mp) refill(ev, to, to.maxMp * it.mp);
+}
+
+function together(d: Deed, cmd: Doing<'combo'>): void {
+  const { b, u, ahead, ev } = d;
+  const c = COMBOS[cmd.combo];
+  const mate = unitOf(b, cmd.mate);
+  b.momentum = 0;
+  if (c.raise) for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
+  const foes = reachable(b, u, 'any');
+  const list = c.target === 'allies' ? living(b, 'ally') : c.target === 'foes' ? foes : foes.filter((x) => x.uid === cmd.target);
+  for (const { x, n } of list.map((x) => ({ x, n: c.blow ? guess(d, cmd, x) : 0 }))) {
+    land(d, x, n);
+    if (x.hp <= 0) continue;
+    if (c.washes) rinse(d, x);
+    if (c.heals) lift(x, comboHeal(u, mate, cmd.combo, x));
+    if (c.cuts && intime(d, x)) interrupt(ev, x);
+    if (ahead) leave(ev, u, mate, cmd.combo, x);
+  }
+}
+
+/** 터진 연계로 걸어 둔 것이 풀리고, 가장 다친 사람이 낫는다 */
+function release(d: Deed, to: Unit, links: LinkDef[], dealt: number): void {
+  for (const l of links) {
+    if (l.share) lift(weakest(living(d.b, 'ally'))!, dealt * l.share);
+    if (l.spent) clearStatus(d.b, d.ev, to, l.mark);
+  }
+}
+
+function cast(d: Deed, cmd: Doing<'skill'>): void {
+  const { b, u, stance, ahead, ev } = d;
+  const id = cmd.skill;
+  const s = SKILLS[id];
+  const lv = masteryLv(u, id);
+  const pool = skillTargets(b, u, id);
+  const targets = s.target === 'enemy' || s.target === 'ally' || s.target === 'fallen' ? pool.filter((x) => x.uid === cmd.target) : pool;
+  const to = targets[0];
+  if (!to) return;
+  // 힘은 값을 치르기 전의 체력과 마력에서 나온다
+  const hits = s.blow && !s.later ? [...targets.map((x) => ({ to: x, n: guess(d, cmd, x) })), ...pierced(b, u, id, to, stance)] : [];
+  if (ahead) {
+    u.hp -= hpSpend(b, u, id, to);
+    if (s.own === 'first') bestow(ev, u, id, lv, u);
+  }
+  u.mp = Math.max(0, u.mp - mpSpend(u, id));
+  let longer = 0;
+  for (const h of hits) {
+    const links = linksOn(b, u, id, h.to);
+    const burst = burstBy(links, h.to);
+    split(h.n - burst, has(u, 'echo') ? [1, STATUSES.echo.by] : [1]).forEach((n, i) => {
+      // 분신은 한 번 더 따라 치지만, 이미 쓰러진 적에게서는 되찾을 것이 없다
+      const back = h.to.hp > 0;
+      land(d, h.to, n, { burst: i === 0 ? burst : 0, back });
+      if (!ahead) return;
+      release(d, h.to, links, back ? n : 0);
+      smear(ev, u, id, h.to);
+    });
+    if (ahead) longer = Math.max(longer, ...links.map((l) => l.longer ?? 0));
+  }
+  if (s.shows && ahead) clearStatus(b, ev, u, 'hide');
+  if (s.feasts) {
+    const taken = to.hp;
+    land(d, to, taken, { all: true });
+    if (ahead) u.hp = feasted(u, s.feasts, taken);
+  }
+  if (s.refills) refill(ev, u, u.maxMp * s.refills);
+  if (s.washes) for (const x of targets) rinse(d, x);
+  if (s.mend) {
+    const healed = targets.reduce((n, x) => n + lift(x, healPower(u, id) * masteryBoost(lv)), 0);
+    const foe = karmaTo(b, u);
+    if (foe) land(d, foe, karma(u, foe, healed, stance));
+  }
+  if (s.raise) raise(ev, to, raisedAt(s, lv));
+  if (s.sting && ahead) sting(ev, to, s.sting.status, s.sting.turns, lasting(u, force(u, s.sting.blow)) * masteryBoost(lv));
+  for (const x of targets) {
+    const early = intime(d, x);
+    // 적을 묶거나 덜 아프게 때리게 하는 것은, 나보다 늦어도 적이 움직이기 전이면 덕을 본다
+    if (s.own !== 'first' && (s.gives?.status === 'stun' ? early : ahead)) bestow(ev, u, id, lv, s.own ? u : x, longer);
+    else if (early && !ahead) for (const g of extrasOf(u, id, x)) if (statusOf(g.status).deals) setStatus(ev, x, g.status, g.turns);
+    if (s.cuts && x.hp > 0 && early) interrupt(ev, x);
+  }
+  if (s.follows) swing(d, cmd, to);
+}

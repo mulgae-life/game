@@ -1,5 +1,6 @@
 import { DIFFICULTIES } from '../../data/difficulty';
 import { CURVE, LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
+import { MOB_SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Battle, BattleEvent, MobId, StatusId, Unit } from '../types';
 
@@ -30,6 +31,12 @@ const veiled = (u: Unit): boolean => u.mob !== undefined && MOBS[u.mob].faceless
 /** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
 export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
 export const ratio = (u: Unit): number => u.hp / u.maxHp;
+/** 체력이 가장 적은 비율로 남은 쪽 */
+export const weakest = (list: readonly Unit[]): Unit | null => list.reduce<Unit | null>((a, x) => (a === null || ratio(x) < ratio(a) ? x : a), null);
+/** 붙잡은 사람과 자세로 겨루려는 적인지 */
+export const dueling = (f: Unit): boolean => f.plan?.kind === 'skill' && MOB_SKILLS[f.plan.skill].duel === true;
+/** 모은 기를 끊을 만한 적인지 */
+export const loaded = (f: Unit): boolean => f.charging !== null && !has(f, 'grit') && !dueling(f);
 
 /** 전투마다 한 번뿐인 것을 쓴다. 이미 썼으면 false */
 export function spend(u: Unit, key: string): boolean {
@@ -126,7 +133,7 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const lift = b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
   const level = m.level + lift;
   /** 오른 레벨을 바퀴 수로 친 것 */
-  const turns = lift / LOOP_LEVELS;
+  const loops = lift / LOOP_LEVELS;
   const [now, then] = [curve(m.level), curve(level)];
   const hard = DIFFICULTIES[b.difficulty];
   // 여의주는 정해진 턴 안에 깨야 하는 것이라 더 단단하게 하지 않는다
@@ -135,7 +142,7 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh * (b.yard?.tough ?? 1)));
   return {
     uid: `e${b.nextUid++}`, side: 'enemy', name: m.name, mob, form: 0, look: null, level, exp: 0,
-    hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * turns)), spd: Math.round(m.spd + turns * 12),
+    hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * loops)), spd: Math.round(m.spd + loops * 12),
     crit: 5, leech: 0, power: 0, evade: m.evade ?? 0.03, row, lane, stance: 'normal', status: {}, sting: {}, slots: [], cooldown: {}, mastery: {},
     arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: {}, gone: false,
   };

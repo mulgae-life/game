@@ -33,7 +33,7 @@ export interface Hit {
 export const wishedAtk = (b: Battle, atk: number): number => (b.wish === 'atk' ? Math.round(atk * (1 + WISH.by)) : atk);
 
 /** 쇠를 먹는 짐승은 불에 약하다 */
-export const kindling = (u: Unit): number => (u.mob === 'bulgasari' && u.form > 0 ? 1.5 : 1);
+const kindling = (u: Unit): number => (u.mob === 'bulgasari' && u.form > 0 ? 1.5 : 1);
 
 /** 일행이 함께 쌓는 기세 */
 export function rouse(b: Battle, amount: number): void {
@@ -72,13 +72,18 @@ function edgeOf(from: Unit, to: Unit, h: Hit): Edge | undefined {
 }
 
 /** 걸린 상태들이 바꾸는 배율. 주는 피해와 받는 피해 */
-export const dealsOf = (u: Unit): number => STATUS_OF(u).reduce((n, s) => n * (statusOf(s).deals ?? 1), 1);
-export const takesOf = (u: Unit): number => STATUS_OF(u).reduce((n, s) => n * (statusOf(s).takes ?? 1), 1);
-const STATUS_OF = (u: Unit): StatusId[] => Object.keys(u.status) as StatusId[];
+const statusesOf = (u: Unit): StatusId[] => Object.keys(u.status) as StatusId[];
+const dealsOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * (statusOf(s).deals ?? 1), 1);
+const takesOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * (statusOf(s).takes ?? 1), 1);
 
 /** 턴마다 입히는 피해. 거는 사람의 힘은 걸 때 굳고, 맞는 쪽의 형편은 다칠 때마다 본다 */
 export const lasting = (from: Unit, base: number): number => base * (1 + from.power / 100) * dealsOf(from);
 export const smart = (to: Unit, s: 'burn' | 'poison', amount: number): number => amount * takesOf(to) * (s === 'burn' ? kindling(to) : 1);
+
+/** 턴이 끝날 때 화상이나 독으로 입는 피해 */
+export const tickOf = (u: Unit, s: 'burn' | 'poison'): number => smart(u, s, u.sting[s] ?? 0);
+/** 준 피해에서 체력으로 되찾는 몫. given은 막 걸려는 상태다 */
+export const backOf = (u: Unit, given?: StatusId): number => u.leech / 100 + (given === 'vamp' || has(u, 'vamp') ? STATUSES.vamp.by : 0);
 
 /** 운(±7%)과 치명타를 뺀 피해량. pose는 아직 잡지 않은 자세로 미리 셈할 때 준다 */
 export function plainDamage(from: Unit, to: Unit, base: number, h: Hit, pose: StanceId = from.stance): number {
@@ -123,7 +128,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (from.side !== to.side) {
     rouse(b, from.side === 'ally' ? ROUSE.hit : ROUSE.hurt + (to.stance === 'guard' ? ROUSE.brace : 0));
   }
-  const back = from.leech / 100 + (has(from, 'vamp') ? STATUSES.vamp.by : 0);
+  const back = backOf(from);
   if (back > 0 && from.hp > 0) mend(ev, from, dealt * back, { from: to.uid });
   if (to.hp === 0) fall(b, ev, to);
   else if (to.cls && to.side === 'ally' && to.hp < to.maxHp * 0.3 && chance(b.rng, 0.3)) ev.push({ t: 'say', uid: to.uid, text: pick(b.rng, HURT_LINES[to.cls]) });
@@ -165,7 +170,7 @@ export function raise(ev: BattleEvent[], u: Unit, share: number): void {
 }
 
 /** 번지는 독을 익힌 도적이 있으면, 중독된 적이 쓰러질 때 남은 독이 다른 적에게 옮는다 */
-function spread(b: Battle, ev: BattleEvent[], u: Unit): void {
+export function spread(b: Battle, ev: BattleEvent[], u: Unit): void {
   const { poison } = u.sting;
   if (u.side !== 'enemy' || !poison || !living(b, 'ally').some((x) => x.arts.includes('contagion'))) return;
   for (const x of living(b, 'enemy')) if (x.uid !== u.uid && !has(x, 'under')) sting(ev, x, 'poison', ARTS.contagion.turns, poison);

@@ -7,7 +7,7 @@ import { skillNotes } from '../skillText';
 import { ended } from '../words';
 import { head, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
-// 설명서의 셋째 갈래: 직업마다의 기술, 승급, 권하는 짜임
+// 설명서의 셋째 장: 직업마다의 기술, 승급, 권하는 짜임
 
 /** 모두 배운 뒤의 레벨 */
 const GROWN = Math.max(...Object.values(SKILLS).map((s) => s.learn));

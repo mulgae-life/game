@@ -9,7 +9,7 @@ import { MOBS } from '../../data/mobs';
 import { jeon, josa } from '../words';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
-// 설명서의 넷째 갈래: 먹을 것, 장비, 벼리기, 노리개
+// 설명서의 넷째 장: 먹을 것, 장비, 벼리기, 노리개
 
 const bag = (): Block[] => [
   say('싸울 때는 가방에서 꺼내 쓴다. 걸을 때는 인물 창에서 고기와 식혜를 먹인다.'),
