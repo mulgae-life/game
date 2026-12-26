@@ -8,7 +8,7 @@ export type FloorId =
 
 export type BossId = 'tusk' | 'ratlord' | 'gumiho' | 'dokkaebi' | 'reaper' | 'imugi' | 'bulgasari';
 export type MobId =
-  | 'squirrel' | 'rabbit' | 'pheasant'
+  | 'squirrel' | 'hopper' | 'pheasant'
   | 'rat' | 'bat' | 'snake'
   | 'fox' | 'firefox' | 'whitefox'
   | 'dokbul' | 'broom' | 'onefoot'
@@ -177,7 +177,7 @@ export interface Unit {
   name: string;
   cls?: ClassId;
   mob?: MobId;
-  /** 보스의 변신 단계, 그슨대의 크기 */
+  /** 보스의 변신 단계, 그림자두꺼비의 크기 */
   form: number;
   /** 둔갑한 모습. 서생원이 쓴다 */
   look: ClassId | null;

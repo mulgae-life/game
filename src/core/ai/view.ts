@@ -76,7 +76,7 @@ export const harmWorth = (v: View, amount: number): number => (W.foe * v.zeal * 
 /** 이 적이 한 사람을 노릴 때 맞을 사람. 누가 호령했으면 그 사람이다. 예고하지 않았거나 그 사람이 숨었으면 없다 */
 export function markOf(b: Battle, f: Unit): Unit | undefined {
   const open = reachable(b, f, 'any');
-  // 저승사자의 예고에 적힌 사람은 이름이 불린 사람이라 계획을 본다
+  // 저승 까마귀의 예고에 적힌 사람은 이름이 불린 사람이라 계획을 본다
   const told = f.tell && f.plan && 'target' in f.plan ? f.plan.target : undefined;
   return open.find((m) => has(m, 'taunt')) ?? open.find((m) => m.uid === told);
 }

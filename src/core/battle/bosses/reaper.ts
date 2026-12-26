@@ -40,7 +40,7 @@ function write(b: Battle, ev: BattleEvent[], boss: Unit, u: Unit): void {
   fall(b, ev, u);
 }
 
-/** 저승사자. 턴마다 이름을 부른다. 불린 사람이 움직이면 명부에 한 획이 그어지고 세 획이면 끌려간다. 두 번 이어서 조용하면 붓을 놓는다 */
+/** 저승 까마귀. 턴마다 이름을 부른다. 불린 사람이 움직이면 명부에 한 획이 그어지고 세 획이면 끌려간다. 두 번 이어서 조용하면 붓을 놓는다 */
 export const reaper: BossRule = {
   plan(b, _ev, u) {
     takeStance(b, u);
@@ -74,11 +74,11 @@ export const reaper: BossRule = {
     u.mem.hush = (u.mem.hush ?? 0) + 1;
     rouse(b, HUSH_ROUSE);
     if (u.mem.hush < HUSH_MAX) {
-      ev.push({ t: 'log', text: '대답이 없다. 저승사자가 명부를 뒤적인다.', tone: 'good' });
+      ev.push({ t: 'log', text: '대답이 없다. 저승 까마귀가 명부를 뒤적인다.', tone: 'good' });
       return;
     }
     u.mem.hush = 0;
-    ev.push({ t: 'say', uid: u.uid, text: '……부재중이시군요.' }, { t: 'log', text: '저승사자가 붓을 놓았다. 이번 턴에는 아무도 부르지 않는다!', tone: 'gold' });
+    ev.push({ t: 'say', uid: u.uid, text: '……부재중이시군요.' }, { t: 'log', text: '저승 까마귀가 붓을 놓았다. 이번 턴에는 아무도 부르지 않는다!', tone: 'gold' });
     // 턴이 끝난 뒤에 거는 것이라 0이면 다음 한 턴 동안 이어진다
     setStatus(ev, u, 'broken', 0);
   },

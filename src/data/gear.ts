@@ -11,7 +11,7 @@ export const WEAPONS: Record<ClassId, string[]> = {
 
 export const ARMORS: Record<ClassId, string[]> = {
   warrior: ['가죽갑옷', '찰갑', '명광개', '두정갑', '용린갑', '현무갑', '천문갑'],
-  rogue: ['무명옷', '가죽조끼', '야행복', '도깨비옷', '그늘옷', '물비늘옷', '그믐옷'],
+  rogue: ['무명옷', '가죽조끼', '야행복', '반달옷', '그늘옷', '물비늘옷', '그믐옷'],
   mage: ['베 도포', '무명 도포', '비단 도포', '달빛 도포', '먹물 도포', '물결 도포', '별빛 도포'],
   taoist: ['베 도포', '무명 도포', '비단 도포', '학창의', '가사', '용포', '구름옷'],
 };
@@ -62,7 +62,7 @@ export const CHARMS = {
   tusk: H('tusk', { name: '부러진 엄니', by: 0.8, desc: '수비나 반격 자세로 맞으면 받은 피해의 {by%}를 되돌려 준다' }),
   gat: H('gat', { name: '서생원의 갓', desc: '전투마다 한 번, 쓰러질 공격을 피한다' }),
   foxbead: H('foxbead', { name: '여우구슬', by: 0.25, desc: '기술이 {by%} 세지고, 홀리지 않는다' }),
-  gamtu: H('gamtu', { name: '도깨비감투', turns: 2, desc: '몸을 숨긴 채로 전투를 시작한다. {turns}턴 동안 이어진다.' }),
+  gamtu: H('gamtu', { name: '겨울잠 이불', turns: 2, desc: '뒤집어쓰고 숨은 채로 전투를 시작한다. {turns}턴 동안 이어진다.' }),
   deathcoin: H('deathcoin', { name: '저승 노잣돈', by: 0.3, desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 체력 {by%}로 일어난다' }),
   pearl: H('pearl', { name: '여의주 조각', by: 1.4, desc: '기세가 {by}배로 찬다' }),
   ironscale: H('ironscale', { name: '불가살이 비늘', by: 0.15, desc: '받는 피해가 {by%} 줄어든다' }),

@@ -4,7 +4,7 @@ import { onlineOf } from '../core/story';
 import { titleOf } from '../core/party';
 import { button, el, roam } from './dom';
 import { TitleArt } from './TitleArt';
-import { digits } from './words';
+import { digits, TITLE } from './words';
 
 export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { kind: 'slots' } | { kind: 'settings' } | { kind: 'help' };
 
@@ -12,7 +12,7 @@ export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { k
 export class TitleScreen {
   readonly root: HTMLElement;
   private readonly art: TitleArt;
-  private readonly logo = el('img', { class: 'title-logo', attrs: { src: assetUrl('title_logo.png'), alt: '섭종전야' } });
+  private readonly logo = el('img', { class: 'title-logo', attrs: { src: assetUrl('title_logo.png'), alt: TITLE } });
   private readonly note = el('p', 'title-note');
   private readonly warn = el('p', 'title-warn');
   private readonly menu = el('nav', { class: 'title-menu', attrs: { 'aria-label': '시작' } });
@@ -64,14 +64,14 @@ export class TitleScreen {
   fit(): void {
     const { clientWidth: w, clientHeight: h } = this.root;
     if (w === 0 || h === 0) return;
-    const { logo } = this.art.fit(w, h, h - this.menu.offsetTop);
+    const { logo, room } = this.art.fit(w, h, h - this.menu.offsetTop);
     this.logo.style.width = `${logo.w}px`;
     this.logo.style.height = `${logo.h}px`;
     const head = this.note.parentElement!;
     // 눕힌 휴대폰의 카메라 구멍과 주소창 없이 열었을 때의 시계를 비켜 선다
-    head.style.left = logo.corner ? `max(${logo.x}px, calc(env(safe-area-inset-left) + 6px))` : `${logo.x}px`;
+    head.style.left = logo.corner ? `max(${logo.x}px, calc(env(safe-area-inset-left) + 6px))` : '0';
     head.style.top = `max(${logo.y}px, calc(env(safe-area-inset-top) + 6px))`;
-    head.style.width = `${logo.w}px`;
+    head.style.width = `${room}px`;
     this.root.classList.toggle('corner', logo.corner);
   }
 

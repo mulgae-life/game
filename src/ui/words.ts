@@ -5,6 +5,9 @@ import type { ClassId, Gear } from '../core/types';
 
 export { digits, ended, jeon, josa, listed, subject, tidy } from '../core/korean';
 
+/** 게임의 이름. index.html과 매니페스트에도 같은 이름이 있다 */
+export const TITLE = '금수강산';
+
 export const GEAR_ICON: Record<ClassId, { weapon: string; armor: string }> = {
   warrior: { weapon: 'it_sword', armor: 'it_armor' },
   rogue: { weapon: 'it_dagger', armor: 'it_robe' },

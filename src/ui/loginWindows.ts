@@ -56,7 +56,7 @@ export function characterWindow(first: ClassId): Promise<ClassId | null> {
           p.tabIndex = on ? 0 : -1;
         });
         info.replaceChildren(
-          el('p', 'about-name', el('b', '', c.name), el('span', '', c.pitch)),
+          el('p', 'about-name', el('b', '', `${c.animal} ${c.name}`), el('span', '', c.pitch)),
           el('p', '', c.play),
           el('ul', 'about-skills', ...c.skills.slice(0, 4).map((s) => el('li', '', icon(SKILLS[s].icon), el('span', '', SKILLS[s].name)))),
         );

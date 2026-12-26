@@ -277,7 +277,7 @@ describe('노리개', () => {
     expect(charmed).toBe(0);
   });
 
-  it('도깨비감투를 쓰면 숨은 채 시작해 첫 공격이 숨은 만큼 세다', () => {
+  it('겨울잠 이불을 쓰면 숨은 채 시작해 첫 공격이 숨은 만큼 세다', () => {
     const b = yard(['warrior'], [FRONT], { charm: 'gamtu' });
     const u = hero(b, 'warrior');
     expect(has(u, 'hide')).toBe(true);

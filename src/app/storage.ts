@@ -1,4 +1,5 @@
 import { SAVE_VERSION, type Run } from '../core/run';
+import type { MobId } from '../core/types';
 import { CLASS_IDS, SLOTS } from '../data/classes';
 import { DIFFICULTY_IDS } from '../data/difficulty';
 import { FLOORS } from '../data/floors';
@@ -69,16 +70,36 @@ export function isRun(x: unknown): x is Run {
   return field(x.field, x.pos);
 }
 
-/** 이미 공개한 뒤에 이름을 새로 지은 장비 */
-const RENAMED: Record<string, string> = { '환두대도': '고리자루칼', '참마도': '사인검', '홍옥 지팡이': '산호 지팡이' };
+/** 이미 공개한 뒤에 새로 지은 이름. 저장본에는 옛 이름이 글자로 남아 있어 읽을 때 바꾼다 */
+const NEW_GEAR: Record<string, string> = { '환두대도': '고리자루칼', '참마도': '사인검', '홍옥 지팡이': '산호 지팡이', '도깨비옷': '반달옷' };
+const NEW_MOBS: Record<string, MobId> = { rabbit: 'hopper' };
 
-/** 장비의 이름은 저장본에 글자로 남으므로 읽을 때 지금 이름으로 바꾼다 */
-export function rename(run: Run): Run {
+function renameGear(run: Run): Run {
   for (const g of [...run.loot, ...run.party.flatMap((h) => [h.weapon, h.armor])]) {
-    const old = Object.keys(RENAMED).find((name) => g?.name.endsWith(name));
-    if (g && old) g.name = g.name.slice(0, -old.length) + RENAMED[old];
+    const old = Object.keys(NEW_GEAR).find((name) => g?.name.endsWith(name));
+    if (g && old) g.name = g.name.slice(0, -old.length) + NEW_GEAR[old];
   }
   return run;
+}
+
+/** 지도의 무리와, 만나고 이긴 횟수에 남은 옛 몹. 없는 몹이 든 판은 거르므로 모양을 따지기 전에 바꾼다 */
+function renameMobs(x: unknown): void {
+  if (!obj(x) || x.version !== SAVE_VERSION || !obj(x.field) || !obj(x.tally)) return;
+  for (const g of Array.isArray(x.field.groups) ? x.field.groups : []) if (obj(g) && texts(g.mobs)) g.mobs = g.mobs.map((m) => NEW_MOBS[m] ?? m);
+  for (const [old, mob] of Object.entries(NEW_MOBS)) {
+    for (const what of ['meet', 'kill']) {
+      const n = x.tally[`${what}:${old}`];
+      if (n === undefined) continue;
+      x.tally[`${what}:${mob}`] = n;
+      delete x.tally[`${what}:${old}`];
+    }
+  }
+}
+
+/** 저장본이나 옮기기 글에서 읽은 것을 지금 판으로 되살린다. 이어서 할 수 없는 모양이면 null */
+export function revive(x: unknown): Run | null {
+  renameMobs(x);
+  return isRun(x) ? renameGear(x) : null;
 }
 
 export const saveRun = (slot: number, run: Run): boolean => write(SLOT_KEY + slot, run);
@@ -92,7 +113,8 @@ export const hasShelved = (): boolean => shelved;
 export function loadRun(slot: number): Run | null {
   const data = read(SLOT_KEY + slot);
   if (data === null) return null;
-  if (isRun(data)) return rename(data);
+  const run = revive(data);
+  if (run) return run;
   // 새 캐릭터가 이 칸을 덮어써도 잃지 않게 옮겨 둔다
   console.warn(`${slot + 1}번 칸의 저장본이 지금 판과 맞지 않아 따로 치워 둡니다`);
   if (write(SHELF_KEY + slot, data)) write(SLOT_KEY + slot, null);

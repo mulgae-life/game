@@ -431,7 +431,7 @@ describe('상태마다 하는 일', () => {
   });
 
   it('보통 싸움에서는 서 있는 사람만 경험을 얻는다', () => {
-    const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['rabbit'], level: 5 });
+    const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['hopper'], level: 5 });
     hero(b, 'warrior').hp = 0;
     Object.assign(foe(b), { hp: 1, evade: 0 });
     expect(all(turn(b, { rogue: hit(foe(b)) }), 'exp').map((e) => e.uid)).toEqual(['rogue']);
@@ -504,7 +504,7 @@ describe('상태마다 하는 일', () => {
     expect(near(damage(turn(b, { warrior: hit(foe(b)) }), foe(b))[0]! / u.atk, 0.5)).toBe(true);
   });
 
-  it('물귀신이 끌어내면 앞줄로 나왔다가 제자리로 돌아간다', () => {
+  it('늪메기가 끌어내면 앞줄로 나왔다가 제자리로 돌아간다', () => {
     const b = stage({ heroes: ['warrior', 'mage', 'taoist'], mobs: ['drowned'] });
     calm(b);
     const t = hero(b, 'taoist');

@@ -42,7 +42,7 @@ export const CONFESS: Step[] = [
   whisper('세 턴만 버텨 주세요!', 'resolve'),
 ];
 
-/** 셋째 턴이 끝날 때. 저승사자가 명부의 이름을 부른다 */
+/** 셋째 턴이 끝날 때. 저승 까마귀가 명부의 이름을 부른다 */
 export const NAMES: Step[] = [
   sfx('name'),
   arrive('reaper'),

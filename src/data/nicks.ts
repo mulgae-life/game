@@ -1,4 +1,5 @@
 import { CLASSES } from './classes';
+import { BOSS_IDS, MOBS } from './mobs';
 import { GUESTS } from './story/guests';
 import { NOTES } from './story/notes';
 import { NPCS } from './town';
@@ -11,7 +12,7 @@ export const NICKS = [
 
 export const NICK_MAX = 8;
 
-const TAKEN = new Set([...Object.values(CLASSES).map((c) => c.nick), ...NOTES.map((n) => n.who), ...GUESTS.map((g) => g.name), ...Object.values(NPCS).map((n) => n.name), '운영자', '진짜사람1', '서생원', '구미호', '외엄니', '저승사자', '이무기', '불가살이', '도깨비 대장']);
+const TAKEN = new Set([...Object.values(CLASSES).map((c) => c.nick), ...NOTES.map((n) => n.who), ...GUESTS.map((g) => g.name), ...Object.values(NPCS).map((n) => n.name), '운영자', '진짜사람1', ...BOSS_IDS.map((id) => MOBS[id].name)]);
 
 /** 쓸 수 없는 별명이면 까닭을 돌려준다 */
 export function nickProblem(raw: string): string | null {

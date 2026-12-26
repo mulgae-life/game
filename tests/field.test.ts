@@ -154,7 +154,7 @@ describe('몹을 돌아가는 길', () => {
     f.wall.fill(1);
     for (let x = 2; x <= 8; x++) f.wall[at(f, x, 5)] = 0;
     f.block.fill(0);
-    f.groups = [{ id: 1, x: 5, y: 5, mobs: ['rabbit'], boss: false, dir: 'down', chasing: false, calm: 0 }];
+    f.groups = [{ id: 1, x: 5, y: 5, mobs: ['hopper'], boss: false, dir: 'down', chasing: false, calm: 0 }];
     expect(detour(f, { x: 2, y: 5 }, { x: 8, y: 5 })).toEqual(Array.from({ length: 6 }, () => 'right'));
   });
 

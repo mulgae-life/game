@@ -517,7 +517,7 @@ describe('고르는 동안의 싸움', () => {
     expect(hurt({ rogue: cast(hero(b, 'rogue'), 'smoke') }) / hurt({})).toBeCloseTo((1 - evade - STATUSES.dodge.by) / (1 - evade), 5);
   });
 
-  // 도깨비 대장이 예고하는 것은 고른 자세로 이기고 지는 씨름뿐이다
+  // 반달 장사가 예고하는 것은 고른 자세로 이기고 지는 씨름뿐이다
   it.each(BOSS_IDS.filter((x) => x !== 'dokkaebi'))('%s: 예고한 것에 맞을 피해를 실제 평균과 비슷하게 본다', (boss) => {
     const heroes = CLASS_IDS.map((c) => ({ ...makeHero(c, c === 'warrior' ? 'me' : c, 24), slots: planOf(c, 24, 0) }));
     const b = startBattle({ rng: makeRng(5), floor: 'void1', heroes, mobs: boss === 'imugi' ? [boss, 'orb'] : [boss], boss, bag: { meat: 3, wine: 2, ginseng: 1, talisman: 1, acorn: 0 }, mended: true });

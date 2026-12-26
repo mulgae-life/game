@@ -24,6 +24,8 @@ export interface MobSheet {
   oy: number;
   tall: number;
   box: [number, number, number, number];
+  /** 싸우면서 자라는 몹의 다음 줄마다의 키와 몸 */
+  grown?: Pick<MobSheet, 'tall' | 'box'>[];
 }
 export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'crack' | `glow${number}`;
 export interface BossSheet {
@@ -51,6 +53,8 @@ export interface Atlas {
   /** 돌아온 이용자의 생김새. 줄 번호 */
   users: Record<string, number>;
   worldmap: Record<string, [number, number]>;
+  /** 제목 글씨의 크기 */
+  logo: [w: number, h: number];
   /** 아이콘과 소품 그림 전체의 폭 */
   sheetWidth: Record<string, number>;
 }

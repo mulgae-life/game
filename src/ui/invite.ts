@@ -1,6 +1,7 @@
 import { button } from './dom';
+import { TITLE } from './words';
 
-const LINE = '26년 된 온라인 게임이 오늘 밤 12시에 문을 닫는다. 마지막 접속자는 네 명. 설치 없이 바로 하는 도트 턴제 RPG.';
+const LINE = '누구나 동물이 되는 26년 된 온라인 게임이 오늘 밤 12시에 문을 닫는다. 마지막 접속자는 네 명. 설치 없이 바로 하는 도트 턴제 RPG.';
 /** 단추가 결과를 알리고 제 이름으로 돌아오는 때(ms) */
 const NOTICE = 2200;
 
@@ -14,7 +15,7 @@ export function inviteButton(label: string, cls = 'btn'): HTMLButtonElement {
       setTimeout(() => (b.textContent = label), NOTICE);
     };
     if (typeof navigator.share === 'function') {
-      navigator.share({ title: '섭종전야', text: LINE, url }).catch((e: unknown) => {
+      navigator.share({ title: TITLE, text: LINE, url }).catch((e: unknown) => {
         // 보내기 창을 그냥 닫은 것은 잘못이 아니다
         if (!(e instanceof DOMException && e.name === 'AbortError')) say('보내지 못했다');
       });

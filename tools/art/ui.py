@@ -205,18 +205,18 @@ def _() -> Cv:
     c = badge(P["lacquer"])
     foe = Cv(24, 24)
     foe.grid(7, 4, [
-        "....2333...",
-        "...233322..",
-        "...233221..",
-        "....2221...",
+        "..3......2.",
+        "..33....22.",
+        "..33333222.",
+        "..43333221.",
+        "..33333221.",
+        "...333221..",
         "..3332221..",
         ".333333221.",
         "33333322211",
         "33.33322.21",
         "33.33322.21",
-        "33.33322.21",
         ".3.33322.1.",
-        "..333221...",
         "..333221...",
         "..33.221...",
         "..33..21...",
@@ -288,18 +288,22 @@ def _() -> Cv:
 
 # ---------- 도적 기술 ----------
 
-def footprint(c: Cv, x: int, y: int, right: bool) -> None:
-    rows = [".aaa.", "aaaab", "aaaab", ".aaab", "..ab.", ".....", "..aab", "..ab."]
-    if right:
-        rows = [".aaa.", "aaaab", "aaaab", "aaab.", ".ab..", ".....", "aab..", ".ab.."]
-    c.grid(x, y, rows, {"a": P["blue"][4], "b": P["blue"][3]})
+def pawprint(c: Cv, x: int, y: int) -> None:
+    c.grid(x, y, [
+        "..a.a..",
+        "a.a.a.b",
+        "a.....b",
+        "..aaa..",
+        ".aaaab.",
+        ".aabbb.",
+    ], {"a": P["blue"][4], "b": P["blue"][3]})
 
 
 @icon("sk_backstab")
 def _() -> Cv:
     c = badge(P["blue"])
-    footprint(c, 3, 7, False)
-    footprint(c, 9, 14, True)
+    pawprint(c, 2, 7)
+    pawprint(c, 7, 15)
     d = Cv(24, 24)
     sword(d, (21, 2), (10, 13), half=2.1, grip=5, guard=3.4, tip=6)
     layer(c, d)
@@ -310,12 +314,16 @@ def _() -> Cv:
 def _() -> Cv:
     c = badge(P["blue"])
     # 두건 속은 어둡고 눈만 보인다
-    ball(c, 11.5, 12, 8.6, 9.6, [P["blue"][1], P["blue"][1], P["blue"][2], P["blue"][2]], (-0.3, 0.5, 0.95))
-    ball(c, 11.5, 10.6, 6.9, 4.4, [INK] * 4)
+    ball(c, 11.5, 12.6, 8.6, 9.4, [P["blue"][1], P["blue"][1], P["blue"][2], P["blue"][2]], (-0.3, 0.5, 0.95))
+    # 두건 위로 선 고양이 귀
+    ear = ["33.....", "3333...", "3rr33..", "3rrr33.", "33rr333", "333r333"]
+    c.grid(3, 2, ear, {"3": P["blue"][3], "r": P["rose"][1]})
+    c.grid(14, 2, [r[::-1] for r in ear], {"3": P["blue"][2], "r": P["rose"][0]})
+    ball(c, 11.5, 11.2, 6.9, 4.2, [INK] * 4)
     for j, row in enumerate(["33....", "4443..", ".4444.", "...44."]):
         for i, ch in enumerate(row):
             if ch != ".":
-                c.dots([(5 + i, 8 + j), (18 - i, 8 + j)], P["fire"][int(ch)])
+                c.dots([(5 + i, 9 + j), (18 - i, 9 + j)], P["fire"][int(ch)])
     bush = Cv(24, 24)
     for x, y, r in ((3, 20, 4.6), (20.5, 21, 4.2), (11.5, 21.5, 5.6)):
         ball(bush, x, y, r * 1.12, r, P["leaf"][0:4], (-0.2, 0.35, 0.85))
@@ -393,11 +401,13 @@ def _() -> Cv:
 def _() -> Cv:
     c = badge(P["purple"])
     f = Cv(24, 24)
-    f.grid(7, 4, [
-        "...333...",
-        "..34332..",
+    f.grid(7, 3, [
+        ".3.....2.",
+        ".33...22.",
+        ".3333222.",
+        ".3433322.",
+        ".3333322.",
         "..33322..",
-        "...322...",
         ".3333222.",
         "333333222",
         "33.332.22",
@@ -406,7 +416,6 @@ def _() -> Cv:
         ".3.332.2.",
         "...3322..",
         "..333222.",
-        "..33.222.",
         "..33.222.",
         "..33..22.",
         "..33..22.",
@@ -417,8 +426,8 @@ def _() -> Cv:
                 [(2, 15), (7, 18), (10, 14), (14, 18), (17, 14), (21, 17)]):
         c.line([(x, y + 1) for x, y in pts], P["fire"][2])
         c.line(pts, P["fire"][4])
-    c.line([(18, 1), (15, 4), (18, 5), (16, 8)], P["fire"][4])
-    c.line([(4, 2), (6, 4), (3, 5), (5, 8)], P["fire"][4])
+    c.line([(20, 1), (17, 4), (20, 5), (18, 8)], P["fire"][4])
+    c.line([(3, 2), (5, 4), (2, 5), (4, 8)], P["fire"][4])
     return framed(c)
 
 
@@ -499,24 +508,28 @@ def glow(c: Cv, cx: float, cy: float, r: float) -> None:
 @icon("sk_heal")
 def _() -> Cv:
     c = badge(P["teal"])
-    glow(c, 13, 7, 4.7)
-    for x, y in [(5, 5), (20, 3), (20, 10), (6, 10), (7, 2)]:
+    glow(c, 11.5, 5.5, 4.3)
+    for x, y in [(4, 7), (19, 5), (20, 18), (3, 18), (16, 2)]:
         c.px(x, y, P["heal"][3]).dots([(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], P["heal"][1])
-    hand = Cv(24, 24)
-    hand.grid(2, 11, [
-        "...33..............",
-        "..3332............3",
-        "..23333.........332",
-        "..223333......3332.",
-        ".w22333333333333213",
-        "ww2233322222221332.",
-        "wwv2222233333332...",
-        "wwvv22222111111....",
-        "wwvv1222222221.....",
-        ".wvvu11111111......",
-        "..vuu..............",
-    ], ramp_legend(P["skin"], w=P["ivory"][3], v=P["ivory"][2], u=P["ivory"][1]))
-    layer(c, hand)
+    # 기운을 받쳐 든 토끼 앞발
+    paw = Cv(24, 24)
+    paw.grid(4, 9, [
+        "....33....32....",
+        "...3PP3..3PP2...",
+        ".3.3PP3..3PP2.3.",
+        "3P33PP3333PP33P2",
+        "3PP3333333333PP2",
+        "3PP333PPPP333PP2",
+        ".3333PPPPPP3332.",
+        "..33PPPPPPPP32..",
+        "..33PPP33PPP32..",
+        "..333333333322..",
+        "...3333333322...",
+        "...ttttttttTT...",
+        "..vvvvvvvvuuuu..",
+        "..vvvvvvvvuuuu..",
+    ], ramp_legend(P["ivory"], v=P["ivory"][2], u=P["ivory"][1], t=P["teal"][2], T=P["teal"][1], P=P["rose"][2]))
+    layer(c, paw)
     return framed(c)
 
 
@@ -692,29 +705,31 @@ def _() -> Cv:
 @icon("st_normal")
 def _() -> Cv:
     c = Cv(24, 24)
-    c.grid(5, 1, [
-        "......hh......",
-        ".....hHHh.....",
-        "....hHHHhh....",
-        "...hHHhhhhh...",
-        "...hSSSSSsh...",
-        "...hSbSSbsh...",
-        "...kSSSSSsk...",
-        "....kSSssk....",
-        "..wwwrSSrvvv..",
-        ".wwwwwrrvvvuu.",
-        ".wwwwwwrvvvvu.",
-        ".wwuwwwrvvuvu.",
-        ".wwuwwwrvvuvu.",
-        ".wwurrrrrRuvu.",
-        ".SsuwwwrvvusS.",
-        "..k.wwwrvvu.k.",
-        "....ppppqqo...",
-        "....ppp.qqo...",
-        "....ppp.qqo...",
-        "....ppo.qoo...",
-        "...hhh..hhhh..",
-    ], {"h": P["hair"][1], "H": P["hair"][2], "S": P["skin"][3], "s": P["skin"][2], "k": P["skin"][1], "b": INK,
+    c.grid(4, 1, [
+        "..Ff......fd.....",
+        "..Fif....fid.....",
+        "..FiFf..ffid.....",
+        "..FFFFFFFFfd.....",
+        "..FFFFFFFFfd.....",
+        "..FFbFFFFbfd.....",
+        "..FFbmmmmbfd.....",
+        "..FFmmbbmmfd.....",
+        "...FmmmmmMd......",
+        "....fmmmMd.......",
+        "..wwwrFfrvvv.....",
+        ".wwwwwrrvvvuu.f..",
+        ".wwwwwwrvvvvu.ff.",
+        ".wwuwwwrvvuvu..fd",
+        ".wwurrrrrRuvu..fd",
+        ".FFuwwwrvvuff.ffd",
+        ".FF.wwwrvvuffffd.",
+        "....ppppqqo.dd...",
+        "....ppp.qqo......",
+        "....ppp.qqo......",
+        "....ppo.qoo......",
+        "...hhh..hhhh.....",
+    ], {"F": P["fox"][3], "f": P["fox"][2], "d": P["fox"][1], "i": P["rose"][1], "m": P["ivory"][3], "M": P["ivory"][2],
+        "h": P["hair"][1], "b": INK,
         "w": P["ivory"][3], "v": P["ivory"][2], "u": P["ivory"][1], "r": P["red"][2], "R": P["red"][1],
         "p": P["dirt"][3], "q": P["dirt"][2], "o": P["dirt"][1]})
     return c.outline()
@@ -834,27 +849,31 @@ def _() -> Cv:
 
 @icon("it_meat")
 def _() -> Cv:
+    """나무 접시에 담은 삼색 송편"""
     c = Cv(24, 24)
-    iv = P["ivory"]
-    bar(c, (3, 20), (20, 3), lambda t, s, n: (iv[3] if s < 0 else iv[2]) if abs(s) <= 1.2 and 0 <= t <= n else None)
-    for x, y in ((2, 18), (4, 20), (18, 2), (20, 4)):
-        ball(c, x + 0.5, y + 0.5, 1.9, 1.9, iv[1:4], (-0.3, 0.2))
+    lq, lf = P["lacquer"], P["leaf"]
+    # 굽이 달린 접시
+    c.rect(1, 14, 22, 1, lq[4]).rect(1, 15, 22, 1, lq[3]).rect(16, 14, 7, 1, lq[3]).rect(16, 15, 7, 1, lq[2])
+    c.rect(3, 16, 18, 1, lq[2]).rect(9, 17, 6, 2, lq[2]).rect(13, 17, 2, 2, lq[1]).rect(7, 19, 10, 2, lq[3]).rect(13, 19, 4, 2, lq[2])
     c.outline()
-    m = Cv(24, 24)
-    lq = [P["lacquer"][1], P["lacquer"][2], P["lacquer"][3], P["fox"][2]]
 
-    def at(t: float, s: float, n: float) -> str | None:
-        u, v = t / (n / 2) - 1, s / 7
-        u /= 0.68
-        d = u * u + v * v
-        if d > 1:
-            return None
-        lit = -0.8 * v + 0.45 * math.sqrt(1 - d)
-        return lq[sum(lit > k for k in (-0.25, 0.3, 0.85))]
+    def cake(x: int, y: int, ramp: list[str]) -> None:
+        """둥근 등을 따라 손끝으로 꼭꼭 집은 자국이 있다"""
+        t = Cv(24, 24)
+        t.grid(x, y, [
+            "...33.33....",
+            ".3323323322.",
+            "332332332322",
+            "344433333222",
+            "334333332222",
+            ".3333332221.",
+            "...222211...",
+        ], ramp_legend([ramp[0], ramp[0], ramp[1], ramp[2], "#ffffff"]))
+        layer(c, t)
 
-    bar(m, (3, 20), (20, 3), at)
-    m.line([(8, 11), (11, 14)], lq[0]).line([(11, 8), (15, 12)], lq[0]).line([(14, 6), (17, 9)], lq[0])
-    layer(c, m)
+    cake(6, 1, [P["ivory"][1], P["ivory"][2], P["ivory"][3]])
+    cake(1, 7, [P["rose"][0], P["rose"][1], P["rose"][2]])
+    cake(11, 7, [lf[2], lf[3], lf[4]])
     return c
 
 
@@ -1062,17 +1081,17 @@ SMALL: dict[str, tuple[list[str], dict[str, str]]] = {
         "....11....",
     ], ramp_legend(P["brass"])),
     "s_hide": ([
-        "...4433...",
-        "..443332..",
-        ".44333322.",
+        "43......32",
+        "4r3.33.3r2",
+        "4rr33333r2",
+        ".44333332.",
         ".43####32.",
         "43######32",
-        "43#ww#ww#2",
+        "43#yy#yy#2",
         "43######32",
-        ".43####32.",
         ".44333322.",
         "4433333222",
-    ], ramp_legend(P["blue"], w=P["ivory"][3])),
+    ], ramp_legend(P["blue"], y=P["brass"][3], r=P["rose"][1])),
     "s_double": ([
         "44......44",
         "443....443",

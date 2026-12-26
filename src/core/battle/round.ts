@@ -57,7 +57,7 @@ export function startBattle(s: BattleSetup): Battle {
     // 쓰러진 채 들어오지 않게 한다
     if (u.hp <= 0) u.hp = 1;
     u.lane = freeLane(b, 'ally', u.row);
-    // 도깨비감투를 쓰면 숨은 채 시작한다
+    // 겨울잠 이불을 쓰면 숨은 채 시작한다
     if (u.charm === 'gamtu') u.status.hide = CHARMS.gamtu.turns;
     u.atk = wishedAtk(b, u.atk);
     if (b.wish === 'def') u.mem.shelter = 1;

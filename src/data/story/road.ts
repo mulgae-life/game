@@ -52,9 +52,9 @@ export const RATDEN_DEEP: Step[] = [
 
 export const RATLORD_BEFORE: Step[] = [
   say('ratlord', '어험. 본인은 지나가던 이용자라 하오.'),
-  either(say('mage', '꼬리 나왔는데요?', 'surprise'), say('rogue', '꼬리 나왔는데.'), say('warrior', '꼬리 나왔다, 이놈아.')),
-  say('ratlord', '……이것은 요즘 유행하는 옷이오.', 'sly'),
-  say('ratlord', '사람 손톱을 먹으면 사람이 된다기에 스무 해를 주워 먹었소.'),
+  either(say('mage', '머리 위에 별명이 없는데요?', 'surprise'), say('rogue', '별명이 안 떠 있는데.'), say('warrior', '별명이 없잖아, 이놈아.')),
+  say('ratlord', '……요즘은 별명을 안 쓰는 것이 유행이오.', 'sly'),
+  say('ratlord', '이용자 손톱을 먹으면 이용자가 된다기에 스무 해를 주워 먹었소.'),
   either(say('mage', '으, 누구 손톱인데요?', 'surprise'), say('warrior', '누구 손톱을 먹었는데?', 'surprise')),
   say('ratlord', '섞였소.', 'sly'),
   say('ratlord', '허나 로그인 창이 나를 받아 주질 않소. 오늘이 지나면 영영 끝이오.', 'cry'),
@@ -68,7 +68,7 @@ export const RATLORD_AFTER: Step[] = [
     { text: '별명은 그냥 지으면 돼요', then: [say('ratlord', '……그냥 지어도 되오? 허락 없이?')] },
     { text: '가입은 아무나 할 수 있어요', then: [say('ratlord', '……아무나? 쥐도 아무나에 드오?')] },
   ),
-  either(say('mage', '당연하죠! 저도 아빠 계정인데요, 뭐.', 'laugh'), say('warrior', '당연하지! 내 별명이 무쇠주먹인데 손은 물렁하다.', 'laugh')),
+  either(say('mage', '당연하죠! 저도 아빠 계정인데요, 뭐.', 'laugh'), say('warrior', '당연하지! 내 별명이 무쇠주먹인데 발바닥은 말랑하다.', 'laugh')),
   say('ratlord', '흠. 흐음. 생각해 보겠소. 아이디란 신중히 지어야 하는 법이오.', 'sly'),
 ];
 
@@ -85,6 +85,8 @@ export const FOXDEN_DEEP: Step[] = [
 export const GUMIHO_BEFORE: Step[] = [
   say('gumiho', '쉿. 조용히 지나가 줄래?', 'human'),
   say('gumiho', '천 일 동안 사람 간을 안 먹으면 사람이 되거든.', 'human'),
+  either(say('mage', '저희도 지금은 동물인데요?', 'surprise'), say('rogue', '우리도 지금 동물인데.')),
+  say('gumiho', '속은 사람이잖아. 나는 속까지 여우고.', 'human'),
   either(say('mage', '오, 며칠 남았어요?', 'smile'), say('rogue', '며칠 남았는데.')),
   say('gumiho', '하루.', 'human'),
   tell('아무도 말을 잇지 못했다.'),
@@ -105,13 +107,13 @@ export const GUMIHO_AFTER: Step[] = [
 export const GOBLIN_ENTER: Step[] = [
   either(say('mage', '장승이 저 째려봐요.', 'surprise'), say('warrior', '저 장승 옛날보다 늙었는데?', 'surprise')),
   say('rogue', '눈 마주치면 통행료 받을 듯.'),
-  either(say('taoist', '도깨비 고개입니다. 씨름을 걸어오면 피하지 마십시오. 더 크게 걸어옵니다.'), say('warrior', '도깨비가 씨름 걸면 피하지 마라. 더 크게 건다.')),
+  either(say('taoist', '반달 고개입니다. 곰이 씨름을 걸어오면 피하지 마십시오. 더 크게 걸어옵니다.'), say('warrior', '여기 곰이 씨름 걸면 피하지 마라. 더 크게 건다.')),
 ];
 
 export const GOBLIN_DEEP: Step[] = [
-  either(say('warrior', '도깨비한테 돈을 빌려주면 매일 갚으러 온다더라.'), say('taoist', '도깨비한테 돈을 빌려주면 매일 갚으러 온답니다.')),
-  either(say('mage', '그럼 부자 되겠네요?', 'laugh'), say('rogue', '이자는 감투로 받는 게 이득임.', 'smile')),
-  either(say('rogue', '……우리 팀장도 매일 찾아옴.', 'sad'), say('taoist', '매일 찾아오니 적적하지는 않겠습니다.', 'smile')),
+  either(say('warrior', '여기 곰은 옛날에 마늘이랑 쑥만 먹고 백 일을 버텼다더라.'), say('taoist', '이 고개의 곰은 옛날에 마늘과 쑥만 먹고 백 일을 버텼답니다.')),
+  either(say('mage', '어, 그럼 사람 됐어야 하는 거 아니에요?', 'surprise'), say('rogue', '그럼 사람 됐어야 하는 거 아님?')),
+  either(say('rogue', '……구십구 일째에 씨름판이 열렸대.', 'smile'), say('taoist', '구십구 일째에 씨름판이 열렸다는군요.', 'smile')),
 ];
 
 export const DOKKAEBI_BEFORE: Step[] = [
@@ -119,7 +121,7 @@ export const DOKKAEBI_BEFORE: Step[] = [
   say('dokkaebi', '허허허! 사람이다! 사람이 왔구먼!', 'laugh'),
   say('dokkaebi', '씨름 한판 하세! 마지막으로 한 게, 보자…… 십일 년 전이네!', 'laugh'),
   either(say('rogue', '이기면 뭐 줌?'), say('warrior', '이기면 뭐 주는데?')),
-  say('dokkaebi', '감투 주지! 지면 한 판 더 하고!', 'grin'),
+  say('dokkaebi', '내 겨울잠 이불 주지! 지면 한 판 더 하고!', 'grin'),
   either(say('taoist', '이길 때까지 하시겠다는 말씀이군요.', 'smile'), say('mage', '지면 벌이 그거예요?', 'surprise')),
   say('dokkaebi', '자, 샅바 잡게! 내 몸이 쏠리는 쪽을 잘 보라고!', 'laugh'),
 ];
@@ -155,7 +157,7 @@ export const REAPER_BEFORE: Step[] = [
 
 export const REAPER_AFTER: Step[] = [
   say('reaper', '……졌군요. 이러면 열두 시까지 못 맞춥니다.', 'tired'),
-  tell('저승사자가 명부를 넘긴다. 낯익은 별명이 빼곡하다.'),
+  tell('까마귀가 명부를 넘긴다. 낯익은 별명이 빼곡하다.'),
   tell('돌주먹. 콩나물국밥. 밤아홉시. 그리고 {나}.'),
   tell('내 이름에는 줄이 그어져 있다. 그 옆에 작은 글씨로 ‘돌아옴’.'),
   say('reaper', '이분들은 탈퇴하신 게 아닙니다. 그냥 안 오시는 겁니다.', 'gentle'),
@@ -233,7 +235,7 @@ export const IMUGI_AGAIN: Step[] = [
 export const AGAIN: Record<string, Step[]> = {
   tusk: [sfx('snort'), say('tusk', '꿀! 꿀꿀!'), tell('반가운 모양이다. 땅을 긁는다.')],
   ratlord: [say('ratlord', '어험. 진짜사람1이오. 오늘도 얼굴 좀 빌립시다!', 'sly')],
-  gumiho: [say('gumiho', '사람 됐는데 왜 또 싸우냐고? 심심하잖아.', 'human')],
+  gumiho: [say('gumiho', '천 일 채웠는데 왜 또 싸우냐고? 심심하잖아.', 'human')],
   dokkaebi: [sfx('laugh'), say('dokkaebi', '허허! 기다렸네! 한 판 더!', 'laugh')],
   reaper: [say('reaper', '안녕하십니까. 오늘은 출석만 부르겠습니다.', 'gentle')],
   imugi: [say('dragon', '용이다만, 몸은 풀어야지.', undefined, { flag: 'dragon' }), say('imugi', '안 도망가는 녀석들이 왔구나.', undefined, { not: 'dragon' })],

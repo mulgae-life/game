@@ -216,7 +216,7 @@ describe('구미호', () => {
   });
 });
 
-describe('도깨비 대장', () => {
+describe('반달 장사', () => {
   /** 몸이 이쪽으로 쏠린 채 전사의 샅바를 잡은 대장 */
   const grapple = (lean: number, heroes: ClassId[] = ['warrior']): Battle => {
     const b = meet('dokkaebi', heroes);
@@ -267,22 +267,22 @@ describe('도깨비 대장', () => {
     return turn(b);
   };
 
-  it('절반 아래에서 도깨비불 둘을 부른다', () => {
+  it('절반 아래에서 불반디 둘을 부른다', () => {
     expect(all(fires(), 'join').map((e) => e.unit.mob)).toEqual(['dokbul', 'dokbul']);
   });
 
-  it('불려 온 도깨비불 둘은 서로 다른 자리에 선다', () => {
+  it('불려 온 불반디 둘은 서로 다른 자리에 선다', () => {
     expect(new Set(all(fires(), 'join').map((e) => `${e.unit.row}/${e.unit.lane}`)).size).toBe(2);
   });
 });
 
-describe('저승사자', () => {
+describe('저승 까마귀', () => {
   /** 이름이 불린 전사 */
   const calledOut = (heroes: ClassId[] = ['warrior'], named = 0): Battle => {
     const b = meet('reaper', heroes);
     for (const u of living(b, 'ally')) u.mem.called = u.uid === 'warrior' ? b.round : 0;
     if (named) hero(b, 'warrior').mem.named = named;
-    // 규칙만 보려고 저승사자는 세워 둔다
+    // 규칙만 보려고 저승 까마귀는 세워 둔다
     foe(b).plan = { kind: 'idle' };
     return b;
   };
@@ -655,7 +655,7 @@ describe('불가살이', () => {
 
     it('답장한 사람이 제 이름으로 외치고, 같은 사람이 두 번 외치지 않는다', () => {
       const names = cheers(joined({ helpers: 2, friends: ['m3', 'h3'] }), 9);
-      expect(names).toEqual(expect.arrayContaining(['토끼는죄없다', '할머니옆자리', '돌주먹']));
+      expect(names).toEqual(expect.arrayContaining(['메뚜기는죄없다', '할머니옆자리', '돌주먹']));
       expect(new Set(names).size).toBe(names.length);
     });
 

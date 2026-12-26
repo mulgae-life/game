@@ -7,7 +7,7 @@ import * as road from '../data/story/road';
 import type { Say, Speaker, Step, When } from '../data/story/step';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
-import { CLASS_IDS } from '../data/classes';
+import { CLASS_IDS, CLASSES } from '../data/classes';
 import type { PlaceId } from '../data/town';
 import { fulfilled, underway } from './deeds';
 import { dist, pathTo, type MobGroup } from './field';
@@ -155,7 +155,7 @@ const WEAPON_WORD: Record<ClassId, string> = { warrior: '칼', rogue: '비수', 
 function fill(run: Run, text: string): string {
   if (!text.includes('{')) return text;
   const first = returned(run)[0];
-  return text.replaceAll('{나}', leader(run).name).replaceAll('{무기}', WEAPON_WORD[leader(run).cls]).replaceAll('{온이}', first ? noteOf(first).who : '').replaceAll('{남은일}', leftover(run));
+  return text.replaceAll('{나}', leader(run).name).replaceAll('{무기}', WEAPON_WORD[leader(run).cls]).replaceAll('{동물}', CLASSES[leader(run).cls].animal).replaceAll('{온이}', first ? noteOf(first).who : '').replaceAll('{남은일}', leftover(run));
 }
 
 /** 결말을 본 뒤에도 남아 있는 일 */

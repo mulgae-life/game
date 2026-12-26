@@ -18,6 +18,7 @@
 }
 .title-logo {
   display: block;
+  margin: 0 auto;
 }
 /* 길게 누르면 뜨는 그림 메뉴를 막는다 */
 .title-logo,
@@ -47,7 +48,7 @@
 .title-warn:empty {
   display: none;
 }
-.title.corner :is(.title-note, .title-warn) {
+.title.corner :is(.title-logo, .title-note, .title-warn) {
   margin-left: 0;
   text-align: left;
 }
@@ -477,8 +478,8 @@ input[type='text'] {
   color: var(--brass-light);
 }
 .credits-logo {
-  width: calc(230 * var(--u));
-  height: calc(72 * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: auto;
 }
 .credits .stats {
   grid-template-columns: minmax(0, 1fr);
@@ -511,6 +512,7 @@ input[type='text'] {
   justify-items: center;
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+  white-space: nowrap;
 }
 .cast.four {
   grid-template-columns: repeat(2, minmax(0, calc(150 * var(--u))));
@@ -525,7 +527,7 @@ input[type='text'] {
   display: flex;
   flex-wrap: wrap;
 }
-/* 여섯 자 별명이 꺾이지 않는 칸으로 한 줄에 넷 */
+/* 여섯 자 별명이 들어가는 칸으로 한 줄에 넷. 더 긴 별명은 꺾지 않고 칸 사이로 넘긴다 */
 .cast.many {
   width: min(96vw, calc(4 * 6.4 * var(--fs-s) + 32 * var(--u)));
 }

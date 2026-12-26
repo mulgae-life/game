@@ -1,9 +1,9 @@
 """전투 화면의 네 직업 그림 (옆모습, 오른쪽을 봄).
 
 - 결과: public/assets/heroes_battle.png, 프레임 64x64, 8칸 x 4줄
-- 줄: warrior, rogue, mage, taoist
+- 줄: warrior 삽살개, rogue 고양이, mage 너구리, taoist 토끼
 - 칸: 대기1, 대기2, 준비, 타격, 시전, 피격, 쓰러짐, 승리
-- 머리는 글자 지도, 몸은 관절 좌표를 따라 굵기가 변하는 관으로 그린다
+- 머리는 글자 지도, 몸과 귀와 꼬리는 관절 좌표를 따라 굵기가 변하는 관으로 그린다
 """
 from __future__ import annotations
 
@@ -20,9 +20,10 @@ LIGHT = (-0.62, -0.78)
 
 Pt = tuple[float, float]
 
-SKIN, HAIR, STEEL, LACQ = PAL["skin"], PAL["hair"], PAL["steel"], PAL["lacquer"]
+HAIR, STEEL, LACQ = PAL["hair"], PAL["steel"], PAL["lacquer"]
 BRASS, RED, BLUE, TEAL = PAL["brass"], PAL["red"], PAL["blue"], PAL["teal"]
 IVORY, PURPLE, FIRE, DIRT = PAL["ivory"], PAL["purple"], PAL["fire"], PAL["dirt"]
+PAPER, ROCK, ROSE = PAL["paper"], PAL["rock"], PAL["rose"]
 
 SHOE = [HAIR[0], HAIR[1], HAIR[2], HAIR[3]]
 DARK_SHOE = [HAIR[0], HAIR[0], HAIR[1], HAIR[2]]
@@ -191,13 +192,11 @@ def stamp(rows: Sequence[str], legend: dict[str, str], x: float, y: float, turn:
 
 # ---------------------------------------------------------------- 머리
 
-FACE = {"a": SKIN[0], "b": SKIN[1], "c": SKIN[2], "d": SKIN[3], "k": INK, "w": "#ffffff", "m": RED[0]}
-
-
 def digits(ramp: Sequence[str]) -> dict[str, str]:
     return {str(i): c for i, c in enumerate(ramp)}
 
 
+# 숫자는 머리에 쓴 것, 글자는 얼굴이다. 눈과 입은 표정이 찍는다
 HEADS: dict[str, list[str]] = {
     "warrior": [
         "........33332.........",
@@ -210,129 +209,139 @@ HEADS: dict[str, list[str]] = {
         "..333333323332222211..",
         ".zZZZZzzzzzzzzyyyyyyy.",
         ".xyyyyyyyyyyyyyxxxxxx.",
-        ".332211abbbbbbbbbbba..",
-        ".322211bccccccccccc...",
-        ".332211cddddddddddc...",
-        ".322211cddddddddddcc..",
-        ".322211cddddddddddcc..",
-        ".322111cddddddddddcc..",
-        ".322110bcdddddddddc...",
-        "..22110bcdddddddddc...",
-        "..2211kabcdddddddb....",
-        "...11..kabccccccb.....",
-        "..........bbbbb.......",
+        ".oPpqtsqtsrqtsrqtsqo..",
+        "oPPptsrqtsrqtsrqtsqPPo",
+        "oPPptsrqtsrqtsrqtsqPPo",
+        "oPPpsqrsqrstsqrsqrsPPo",
+        "oPPpqsssstttttssssqPpo",
+        "oPPpqrsttkkkkkttssqPpo",
+        "oPppqrstttkkktttsrqppo",
+        "oPppqsttttttttttsrqppo",
+        "opppqrsttttttttsrqpppo",
+        ".oop.qrstsrtsrtsrqpoo.",
+        ".oo...qrqsrqrsqrq..oo.",
     ],
     "rogue": [
         "......................",
-        "......2222111.........",
-        "....2222211111........",
-        "...222211111011.......",
-        "..22221111110111......",
-        "..221111111011110.....",
-        ".2211111110111100.....",
-        ".22111111011111000....",
-        ".21111100111110000....",
-        ".21110011000000000....",
-        ".21001122222221111....",
-        ".21110111111111111....",
-        "..1110bbbbbbbbbbbbb...",
-        "..1110bcddddddddddc...",
-        "..1110bddddddddddcc...",
-        "..1110bddddddddddcc...",
-        "...110bddddddddddc....",
-        "...1100bcddddddddc....",
-        "....100.bcddddddb.....",
-        ".........bbccccb......",
+        "...2............2.....",
+        "..221..........221....",
+        "..2i21........2i11....",
+        ".22ii21.2222..2ii1....",
+        ".2iii212222211.2ii1...",
+        ".22i21222221111112i1..",
+        ".2221222221111111111..",
+        ".2222222211111111111..",
+        ".12222221111111111110.",
+        ".01111111111111100000.",
+        ".1fghgfghhfghhfghgf...",
+        ".1ghhhhhhhhhhhhhhhgf..",
+        ".0fhhhhhhhhhhhhhhhgf..",
+        "..ghhhhhhhvhhhhhhhhg..",
+        "..fhhhhhhvvvhhhhhhhf..",
+        "..fghhhvvvpvvvhhhhg...",
+        "...fghvvvvkvvvvvgf....",
+        "....fgvvvvvvvvvgf.....",
+        "......ffvvvvvff.......",
         "......................",
     ],
     "mage": [
         "......................",
-        "......1111111.........",
-        "....11222111111.......",
-        "...1222211011111......",
-        "..112211110111111.....",
-        "..1221111101122111....",
-        ".11211111101111221....",
-        ".112111111011111211...",
-        ".111111110d11111111...",
-        ".11111111dd01111110...",
-        ".1111111dddd0111d11...",
-        ".111111cddddd011d11...",
-        ".111110cddddddddd11...",
-        ".1111bb0cdddddddddc...",
-        ".1111bc0cdddddddddc...",
-        ".0111bb0cddddddddcc...",
-        "..011000cdddddddddc...",
-        "...01000bcddddddd.....",
-        "....00000.bcdddcb.....",
-        "..........bbccbb......",
+        "...mm..........mm.....",
+        "..mppm........mppm....",
+        ".mpoopm......mpoopm...",
+        ".mpoopqqrrrrqqqpopm...",
+        ".mppqqrrsssrrrqqppm...",
+        "..pqqrrssssssrrrqqp...",
+        ".pqqrrsssssssssrrqqp..",
+        ".pqrrssssssssssssrqp..",
+        "pqqrsvvvsssssvvvssrqp.",
+        "pqrsvvmmmvsssmmmvvsrp.",
+        "pqrsvmmmmmvsmmmmmmvrp.",
+        "pqrvmmmmmmvvvmmmmmmvp.",
+        "pqrvmmmmmvvvvmmmmmvvp.",
+        ".pqvvmmmvvvvvvmmmvvrp.",
+        ".pqrvvvvvvvkkkvvvvrqp.",
+        "..pqrvvvvvvkkkvvvvrp..",
+        "...pqrvvvvvvkvvvvrp...",
+        "....ppqrvvvvvvvqp.....",
+        "......ppqrvvvrpp......",
         "......................",
     ],
     "taoist": [
         "......................",
-        "....1222111...........",
-        "...12221111...........",
-        "...122111111..........",
-        "...121111110..........",
-        "...1111111000111......",
-        "..111111001222111.....",
-        "..1111100122111111....",
-        "..1111001211111110....",
-        ".11110012111111110....",
-        ".22222211111111111....",
-        ".00000000000000000....",
-        "..1111bbbbbbbbbbbb....",
-        "..1111bcddddddddddc...",
-        "..111cbcddddddddddc...",
-        "...11cbcddddddddddc...",
-        "...11bbcddddddddddc...",
-        "...110bcddddddddddc...",
-        "....00bbcddddddddc....",
-        "........bcddddddb.....",
-        ".........bbbbbb.......",
+        "......................",
+        "......................",
+        "......................",
+        ".........322..........",
+        "........32221.........",
+        ".......3322211........",
+        ".....vv2222111vv......",
+        "....vvv0000000vvvu....",
+        "...vWvvvvvvvvvvvvu....",
+        "..vWWvvvvvvvvvvvvvu...",
+        "..vWvvvvvvvvvvvvvvvu..",
+        "..vvvvvvvvvvvvvvvvvu..",
+        "..vvvvvvvvvvvvvvvvvu..",
+        "..uvvvvvvvvvvvvvvvuu..",
+        "..uvnnvvvvppvvvvnnvu..",
+        "..uunnvvvvpvvvvvnnuu..",
+        "...uuvvvvvvvvvvvvuu...",
+        "....uuvvvvvvvvvuuu....",
+        "......ttuuuuuutt......",
+        "......................",
     ],
 }
 
+EYE = {"k": INK, "w": "#ffffff"}
+# 얼굴 색. 승급해도 그대로다
+FACE: dict[str, dict[str, str]] = {
+    "warrior": {**EYE, **dict(zip("oPp", (DIRT[0], DIRT[2], DIRT[1]))), **dict(zip("qrst", PAPER)), "m": RED[0], "n": RED[3]},
+    "rogue": {**EYE, "f": ROCK[1], "g": ROCK[3], "h": ROCK[4], "v": IVORY[3], "i": ROSE[1], "p": ROSE[1], "y": BRASS[3], "m": RED[0]},
+    "mage": {**EYE, "m": HAIR[1], **dict(zip("pqrs", ROCK[1:5])), "o": ROSE[0], "v": IVORY[3], "d": RED[0]},
+    "taoist": {**EYE, "W": "#ffffff", "v": IVORY[3], "u": IVORY[2], "t": IVORY[1], "n": ROSE[2], "p": ROSE[1], "m": RED[0]},
+}
+# 머리에 쓴 것의 색
 HEAD_LEGEND: dict[str, dict[str, str]] = {
-    "warrior": {**FACE, **digits(STEEL), "x": BRASS[0], "y": BRASS[1], "z": BRASS[2], "Z": BRASS[3]},
-    "rogue": {**FACE, **digits(BLUE)},
-    "mage": {**FACE, **digits(HAIR)},
-    "taoist": {**FACE, **digits(HAIR)},
+    "warrior": {**FACE["warrior"], **digits(STEEL), "x": BRASS[0], "y": BRASS[1], "z": BRASS[2], "Z": BRASS[3]},
+    "rogue": {**FACE["rogue"], **digits(BLUE)},
+    "mage": {**FACE["mage"], **digits(HAIR)},
+    "taoist": {**FACE["taoist"], **digits(HAIR)},
 }
 
 # 표정은 머리 글자 지도 위에 덧찍는다. (x, y, 지도)
 Feat = tuple[int, int, list[str]]
 FEATURES: dict[str, dict[str, Feat]] = {
     "warrior": {
-        "calm": (8, 11, ["kkkk...kkk", ".kkkk.kkkk", "..........", ".wkk...wkk", ".wkk...wkk", "..........", "..........", ".....aaa.."]),
-        "fierce": (8, 11, ["kk......kk", "kkkk..kkkk", "..kkk.kkk.", ".wkk...wkk", "..kk....kk", ".....aaa..", "....kmmmk.", "....kwwwk."]),
-        "pain": (8, 11, ["...k...k..", ".kkk...kkk", "kk......kk", ".k.......k", "..kk...kk.", ".k.......k", ".....mmm..", ".....www.."]),
-        "glad": (8, 11, ["kkkk...kkk", "kkkk...kkk", "..........", "..kk...kk.", ".k..k.k..k", "..........", "....kkkkk.", ".....www.."]),
+        "calm": (5, 12, [".............", ".wk.......wk.", ".kk.......kk.", ".............", ".............", "...k.....k...", "....knnnk....", ".....nnn....."]),
+        "fierce": (5, 12, ["kk.........kk", ".kkk.....kkk.", "..wk.....wk..", ".............", ".............", ".............", "...kwwwwwk...", "....kmmmk...."]),
+        "pain": (5, 12, [".............", "kk.........kk", "..kk.....kk..", "kk.........kk", ".............", ".............", "....kkkkk....", "...kmmmmmk..."]),
+        "glad": (5, 12, [".............", ".kk.......kk.", "k..k.....k..k", ".............", ".............", "...k.....k...", "....knnnk....", ".....nnn....."]),
+        "out": (5, 12, [".............", ".............", "kkkk.....kkkk", ".............", ".............", ".............", "....kkkkk....", ".....nnn....."]),
     },
     "rogue": {
-        "calm": (8, 12, ["..........", "kk......kk", ".kkk..kkk.", ".wkk...wk.", "..kk...kk.", "..........", ".....aak.."]),
-        "fierce": (8, 12, ["k........k", "kkk....kkk", ".kkk..kkk.", ".wkk...wk.", "..........", "..........", ".........."]),
-        "pain": (8, 12, ["..kk...k..", "kk......kk", ".k.......k", "..kk...kk.", ".k.......k", "....mmm...", "....www..."]),
-        "glad": (8, 12, ["..........", "kkk....kkk", "..........", "..kk...kk.", ".k..k.k..k", "..........", ".....kkk.."]),
+        "calm": (3, 13, [".kkkk.....kkkk", ".ykky.....ykky", ".ykky.....ykky", "..............", "..............", ".....kkvkk...."]),
+        "fierce": (3, 12, ["kk..........kk", ".kkkk....kkkk.", ".ykkk....kkky.", "..yy......yy..", "..............", "..............", ".....kwvwk...."]),
+        "pain": (3, 13, [".kk........kk.", "...kk....kk...", ".kk........kk.", "..............", "..............", ".....kmmmk...."]),
+        "glad": (3, 13, ["..............", "..kk......kk..", ".k..k....k..k.", "..............", "..............", ".....kkvkk...."]),
+        "out": (3, 13, ["..............", ".kkkk....kkkk.", "..............", "..............", "..............", "......kkk....."]),
     },
     "mage": {
-        "calm": (9, 12, ["..........", ".kkk...kk.", ".wkk...wk.", ".wkk...wk.", "bb......bb", ".....mm..."]),
-        "fierce": (9, 12, [".kk.....k.", ".kkkk.kkk.", ".wkk...wk.", ".wkk...wk.", "..........", ".....mm...", ".....mm..."]),
-        "pain": (9, 12, ["..k....k..", "..........", ".k......k.", "..kk..kk..", ".k......k.", ".....mm...", ".....mm..."]),
-        "glad": (9, 12, ["..........", "..kk...k..", ".k..k.k.k.", "..........", "bb......bb", "....m..m..", ".....mm..."]),
+        "calm": (4, 11, ["..............", "..wk......wk..", "..kk......kk..", "..............", "..............", "..............", "..............", ".....kk.kk...."]),
+        "fierce": (4, 10, ["kk..........kk", ".kkk......kkk.", "..wkk....kwk..", "..kk......kk..", "..............", "..............", "..............", "..............", ".....kdddk...."]),
+        "pain": (4, 11, [".vv........vv.", "...vv....vv...", ".vv........vv.", "..............", "..............", "..............", "..............", "......kdk....."]),
+        "glad": (4, 11, ["..............", "..vv......vv..", ".v..v....v..v.", "..............", "..............", "..............", ".....k....k...", "......kddk...."]),
+        "focus": (4, 11, ["..............", "..............", ".vvvv....vvvv.", "..............", "..............", "..............", "..............", "......kkk....."]),
+        "out": (4, 11, ["..............", "..............", ".vvvv....vvvv.", "..............", "..............", "..............", "..............", "......kkk....."]),
     },
     "taoist": {
-        "calm": (8, 12, [".aaa...aa.", "a........a", "..kk...kk.", ".wkk...wk.", "..........", "....a..a..", ".....aa..."]),
-        "fierce": (8, 12, ["bb......bb", ".bbb..bbb.", ".kkk...kkk", ".wkk...wkk", "..........", ".....aa...", ".....mm..."]),
-        "pain": (8, 12, ["..bb...b..", ".b......bb", ".k.......k", "..kk...kk.", ".k.......k", ".....mm...", ".....mm..."]),
-        "glad": (8, 12, [".bbb...bbb", "..........", "..kk...kk.", ".k..k.k..k", "..........", "....a..a..", ".....aa..."]),
+        "calm": (4, 12, [".kkk......kkk.", ".wkk......wkk.", ".kkk......kkk.", "..............", "..............", "....kk.kk....."]),
+        "fierce": (4, 11, ["kk..........kk", "..kkk....kkk..", "..wkk....wkk..", "..kkk....kkk..", "..............", "..............", ".....kmmk....."]),
+        "pain": (4, 12, [".kk........kk.", "...kk....kk...", ".kk........kk.", "..............", "..............", ".....kmmk....."]),
+        "glad": (4, 12, ["..kk......kk..", ".k..k....k..k.", "..............", "..............", "..............", "....kkkkkk....", ".....kwwk....."]),
+        "focus": (4, 12, ["..............", ".k..k....k..k.", "..kk......kk..", "..............", "..............", "....kk.kk....."]),
+        "out": (4, 12, ["..............", ".kkkk....kkkk.", "..............", "..............", "..............", "......kk......"]),
     },
 }
-FEATURES["taoist"]["focus"] = (8, 12, [".bbb...bbb", "..........", "..........", ".kkkk.kkkk", "..........", "..........", ".....aa..."])
-KO_EYES = ["..........", "..........", "..........", ".kkk...kk.", "..........", ".....mm...", ".....mm..."]
-for _who in ("warrior", "rogue", "mage", "taoist"):
-    FEATURES[_who]["out"] = (9 if _who == "mage" else 8, 12, KO_EYES)
-FEATURES["mage"]["focus"] = (9, 12, [".kk.....k.", "..........", "..........", ".kkkk.kkk.", "b.......b.", ".....mm..."])
 
 
 def head_rows(who: str, mood: str) -> list[str]:
@@ -343,6 +352,69 @@ def head_rows(who: str, mood: str) -> list[str]:
             if ch != "." and rows[fy + j][fx + i] != ".":
                 rows[fy + j][fx + i] = ch
     return ["".join(r) for r in rows]
+
+
+# 토끼 귀. 표정마다 가까운 귀와 먼 귀의 두 마디가 향하는 각도
+EARS: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
+    "calm": ((-100, -118), (-78, -70)), "fierce": ((-128, -150), (-112, -135)), "pain": ((-150, 170), (-135, -165)),
+    "glad": ((-95, -88), (-75, -62)), "focus": ((-92, -92), (-82, -82)), "out": ((176, 250), (186, 246)),
+}
+
+
+def ear(root: Pt, d0: float, d1: float) -> Cv:
+    mid = polar(root, d0, 6)
+    cv = tube([root, mid, polar(mid, d1, 6.5)], [2.4, 3.0, 1.5], IVORY[1:])
+    return tube([polar(root, d0, 2), mid, polar(mid, d1, 4.3)], [0.7, 1.3, 0.7], [ROSE[1], ROSE[2]], into=cv)
+
+
+def eared(who: str, mood: str, lay: Cv, near: Pt, far: Pt) -> Cv:
+    """귀가 긴 동물은 머리 뒤에 귀를 끼운다. near와 far는 귀의 뿌리"""
+    if who != "taoist":
+        return lay
+    b = Body()
+    b.put(ear(far, *EARS[mood][1]))
+    b.put(ear(near, *EARS[mood][0]))
+    return b.put(lay).cv
+
+
+# ---------------------------------------------------------------- 꼬리
+
+def flow(start: Pt, d0: float, d1: float, ln: float, n: int = 10) -> list[Pt]:
+    """방향이 d0에서 d1로 바뀌며 흐르는 길"""
+    out = [start]
+    for i in range(n):
+        out.append(polar(out[-1], d0 + (d1 - d0) * i / (n - 1), ln / n))
+    return out
+
+
+# 자세마다 꼬리가 흐르는 방향(시작, 끝)과 길이. 쓰러졌을 때는 땅에 눕는다
+TAILS: dict[str, list[tuple[float, float, float]]] = {
+    "warrior": [(190, 330, 17), (186, 318, 17), (200, 350, 16), (172, 215, 18), (205, 340, 18), (165, 95, 15), (178, 172, 13), (205, 370, 18)],
+    "rogue": [(165, 300, 27), (160, 288, 27), (185, 330, 24), (178, 200, 27), (190, 310, 28), (150, 80, 20), (178, 190, 18), (180, 330, 27)],
+    "mage": [(170, 265, 23), (166, 256, 23), (185, 300, 22), (172, 190, 24), (195, 285, 25), (155, 95, 19), (178, 184, 16), (185, 290, 24)],
+    "taoist": [(200, 200, 3)] * 8,
+}
+
+
+def tail(who: str, root: Pt, i: int, ribbon: Sequence[str] = RED[0:3]) -> Cv:
+    """root는 꼬리가 나오는 자리"""
+    path = flow(root, *TAILS[who][i])
+    m = len(path) - 1
+    if who == "warrior":  # 털이 북슬북슬해 가장자리가 들쭉날쭉하다
+        return tube(path, [2.2 + 1.9 * math.sin(math.pi * (0.2 + 0.7 * k / m)) - (k % 2) * 0.5 for k in range(m + 1)], PAPER,
+                    tex=lambda t, s, n: n - 1 if (round(t) + round(s)) % 5 == 0 else n)
+    if who == "rogue":
+        return tube(path, [1.9 - 0.5 * k / m for k in range(m + 1)], [ROCK[1], ROCK[3], ROCK[4]], tex=lambda t, _s, n: 0 if int(t) % 6 >= 4 else n)
+    if who == "mage":
+        # 줄무늬. 앞의 두 색은 짙은 띠, 뒤의 두 색은 옅은 털이다
+        cv = tube(path, [2.2 + 2.0 * math.sin(math.pi * (0.1 + 0.8 * k / m)) for k in range(m + 1)], [HAIR[0], HAIR[1], ROCK[3], ROCK[4]],
+                  tex=lambda t, _s, n: n // 2 + (0 if int(t) % 8 >= 5 or t > TAILS[who][i][2] - 3 else 2))
+        return tube([path[2], path[3]], [2.9, 2.9], ribbon, flat=True, into=cv)
+    return tube([path[-1]], [3.4], IVORY[1:])
+
+
+# 앞발. 어두운 쪽부터
+PAW: dict[str, list[str]] = {"warrior": PAPER[1:], "rogue": [ROCK[3], ROCK[4], IVORY[2]], "mage": HAIR[0:3], "taoist": IVORY[1:]}
 
 
 # ---------------------------------------------------------------- 신발, 손, 무기
@@ -380,8 +452,8 @@ def pauldron(p: Pt) -> Cv:
     return stamp(PAULDRON, lg, p[0] - 5, p[1] - 5)
 
 
-def hand(p: Pt, r: float = 2.3) -> Cv:
-    return tube([p], [r], SKIN[1:])
+def hand(who: str, p: Pt, r: float = 2.3) -> Cv:
+    return tube([p], [r], PAW[who])
 
 
 def sword(p: Pt, deg: float, ln: float = 20) -> Cv:
@@ -462,9 +534,13 @@ def lie_shade(cv: Cv, ramp: Sequence[str], c: Pt, r: float) -> Cv:
     return cv
 
 
+def ear_roots(p: Pose) -> tuple[Pt, Pt]:
+    return add(p["neck"], (-3.5, -12.5)), add(p["neck"], (3.5, -13))
+
+
 def head_layer(who: str, p: Pose) -> Cv:
     nx, ny = p["neck"]
-    return stamp(head_rows(who, p["mood"]), HEAD_LEGEND[who], nx - 10, ny - 20)
+    return eared(who, p["mood"], stamp(head_rows(who, p["mood"]), HEAD_LEGEND[who], nx - 10, ny - 20), *ear_roots(p))
 
 
 def scales(t: float, s: float, n: int) -> int:
@@ -480,15 +556,16 @@ def lames(t: float, _s: float, n: int) -> int:
     return n - 1 if int(t) % 4 == 3 else n
 
 
-def draw_warrior(p: Pose) -> Cv:
+def draw_warrior(p: Pose, i: int) -> Cv:
     b = Body()
     P, N = p["pelvis"], p["neck"]
     plume = [(N[0] + 0, N[1] - 20), *[(N[0] + x, N[1] + y) for x, y in p["plume"]]]
+    b.put(tail("warrior", add(P, (-6, 1)), i))
     # 먼 팔
     sf = add(N, (7, 6))
     e, h = joint(sf, p["far"], 8, 8, p.get("fbend", 1))
     b.put(tube([sf, e, h], [3.4, 3.2, 2.6], LACQ[0:3], tex=lames))
-    b.put(hand(h, 2.5))
+    b.put(hand("warrior", h, 2.5))
     b.put(tube([add(N, (8, 5))], [4.6], LACQ[1:4]))
     # 다리
     for side, foot, kind, ramp in (("f", p["ffoot"], p.get("fkind", "flat"), 0), ("n", p["nfoot"], p.get("nkind", "flat"), 1)):
@@ -516,20 +593,21 @@ def draw_warrior(p: Pose) -> Cv:
     b.put(pauldron(add(sn, (-1, 0))))
     if not p.get("sword_first"):
         b.put(sword(h, p["deg"], p.get("ln", 20)))
-    b.put(hand(h, 2.6))
+    b.put(hand("warrior", h, 2.6))
     return b.done()
 
 
-def draw_rogue(p: Pose) -> Cv:
+def draw_rogue(p: Pose, i: int) -> Cv:
     b = Body()
     P, N = p["pelvis"], p["neck"]
     jacket = HAIR[0:3]
+    b.put(tail("rogue", add(P, (-5, 1)), i))
     b.put(tube([add(N, (-4, 1)), *[add(N, q) for q in p["scarf"]]], [2.0, 2.6, 2.6, 1.0], NAVY))
     sf = add(N, (5, 5))
     e, h = joint(sf, p["far"], 8, 8, p.get("fbend", 1))
     b.put(tube([sf, e, h], [2.7, 2.5, 2.2], HAIR[0:2]))
     b.put(dagger(h, p["fdeg"], p.get("ln", 13)))
-    b.put(hand(h, 2.1))
+    b.put(hand("rogue", h, 2.1))
     for side, foot, kind in (("f", p["ffoot"], p.get("fkind", "flat")), ("n", p["nfoot"], p.get("nkind", "flat"))):
         hip = (P[0] + (3 if side == "f" else -2), P[1] + 1)
         k, a = leg(hip, foot, GROUND - 5, p.get("fcrouch", 1.2) if side == "f" else p.get("crouch", 1.2))
@@ -549,7 +627,7 @@ def draw_rogue(p: Pose) -> Cv:
     b.put(tube([sn, e, h], [3.3, 2.9, 2.4], jacket))
     b.put(tube([polar(h, math.degrees(math.atan2(e[1] - h[1], e[0] - h[0])), 3)], [2.4], IVORY[0:2]))
     b.put(dagger(h, p["ndeg"], p.get("ln", 13)))
-    b.put(hand(h, 2.2))
+    b.put(hand("rogue", h, 2.2))
     return b.done()
 
 
@@ -562,7 +640,7 @@ def sleeve(s: Pt, e: Pt, h: Pt, ramp: Sequence[str], drop: float = 7, sway: floa
     return cv
 
 
-def draw_robe(p: Pose, who: str) -> Cv:
+def draw_robe(p: Pose, who: str, i: int) -> Cv:
     b = Body()
     P, N = p["pelvis"], p["neck"]
     mage = who == "mage"
@@ -570,22 +648,15 @@ def draw_robe(p: Pose, who: str) -> Cv:
     dark = CLOAK_FAR if mage else IVORY[0:3]
     shoe = DARK_SHOE
     edge = PURPLE[0] if mage else HAIR[1]
-    if mage:
-        tail = [add(N, (-7, -7)), *[add(N, q) for q in p["tail"]]]
-        b.put(tube(tail, [2.2, 3.0, 2.8, 1.8], HAIR[0:3]))
-        a, z = tail[-2], tail[-1]
-        m = ((a[0] + z[0] * 2) / 3, (a[1] + z[1] * 2) / 3)
-        d = math.degrees(math.atan2(z[1] - a[1], z[0] - a[0]))
-        b.put(tube([m, polar(m, d, 6)], [2.6, 1.9], RED[0:3]))
-        b.put(tube([add(N, (-9, -5)), add(N, (-9, -2))], [2.2, 2.0], RED[0:3]))
+    b.put(tail(who, add(P, (-6, 3)), i))
     tool = (lambda h: staff(p["top"], p["butt"], p.get("glow", False))) if mage else (
         lambda h: whisk(h, p["deg"], p["hair"], p.get("spread", 1.6)))
     sf = add(N, (5, 6))
     e, h = joint(sf, p["far"], 8, 8, p.get("fbend", 1))
     b.put(sleeve(sf, e, h, dark, p.get("fdrop", 6), p.get("fsway", -1)))
     if p.get("fsign"):  # 두 손가락을 세운 손짓
-        b.put(tube([h, add(h, (1, -5))], [1.4, 1.0], SKIN[1:]))
-    b.put(hand(h, 2.1))
+        b.put(tube([h, add(h, (1, -5))], [1.4, 1.0], PAW[who]))
+    b.put(hand(who, h, 2.1))
     b.put(boot(p["ffoot"], shoe, p.get("fkind", "slip")))
     b.put(boot(p["nfoot"], shoe, p.get("nkind", "slip")))
     hl, hr = p.get("hem", (-11, 11))
@@ -610,16 +681,23 @@ def draw_robe(p: Pose, who: str) -> Cv:
     b.put(sleeve(sn, e, h, ramp, p.get("ndrop", 7), p.get("nsway", -1)), edge)
     if not p.get("tool_first"):
         b.put(tool(h))
-    b.put(hand(h, 2.2))
+    b.put(hand(who, h, 2.2))
     return b.done()
 
 
 # ---------------------------------------------------------------- 쓰러짐
 
+# 눕혔을 때 명암을 다시 매길 색
+LIE_RAMP: dict[str, list[str]] = {"warrior": STEEL[1:4], "rogue": BLUE[0:3], "mage": ROCK[2:5], "taoist": HAIR[0:3]}
+
+
+def lie_ears(x: float, y: float) -> tuple[Pt, Pt]:
+    return (x + 8, y + 15), (x + 8, y + 5)
+
+
 def lie_head(who: str, x: int, y: int) -> Cv:
     cv = stamp(head_rows(who, "out"), HEAD_LEGEND[who], x, y, turn=True)
-    ramp = {"warrior": STEEL[1:4], "rogue": BLUE[0:3], "mage": HAIR[0:3], "taoist": HAIR[0:3]}[who]
-    return lie_shade(cv, ramp, (x + 6, y + 11), 11)
+    return eared(who, "out", lie_shade(cv, LIE_RAMP[who], (x + 6, y + 11), 11), *lie_ears(x, y))
 
 
 def lie_boot(x: float, y: float, ramp: Sequence[str]) -> Cv:
@@ -628,6 +706,7 @@ def lie_boot(x: float, y: float, ramp: Sequence[str]) -> Cv:
 
 def ko_warrior() -> Cv:
     b = Body()
+    b.put(tail("warrior", (45, 50), 5))
     b.put(tube([(9, 47), (4, 44), (2, 47)], [1.4, 2.4, 1.0], RED[0:3]))
     b.put(tube([(38, 52), (45, 48), (52, 54)], [4.4, 4.0, 3.2], [DIRT[0], DIRT[0], DIRT[1]]))
     b.put(lie_boot(53, 45, DARK_SHOE))
@@ -638,12 +717,13 @@ def ko_warrior() -> Cv:
     b.put(lie_head("warrior", 4, 38))
     b.put(tube([(26, 53), (32, 57), (39, 57)], [3.4, 3.0, 2.4], LACQ[1:4], tex=lames))
     b.put(pauldron((27, 53)))
-    b.put(hand((41, 57), 2.3))
+    b.put(hand("warrior", (41, 57), 2.3))
     return b.done()
 
 
 def ko_rogue() -> Cv:
     b = Body()
+    b.put(tail("rogue", (44, 50), 5))
     b.put(tube([(22, 56), (14, 57), (7, 58), (2, 57)], [2.0, 2.0, 2.0, 0.9], NAVY))
     b.put(tube([(38, 54), (45, 48)], [3.6, 3.0], [INK, HAIR[0], HAIR[1]]))
     b.put(tube([(45, 48), (51, 54)], [2.8, 2.4], [HAIR[1], HAIR[2], IVORY[0]]))
@@ -657,7 +737,7 @@ def ko_rogue() -> Cv:
     b.put(tube([(24, 50), (24, 57)], [2.4, 2.4], NAVY))
     b.put(tube([(27, 55), (32, 57), (38, 57)], [2.8, 2.5, 2.2], HAIR[0:3]))
     b.put(dagger((40, 57), 0))
-    b.put(hand((40, 57), 2.0))
+    b.put(hand("rogue", (40, 57), 2.0))
     return b.done()
 
 
@@ -667,9 +747,6 @@ def ko_robe(who: str) -> Cv:
     ramp = CLOAK if mage else IVORY[1:]
     edge = PURPLE[0] if mage else HAIR[1]
     shoe = DARK_SHOE
-    if mage:
-        b.put(tube([(12, 56), (6, 57), (3, 57)], [3.0, 2.6, 1.8], HAIR[0:3]))
-        b.put(tube([(6, 57), (3, 57)], [2.3, 1.6], RED[0:3]))
     b.put(lie_boot(52, 46, shoe))
     b.put(lie_boot(54, 49, shoe))
 
@@ -686,7 +763,7 @@ def ko_robe(who: str) -> Cv:
         b.put(staff((57, 55), (24, 58)))
     else:
         b.put(whisk((43, 57), 0, [(55, 57), (61, 58)], 1.0))
-    b.put(hand((43, 57), 2.0))
+    b.put(hand(who, (43, 57), 2.0))
     return b.done()
 
 
@@ -739,22 +816,16 @@ ROGUE: list[Pose | None] = [
          scarf=[(-11, 3), (-17, 8), (-22, 7)], crouch=1.06),
 ]
 
-M0: Pose = dict(pelvis=(31, 42), neck=(32, 29), mood="calm", near=(46, 42), top=(47, 14), butt=(47, 59), far=(40, 43), nfoot=27, ffoot=37,
-                tail=[(-13, 2), (-14, 11), (-12, 19)])
+M0: Pose = dict(pelvis=(31, 42), neck=(32, 29), mood="calm", near=(46, 42), top=(47, 14), butt=(47, 59), far=(40, 43), nfoot=27, ffoot=37)
 MAGE: list[Pose | None] = [
     M0,
-    {**breathe(M0), "butt": (47, 59), "tail": [(-13, 1), (-15, 10), (-13, 18)]},
-    dict(pelvis=(28, 43), neck=(25, 31), mood="fierce", near=(11, 34), nbend=-1, top=(7, 8), butt=(15, 50), nsway=3, far=(42, 37), nfoot=21, ffoot=40, fkind="toe",
-         tail=[(-9, 4), (-8, 12), (-5, 19)], hem=(-11, 13), knot=2),
-    dict(pelvis=(33, 45), neck=(37, 31), mood="fierce", near=(44, 43), top=(56, 52), butt=(26, 32), far=(43, 44), nfoot=46, ffoot=14, fkind="heel",
-         tail=[(-15, -5), (-23, -5), (-30, -1)], hem=(-17, 13), knot=-5, ndrop=5, nsway=-6, fsway=-3),
-    dict(pelvis=(30, 43), neck=(29, 30), mood="focus", near=(47, 34), top=(48, 7), butt=(48, 48), far=(44, 40), nfoot=24, ffoot=37, glow=True,
-         tail=[(-13, -3), (-18, -8), (-21, -13)], hem=(-14, 14), knot=4),
-    dict(pelvis=(31, 44), neck=(24, 32), mood="pain", near=(38, 44), top=(52, 23), butt=(31, 57), far=(41, 34), nfoot=25, ffoot=41, fkind="toe",
-         tail=[(-8, 5), (-6, 12), (-2, 18)], hem=(-10, 13), knot=3),
+    {**breathe(M0), "butt": (47, 59)},
+    dict(pelvis=(28, 43), neck=(25, 31), mood="fierce", near=(11, 34), nbend=-1, top=(7, 8), butt=(15, 50), nsway=3, far=(42, 37), nfoot=21, ffoot=40, fkind="toe", hem=(-11, 13), knot=2),
+    dict(pelvis=(33, 45), neck=(37, 31), mood="fierce", near=(44, 43), top=(56, 52), butt=(26, 32), far=(43, 44), nfoot=46, ffoot=14, fkind="heel", hem=(-17, 13), knot=-5, ndrop=5, nsway=-6, fsway=-3),
+    dict(pelvis=(30, 43), neck=(29, 30), mood="focus", near=(47, 34), top=(48, 7), butt=(48, 48), far=(44, 40), nfoot=24, ffoot=37, glow=True, hem=(-14, 14), knot=4),
+    dict(pelvis=(31, 44), neck=(24, 32), mood="pain", near=(38, 44), top=(52, 23), butt=(31, 57), far=(41, 34), nfoot=25, ffoot=41, fkind="toe", hem=(-10, 13), knot=3),
     None,
-    dict(pelvis=(31, 42), neck=(32, 29), mood="glad", near=(14, 27), nbend=-1, top=(13, 7), butt=(14, 48), nsway=4, far=(45, 33), nfoot=27, ffoot=37, glow=True,
-         tail=[(-12, 3), (-12, 12), (-9, 19)]),
+    dict(pelvis=(31, 42), neck=(32, 29), mood="glad", near=(14, 27), nbend=-1, top=(13, 7), butt=(14, 48), nsway=4, far=(45, 33), nfoot=27, ffoot=37, glow=True),
 ]
 
 T0: Pose = dict(pelvis=(31, 43), neck=(32, 30), mood="calm", near=(43, 43), deg=-58, hair=[(50, 34), (53, 39), (54, 45), (54, 52)], spread=0.9, far=(42, 38), fsign=True, nfoot=27, ffoot=37)
@@ -776,10 +847,10 @@ TAOIST: list[Pose | None] = [
 
 def build() -> list[list[Cv]]:
     return [
-        [draw_warrior(p) if p else ko_warrior() for p in WARRIOR],
-        [draw_rogue(p) if p else ko_rogue() for p in ROGUE],
-        [draw_robe(p, "mage") if p else ko_robe("mage") for p in MAGE],
-        [draw_robe(p, "taoist") if p else ko_robe("taoist") for p in TAOIST],
+        [draw_warrior(p, i) if p else ko_warrior() for i, p in enumerate(WARRIOR)],
+        [draw_rogue(p, i) if p else ko_rogue() for i, p in enumerate(ROGUE)],
+        [draw_robe(p, "mage", i) if p else ko_robe("mage") for i, p in enumerate(MAGE)],
+        [draw_robe(p, "taoist", i) if p else ko_robe("taoist") for i, p in enumerate(TAOIST)],
     ]
 
 

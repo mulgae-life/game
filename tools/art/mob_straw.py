@@ -9,8 +9,7 @@ from __future__ import annotations
 import math
 from typing import Sequence
 
-from mobs import Art, Pt
-from mobs_new_a import FH, FW, ROPE, check, rope
+from mob_kit import ROPE, Art, Pt, check, rope
 from pix import INK, PAL, save, sheet
 
 P = PAL
@@ -107,8 +106,8 @@ def straw(f: int) -> Art:
 
 
 def main() -> None:
-    im = sheet([[straw(f).cv for f in range(5)]], FW, FH)
-    check("straw", im)
+    im = sheet([[straw(f).cv for f in range(5)]], 48, 48)
+    check("straw", im, ground=44)
     save(im, "mob_straw.png")
 
 

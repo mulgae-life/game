@@ -1,4 +1,4 @@
-"""섭종전야 소리 공방: 국악기 합성, 악보 문법, 믹서, 내보내기. numpy·scipy·ffmpeg만 쓴다(그림은 matplotlib).
+"""금수강산 소리 공방: 국악기 합성, 악보 문법, 믹서, 내보내기. numpy·scipy·ffmpeg만 쓴다(그림은 matplotlib).
 
 ■ 곡 하나 만들기 (song_<이름>.py)
 

@@ -301,14 +301,14 @@ describe('사냥터에서 들르는 곳', () => {
     expect(enter(run, 0).field.spots.some((s) => s.kind === 'note')).toBe(false);
   });
 
-  it('궤짝도깨비를 이기면 상자를 열 수 있다', () => {
+  it('상자에 숨은 것을 이기면 상자를 열 수 있다', () => {
     const run = squad('warrior', 20);
     while (!enter(run, firstFloor('goblin')).field.chests[0]!.mimic);
     win(run, wakeMimic(run, 0));
     expect(openChest(run, 0)).not.toBeNull();
   });
 
-  it('궤짝도깨비를 이기지 못하면 상자를 열 수 없다', () => {
+  it('상자에 숨은 것을 이기지 못하면 상자를 열 수 없다', () => {
     const run = squad('warrior', 20);
     while (!enter(run, firstFloor('goblin')).field.chests[0]!.mimic);
     const g = wakeMimic(run, 0);
@@ -323,7 +323,7 @@ describe('사냥터에서 들르는 곳', () => {
     expect(openChest(run, 0)).not.toBeNull();
   });
 
-  it('다친 사람에게만 고기를 쓴다', () => {
+  it('다친 사람에게만 떡을 쓴다', () => {
     const run = enter(newRun('warrior', 3), 0);
     expect(useOnField(run, 'meat', 'me')).toBe(false);
     leader(run).hp = 1;
@@ -371,12 +371,12 @@ describe('지거나 달아났을 때', () => {
   it('이기지 못했어도 맞선 적은 만난 것으로 안다', () => {
     for (const over of ['flee', 'lose', 'win'] as const) {
       const run = enter(newRun('mage', 3), 0);
-      const g = place(run, ['rabbit', 'pheasant']);
-      expect([met(run, 'rabbit'), met(run, 'pheasant')]).toEqual([false, false]);
+      const g = place(run, ['hopper', 'pheasant']);
+      expect([met(run, 'hopper'), met(run, 'pheasant')]).toEqual([false, false]);
       const b = openBattle(run, g, false);
       b.over = over;
       closeBattle(run, b, g);
-      expect([met(run, 'rabbit'), met(run, 'pheasant'), met(run, 'squirrel')], over).toEqual([true, true, false]);
+      expect([met(run, 'hopper'), met(run, 'pheasant'), met(run, 'squirrel')], over).toEqual([true, true, false]);
     }
   });
 
@@ -389,11 +389,11 @@ describe('지거나 달아났을 때', () => {
 
   it('이기지 못한 싸움에서 잡은 몹은 세지 않는다', () => {
     const run = enter(newRun('mage', 3), 0);
-    const g = place(run, ['rabbit', 'rabbit']);
+    const g = place(run, ['hopper', 'hopper']);
     const b = openBattle(run, g, false);
-    Object.assign(b, { over: 'lose', slain: ['rabbit'] });
+    Object.assign(b, { over: 'lose', slain: ['hopper'] });
     closeBattle(run, b, g);
-    expect(count(run, 'kill:rabbit')).toBe(0);
+    expect(count(run, 'kill:hopper')).toBe(0);
   });
 
   it('같은 주인에게 거듭 지면 주인도 지치고, 이기면 처음으로 돌아간다', () => {
@@ -421,7 +421,7 @@ describe('지거나 달아났을 때', () => {
 
   it('싸우는 동안 쓴 물건은 싸움이 끝나야 줄어든다', () => {
     const run = enter(squad('warrior', 9), 0);
-    const g = place(run, ['rabbit']);
+    const g = place(run, ['hopper']);
     const before = run.bag.meat;
     const b = openBattle(run, g, false);
     b.bag.meat -= 1;
@@ -451,7 +451,7 @@ describe('지거나 달아났을 때', () => {
 
   it('쌓인 기세는 다음 싸움으로 이어진다', () => {
     const run = enter(squad('warrior', 9), 0);
-    const g = place(run, ['rabbit']);
+    const g = place(run, ['hopper']);
     const b = openBattle(run, g, false);
     b.momentum = 47.6;
     b.over = 'flee';

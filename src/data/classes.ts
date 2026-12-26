@@ -11,6 +11,8 @@ export interface WayDef {
 export interface ClassDef {
   id: ClassId;
   name: string;
+  /** 게임 속의 모습 */
+  animal: string;
   /** 직업 선택 화면의 한 줄 소개 */
   pitch: string;
   /** 이 직업으로 하면 매 턴 무엇을 고민하는지 */
@@ -44,6 +46,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   warrior: {
     id: 'warrior',
     name: '전사',
+    animal: '삽살개',
     pitch: '체력을 깎아 한 방을 친다',
     play: '체력이 많을수록 세다. 지금 크게 때릴지, 회복을 기다릴지 고른다.',
     nick: '무쇠주먹',
@@ -59,6 +62,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   rogue: {
     id: 'rogue',
     name: '도적',
+    animal: '고양이',
     pitch: '숨었다가 뒤에서 벤다',
     play: '몸을 숨겨 힘을 모으고 뒷줄부터 끊는다. 체력과 마력을 한꺼번에 터뜨린다.',
     nick: '그림자밟기',
@@ -73,6 +77,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   mage: {
     id: 'mage',
     name: '주술사',
+    animal: '너구리',
     pitch: '마력을 태워 불기둥을 세운다',
     play: '적을 묶고, 마력을 다시 채우고, 모아서 한 번에 쏟아붓는다.',
     nick: '불장난금지',
@@ -88,6 +93,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   taoist: {
     id: 'taoist',
     name: '도사',
+    animal: '토끼',
     pitch: '동료를 살리고 적을 무르게 한다',
     play: '누구를 언제 살릴지 정한다. 적을 쇠약하게 만들면 동료의 한 방이 커진다.',
     nick: '동동주한잔',

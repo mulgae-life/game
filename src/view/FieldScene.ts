@@ -4,9 +4,9 @@ import { covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable,
 import { cleared, folkOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
 import { nightOf } from '../core/story';
 import { placeAt, type Folk } from '../core/town';
-import type { BossId, Dir, MobId, Pt } from '../core/types';
+import type { BossId, Dir, Pt } from '../core/types';
 import { CLASSES } from '../data/classes';
-import { MOBS } from '../data/mobs';
+import { MOBS, type Gait } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
 import { PLACES, type Place } from '../data/town';
 import type { Plate } from '../scale';
@@ -71,8 +71,10 @@ const DIM = { step: 0.13, most: 0.72 };
 const HUDDLE = [{ x: 0, y: 0 }, { x: -16, y: -7 }, { x: 16, y: -6 }, { x: 0, y: -15 }];
 const PAIR = [{ x: -8, y: 0 }, { x: 9, y: -5 }];
 const huddle = (g: MobGroup, i: number): Pt => (g.mobs.length === 2 && !g.boss ? PAIR : HUDDLE)[i]!;
-/** 한 칸 옮길 때 뛰는 높이. 적지 않은 것은 2, 떠다니는 것은 0 */
-const BOUNCE: Partial<Record<MobId, number>> = { squirrel: 5, rabbit: 5, xsquirrel: 5, onefoot: 6, broom: 5, pheasant: 3, bat: 0, xbat: 0, dokbul: 0, snake: 0, maiden: 0, egg: 0, shade: 0, drowned: 0, crab: 1, turtle: 0 };
+/** 걸음새마다 한 칸 옮길 때 뛰는 높이와 그동안 보일 칸. 걷거나 기는 몹의 move는 덤비기 전에 힘을 모으는 자세라 쓰지 않는다 */
+const GAITS: Record<Gait, { lift: number; pose: keyof typeof MOB_POSE }> = {
+  walk: { lift: 3, pose: 'breathe' }, hop: { lift: 7, pose: 'move' }, fly: { lift: 0, pose: 'move' }, slide: { lift: 0, pose: 'breathe' },
+};
 
 const cx = (x: number): number => x * TILE + TILE / 2;
 const feet = (y: number): number => y * TILE + TILE - 3;
@@ -1045,9 +1047,10 @@ export class FieldScene extends Phaser.Scene {
       if (same(g, was)) continue;
       p.members.forEach((m, i) => {
         const { look } = mobLook(g.mobs[i]!);
-        m.sprite.setFrame(look.frame + MOB_POSE.move);
+        const { lift, pose } = GAITS[MOBS[g.mobs[i]!].gait ?? 'walk'];
+        m.sprite.setFrame(look.frame + MOB_POSE[pose]);
         if (g.x !== was.x) m.sprite.setFlipX(g.x > was.x);
-        m.glide(cx(g.x) + huddle(g, i).x, feet(g.y) + huddle(g, i).y, hostile ? 300 : 380, i, this.calm ? 0 : (BOUNCE[g.mobs[i]!] ?? 2), () => m.sprite.setFrame(look.frame));
+        m.glide(cx(g.x) + huddle(g, i).x, feet(g.y) + huddle(g, i).y, hostile ? 300 : 380, i, this.calm ? 0 : lift, () => m.sprite.setFrame(look.frame));
       });
     }
     this.hooks.onTick();

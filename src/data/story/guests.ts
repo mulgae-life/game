@@ -18,7 +18,7 @@ export const GUESTS: GuestDef[] = [
   { id: 'buyer', name: '구매자', look: 'student', lines: ['용천검 샀습니다. 0전에요. 스무 해 기다린 보람이 있네요.'] },
   { id: 'author', name: '공략집빌려줌', look: 'taoist', lines: ['공략 4번 나왔습니다. “사람을 모은다.” 이상입니다.'] },
   { id: 'reporter', name: '신고합니다', look: 'mage', lines: ['그 진짜사람1이라는 분, 알고 보니 좋은 분이더라고요.'] },
-  { id: 'asker', name: '문의합니다', look: 'sprout', lines: ['저승사자님 오늘 비번이래요. 제가 물어봤어요.'] },
+  { id: 'asker', name: '문의합니다', look: 'sprout', lines: ['저승 까마귀님 오늘 비번이래요. 제가 물어봤어요.'] },
   { id: 'novice', name: '초보', look: 'sprout', lines: ['다람쥐 어디 있어요?', '도토리 두 개 모았어요! 이거 많은 거예요?'] },
   { id: 'visitor', name: '손님', look: 'student', lines: ['저 아까 그 손님인데요, 이제 손님 아니고 이용자입니다.'] },
   { id: 'watcher', name: '구경꾼', look: 'fisher', lines: ['구경만 하려고 했는데 칼을 쥐여 주더라고요.'] },

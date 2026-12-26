@@ -13,7 +13,7 @@ export const LEANS: { text: string; beat: StanceId }[] = [
   { text: '몸을 뒤로 뺐다', beat: 'guard' },
 ];
 
-/** 도깨비 대장. 샅바를 잡고 한 사람과 씨름한다. 몸이 쏠린 쪽을 읽고 맞는 자세를 고르면 넘어간다 */
+/** 반달 장사. 샅바를 잡고 한 사람과 씨름한다. 몸이 쏠린 쪽을 읽고 맞는 자세를 고르면 넘어간다 */
 export const dokkaebi: BossRule = {
   plan(b, _ev, u) {
     takeStance(b, u);
@@ -41,7 +41,7 @@ export const dokkaebi: BossRule = {
     const plan = u.plan;
     if (plan?.kind === 'charge') {
       ev.push({ t: 'act', uid: u.uid });
-      windUp(ev, u, 'wrestle', '도깨비 대장이 샅바를 움켜쥔다. 몸이 쏠리는 쪽을 봐야 한다!', plan.target);
+      windUp(ev, u, 'wrestle', '반달 장사가 샅바를 움켜쥔다. 몸이 쏠리는 쪽을 봐야 한다!', plan.target);
       return;
     }
     if (plan?.kind === 'skill' && plan.skill === 'calldokbul') {
@@ -62,7 +62,7 @@ export const dokkaebi: BossRule = {
     const won = to.stance === LEANS[u.mem.lean ?? 1]!.beat;
     ev.push({ t: 'mobskill', uid: u.uid, skill: 'wrestle', targets: [to.uid], note: won ? 'win' : 'lose' });
     if (won) {
-      ev.push({ t: 'log', text: `${to.name}, 되치기! 도깨비 대장이 엉덩방아를 찧었다`, tone: 'gold' });
+      ev.push({ t: 'log', text: `${to.name}, 되치기! 반달 장사가 엉덩방아를 찧었다`, tone: 'gold' });
       rouse(b, 10);
       setStatus(ev, u, 'stun', 1);
       setStatus(ev, u, 'broken', 1);

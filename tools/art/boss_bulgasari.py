@@ -16,7 +16,7 @@ from typing import Sequence
 import numpy as np
 from PIL import Image, ImageDraw
 
-from mobs import spline
+from mob_kit import spline
 from pix import INK, PAL, Cv, off_palette, rgba, save, sheet
 
 W, H = 160, 144

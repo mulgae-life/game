@@ -1,31 +1,36 @@
 """사냥터에서 걸어 다니는 네 직업.
 
 - 프레임 48x48. 가로: 서기, 걷기A(왼발 앞), 걷기B(오른발 앞)
-- 세로: warrior, rogue, mage, taoist 순서로 각각 아래, 위, 오른쪽
+- 세로: warrior 삽살개, rogue 고양이, mage 너구리, taoist 토끼 순서로 각각 아래, 위, 오른쪽
 - 몸 중심 x=24, 외곽선을 포함한 신발 바닥 y=44
 - 부위마다 외곽선을 두른 뒤 뒤에서 앞으로 겹친다
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 
+from heroes_battle import Pt, flow, tube
 from pix import INK, PAL, Cv, off_palette, save, sheet
 
 FW = FH = 48
 STAND, STEP_A, STEP_B = 0, 1, 2
+SWAY = {STAND: 0, STEP_A: 1, STEP_B: -1}
 
-SKIN = dict(zip("1234", PAL["skin"]))
-BASE = {**SKIN, "K": INK, "Q": PAL["hair"][0], "q": PAL["hair"][1], "e": PAL["hair"][2], "r": PAL["hair"][3]}
+HAIR, PAPER, ROCK, ROSE = PAL["hair"], PAL["paper"], PAL["rock"], PAL["rose"]
+BASE = {"K": INK, "W": "#ffffff", "Q": HAIR[0], "q": HAIR[1], "e": HAIR[2], "r": HAIR[3]}
 STEEL = dict(zip("asdfg", PAL["steel"]))
 BRASS = dict(zip("wxyz", PAL["brass"]))
 RED = dict(zip("hijU", PAL["red"]))
 WOOD = dict(zip("tTcC", PAL["dirt"]))
 IVORY = dict(zip("5678", PAL["ivory"]))
 
-WAR = {**BASE, **STEEL, **BRASS, **RED, **WOOD, **dict(zip("lmnop", PAL["lacquer"]))}
-ROG = {**BASE, **STEEL, **IVORY, **dict(zip("bnmB", PAL["blue"]))}
-MAG = {**BASE, **BRASS, **RED, **WOOD, **dict(zip("ovpPu", PAL["purple"])), **dict(zip("FGHI", PAL["fire"]))}
-TAO = {**BASE, **WOOD, **IVORY, **dict(zip("ghjk", PAL["teal"]))}
+# 1234는 저마다의 털색이다. 앞발도 이 글자로 찍는다
+WAR = {**BASE, **STEEL, **BRASS, **RED, **WOOD, **dict(zip("lmnop", PAL["lacquer"])), **dict(zip("1234", PAPER))}
+ROG = {**BASE, **STEEL, **IVORY, **dict(zip("bnmB", PAL["blue"])), **dict(zip("1234", (ROCK[1], *ROCK[3:]))), "R": ROSE[1], "Y": PAL["brass"][3]}
+MAG = {**BASE, **BRASS, **RED, **WOOD, **dict(zip("ovpPu", PAL["purple"])), **dict(zip("FGHI", PAL["fire"])),
+       **dict(zip("1234", (HAIR[0], *HAIR[:3]))), **dict(zip("ABDE", ROCK[1:5])), "S": ROSE[0], "V": PAL["ivory"][3]}
+TAO = {**BASE, **WOOD, **IVORY, **dict(zip("ghjk", PAL["teal"])), **dict(zip("1234", PAL["ivory"])), "N": ROSE[1], "n": ROSE[2]}
 
 
 def part(rows: Sequence[str], x: int, y: int, legend: dict[str, str], line: str | None = INK) -> Cv:
@@ -36,15 +41,58 @@ def part(rows: Sequence[str], x: int, y: int, legend: dict[str, str], line: str 
     return cv.outline(line) if line else cv
 
 
-def stack(*layers: Cv) -> Cv:
+def fuse(*layers: Cv) -> Cv:
+    """여러 조각을 한 층으로 합친다"""
     out = Cv(FW, FH)
     for layer in layers:
         out.paste(layer, 0, 0)
     return out
 
 
+def stack(*layers: Cv) -> Cv:
+    """한 프레임을 이루는 층. costumes.py가 가로채 갈아입히므로 한 그림에서 한 번만 부른다"""
+    return fuse(*layers)
+
+
 def mirror(rows: Sequence[str]) -> list[str]:
     return [r[::-1] for r in rows]
+
+
+def small(cv: Cv, line: str | None = INK) -> Cv:
+    """64칸 도형을 지도 크기로 자른다"""
+    out = Cv(FW, FH)
+    out.im.paste(cv.im.crop((0, 0, FW, FH)), (0, 0))
+    return out.outline(line) if line else out
+
+# ---------------------------------------------------------------- 꼬리
+
+# 뿌리, 흐르는 방향(시작, 끝), 길이. 앞모습에서는 몸 옆으로 끝만 보인다
+TAILS: dict[str, tuple[Pt, float, float, float]] = {
+    "warrior_down": ((31, 38), 0, -120, 14), "warrior_up": ((24, 38), -20, -190, 13), "warrior_right": ((18, 36), 185, 300, 14),
+    "rogue_down": ((29, 38), 20, -130, 20), "rogue_up": ((24, 37), 40, -130, 22), "rogue_right": ((18, 36), 165, 310, 22),
+    "mage_down": ((30, 37), 10, -100, 17), "mage_up": ((24, 30), 85, 230, 17), "mage_right": ((18, 36), 170, 270, 17),
+    "taoist_up": ((24, 35), 0, 0, 0), "taoist_right": ((16, 35), 0, 0, 0),
+}
+
+
+def tail(name: str, f: int) -> Cv:
+    """걸으면 끝이 좌우로 흔들린다"""
+    (x, y), d0, d1, ln = TAILS[name]
+    who, k = name.split("_")[0], SWAY[f]
+    y += abs(k)
+    if who == "taoist":
+        return small(tube([(x + k, y)], [3.3], PAL["ivory"][1:]))
+    path = flow((x, y), d0 + k * 4, d1 + k * 14, ln)
+    m = len(path) - 1
+    if who == "warrior":
+        return small(tube(path, [1.6 + 1.6 * math.sin(math.pi * (0.2 + 0.7 * i / m)) - (i % 2) * 0.4 for i in range(m + 1)], PAPER,
+                          tex=lambda t, s, n: n - 1 if (round(t) + round(s)) % 5 == 0 else n))
+    if who == "rogue":
+        return small(tube(path, [1.5 - 0.3 * i / m for i in range(m + 1)], [ROCK[1], ROCK[3], ROCK[4]], tex=lambda t, _s, n: 0 if int(t) % 5 >= 3 else n))
+    # 앞의 두 색은 짙은 띠, 뒤의 두 색은 옅은 털이다
+    cv = tube(path, [1.8 + 1.5 * math.sin(math.pi * (0.1 + 0.8 * i / m)) for i in range(m + 1)], [HAIR[0], HAIR[1], ROCK[3], ROCK[4]],
+              tex=lambda t, _s, n: n // 2 + (0 if int(t) % 6 >= 4 or t > ln - 2 else 2))
+    return small(tube(path[2:4], [2.3, 2.3], PAL["red"][:3], flat=True, into=cv))
 
 # ---------------------------------------------------------------- 전사
 
@@ -55,16 +103,26 @@ W_HEAD_F = [
     ".sdfggfddddsss.",
     ".sdfgfdddddssa.",
     "sddffddddddsssa",
-    "sddfdddddddsssa",
     "xyzzyyyyyyyyxxw",
     "wxxxxxxxxxxxwww",
-    "sdQQQQ222QQQQsa",
-    "sd23333433322sa",
-    "sd3WKK443KKW3sa",
-    "sd34KK443KK32sa",
-    "ad34443443332sa",
-    ".a2443111332aa.",
-    "..a24433332a...",
+    "..13243423231..",
+    "..24143431421..",
+    "..3WK44444WK2..",
+    "..3KK44444KK2..",
+    "..3444KKK4432..",
+    "..2444KKK4431..",
+    "...33KUUUK32...",
+    "...2.23U32.1...",
+]
+W_EAR = [
+    ".cT.",
+    "ccT.",
+    "ccT.",
+    "ccT.",
+    "ccTt",
+    "cTTt",
+    "cTTt",
+    ".Tt.",
 ]
 W_TUFT_F = [
     "...Uj..",
@@ -80,33 +138,44 @@ W_HEAD_B = [
     ".sdfggfddddsss.",
     ".sdfgfdddddssa.",
     "sddffddddddsssa",
-    "sddfdddddddsssa",
     "xyzzyyyyyyyyxxw",
     "wxxxxxxxxxxxwww",
-    "sdffdddddddsssa",
-    "ssssssssssssaaa",
-    "sdffdddddddsssa",
-    "ssssssssssssaaa",
-    "sdffdddddddsssa",
-    ".sssssssssaaaa.",
+    "..13243423231..",
+    "..24143431421..",
+    "..34243412431..",
+    "..24342431321..",
+    "..13432342321..",
+    "..2.3142.3121..",
+    "....2.31..2....",
 ]
 W_HEAD_S = [
-    "....sdfddss....",
-    "..sdfggfddss...",
-    ".sdfggfddddss..",
-    ".sdfgfdddddsss.",
-    "sdfggfdddddssa.",
-    "sdffddddddddssa",
-    "sddfddddddddssa",
-    "xyzzyyyyyyyyyxx",
-    "wxxxxxxxxxxxxww",
-    "sdffdds122QQQQ.",
-    "sssssds2333333.",
-    "sdffdds344KW34.",
-    "sssssds344KK344",
-    "sdffdds34444443",
-    ".sssssds344311.",
-    "...aaaas34433..",
+    "....sdfddss.....",
+    "..sdfggfddss....",
+    ".sdfggfddddss...",
+    ".sdfgfdddddsss..",
+    "sdfggfdddddssa..",
+    "sdffddddddddssa.",
+    "xyzzyyyyyyyyyxx.",
+    "wxxxxxxxxxxxxww.",
+    ".12...4314231...",
+    ".231..3431423...",
+    ".121..4444WK3...",
+    ".232..4444KK34KK",
+    ".121..344444444K",
+    "..21..2434444443",
+    "...1...2344KKKK.",
+    "........1323UU2.",
+    ".........2.1.1..",
+]
+W_EAR_S = [
+    ".ccTt",
+    "cccTt",
+    "ccTTt",
+    "ccTTt",
+    "ccTTt",
+    "cTTTt",
+    "cTTt.",
+    ".Tt..",
 ]
 W_PAD_L = [
     "..dffd.",
@@ -176,10 +245,13 @@ def warrior_down(f: int) -> Cv:
     lb, rb = {STAND: (43, 43), STEP_A: (41, 43), STEP_B: (43, 41)}[f]
     la, ra = {STAND: (0, 0), STEP_A: (1, -1), STEP_B: (-1, 1)}[f]
     sword = part(W_HILT, 10, 14 + d, WAR)
+    # 늘어진 귀는 걸을 때 발 딛는 쪽만 들썩인다
+    head = fuse(part(W_HEAD_F, 17, 8 + d, WAR), part(W_EAR, 15 - (f == STEP_A), 16 + d, WAR), part(mirror(W_EAR), 30 + (f == STEP_B), 16 + d, WAR))
     torso = scales(["..#########..", ".###########.", "#############", "#############", "#############", "#############", "#############", ".###########.", ".###########."], 18, 22 + d, 4, 10).outline()
     skirt = scales([".#############.", "###############", "###############", "###############", "######...######"], 17, 33 + d, 5, 11).outline()
     belt = part(["xyyyyzzzyyxxw", "wxxxxyyyxxwww"], 18, 31 + d, WAR)
     return stack(
+        tail("warrior_down", f),
         sword,
         leg(18, 36, lb, *W_LEGS.values(), WAR, toe=-1),
         leg(25, 36, rb, *W_LEGS.values(), WAR, toe=1),
@@ -191,7 +263,7 @@ def warrior_down(f: int) -> Cv:
         part(W_PAD_L, 14, 22 + d, WAR),
         part(W_PAD_R, 28, 22 + d, WAR),
         part(W_TUFT_F, 21, 4 + d, WAR),
-        part(W_HEAD_F, 17, 8 + d, WAR),
+        head,
     )
 
 W_HILT = [
@@ -228,6 +300,7 @@ def warrior_up(f: int) -> Cv:
     la, ra = {STAND: (0, 0), STEP_A: (1, -1), STEP_B: (-1, 1)}[f]
     torso = scales(["..#########..", ".###########.", "#############", "#############", "#############", "#############", "#############", ".###########.", ".###########."], 18, 22 + d, 4, 10).outline()
     skirt = scales([".#############.", "###############", "###############", "###############", "#######.#######"], 17, 33 + d, 5, 11).outline()
+    head = fuse(part(W_HEAD_B, 17, 8 + d, WAR), part(W_EAR, 15 - (f == STEP_A), 16 + d, WAR), part(mirror(W_EAR), 30 + (f == STEP_B), 16 + d, WAR))
     return stack(
         leg(18, 36, lb, *W_LEGS.values(), WAR),
         leg(25, 36, rb, *W_LEGS.values(), WAR),
@@ -240,8 +313,9 @@ def warrior_up(f: int) -> Cv:
         part(W_PAD_R, 28, 22 + d, WAR),
         part(W_BLADE, 17, 20 + d, WAR),
         part(mirror(W_HILT), 32, 14 + d, WAR),
+        tail("warrior_up", f),
         part(W_TUFT_F, 21, 4 + d, WAR),
-        part(W_HEAD_B, 17, 8 + d, WAR),
+        head,
     )
 
 SIDE_LEG = {
@@ -302,6 +376,7 @@ def warrior_right(f: int) -> Cv:
     skirt = scales([".###########.", "#############", "#############", "#############", "######.######"], 17, 33 + d, 4, 10).outline()
     ax = {STAND: 21, STEP_A: 22, STEP_B: 17}[f]
     return stack(
+        tail("warrior_right", f),
         *side_legs(f, 20, 37, "TtreqreQ", WAR),
         skirt,
         torso,
@@ -310,28 +385,28 @@ def warrior_right(f: int) -> Cv:
         part(W_ARM_S[f], ax, 27 + d, WAR),
         part(W_PAD_L, 19, 22 + d, WAR),
         part(W_TUFT_F, 20, 4 + d, WAR),
-        part(W_HEAD_S, 17, 8 + d, WAR),
+        fuse(part(W_HEAD_S, 17, 8 + d, WAR), part(W_EAR_S, 20 - SWAY[f], 16 + d, WAR)),
     )
 
 # ---------------------------------------------------------------- 도적
 
 R_HEAD_F = [
-    ".....nnnnn.....",
-    "...nnmmnnnnb...",
-    "..nnmmnnnnnnb..",
-    ".nnmmnnnnnnnbb.",
-    ".nmmnnnnnnnnbb.",
+    "..n.........n..",
+    ".nRn.......nRb.",
+    ".nRRn.nnn.nRRb.",
+    ".nRRnnmmnnnRRb.",
+    ".nnnmmnnnnnnnb.",
+    "nnmmnnnnnnnnnbb",
+    "nmmnnnnnnnnnbbb",
     "nnnnnnnnnnnnbbb",
     "bbbbbbbbbbbbbbb",
-    "nmmmnnnnnnnnnbb",
-    "nnnnnnnnnnnnbbb",
-    ".b22222222221b.",
-    ".q3QQQ333QQQ2Q.",
-    ".q34KW343WK32Q.",
-    ".q344K443K332Q.",
-    ".244443443332Q.",
-    "..2444322332...",
-    "...24433332....",
+    ".1323132313231.",
+    ".2KKK33333KKK2.",
+    "13YKY33333YKY21",
+    ".3YKY38883YKY2.",
+    "13338888888321.",
+    "..23888R88832..",
+    "...288K8K882...",
 ]
 R_KNOT_F = [
     "...nmn",
@@ -343,21 +418,22 @@ R_KNOT_F = [
     "...bb.",
 ]
 R_HEAD_B = [
-    ".....nnnnn.....",
-    "...nnmmnnnnb...",
-    "..nnmmnnnnnnb..",
-    ".nnmmnnnnnnnbb.",
-    ".nmmnnnnnnnnbb.",
+    "..n.........n..",
+    ".nmn.......nnb.",
+    ".nmnn.nnn.nnnb.",
+    ".nnnnnmmnnnnnb.",
+    ".nnnmmnnnnnnnb.",
+    "nnmmnnnnnnnnnbb",
+    "nmmnnnnnnnnnbbb",
     "nnnnnnnnnnnnbbb",
     "bbbbbbbbbbbbbbb",
-    "nmmmnnnnnnnnnbb",
-    "nnnnnnnnnnnnbbb",
     ".bbnnnnnnnnbbb.",
-    ".qqbbnnnnbbqqQ.",
-    ".qqqqbbbbqqqQQ.",
-    "..qqqqqqqqqQQ..",
-    "..QqqqqqqqQQQ..",
-    "...QqqqqqQQ....",
+    ".33bbnnnnbb322.",
+    "1333bbbbbb33221",
+    ".3331133311322.",
+    "13333333333321.",
+    "..23311311322..",
+    "...222222221...",
 ]
 R_KNOT_B = [
     "..nmn..",
@@ -369,22 +445,23 @@ R_KNOT_B = [
     "nb...b.",
 ]
 R_HEAD_S = [
-    "....nnnnnn.....",
-    "..nnmmnnnnnb...",
-    ".nnmmnnnnnnnb..",
-    ".nmmnnnnnnnnbb.",
-    "nnmnnnnnnnnnnb.",
-    "nnnnnnnnnnnnnbb",
-    "bbbbbbbbbbbbbbb",
-    "nnmmmnnnnnnnnnb",
-    "bnnnnnnnnnnnnbb",
-    ".bqqqq2222222..",
-    ".QqqqQ333QQQ32.",
-    ".QqqQ2344KW444.",
-    "..QqQ23344K4444",
-    "...QQ2344444443",
-    "......24444311.",
-    ".......233333..",
+    "...n......n.....",
+    "..nRn....nnb....",
+    "..nRRn..nnnb....",
+    ".nnRRnmmnnnb....",
+    ".nnnnmmnnnnnb...",
+    "nnnmmnnnnnnnnb..",
+    "nnmmnnnnnnnnnbb.",
+    "nnnnnnnnnnnnnbb.",
+    "bbbbbbbbbbbbbbb.",
+    "bnnnb3132313231.",
+    ".bnb33313333KKK.",
+    "..b31333333YYK3.",
+    "...1331333388K8R",
+    "...333133388888.",
+    "....2333338888K.",
+    ".....2223388KK..",
+    ".......22288....",
 ]
 R_KNOT_S = [
     "..nmnn",
@@ -452,9 +529,10 @@ def rogue_down(f: int) -> Cv:
     d = 0 if f == STAND else 1
     lb, rb = {STAND: (43, 43), STEP_A: (41, 43), STEP_B: (43, 41)}[f]
     la, ra = {STAND: (0, 0), STEP_A: (1, -1), STEP_B: (-1, 1)}[f]
-    tail = {STAND: ["mn..", "nmn.", ".nnb", ".nnb", "..bb"], STEP_A: ["mnn.", "nmnn", ".bnb", "..bb", "...."], STEP_B: ["mn..", "nmn.", ".nnb", "..nb", "..bb"]}[f]
+    end = {STAND: ["mn..", "nmn.", ".nnb", ".nnb", "..bb"], STEP_A: ["mnn.", "nmnn", ".bnb", "..bb", "...."], STEP_B: ["mn..", "nmn.", ".nnb", "..nb", "..bb"]}[f]
     return stack(
-        part(tail, 32, 23 + d, ROG),
+        tail("rogue_down", f),
+        part(end, 32, 23 + d, ROG),
         rogue_leg(18, 35, lb, -1),
         rogue_leg(25, 35, rb, 1),
         rogue_dagger(14, 33 + d + la),
@@ -463,7 +541,7 @@ def rogue_down(f: int) -> Cv:
         part(R_ARM, 15, 26 + d + la, ROG),
         part(mirror(R_ARM), 30, 26 + d + ra, ROG),
         part(R_KNOT_F, 31, 12 + d, ROG),
-        part(R_HEAD_F, 17, 8 + d, ROG),
+        part(R_HEAD_F, 17, 7 + d, ROG),
         part(R_SCARF_F, 18, 23 + d, ROG),
     )
 
@@ -472,7 +550,7 @@ def rogue_up(f: int) -> Cv:
     d = 0 if f == STAND else 1
     lb, rb = {STAND: (43, 43), STEP_A: (41, 43), STEP_B: (43, 41)}[f]
     la, ra = {STAND: (0, 0), STEP_A: (1, -1), STEP_B: (-1, 1)}[f]
-    tail = {
+    end = {
         STAND: ["nmnn..", "bnmnn.", ".nmnn.", ".nmnb.", ".bnmnb", "..nmnb", "..bnbb", "...bb."],
         STEP_A: ["nmnn..", "bnmnn.", "..nmnn", "..nmnb", "..bnmb", "...nmb", "...bnb", "....b."],
         STEP_B: ["nmnn..", "bnmnn.", ".nmnb.", ".nmnb.", "nmnb..", "nmnb..", "bnb...", ".b...."],
@@ -486,9 +564,10 @@ def rogue_up(f: int) -> Cv:
         part(R_ARM, 15, 26 + d + la, ROG),
         part(mirror(R_ARM), 30, 26 + d + ra, ROG),
         part(back, 18, 24 + d, ROG),
-        part(R_HEAD_B, 17, 8 + d, ROG),
+        tail("rogue_up", f),
+        part(R_HEAD_B, 17, 7 + d, ROG),
         part(R_SCARF_F, 18, 23 + d, ROG),
-        part(tail, 24, 26 + d, ROG),
+        part(end, 24, 26 + d, ROG),
         part(R_KNOT_B, 21, 14 + d, ROG),
     )
 
@@ -523,84 +602,74 @@ def rogue_right(f: int) -> Cv:
     ax, hx = {STAND: (21, 24), STEP_A: (22, 27), STEP_B: (17, 17)}[f]
     hy = 34 if f == STAND else 33
     return stack(
+        tail("rogue_right", f),
         part(R_TAIL_S[f], 10, 23 + d, ROG),
         *side_legs(f, 20, 37, "qQ765eqQ", ROG),
         part(torso, 18, 24 + d, ROG),
         rogue_dagger(hx, hy + d, f != STEP_B),
         part(R_ARM_S[f], ax, 26 + d, ROG),
         part(R_KNOT_S, 13, 12 + d, ROG),
-        part(R_HEAD_S, 18, 8 + d, ROG),
+        part(R_HEAD_S, 18, 7 + d, ROG),
         part(R_SCARF_F, 19, 23 + d, ROG),
     )
 
 # ---------------------------------------------------------------- 주술사
 
 M_HEAD_F = [
-    "....qqqqqqq....",
-    "..qqeeqQqqqqQ..",
-    ".qqeeqqQqqqqqQ.",
-    ".qeeqqqQqqqqqQ.",
-    "qqeqqqq3QqqqqqQ",
-    "qqeqqq343QqqqqQ",
-    "qqqqq34443QqqqQ",
-    "qqqq3444433QqqQ",
-    "qqq2QQ444QQ2qqQ",
-    "qqq3444444332qQ",
-    "qq3KKK444KKK3qQ",
-    "qq34KW444WK33qQ",
-    "qq44KK444KK32qQ",
-    "qq344443443322Q",
-    ".q234443j33322.",
-    "..q234444332Q..",
+    "..qq.........qq..",
+    ".qSSq.......qSSq.",
+    ".qSSqBBDDDBBqSSq.",
+    ".qqBBDDEEEDDBBqq.",
+    "..ABDEEEEEEEDBA..",
+    ".ABDEEEEEEEEEDBA.",
+    ".ABDEEEEEEEEEDBA.",
+    "ABDVVVEEEEEVVVDBA",
+    "ABVVqqqEEEqqqVVBA",
+    "ABVqqWKqEqWKqqVBA",
+    "ABVqqKKqVqKKqqVBA",
+    ".AVqqqqVVVqqqqVA.",
+    ".ABVqqVKKKVqqVBA.",
+    "..ABVVVKKKVVVBA..",
+    "...ABVKVVVKVBA...",
+    "....AVVKKKVVA....",
+    ".....AAVVVAA.....",
 ]
 M_HEAD_B = [
-    "....qqqqqqq....",
-    "..qqeeqqqqqqQ..",
-    ".qqeeeqqqqqqqQ.",
-    ".qeeeqqqqqqqqQ.",
-    "qqeeqqqqqqqqqqQ",
-    "qeeqqqqqqqqqqqQ",
-    "qeqqqqqqqqqqqqQ",
-    "qeqqqqqqqqqqqQQ",
-    "qqqqqqqqqqqqqQQ",
-    "qqqqqqqqqqqqqQQ",
-    "qqqqqqqqqqqqQQQ",
-    "qQqqqqqqqqqqQQ.",
-    ".QqqqqqqqqqqQQ.",
-    ".QQqqqqqqqqQQ..",
-    "..QQqqqqqQQQ...",
-    "....QQQQQQ.....",
+    "..qq.........qq..",
+    ".qeqq.......qqqq.",
+    ".qeqqBBDDDBBqqqq.",
+    ".qqBBDDEEEDDBBqq.",
+    "..ABDEEEEEEDDBA..",
+    ".ABDEEEEEEEDDBBA.",
+    ".ABDEEEEEEEDDBBA.",
+    "ABDDEEEEEEDDDBBAA",
+    "ABDDDEEEDDDDDBBAA",
+    "VBDDDDDBDDDDBBBAV",
+    "VVBDDDDBDDDBBBAVV",
+    ".VVBDDBBBDDBBAVV.",
+    ".AVBBBBABBBBBAVA.",
+    "..AABBBABBBBAAA..",
+    "...AAABBBBBAAA...",
+    ".....AAAAAAA.....",
 ]
 M_HEAD_S = [
-    "....qqqqqqq....",
-    "..qqeeeqqqqqQ..",
-    ".qqeeeqqqqqqqQ.",
-    ".qeeeqqqqqqqqQ.",
-    "qqeeqqqqqqqqqqQ",
-    "qeeqqqqqqqqqq33",
-    "qeqqqqqqqqqq344",
-    "qqqqqqqqqqq3444",
-    "qqqqqqqqqq3QQ4.",
-    "qqqqq232q344444",
-    "qqqqq343q3KKK4.",
-    "QqqqqQ3q344KW4.",
-    ".QqqqqqQ344KK44",
-    ".QQqqqQ23444444",
-    "..QQqQ.2344433.",
-    "........2334j..",
-]
-M_ROBE_F = [
-    "...pp4344vv...",
-    "..pPp743pvvv..",
-    ".pPPpp7pvvvvv.",
-    ".pPPpppvpvvvv.",
-    ".pPpppvppvvvo.",
-    ".pppppvppvvvo.",
-    "..xyyyzyyyxw..",
-    "..wxxxyxxxww..",
-    ".pPpppyppvvvo.",
-    ".pPppvypvpvvo.",
-    ".pPPpvypvppvvo",
+    "...qq.....qq.....",
+    "..qSSq...qqqq....",
+    "..qSSqBBDqqqq....",
+    "..qqqBDDEEDqqB...",
+    "..ABDDEEEEEEDB...",
+    ".ABDDEEEEEEEEDB..",
+    ".ABDEEEEEEEEEEB..",
+    "ABDDEEEEEEVVVVD..",
+    "ABDDEEEEVVqqqqV..",
+    "ABBDDEEVqqqWKqV..",
+    "ABBDDDVqqqqKKqVV.",
+    "AABDDDVqqqqqqVVKK",
+    ".AABDDDVqqqqVVVKK",
+    ".AABBDDVVVVVVVVV.",
+    "..AABBDDVVVVKKK..",
+    "....AABBDVVVVV...",
+    "......AAABBB.....",
 ]
 
 M_BODY_F = {
@@ -695,9 +764,8 @@ def mage_down(f: int) -> Cv:
     d = 0 if f == STAND else 1
     ly, ry = {STAND: (42, 42), STEP_A: (40, 42), STEP_B: (42, 40)}[f]
     la, ra = {STAND: (0, 0), STEP_A: (1, -1), STEP_B: (0, 1)}[f]
-    ribbon = part(["..jUj.", "..jjji", "...jih", "..iji.", ".ji.ih", ".i..h."], 30, 18 + d, MAG)
     return stack(
-        ribbon,
+        tail("mage_down", f),
         shoe(18, ly, M_SHOE),
         shoe(25, ry, M_SHOE),
         part(M_BODY_F[f], 15, 23 + d, MAG),
@@ -705,14 +773,8 @@ def mage_down(f: int) -> Cv:
         part(M_SLEEVE_L, 14, 25 + d + la, MAG),
         staff(10, 9 + d + la, 34 - d - la),
         part(["344", "443", "332"], 11, 30 + d + la, MAG),
-        part(M_HEAD_F, 17, 7 + d, MAG),
+        part(M_HEAD_F, 16, 6 + d, MAG),
     )
-
-M_TAIL_B = {
-    STAND: ["jiih.", "Ujih.", "qeqQ.", "qeqQ.", "qeqQ.", "qeqqQ", "qeqqQ", "qeqqQ", "qqqqQ", ".qqQQ", ".jih.", ".Uji.", ".jjih", ".j.ih", ".i.h."],
-    STEP_A: ["jiih..", "Ujih..", "qeqQ..", "qeqQ..", ".qeqQ.", ".qeqqQ", "..qeqQ", "..qeqQ", "..qqqQ", "...qQQ", "...jih", "...Uji", "...jji", "..j.ih", "..i.h."],
-    STEP_B: ["..jiih", "..Ujih", "..qeqQ", "..qeqQ", ".qeqQ.", "qeqqQ.", "qeqQ..", "qeqQ..", "qqqQ..", "qQQ...", "jih...", "Uji...", "jjih..", "j.ih..", "i.h..."],
-}
 
 
 def no_collar(rows: Sequence[str]) -> list[str]:
@@ -735,8 +797,8 @@ def mage_up(f: int) -> Cv:
         part(no_collar(M_BODY_F[f]), 15, 23 + d, MAG),
         part(M_SLEEVE_L, 14, 25 + d + la, MAG),
         part(M_SLEEVE_R, 29, 25 + d + ra, MAG),
-        part(M_HEAD_B, 17, 7 + d, MAG),
-        part(M_TAIL_B[f], 21 if f != STEP_B else 20, 21 + d, MAG),
+        tail("mage_up", f),
+        part(M_HEAD_B, 16, 6 + d, MAG),
     )
 
 M_BODY_S = {
@@ -804,11 +866,6 @@ M_SLEEVE_S = {
     STEP_A: ["pPpv....", "pPppv...", "ppPppv..", ".pPpppv.", ".ppPpppv", "..pPpppv", "..vppppv", "...vvvoo"],
     STEP_B: ["pPpv...", "pPppv..", "pPpppv.", "ppPppv.", "pPpppv.", "pPppppv", "vppppvo", ".vvvoo."],
 }
-M_TAIL_S = {
-    STAND: ["..ji", ".Uji", ".jqQ", ".eqQ", "qeqQ", "qeqQ", "qeqQ", "qeqQ", "qqqQ", "qqQQ", ".jih", ".Uji", "jjih", "j.ih"],
-    STEP_A: ["...ji", "..Uji", "..jqQ", "..eqQ", ".qeqQ", "qeqQ.", "qeqQ.", "qeqQ.", "qqQ..", "qQQ..", "jih..", "Uji..", "jih..", "i.h.."],
-    STEP_B: ["..ji", ".Uji", ".jqQ", ".eqQ", "qeqQ", "qeqQ", "qeqQ", "qeqQ", "qqqQ", ".qqQ", ".jih", ".Uji", ".jji", "j.ih"],
-}
 
 
 def mage_right(f: int) -> Cv:
@@ -818,74 +875,110 @@ def mage_right(f: int) -> Cv:
     (fx, fy), (nx, ny) = {STAND: ((25, 42), (21, 42)), STEP_A: ((28, 42), (17, 41)), STEP_B: ((18, 41), (27, 42))}[f]
     sx = {STAND: 0, STEP_A: 1, STEP_B: 0}[f]
     return stack(
+        tail("mage_right", f),
         shoe(fx, fy, (PAL["red"][0], PAL["red"][0])),
         shoe(nx, ny, M_SHOE),
         part(M_BODY_S[f], 18 + dx, 23 + d, MAG),
         part(M_SLEEVE_S[f], 23, 25 + d, MAG),
         staff(32 + sx, 9 + d, 34 - d),
         part(["34444", "44443", "33332"], 31 + sx, 30 + d, MAG),
-        part(M_TAIL_S[f], 14 + (0 if f != STEP_A else -1), 19 + d, MAG),
-        part(M_HEAD_S, 17, 7 + d, MAG),
+        part(M_HEAD_S, 16, 6 + d, MAG),
     )
 
 # ---------------------------------------------------------------- 도사
 
 T_HEAD_F = [
-    "....qeqqqqQ....",
-    "...qeeqqqqqQ...",
-    "...qeqqqqqqQ...",
-    "...qeqqqqqqQ...",
-    "..QQQQQQQQQQQ..",
-    ".qeeqqqqqqqqQQ.",
-    ".qeqqqqqqqqqQQ.",
-    ".qqqqqqqqqqqQQ.",
-    ".QQQQQQQQQQQQQ.",
-    ".q23333333332Q.",
-    ".q3eee444eee2Q.",
-    ".q44444444433Q.",
-    ".23KKK444KKK32.",
-    ".234K44444K332.",
-    ".q344244423332.",
-    "..34441114332..",
-    "...34444332....",
+    ".....reeqq.....",
+    "....reeqqqQ....",
+    "...88QQQQQ88...",
+    ".8WW888888887..",
+    ".8W88888888887.",
+    "8W8888888888877",
+    "888WK88888WK887",
+    "888KK88888KK887",
+    "788KK88888KK877",
+    "7nn888NNN888nn7",
+    ".7n8888N8888n7.",
+    "..778KK8KK877..",
+    "...667777766...",
 ]
 T_HEAD_B = [
-    "....qeqqqqQ....",
-    "...qeeqqqqqQ...",
-    "...qeqqqqqqQ...",
-    "...qeqqqqqqQ...",
-    "..QQQQQQQQQQQ..",
-    ".qeeqqqqqqqqQQ.",
-    ".qeqqqqqqqqqQQ.",
-    ".qqqqqqqqqqqQQ.",
-    ".QQQQQQQQQQQQQ.",
-    ".eeqqqqqqqqqQQ.",
-    ".eqqqqqqqqqqQQ.",
-    "2eqqqqqqqqqqQQ2",
-    "2qqqqqqqqqqqQQ1",
-    ".QQqqqqqqqqQQ..",
-    "...2333333221..",
-    "...1233332211..",
+    ".....reeqq.....",
+    "....reeqqqQ....",
+    "...88QQQQQ88...",
+    ".8WW888888887..",
+    ".8W88888888887.",
+    "8WW88888888877.",
+    "8W8888888888877",
+    "888888888888777",
+    "888888888887777",
+    "788888888877776",
+    ".7888888777776.",
+    "..77777777766..",
+    "...667777666...",
 ]
 T_HEAD_S = [
-    "....qeqqqqQ....",
-    "...qeeqqqqqQ...",
-    "...qeqqqqqqQ...",
-    "...qeqqqqqqQ...",
-    "..QQQQQQQQQQQ..",
-    ".qeeqqqqqqqqQQ.",
-    ".qeqqqqqqqqqQQ.",
-    ".qqqqqqqqqqqQQ.",
-    ".QQQQQQQQQQQQQ.",
-    ".eqqqqqq233333.",
-    ".eqqq232q3eee4.",
-    ".qqqq343q344444",
-    ".QqqqQ3344KKK4.",
-    "..QqqQ23444K444",
-    "...QQ.234444443",
-    "......23444114.",
-    ".......2334443.",
+    ".......reqq....",
+    "......reqqqQ...",
+    "....88QQQQQ8...",
+    "..8WW88888888..",
+    ".8WW8888888888.",
+    ".8W888888888888",
+    "7888888888WK888",
+    "7888888888KK888",
+    "7788888888KK88N",
+    "778888888nn888N",
+    ".778888888888K.",
+    "..777888888KK..",
+    "....66777777...",
 ]
+# 분홍 속이 보이는 귀와 뒤에서 본 귀
+T_EAR = [
+    ".87..",
+    "8887.",
+    "8n87.",
+    "8nn7.",
+    "8nn87",
+    "8nnN7",
+    ".8nN7",
+    ".8nN7",
+    "..8N7",
+    "..887",
+    "..887",
+]
+T_EAR_B = [
+    ".87..",
+    "8887.",
+    "88877",
+    "W8887",
+    "W8887",
+    "W8887",
+    ".8887",
+    ".8887",
+    "..887",
+    "..877",
+    "..877",
+]
+T_EAR_S = [
+    ".87....",
+    "8887...",
+    "8n887..",
+    "8nn87..",
+    ".8nn87.",
+    ".8nn87.",
+    "..8nn87",
+    "..8nN87",
+    "...8N87",
+    "...8887",
+    "....887",
+]
+
+
+def ears(rows: Sequence[str], f: int, d: int) -> Cv:
+    """앞과 뒤에서 본 두 귀. 걸으면 한쪽씩 벌어진다"""
+    return fuse(part(rows, 17 - (f == STEP_A), 2 + d, TAO), part(mirror(rows), 27 + (f == STEP_B), 2 + d, TAO))
+
+
 T_BODY_F: dict[int, list[str]] = {}
 T_BODY_F[STAND] = [
     ".....QQ4343QQ.....",
@@ -992,7 +1085,7 @@ def tao_down(f: int) -> Cv:
         part(T_SLEEVE_L, 14, 25 + d + la, TAO),
         whisk(7, 21 + d + la, {STAND: 0, STEP_A: 1, STEP_B: -1}[f]),
         part(["344", "443", "332"], 13, 26 + d + la, TAO),
-        part(T_HEAD_F, 17, 6 + d, TAO),
+        fuse(ears(T_EAR, f, d), part(T_HEAD_F, 17, 10 + d, TAO)),
     )
 
 
@@ -1021,7 +1114,8 @@ def tao_up(f: int) -> Cv:
         part(tao_back(T_BODY_F[f]), 15, 23 + d, TAO),
         part(T_SLEEVE_L, 14, 25 + d + la, TAO),
         part(T_SLEEVE_R, 29, 25 + d + ra, TAO),
-        part(T_HEAD_B, 17, 6 + d, TAO),
+        tail("taoist_up", f),
+        fuse(ears(T_EAR_B, f, d), part(T_HEAD_B, 17, 10 + d, TAO)),
     )
 
 ROBE_TO_TAO = str.maketrans({"P": "8", "p": "7", "v": "6", "o": "5", "x": "j", "y": "j", "z": "j", "w": "h"})
@@ -1042,14 +1136,16 @@ def tao_right(f: int) -> Cv:
     sx = {STAND: 0, STEP_A: 1, STEP_B: 0}[f]
     sleeve = [r.translate(ROBE_TO_TAO) for r in M_SLEEVE_S[f]]
     sleeve[-1] = "".join("Q" if c != "." else c for c in sleeve[-1])
+    head = fuse(part(T_EAR_B, 23 + (f == STEP_B), 2 + d, TAO), part(T_EAR_S, 17 - (f == STEP_A), 2 + d, TAO), part(T_HEAD_S, 17, 10 + d, TAO))
     return stack(
+        tail("taoist_right", f),
         shoe(fx, fy, (PAL["hair"][0], PAL["hair"][0])),
         shoe(nx, ny, T_SHOE),
         part(tao_side_body(f), 18 + dx, 23 + d, TAO),
         part(sleeve, 23, 25 + d, TAO),
         whisk(30 + sx, 21 + d, {STAND: 0, STEP_A: 1, STEP_B: -1}[f], flip=True),
         part(["3444", "4443", "3332"], 29 + sx, 26 + d, TAO),
-        part(T_HEAD_S, 17, 6 + d, TAO),
+        head,
     )
 
 ROWS: list[tuple[str, Callable[[int], Cv]]] = [

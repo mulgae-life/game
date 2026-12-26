@@ -17,7 +17,7 @@ const stranger = (id: MobId, level: number): Entry => ({ ...beastEntry(id, level
 /** 저승 명부에 그어진 획. 상태는 아니지만 얼굴 옆에 함께 뜬다 */
 function strokes(who: Unit[]): Entry[] {
   const named = who.filter((u) => (u.mem.named ?? 0) > 0);
-  return named.length > 0 ? [{ pic: { icon: 's_named1' }, name: '명부', tag: named.map((u) => `${u.name} ${u.mem.named}획`).join(', '), notes: [{ text: `저승사자가 이름을 부른 차례에 움직이면 한 획씩 그어진다. ${NAMED_MAX}획이면 쓰러진다. ${josa(WASHERS, '으로', '로')} 한 획을 지운다.` }] }] : [];
+  return named.length > 0 ? [{ pic: { icon: 's_named1' }, name: '명부', tag: named.map((u) => `${u.name} ${u.mem.named}획`).join(', '), notes: [{ text: `저승 까마귀가 이름을 부른 차례에 움직이면 한 획씩 그어진다. ${NAMED_MAX}획이면 쓰러진다. ${josa(WASHERS, '으로', '로')} 한 획을 지운다.` }] }] : [];
 }
 
 /** 지금 맞선 적과 모두에게 걸린 상태 */

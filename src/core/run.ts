@@ -395,7 +395,7 @@ export function openChest(run: Run, i: number): Spoils | null {
   return pocket(run, { coins: int(run.rng, 12, 26) * (1 + tier), acorn: 0, items: { meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1), talisman: chance(run.rng, 0.35) ? 1 : 0 } });
 }
 
-/** 궤짝도깨비가 덤빈다. 이기면 상자를 열 수 있다 */
+/** 상자 속에 숨어 있던 것이 덤빈다. 이기면 상자를 열 수 있다 */
 export function wakeMimic(run: Run, i: number): MobGroup {
   const c = run.field.chests[i];
   const { mimic } = regionOf(run);

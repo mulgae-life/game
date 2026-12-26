@@ -138,7 +138,7 @@ function rally(b: Battle, u: Unit, lord: Unit): string | null {
 export function advice(b: Battle, u: Unit, command: boolean): string | null {
   if (called(b, u)) {
     const last = (bossUnit(b)?.mem.hush ?? 0) >= HUSH_MAX - 1;
-    return `이름이 불렸다. ${last ? '이번에도 대답이 없으면 저승사자가 붓을 놓는다' : '공격하거나 기술을 쓰면 대답한 것이 된다'}. 쉬거나 반격 자세로 기다린다`;
+    return `이름이 불렸다. ${last ? '이번에도 대답이 없으면 저승 까마귀가 붓을 놓는다' : '공격하거나 기술을 쓰면 대답한 것이 된다'}. 쉬거나 반격 자세로 기다린다`;
   }
   if (has(u, 'fear')) return COWED;
   const other = living(b, 'ally').find((x) => called(b, x));

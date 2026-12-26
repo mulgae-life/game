@@ -1,14 +1,17 @@
-import { assetUrl } from '../assets';
+import { assetUrl, ATLAS } from '../assets';
 import { el } from './dom';
 
 /** 그림의 크기 */
 const W = 640;
 const H = 440;
-const LOGO = { w: 230, h: 72 };
+const [LOGO_W, LOGO_H] = ATLAS.logo;
 /** 달의 위쪽 끝과 왼쪽 끝. 로고가 넘어가면 달을 가린다 */
 const MOON = { top: 170, left: 244 };
 /** 네 사람이 앉은 자리의 아래쪽 끝. 단추가 이 위로 올라오면 그림을 들어 올린다 */
 const SEAT = 376;
+/** 글씨 아래의 한 줄이 차지하는 높이와, 구석에 둘 때 화면 가장자리에서 떼는 폭(px) */
+const NOTE = 34;
+const EDGE = 20;
 /** 멀리서 가까이. 뒤의 수는 손을 따라 움직이는 정도다 */
 const LAYERS = [['title_sky', 0], ['title_far', 0.3], ['title_mid', 0.6], ['title_near', 1]] as const;
 const SWAY = 7;
@@ -21,6 +24,8 @@ export interface TitleLayout {
   /** 그림을 들어 올린 도트 수 */
   lift: number;
   logo: { x: number; y: number; w: number; h: number; corner: boolean };
+  /** 글씨 아래의 글이 쓰는 폭(px). 구석에 두면 달에 닿기 전까지다 */
+  room: number;
 }
 
 /** 그림 전체가 되도록 보이면서 도트가 뭉개지지 않는 크기를 고른다. 모자라는 가장자리는 뒤집어 잇는다. foot는 아래쪽에서 단추가 덮는 높이(px) */
@@ -33,15 +38,20 @@ export function layoutTitle(cw: number, ch: number, dpr: number, foot: number): 
   const h = Math.ceil(dh / k);
   const lift = Math.max(0, Math.ceil((foot * dpr) / k) - (H - SEAT));
   const gap = ((MOON.top - (H - h) - lift) * k) / dpr;
-  const size = (m: number): { w: number; h: number } => ({ w: (LOGO.w * m) / dpr, h: (LOGO.h * m) / dpr });
-  let m = Math.max(1, Math.min(k, Math.floor((dw * 0.92) / LOGO.w)));
-  while (m > 1 && size(m).h > ch * 0.3) m -= 1;
-  const s = size(m);
-  if (gap >= s.h + 40) return { k, w, h, lift, logo: { ...s, x: (cw - s.w) / 2, y: Math.max(14, (gap - s.h) * 0.44), corner: false } };
-  // 위가 모자라면 달의 왼쪽에 둔다
+  const size = (m: number): { w: number; h: number } => ({ w: (LOGO_W * m) / dpr, h: (LOGO_H * m) / dpr });
   const beside = ((Math.round((w - W) / 2) + MOON.left) * k) / dpr;
-  while (m > 1 && 20 + size(m).w > beside) m -= 1;
-  return { k, w, h, lift, logo: { ...size(m), x: 20, y: 16, corner: true } };
+  /** 이 조건에 맞는 가장 큰 배율. 없으면 0 */
+  const most = (fits: (m: number) => boolean): number => {
+    let m = Math.max(1, Math.min(k, Math.floor((dw * 0.92) / LOGO_W)));
+    while (m > 0 && !((m === 1 || size(m).h <= ch * 0.3) && fits(m))) m -= 1;
+    return m;
+  };
+  // 달의 위쪽 가운데와 왼쪽 가운데 글씨가 더 크게 들어가는 쪽에 둔다
+  const above = most((m) => size(m).h + NOTE <= gap);
+  const aside = Math.max(1, most((m) => size(m).w + EDGE <= beside));
+  const s = size(Math.max(above, aside));
+  if (above < aside) return { k, w, h, lift, logo: { ...s, x: EDGE, y: 16, corner: true }, room: Math.max(s.w, beside - EDGE) };
+  return { k, w, h, lift, logo: { ...s, x: (cw - s.w) / 2, y: Math.max(14, (gap - s.h) * 0.44), corner: false }, room: cw };
 }
 
 interface Star {

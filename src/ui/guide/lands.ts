@@ -41,7 +41,7 @@ const road = ({ run }: Reader): Block[] => {
     { pic: { thing: 'gate0' }, name: '문', notes: [{ text: '다음 층으로 간다. 무리를 모두 잡지 않아도 된다.' }] },
     { pic: { icon: 'ui_user' }, name: '함께 갈 사람', notes: [{ text: `일행이 ${CLASS_IDS.length}명이 될 때까지 새 사냥터의 첫 층에서 한 사람씩 만난다. 말을 걸면 일행이 된다. 만나기 전에는 그 층의 문이 열리지 않는다.` }] },
     { pic: { thing: 'altar0' }, name: '제단', notes: [{ text: '마지막 층 끝에 있다. 그 앞에서 사냥터의 주인이 기다린다.' }] },
-    { pic: { thing: 'chest0' }, name: '상자', notes: [{ text: `장비 하나와 돈이 들어 있다. 고기나 식혜, 부적이 나오기도 한다.${snappy.length > 0 ? ` ${snappy.join(', ')}의 상자는 가끔 덤벼든다.` : ''}` }] },
+    { pic: { thing: 'chest0' }, name: '상자', notes: [{ text: `장비 하나와 돈이 들어 있다. 떡이나 식혜, 부적이 나오기도 한다.${snappy.length > 0 ? ` ${snappy.join(', ')}의 상자는 가끔 덤벼든다.` : ''}` }] },
     { pic: { thing: 'spring0' }, name: '옹달샘', notes: [{ text: '한 번 마시면 모두의 체력과 마력이 가득 찬다.' }] },
     { pic: { thing: 'cairn0' }, name: '돌탑', notes: [{ text: `돌을 얹고 소원을 하나 빈다. ${WISH.fights}번 싸우는 동안 공격이 ${percent(WISH.by)} 오르거나, 받는 피해가 ${percent(WISH.by)} 줄거나, 경험치를 ${percent(WISH.by)} 더 얻는다.` }] },
     { pic: { npc: 'peddler' }, name: '떠돌이 장수', notes: [{ text: `먹을 것과 부적, 산삼을 판다. 주막의 ${PEDDLER_MARKUP}배를 받는다.` }] },

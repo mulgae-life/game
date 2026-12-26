@@ -1,4 +1,5 @@
 import type { ClassId, ComboId, MobId, MobSkillId, SkillId } from '../../core/types';
+import { MOBS, type Strike } from '../../data/mobs';
 import type { Rgb } from './Effects';
 import type { Pose } from './Fighter';
 
@@ -123,20 +124,20 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
 };
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
 
-/** 별명이 지워진 이용자들은 옛 직업대로 싸운다 */
-const LOST: Partial<Record<MobId, ClassId>> = { lostwarrior: 'warrior', lostrogue: 'rogue', lostmage: 'mage', losttaoist: 'taoist' };
-const BITERS: MobId[] = ['squirrel', 'rabbit', 'rat', 'bat', 'snake', 'xsquirrel', 'xbat', 'turtle', 'imugi'];
-const BASHERS: MobId[] = ['broom', 'onefoot', 'egg', 'tusk', 'dokkaebi', 'bulgasari', 'pheasant'];
+/** 몹이 기본 공격으로 치는 모양마다의 그림과 소리 */
+const MOB_BLOWS: Record<Strike, Blow> = {
+  claw: { how: 'close', fx: 'claw', sfx: 'claw', stop: 30 },
+  bite: { how: 'close', fx: 'bite', sfx: 'bite', stop: 30 },
+  bash: { how: 'close', fx: 'bash', sfx: 'blunt', stop: 30 },
+  slash: { how: 'close', fx: 'slash', sfx: 'slash', stop: 30 },
+  fire: { how: 'close', fx: 'ember', sfx: 'fire', stop: 30 },
+  water: { how: 'close', fx: 'splash', sfx: 'water', stop: 30 },
+};
 
-/** cls는 직업. 얼굴을 훔친 적은 훔친 얼굴의 직업이다. 적어 두지 않은 몹은 할퀸다 */
+/** cls는 직업. 얼굴을 훔친 적은 훔친 얼굴의 직업이다 */
 export function strikeOf(mob: MobId | undefined, cls: ClassId | undefined): Blow {
-  const as = cls ?? (mob && LOST[mob]);
-  if (as) return HERO_BLOWS[as];
-  const near = (fx: string, sfx: string): Blow => ({ how: 'close', fx, sfx, stop: 30 });
-  if (mob && BITERS.includes(mob)) return near('bite', 'bite');
-  if (mob && BASHERS.includes(mob)) return near('bash', 'blunt');
-  if (mob === 'reaper') return near('slash', 'slash');
-  return mob === 'dokbul' ? near('ember', 'fire') : near('claw', 'claw');
+  const as = cls ?? (mob && MOBS[mob].was);
+  return as ? HERO_BLOWS[as] : MOB_BLOWS[(mob && MOBS[mob].strike) ?? 'claw'];
 }
 
 /** 발밑을 기준으로 놓는 효과와, 그림의 아래 끝이 발바닥에서 내려가는 길이. 나머지는 몸 한가운데에 놓는다 */

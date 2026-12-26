@@ -2,7 +2,7 @@
 
 실행: python3 tools/art/pack.py
 - 그림을 새로 그렸으면 다시 돌린다
-- 몹의 키와 발 높이, 몸이 차지하는 네모는 그림에서 재어 적는다
+- 몹의 키와 발 높이, 몸이 차지하는 네모, 제목 글씨의 크기는 그림에서 재어 적는다
 """
 from __future__ import annotations
 
@@ -18,10 +18,8 @@ SHEETS = Path(__file__).resolve().parent / "sheets"
 OUT = ROOT / "src" / "atlas.json"
 
 REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots")
-OLD_MOBS = ("squirrel", "rabbit", "rat", "bat", "snake", "fox", "firefox")
-BOSSES = ("tusk", "ratlord", "dokkaebi", "reaper", "imugi", "orb", "dragon", "bulgasari")
 # 먼저 그린 그림이라 이름에 boss_가 붙지 않고, 좌표도 여기에 적는다
-GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 74, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}
+GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 82, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}
 
 
 def read(name: str) -> dict:
@@ -61,17 +59,24 @@ def body(sheet: str, fw: int, fh: int, row: int) -> dict:
 
 def mobs() -> dict:
     out = {}
-    for i, name in enumerate(OLD_MOBS):
-        out[name] = body("mobs", 48, 48, i)
     for p in sorted(ART.glob("mob_*.png")):
         name = p.stem.removeprefix("mob_")
         w, h = Image.open(p).size
-        out[name] = body(p.stem, w // 5, 72 if name == "shade" else h, 0)
+        fh = 72 if name == "shade" else h
+        out[name] = body(p.stem, w // 5, fh, 0)
+        # 싸우면서 자라는 몹은 줄마다 키가 다르다
+        if h > fh:
+            out[name]["grown"] = [{k: b[k] for k in ("tall", "box")} for b in (body(p.stem, w // 5, fh, i) for i in range(1, h // fh))]
+    # 한 사냥터의 몹을 한 장에 담은 것. 줄마다 누구인지는 이름표에 적혀 있다
+    for p in sorted(SHEETS.glob("mobs_*.json")):
+        s = json.loads(p.read_text())
+        for i, name in enumerate(s["rows"]):
+            out[name] = body(p.stem, s["fw"], s["fh"], i)
     return out
 
 
 def bosses() -> dict:
-    out = {**{b: {"sheet": f"boss_{b}", **read(f"boss_{b}")} for b in BOSSES}, "gumiho": GUMIHO}
+    out = {**{p.stem.removeprefix("boss_"): {"sheet": p.stem, **json.loads(p.read_text())} for p in sorted(SHEETS.glob("boss_*.json"))}, "gumiho": GUMIHO}
     return {name: {**b, "box": box(b["sheet"], b["fw"], b["fh"])} for name, b in out.items()}
 
 
@@ -88,12 +93,13 @@ def main() -> None:
         "npcs": read("npcs"),
         "users": read("users"),
         "worldmap": read("worldmap"),
+        "logo": list(Image.open(ART / "title_logo.png").size),
     }
     # 창(DOM)에서 한 조각을 오려 보이는 묶음은 그림 전체의 폭을 알아야 한다
     cut = {r["sheet"] for kind in ("icons", "props") for r in data[kind].values()}
     data["sheetWidth"] = {s: Image.open(ART / f"{s}.png").width for s in sorted(cut)}
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf8")
-    print(OUT.relative_to(ROOT), f"{OUT.stat().st_size // 1024}KB", {k: len(v) for k, v in data.items()})
+    print(OUT.relative_to(ROOT), f"{OUT.stat().st_size // 1024}KB", {k: len(v) for k, v in data.items() if isinstance(v, dict)})
 
 
 main()

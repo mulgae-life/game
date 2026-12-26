@@ -65,11 +65,13 @@ function bossBody(scene: Phaser.Scene, id: string, form: number): Body {
 
 function mobBody(u: Unit): Body {
   const m = mobSheet(u.mob!);
-  // 그슨대는 자랄 때마다 다음 줄의 그림을 쓴다
-  const base = (m.row + (u.mob === 'shade' ? u.form : 0)) * MOB_POSES;
+  // 싸우면서 자라면 다음 줄의 그림을 쓴다
+  const grown = m.grown?.[u.form - 1];
+  const { tall, box } = grown ?? m;
+  const base = (m.row + (grown ? u.form : 0)) * MOB_POSES;
   const pose = { ...MOB_POSE, ready: MOB_POSE.move, cast: MOB_POSE.move } as Partial<Record<Pose, number>>;
   const at = (p: Pose): number => pose[p] ?? (INSTEAD[p] ? at(INSTEAD[p]!) : 0);
-  return { sheet: m.sheet, ox: 0.5, oy: m.oy / m.fh, flip: false, tall: m.tall + (u.mob === 'shade' ? u.form * 14 : 0), wide: wideOf(m.box, m.fw / 2), shadow: u.mob === 'drowned' ? 0 : 26, tint: null, frame: (p) => base + at(p) };
+  return { sheet: m.sheet, ox: 0.5, oy: m.oy / m.fh, flip: false, tall, wide: wideOf(box, m.fw / 2), shadow: u.mob === 'drowned' ? 0 : 26, tint: null, frame: (p) => base + at(p) };
 }
 
 export function bodyOf(scene: Phaser.Scene, u: Unit, rankOf: (cls: keyof typeof HERO_ROW) => Rank): Body {

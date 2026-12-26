@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { TILE } from '../src/assets';
+import { ATLAS, TILE } from '../src/assets';
 import { chrome, fitBattle, fitField, pickFace } from '../src/scale';
+import { layoutTitle } from '../src/ui/TitleArt';
 
 /** 손에 쥐고 보는 화면의 짧은 쪽 폭과 화소 밀도. 기기를 하나씩 적지 않고 나올 수 있는 값을 모두 섞는다 */
 const HANDS = [320, 344, 360, 375, 384, 390, 393, 402, 412, 430, 480, 600, 768, 820].flatMap((w) => [2, 2.5, 2.625, 2.75, 2.8125, 3, 3.5, 3.75, 4].map((dpr) => [w, dpr] as const));
@@ -25,6 +26,19 @@ describe('배율', () => {
       const c = chrome(w, h, dpr);
       for (const dot of [c.unit, c.pic, c.grip]) expect(off(dot * dpr), at(s)).toBeLessThan(1e-6);
       for (const face of [c.body, c.small, c.large]) expect(off((face.size * dpr) / px[face.family]!), at(s)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('첫 화면의 제목 글씨는 도트가 뭉개지지 않고, 찌그러지지 않고, 화면 위쪽 안에 들어간다', () => {
+    for (const s of SCREENS) for (const foot of [60, 100, 150]) {
+      const [w, h, dpr] = s;
+      const { logo } = layoutTitle(w, h, dpr, foot);
+      const name = `${at(s)}, 단추 높이 ${foot}`;
+      expect(off((logo.w * dpr) / ATLAS.logo[0]), name).toBeLessThan(1e-6);
+      expect(logo.w / logo.h, name).toBeCloseTo(ATLAS.logo[0] / ATLAS.logo[1], 6);
+      expect(logo.x, name).toBeGreaterThanOrEqual(0);
+      expect(logo.x + logo.w, name).toBeLessThanOrEqual(w);
+      expect(logo.y + logo.h, name).toBeLessThanOrEqual(h * 0.7);
     }
   });
 

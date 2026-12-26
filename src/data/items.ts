@@ -21,7 +21,7 @@ export interface ItemDef {
 const I = (d: ItemDef): ItemDef => ({ ...d, desc: fill(d.desc, d) });
 
 export const ITEMS: Record<ItemId, ItemDef> = {
-  meat: I({ id: 'meat', name: '고기', icon: 'it_meat', sfx: 'eat', desc: '체력을 {hp%} 채운다', price: 18, hp: 0.4 }),
+  meat: I({ id: 'meat', name: '떡', icon: 'it_meat', sfx: 'eat', desc: '체력을 {hp%} 채운다', price: 18, hp: 0.4 }),
   wine: I({ id: 'wine', name: '식혜', icon: 'it_wine', sfx: 'drink', desc: '마력을 {mp%} 채운다', price: 22, mp: 0.5 }),
   ginseng: I({ id: 'ginseng', name: '산삼', icon: 'ginseng', sfx: 'eat', desc: '쓰러진 사람을 체력 {raise%}로 일으킨다', price: 90, raise: 0.6 }),
   talisman: I({ id: 'talisman', name: '부적', icon: 'talisman', sfx: 'page', desc: '나쁜 상태를 모두 씻고 체력을 {hp%} 채운다', price: 40, hp: 0.15, washes: true }),

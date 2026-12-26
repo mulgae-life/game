@@ -129,7 +129,7 @@ describe('차례를 보고 고른다', () => {
     expect(drains(b, { mage: cast(m, 'fire', foe(b), 1, 'guard') })).toBe(false);
   });
 
-  it('쓰러져 있는 사람은 합격기의 짝으로 삼지 않고, 먼저 일어날 때만 고기를 준다', () => {
+  it('쓰러져 있는 사람은 합격기의 짝으로 삼지 않고, 먼저 일어날 때만 떡을 준다', () => {
     const b = pair(['warrior', 'rogue', 'taoist']);
     const [w, r, t] = [hero(b, 'warrior'), hero(b, 'rogue'), hero(b, 'taoist')];
     b.momentum = 100;

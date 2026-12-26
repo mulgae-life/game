@@ -286,7 +286,7 @@ describe('기록', () => {
     expect(carve(run)).toContain('silent');
   });
 
-  it('한 번이라도 대답하고 저승사자를 이기면 부재중은 새기지 않는다', () => {
+  it('한 번이라도 대답하고 저승 까마귀를 이기면 부재중은 새기지 않는다', () => {
     const run = party(4);
     until(run, () => count(run, 'kill:reaper') > 0, () => hunt(run, ['reaper']));
     expect(count(run, 'kill:reaper')).toBe(1);

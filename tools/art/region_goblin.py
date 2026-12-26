@@ -1,4 +1,4 @@
-"""도깨비 고개(보름달 밤 고갯길)의 타일, 소품, 전투 배경을 그린다.
+"""반달 고개(보름달 밤 고갯길)의 타일, 소품, 전투 배경을 그린다.
 
 실행: python3 tools/art/region_goblin.py [미리보기 폴더]
 - 출력: public/assets/의 tiles_goblin·props_goblin(png, json)과 bg_goblin.png

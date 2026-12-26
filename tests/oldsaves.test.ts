@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isRun } from '../src/app/storage';
+import { isRun, revive } from '../src/app/storage';
 import { packRun, unpackRun } from '../src/app/transfer';
 import { walkable } from '../src/core/field';
 import { goTown, resettle, type Run } from '../src/core/run';
 import { ARMORS, WEAPONS } from '../src/data/gear';
+import { MOBS } from '../src/data/mobs';
 import { copy, fight } from './play';
 
 // 이미 공개한 판에서 저장한 캐릭터. 규칙을 고쳐도 이어서 할 수 있어야 한다
@@ -13,8 +14,8 @@ const GEAR_NAMES = [WEAPONS, ARMORS].flatMap((by) => Object.values(by).flat());
 
 describe('공개한 판의 저장본', () => {
   it.each(SAVES)('%s: 이어서 한다', (_, saved) => {
-    const run = structuredClone(saved);
-    if (!isRun(run)) throw new Error('저장본을 읽지 못합니다');
+    const run = revive(structuredClone(saved));
+    if (!run) throw new Error('저장본을 읽지 못합니다');
     if (run.place === 'field') {
       for (const g of [...run.field.groups]) fight(run, g);
       goTown(run);
@@ -28,5 +29,14 @@ describe('공개한 판의 저장본', () => {
     const run = (await unpackRun(await packRun(saved as Run)))!;
     const worn = run.party.flatMap((h) => [h.weapon, h.armor]).filter((g) => g !== null);
     for (const g of [...run.loot, ...worn]) expect(GEAR_NAMES.some((n) => g.name.endsWith(n)), g.name).toBe(true);
+  });
+
+  it.each(SAVES)('%s: 만나고 이긴 몹을 지금 이름으로 센다', (_, saved) => {
+    const before = (saved as Run).tally;
+    const run = revive(structuredClone(saved))!;
+    const seen = Object.entries(run.tally).flatMap(([key, n]) => (/^(meet|kill|lose):/.test(key) ? [[key.split(':')[1]!, n] as const] : []));
+    for (const [mob] of seen) expect(MOBS, mob).toHaveProperty(mob);
+    const sum = (t: Record<string, number>): number => Object.entries(t).reduce((n, [key, v]) => n + (key.includes(':') ? v : 0), 0);
+    expect(sum(run.tally)).toBe(sum(before));
   });
 });

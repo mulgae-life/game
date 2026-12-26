@@ -5,12 +5,13 @@ import { MOBS } from '../data/mobs';
 import { GUESTS } from '../data/story/guests';
 import { NOTES, NOTE_LOOK, noteOf } from '../data/story/notes';
 import { NPCS } from '../data/town';
-import { assetUrl } from '../assets';
+import { assetUrl, ATLAS } from '../assets';
 import { button, el, icon, keyOf } from './dom';
 import { inviteButton } from './invite';
 import { playTime } from './journalWindow';
 import { heroSprite, lordFigure, npcFigure, userFigure } from './sprite';
 import { TitleArt } from './TitleArt';
+import { TITLE } from './words';
 
 export interface CreditsOptions {
   calm: boolean;
@@ -59,8 +60,9 @@ export async function creditsScreen(parent: HTMLElement, run: Run, o: CreditsOpt
   const art = new TitleArt(o.calm);
   const stat = (name: string, value: string): HTMLElement => el('li', '', el('span', '', name), el('b', '', value));
   const carved = FEATS.filter((f) => run.feats.includes(f.id));
+  const [w, h] = ATLAS.logo;
   const roll = el('div', 'credits-roll',
-    el('img', { class: 'credits-logo', attrs: { src: assetUrl('title_logo.png'), alt: '섭종전야' } }),
+    el('img', { class: 'credits-logo', attrs: { src: assetUrl('title_logo.png'), alt: TITLE, width: `${w}`, height: `${h}`, style: `--w:${w}` } }),
     ...(long ? people(run) : []),
     el('section', 'credits-stats', el('h3', '', long ? `${me.name}의 밤` : `${me.name}의 ${run.loop + 1}일째`),
       el('ul', 'stats', stat('플레이 시간', playTime(run.seconds)), stat('이긴 싸움', `${count(run, 'win')}번`), stat('쓰러짐', `${count(run, 'fall')}번`), stat('합격기', `${count(run, 'combo')}번`), stat('답장한 쪽지', `${run.replied.length}/${NOTES.length}`), stat('비석의 기록', `${run.feats.length}/${FEATS.length}`))),

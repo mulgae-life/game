@@ -14,7 +14,7 @@ from typing import Sequence
 import numpy as np
 from PIL import Image
 
-from mobs import Art, Pt
+from mob_kit import Art, Pt
 from pix import INK, PAL, Cv, atlas, preview, save, sheet
 from world import alpha, check, clipped, ink, lay, mesh, stone
 

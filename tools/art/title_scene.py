@@ -16,8 +16,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from mobs import Art, spline
+from mob_kit import Art, spline
 from pix import INK, PAL, SHEETS, Cv, off_palette, preview, rgba, save
+from title_logo import LH, LW, title_logo
 from world import fbm, lay, mesh, rng, tube
 
 W, H = 640, 440
@@ -702,6 +703,8 @@ NIGHTFALL = {
     HAIR[3]: HAIR[2], HAIR[2]: HAIR[1], HAIR[1]: HAIR[0], HAIR[0]: INK,
     BRASS[3]: BRASS[2], BRASS[2]: BRASS[1], BRASS[1]: BRASS[0],
     RED[2]: RED[1], RED[1]: RED[0],
+    ROCK[5]: ROCK[4], ROCK[4]: ROCK[3], ROCK[3]: ROCK[2], ROCK[2]: ROCK[1], ROCK[1]: ROCK[0],
+    DIRT[3]: DIRT[2], DIRT[2]: DIRT[1], DIRT[1]: DIRT[0], DIRT[0]: ROCK[0],
 }
 
 
@@ -709,14 +712,19 @@ def moonlit(a: Art) -> Cv:
     """밤빛으로 낮추고, 달을 보는 위쪽 가장자리에 빛 테를 두른 뒤 외곽선을 친다"""
     cv = a.cv.recolor(NIGHTFALL)
     m = solid(cv)
+    m &= a.yy < 51  # 풀밭에 늘어진 꼬리는 몸 그늘에 든다
     top = m & ~moved(m, 0, 1)
     slope = m & moved(m, 0, 1) & (~moved(m, 1, 0) | ~moved(m, -1, 0)) & ~moved(m, 0, 2)
-    put(cv, top, BLUE[4])
-    put(cv, slope, NIGHT[4])
+    rim = top | slope
+    near = np.zeros_like(rim)
+    for dx, dy in ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)):
+        near |= moved(rim, dx, dy)
+    put(cv, top & near, BLUE[4])  # 혼자 떨어진 빛은 티끌로 보인다
+    put(cv, slope & near, NIGHT[4])
     return cv.outline(INK)
 
 
-FW, FH = 56, 56  # 앉은 자리 아래 끝 y=52, 가운데 x=28
+FW, FH = 56, 64  # 앉은 자리 아래 끝 y=52, 가운데 x=28. 그 아래는 풀밭에 늘어진 꼬리 자리
 MID = 28
 
 
@@ -733,14 +741,44 @@ def sleeve(a: Art, s: int, y: float, out: float, ramp: Sequence[str], r: float) 
     a.limb([(MID + s * (out - 3.4), y), (MID + s * out, y + 6), (MID + s * (out - 1), y + 11.5)], [r * 0.9, r, r * 0.85], ramp, sep=INK)
 
 
+def shag(a: Art, x0: int, x1: int, y0: int, y1: int, ramp: Sequence[str], seed: int) -> None:
+    """세로로 늘어진 긴 털. 세 칸마다 한 가닥이고 끝이 들쭉날쭉하다"""
+    r = rng(seed)
+    m = np.zeros((a.h, a.w), bool)
+    idx = np.zeros((a.h, a.w), int)
+    for i in range(x0, x1 + 1):
+        k = (i - x0) % 3
+        if k == 0:
+            ln = y1 + int(r.integers(-2, 3))
+        u = (i - x0) / (x1 - x0)
+        for y in range(y0, ln - (k != 1) * 2 + 1):
+            m[y, i] = True
+            v = 2 + (k == 0) - (k == 2) - (u > 0.72) - (y < y0 + 2) + (k == 1 and y > ln - 4)
+            idx[y, i] = int(np.clip(v, 0, 3))
+    a._sep(m, INK, True)
+    a._put(m, idx, ramp)
+
+
+def stripes(a: Art, pts: Sequence[Pt], radii: Sequence[float], ramp: Sequence[str], dark: Sequence[str], at: Sequence[tuple[float, float]]) -> np.ndarray:
+    """줄무늬 꼬리. at은 짙은 띠의 (시작, 끝) 비율"""
+    m = a.limb(pts, radii, ramp, sep=INK, full=True)
+    s = spline([a.at(*p) for p in pts])
+    t = np.hypot(a.xx[..., None] - s[:, 0], a.yy[..., None] - s[:, 1]).argmin(-1) / (len(s) - 1)
+    src = arr(a.cv)
+    for lo, hi in at:
+        for c, d in zip(ramp, dark, strict=True):
+            put(a.cv, m & (t >= lo) & (t < hi) & (src == np.array(rgba(c))).all(-1), d)
+    return m
+
+
 def sit_warrior() -> Cv:
-    """무쇠주먹. 넓은 등, 미늘 갑옷, 붉은 깃털"""
+    """무쇠주먹. 삽살개. 투구 밑으로 어깨까지 덮은 긴 털과 늘어진 귀, 등에 말아 올린 북슬북슬한 꼬리"""
     a = Art(FW, FH)
     L, S, B = LACQ, STEEL, BRASS
     seat(a, 15.5, L[:4], 7)
     for s in (-1, 1):
         sleeve(a, s, 35, 14.6, L[1:4], 3.2)
-        a.ell(MID + s * 13, 47.4, 2.4, 2, P["skin"][1:], sep=INK, full=True)
+    a.ell(15, 47.4, 2.6, 2.2, PAPER, sep=INK, full=True)  # 오른쪽 앞발은 꼬리에 가린다
     m = a.ell(MID, 39, 11.4, 11.6, L[1:5], sep=INK, clip=a.yy < 48)
     for j in range(32, 47, 3):  # 미늘을 엮은 줄
         a.line([(13, j), (43, j)], L[1], m)
@@ -750,16 +788,24 @@ def sit_warrior() -> Cv:
     a.line([(13, 45), (43, 45)], B[2], m)
     a.line([(13, 46), (43, 46)], L[0], m)
     for s in (-1, 1):
-        q = a.ell(MID + s * 12, 34.6, 6.2, 5.6, L[1:], rot=s * 14, sep=INK, full=True)
-        a.line([(MID + s * 6, 32), (MID + s * 18, 34)], L[1], q)
-        a.line([(MID + s * 6, 36), (MID + s * 18, 38)], B[3], q)
-        a.line([(MID + s * 6, 37), (MID + s * 18, 39)], B[1], q)
-    n = a.poly([(20, 21), (36, 21), (38, 30), (18, 30)], S[2], sep=INK, full=True)  # 목 가리개
-    for j in (24, 27, 30):
-        a.line([(18, j), (38, j)], S[0], n)
-        a.line([(18, j - 1), (38, j - 1)], S[3], n)
-    a.line([(34, 21), (36, 30)], S[1], n)
-    d = a.ell(MID, 17, 9.4, 9.4, S, clip=a.yy < 21)
+        q = a.ell(MID + s * 11, 38, 5.6, 4.6, L[1:], rot=s * 14, sep=INK, full=True)
+        a.line([(MID + s * 6, 36), (MID + s * 18, 37)], L[1], q)
+        a.line([(MID + s * 6, 39), (MID + s * 18, 41)], B[3], q)
+        a.line([(MID + s * 6, 40), (MID + s * 18, 42)], B[1], q)
+    shag(a, 18, 38, 20, 31, PAPER, 1401)
+    # 늘어진 귀. 끝이 어깨에서 떨어져야 윤곽만으로도 개로 읽힌다
+    for ear, mid in (([(20, 22), (16, 23), (13, 26.6), (12.2, 30.4)], [(17, 25), (14, 28), (14, 32)]), ([(36, 22), (40, 23), (42.8, 26.8), (43.4, 31)], [(39, 25), (42, 29), (42, 33)])):
+        q = a.limb(ear, [1.4, 2.4, 3.2, 3.5], DIRT[:4], sep=INK, full=True)
+        a.line(mid, DIRT[1], q)
+    low = a.yy < 52
+    curl = [(26, 50.4), (33, 49.4), (37.4, 44.6), (35, 39.4), (28.6, 38.4), (22.6, 41.6)]
+    for sep in (INK, None):  # 두 번째는 털 뭉치 사이에 생긴 선을 덮는다
+        for q in (((37, 47), (40, 45), (42.4, 41.6)), ((36, 41), (39, 38), (40, 34.6)), ((30, 38.6), (32.4, 36), (32, 32.6))):
+            a.limb(q, [3, 2.2, 0.5], PAPER, sep=sep, full=True, clip=low)  # 말아 올린 꼬리에서 뻗친 털
+        tail = a.limb(curl, [2.2, 3.4, 3.8, 3.6, 2.8, 0.6], PAPER, sep=sep, full=True, clip=low)
+    for q in ([(34, 51), (39, 47), (39, 43)], [(31, 49), (35, 46), (35, 42), (31, 40)], [(35, 37), (30, 37), (26, 39)]):
+        a.line(q, PAPER[1], tail)
+    d = a.ell(MID, 17, 9.4, 9.4, S, sep=INK, full=True, clip=a.yy < 21)
     a.line([(18, 19), (38, 19)], B[3], d)
     a.line([(18, 20), (38, 20)], B[2], d)
     a.line([(28, 8), (28, 18)], S[2], d)
@@ -769,9 +815,10 @@ def sit_warrior() -> Cv:
 
 
 def sit_rogue() -> Cv:
-    """그림자밟기. 푸른 두건 매듭과 바람에 날리는 목도리, 등에 엇갈린 단검"""
+    """그림자밟기. 고양이. 귀가 솟은 푸른 두건, 바람에 날리는 목도리, 풀밭에서 휘어 오른 가는 줄무늬 꼬리"""
     a = Art(FW, FH)
     D, B = HAIR, BLUE
+    F = [ROCK[2], ROCK[4], ROCK[5], ROCK[5]]
     seat(a, 12, D[:3], 4)
     a.limb([(17, 49), (14, 42), (18.5, 40)], [3.2, 3.1, 2.8], D[1:4], sep=INK)  # 세운 무릎
     m = a.limb([(22.5, 37), (33.5, 37)], [4.6, 4.6], D[1:4], sep=INK)
@@ -786,8 +833,14 @@ def sit_rogue() -> Cv:
         g = 1 if x1 > x0 else -1
         a.line([(x1 - g * 2, y1 + 2), (x1, y1)], BRASS[2])
         a.px([(x1, y1), (x1 + g, y1 - 1)], BRASS[3])
-    a.ell(MID, 24.4, 8.4, 9, B[:4], sep=INK)
-    a.line([(33, 17), (35, 24)], B[1])
+    for s in (-1, 1):  # 두건 밑으로 나온 볼털
+        a.poly([(MID + s * 5, 26), (MID + s * 10, 26), (MID + s * 11, 30), (MID + s * 7, 33)], F[1], sep=INK, full=True)
+        a.line([(MID + s * 9, 29), (MID + s * 11, 29)], F[0])
+    a.ell(MID, 24.4, 9.8, 7.9, B[:4], sep=INK, full=True)
+    for s in (-1, 1):  # 두건에서 솟은 귀
+        a.poly([(MID + s * 9.6, 22), (MID + s * 9.4, 16), (MID + s * 8.4, 11), (MID + s * 5, 14), (MID + s * 2.4, 17.4), (MID + s * 4, 20)], B[3 if s < 0 else 2])
+        a.line([(MID + s * 5, 19), (MID + s * 8, 14)], B[2 if s < 0 else 1])
+    a.line([(33, 19), (35, 25)], B[1])
     a.ell(MID, 34, 8.6, 3.4, B[:4], sep=INK, full=True)  # 목도리
     a.line([(21, 35), (28, 36), (35, 34)], B[0])
     a.limb([(21, 34.4), (14, 32.5), (8, 35), (2.6, 32)], [2.7, 2.9, 2.4, 1], B[:4], sep=INK, full=True)
@@ -796,80 +849,94 @@ def sit_rogue() -> Cv:
     a.poly([(26, 29), (23, 34), (26, 35), (28, 30)], B[3], sep=INK, full=True)
     a.poly([(29, 29), (31, 36), (33, 34), (31, 29)], B[2], sep=INK, full=True)
     a.ell(28.4, 28.4, 2.3, 1.9, B[1:5], sep=INK, full=True)
+    stripes(a, [(27, 52), (31, 55.6), (38, 56), (43, 52.4), (43.4, 47.6), (41.4, 44), (43, 40.6)], [1.7, 2, 2, 2, 2, 2, 1.6], F, [HAIR[0], HAIR[1], HAIR[1], HAIR[2]],
+            [(0.14, 0.21), (0.32, 0.39), (0.5, 0.57), (0.68, 0.75), (0.87, 1.1)])
     return moonlit(a)
 
 
 def sit_mage() -> Cv:
-    """불장난금지. 작은 몸에 긴 땋은 머리와 붉은 댕기. 왼손으로 지팡이를 잡았다"""
+    """불장난금지. 너구리. 작은 몸에 둥근 귀, 붉은 댕기를 맨 굵은 줄무늬 꼬리. 왼손으로 지팡이를 잡았다"""
     a = Art(FW, FH)
-    V, D = PURPLE, HAIR
+    V = PURPLE
     seat(a, 12.4, V[:4], 6)
     m = a.ell(MID, 42, 7.8, 9, V[:4], sep=INK, clip=a.yy < 49)
+    a.line([(28, 37), (28, 45)], V[1], m)
     a.line([(18, 46), (38, 46)], BRASS[3], m)
     a.line([(18, 47), (38, 47)], BRASS[2], m)
     sleeve(a, 1, 38, 10, V[:4], 3)
-    a.limb([(22, 39), (17.5, 39.4), (13.6, 36.6)], [2.8, 2.9, 3.4], V[:4], sep=INK)
-    a.ell(13.2, 34.2, 1.9, 1.8, P["skin"][1:], sep=INK, full=True)
-    a.ell(MID, 28.6, 9, 9, D[:4], sep=INK)
-    for p in ([(24, 21), (21.5, 26), (21.5, 33)], [(28, 20), (27.5, 25)], [(33, 22), (34.8, 27), (34.4, 33)]):  # 머릿결
-        a.line(p, D[0], a._alpha() & (a.yy < 36))
-    a.line([(23, 24), (26, 22)], D[3])
-    a.limb([(28.6, 35), (30, 40), (29.4, 45), (31.4, 48.6)], [2.9, 2.7, 2.3, 1.9], D[1:4], sep=INK, full=True)
-    for j in (39, 42, 45):
-        a.line([(27, j), (30, j + 2), (33, j)], D[0])
-    a.limb([(31.4, 47.6), (33, 51)], [2.3, 1.6], RED[1:4], sep=INK, full=True)
-    a.limb([(28.6, 36), (23.6, 34)], [0.9, 2.3], RED[1:4], sep=INK, full=True)
-    a.limb([(28.6, 36), (33.6, 34.2)], [0.9, 2.3], RED[1:4], sep=INK, full=True)
-    a.px([(28, 35), (29, 35), (28, 36), (29, 36)], RED[3])
+    a.limb([(22, 39), (17.5, 39.4), (12.6, 36.6)], [2.8, 2.9, 3.4], V[:4], sep=INK)
+    a.ell(12.2, 34.2, 2.1, 2, HAIR[1:], sep=INK, full=True)
+    for s in (-1, 1):  # 둥근 귀
+        a.ell(MID + s * 6.9, 18.9, 3.4, 3.6, [HAIR[1], HAIR[2], HAIR[3]], sep=INK, full=True)
+    a.ell(MID, 28.1, 9.6, 9, ROCK[1:5], sep=INK, full=True)
+    for s in (-1, 1):  # 뒤에서도 보이는 흰 볼털
+        a.poly([(MID + s * 9.6, 29), (MID + s * 10, 33), (MID + s * 7, 35), (MID + s * 8, 32)], IVORY[3], sep=INK)
+    for q in ([(28, 20), (28, 26)], [(24, 22), (23, 27)], [(32, 22), (33, 27)]):  # 정수리에서 내려오는 짙은 털
+        a.line(q, ROCK[2])
+    stripes(a, [(31, 49), (37, 53), (44, 51.4), (47, 45), (45, 37.6)], [2.4, 3.6, 4.4, 4.4, 2.8], ROCK[2:6], [INK, HAIR[0], HAIR[1], HAIR[2]],
+            [(0.36, 0.48), (0.6, 0.72), (0.84, 1.1)])
+    bow = [".......ab", "......abc", "......abc", ".....abc.", ".....abc.", "....abbc.", "....bbcc.", "...ab.bc.", "..abc.bbc", "..ab...bc", ".abc...bbc", ".ab.....bc", ".b.......c"]
+    for x, y in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        a.cv.grid(28 + x, 46 + y, bow, dict.fromkeys("abc", INK))
+    a.cv.grid(28, 46, bow, {"a": RED[3], "b": RED[2], "c": RED[1]})  # 꼬리를 묶고 두 가닥으로 늘어진 댕기
     return moonlit(a)
 
 
 def sit_taoist() -> Cv:
-    """동동주한잔. 흰 도포, 혹이 솟은 검은 관과 늘어진 끈, 어깨에 걸친 먼지떨이"""
+    """동동주한잔. 흰 토끼. 길게 선 두 귀 사이의 작은 상투관, 흰 도포 뒤의 동그란 솜꼬리"""
     a = Art(FW, FH)
     I, D = IVORY, HAIR
     seat(a, 13.4, I[:4], 6)
     sleeve(a, -1, 37, 11.4, I[:4], 3.4)
     m = a.ell(MID, 41, 9, 10, I[:4], sep=INK, clip=a.yy < 50)
-    a.line([(28, 36), (28, 45)], I[1], m)
-    a.line([(18, 46), (38, 46)], TEAL[3], m)
-    a.line([(18, 47), (38, 47)], TEAL[2], m)
-    a.line([(27, 48), (25, 52)], TEAL[3])
-    a.line([(29, 48), (30, 51)], TEAL[2])
+    a.line([(28, 36), (28, 42)], I[1], m)
+    a.line([(18, 43), (38, 43)], TEAL[3], m)
+    a.line([(18, 44), (38, 44)], TEAL[2], m)
     a.limb([(35.6, 37), (39.8, 42), (36.8, 46)], [3.2, 3.5, 3], I[:4], sep=INK)
-    a.ell(MID, 28.6, 7.8, 6.6, D[:3], sep=INK)  # 쪽 찐 뒷머리
-    a.px([(20, 29), (20, 30), (36, 29), (36, 30)], P["skin"][1])
-    a.poly([(24, 34), (32, 34), (33, 36), (23, 36)], I[3], sep=INK, full=True)  # 동정
-    a.line([(24, 33), (32, 33)], P["skin"][1])
-    # 관: 넓은 테 위에 둥근 혹이 왼쪽으로 치우쳐 솟는다
-    a.ell(31.6, 16.4, 4.2, 4, D[1:4], sep=INK)
-    a.ell(25.6, 14.6, 5, 5.2, D[1:], sep=INK, full=True)
-    low = a.poly([(19, 19), (37, 19), (38, 25), (18, 25)], D[2], sep=INK, full=True)
-    a.poly([(29, 20), (37, 20), (38, 25), (30, 25)], D[1])
-    a.line([(19, 20), (30, 20)], D[3], low)
-    a.line([(18, 25), (38, 25)], D[0], low)
-    for x0, x1 in ((26, 25), (30, 31)):  # 관 끈
-        a.line([(x0, 26), (x1, 40)], D[1])
-        a.line([(x0 + 1, 26), (x1 + 1, 39)], D[3] if x0 < 28 else D[2])
+    for s in (-1, 1):
+        a.limb([(MID + s * 4, 22), (MID + s * 5.6, 13), (MID + s * 7, 4.6)], [2.4, 3, 1.7], I[1:], sep=INK, full=True)
+        a.line([(MID + s * 5, 19), (MID + s * 6.6, 7)], I[2 if s < 0 else 1])
+    a.poly([(22, 34), (34, 34), (35, 37), (21, 37)], D[1], sep=INK, full=True)  # 깃
+    a.ell(MID, 26.8, 9.2, 8.8, I, sep=INK, full=True, bias=0.1)
+    a.ell(MID, 17.6, 3.2, 2.8, D[:4], sep=INK, full=True)  # 상투관
+    a.line([(25, 20), (31, 20)], BRASS[3])
+    a.ell(MID, 47.6, 4.6, 4.2, I[1:], sep=INK, full=True, bias=0.12)
+    a.px([(30, 48), (27, 50), (31, 46)], I[2])
     return moonlit(a)
 
 
-SEATS = (("warrior", 248), ("rogue", 279), ("mage", 308), ("taoist", 337))
+SEATS = (("warrior", 248), ("rogue", 279), ("mage", 309), ("taoist", 340))
+
+
+def cast(cv: Cv, who: dict[str, Cv]) -> None:
+    """앉은 모습 그대로 보는 쪽으로 눕는 그림자. 겹친 곳이 두 번 어두워지지 않게 한 번에 칠한다"""
+    m = np.zeros((H, W), bool)
+    for name, x in SEATS:
+        body = solid(who[name])
+        for j in range(28):  # 귀까지 밝은 풀밭 안에 들어오게 줄여 눕힌다
+            o = j * (x - MOON[0]) * 0.02
+            for i in np.nonzero(body[51 - round(j * 1.85)])[0]:
+                m[crest(x) + 4 + j, round(x + (int(i) - MID) * (0.86 - j * 0.006) + o)] = True
+    a = arr(cv)
+    src = a.copy()
+    for c, d in ((TEAL[1], TEAL[0]), (TEAL[2], TEAL[0]), (TEAL[0], WATER[0]), (LEAF[0], NIGHT[0]), (WATER[0], NIGHT[0])):
+        a[m & (src == np.array(rgba(c))).all(-1)] = rgba(d)
+    cv.im = Image.fromarray(a, "RGBA")
+    cv.d = ImageDraw.Draw(cv.im)
 
 
 def people(cv: Cv) -> None:
-    draw = {"warrior": sit_warrior, "rogue": sit_rogue, "mage": sit_mage, "taoist": sit_taoist}
-    for who, x in SEATS:
-        b = crest(x) + 4
-        shade(cv, x - 12, x + 12, b, 26, (x - MOON[0]) * 0.012)
+    who = {"warrior": sit_warrior(), "rogue": sit_rogue(), "mage": sit_mage(), "taoist": sit_taoist()}
+    cast(cv, who)
     # 지팡이는 주술사 손 뒤에 선다
     s = Cv(16, 60)
     s.rect(7, 12, 2, 46, DIRT[2]).rect(8, 12, 1, 46, DIRT[0])
     s.grid(2, 1, ["...a..a....", "..ab..ba...", ".ab....ba..", ".ab....ba..", ".ab....bb..", "..ab..bb...", "...abbb....", "....ab.....", "....ab....."], {"a": DIRT[3], "b": DIRT[1]})
     s.oval(4, 2, 7, 7, FIRE[1]).oval(5, 2, 5, 6, FIRE[2]).oval(5, 3, 4, 4, FIRE[3]).rect(6, 3, 2, 2, FIRE[4])
     cv.paste(s.outline(), 285, crest(293) - 54)
-    for who, x in SEATS:
-        cv.paste(draw[who](), x - MID, crest(x) + 4 - 52)
+    seats = dict(SEATS)
+    for name in ("warrior", "taoist", "mage", "rogue"):  # 너구리 꼬리는 토끼 소매 앞, 고양이 꼬리는 지팡이 앞에 온다
+        cv.paste(who[name], seats[name] - MID, crest(seats[name]) + 4 - 52)
     # 칼: 왼쪽 끝에 비스듬히 꽂혀 있다
     k = Cv(20, 44)
     for j in range(24):
@@ -886,15 +953,15 @@ def people(cv: Cv) -> None:
         hair.line(q, NIGHT[4])
     w.paste(hair.cv, 0, 0)
     w.rect(9, 11, 3, 2, BRASS[2]).px(9, 11, BRASS[3])
-    cv.paste(w.outline(), 340, crest(348) - 40)
+    cv.paste(w.outline(), 343, crest(351) - 40)
     h = Art(12, 12)
-    h.ell(5, 5, 2, 1.9, P["skin"][1:])
-    cv.paste(h.outline().cv, 342, crest(348) - 14)
+    h.ell(5, 5, 2.2, 2, [NIGHT[4], STEEL[3], STEEL[4]])
+    cv.paste(h.outline().cv, 345, crest(351) - 14)
     # 동동주 호리병과 잔
     g = Cv(20, 22)
     g.oval(2, 9, 10, 10, DIRT[2]).oval(3, 10, 6, 6, DIRT[3]).oval(4, 11, 3, 3, DIRT[5]).oval(4, 4, 6, 6, DIRT[2]).oval(5, 4, 3, 4, DIRT[4]).rect(6, 1, 3, 3, LACQ[2]).rect(4, 9, 6, 1, RED[2])
     g.rect(14, 15, 5, 3, IVORY[2]).rect(14, 15, 5, 1, WHITE).rect(15, 18, 3, 1, IVORY[1])
-    cv.paste(g.outline(), 356, crest(364) - 13)
+    cv.paste(g.outline(), 357, crest(364) - 13)
 
 
 def pampas(cv: Cv, x: int, base: int, h: int, lean: float, seed: int) -> None:
@@ -965,144 +1032,6 @@ def title_near() -> Cv:
         x = round(q * 120) if left else W - 1 - round(q * 120)
         pampas(cv, x, H + 6, round(78 - q * 40 + r.random() * 16), (0.22 + r.random() * 0.25) * (1 if left else -1) * (1 if r.random() < 0.8 else -0.6), 900 + i)
     return cv
-
-
-# ---------------------------------------------------------------- 제목 글씨
-
-LW, LH = 230, 72
-# 획 = (붓이 지나는 점과 굵기, 마른 붓 자국이 시작되는 비율)
-Stroke = tuple[list[tuple[float, float, float]], float]
-
-
-def ring(cx: float, cy: float, rx: float, ry: float, r: float) -> Stroke:
-    """이응. 왼쪽 위에서 붓을 대고 돌아온다"""
-    pts = []
-    for i in range(15):
-        a = math.radians(-128 - i * 26.5)
-        k = r * (1.0 + 0.30 * math.cos(math.radians(i * 26.5 - 60)))
-        pts.append((cx + rx * math.cos(a), cy + ry * math.sin(a), k))
-    return pts, 9
-
-
-GLYPHS: list[tuple[int, list[Stroke]]] = [
-    (3, [  # 섭
-        ([(17, 2, 2.6), (20, 6, 4.4), (16, 17, 3.4), (9, 26, 2.4), (0, 34, 0.7)], 9),
-        ([(17, 15, 2.0), (22, 21, 3.2), (28, 27, 4.4), (32, 29, 2.4)], 9),
-        ([(27, 14, 2.6), (33, 13, 2.4), (40, 11, 2.4)], 9),
-        ([(41, -1, 2.6), (44, 4, 5.4), (44, 15, 3.4), (43, 27, 2.8), (42, 35, 0.9)], 9),
-        ([(12, 37, 2.4), (15, 41, 4.4), (15, 51, 3.4), (16, 61, 3.2)], 9),
-        ([(40, 35, 2.4), (43, 39, 4.6), (42, 51, 3.4), (40, 62, 3.0), (39, 67, 0.9)], 9),
-        ([(17, 48, 2.2), (28, 47, 2.0), (40, 46, 2.4)], 9),
-        ([(17, 60, 3.0), (28, 59, 2.5), (39, 58, 2.8)], 9),
-    ]),
-    (54, [  # 종
-        ([(7, 10, 2.6), (12, 7, 4.2), (27, 6, 2.8), (40, 3, 4.4), (45, 6, 2.2)], 9),
-        ([(28, 8, 2.8), (24, 15, 3.6), (15, 23, 2.5), (3, 30, 0.7)], 9),
-        ([(25, 15, 2.0), (33, 19, 3.2), (43, 24, 4.6), (48, 26, 2.2)], 9),
-        ([(28, 24, 2.6), (27, 34, 2.8)], 9),
-        ([(0, 37, 2.2), (5, 39, 4.8), (21, 37, 2.8), (39, 34, 3.8), (52, 33, 3.0)], 0.60),
-        ring(26, 54, 13.5, 9.4, 3.3),
-    ]),
-    (104, [  # 전
-        ([(4, 11, 2.4), (8, 8, 4.2), (20, 7, 2.8), (29, 4, 4.0), (33, 7, 2.0)], 9),
-        ([(20, 9, 2.8), (16, 18, 3.6), (8, 28, 2.4), (-2, 37, 0.7)], 9),
-        ([(16, 18, 2.0), (22, 24, 3.2), (29, 30, 4.4), (33, 32, 2.2)], 9),
-        ([(28, 20, 2.8), (34, 19, 2.4), (41, 17, 2.4)], 9),
-        ([(43, -1, 2.8), (46, 4, 5.8), (46, 17, 3.6), (45, 33, 2.8), (44, 48, 0.8)], 9),
-        ([(9, 40, 2.4), (12, 44, 4.4), (12, 53, 3.4), (16, 61, 4.0), (30, 62, 3.0), (42, 59, 3.8), (49, 54, 1.0)], 9),
-    ]),
-    (155, [  # 야
-        ring(13, 31, 11.2, 15.4, 3.5),
-        ([(32, -1, 2.8), (35, 5, 6.2), (35, 21, 4.0), (35, 42, 3.4), (34, 56, 2.4), (32, 67, 0.7)], 9),
-        ([(36, 24, 3.0), (44, 23, 2.8), (52, 19, 4.4), (56, 20, 2.2)], 9),
-        ([(36, 41, 3.0), (43, 41, 3.2), (56, 39, 3.6)], 9),
-    ]),
-]
-
-
-def brush(mask: np.ndarray, dry: np.ndarray, st: Stroke, ox: float, oy: float, seed: int) -> None:
-    """기울어진 붓끝으로 한 획을 긋는다. dry에는 마른 붓이 비운 줄을 남긴다"""
-    pts, from_t = st
-    h, w = mask.shape
-    y, x = np.mgrid[0:h, 0:w].astype(float)
-    s = spline([(px * 0.92 + ox, py * 0.93 + oy, r * 0.90) for px, py, r in pts], 24)
-    r = np.maximum(s[:, 2], 0.5)
-    dx, dy = x[..., None] - s[:, 0], y[..., None] - s[:, 1]
-    # 붓끝은 오른쪽 위로 기운 타원이라 가로획보다 세로획이 굵다
-    u, v = dx * 0.80 - dy * 0.60, dx * 0.60 + dy * 0.80
-    k = np.hypot(u / 1.24, v / 0.74) / r
-    j = k.argmin(-1)
-    kk = np.take_along_axis(k, j[..., None], -1)[..., 0]
-    wob = (fbm(x, y, 5, 5, seed, 2) - 0.5) * 0.22
-    m = kk + wob <= 1
-    t = j / (len(s) - 1)
-    g = np.gradient(s[:, :2], axis=0)
-    g /= np.maximum(np.hypot(g[:, 0], g[:, 1]), 1e-6)[:, None]
-    side = -np.take_along_axis(dx, j[..., None], -1)[..., 0] * g[j, 1] + np.take_along_axis(dy, j[..., None], -1)[..., 0] * g[j, 0]
-    lane = rng(seed).random(40)[np.clip(np.round(side + 20).astype(int), 0, 39)]
-    gone = m & (t > from_t + lane * 0.42) & (lane < 0.60)  # 끝에서 붓이 갈라진다
-    dry[m] = False
-    mask |= m
-    dry |= gone
-
-
-def title_logo() -> Cv:
-    cv = Cv(LW, LH)
-    mask, dry = np.zeros((LH, LW), bool), np.zeros((LH, LW), bool)
-    for g, (ox, strokes) in enumerate(GLYPHS):
-        one, gone = np.zeros_like(mask), np.zeros_like(mask)
-        for i, st in enumerate(strokes):
-            brush(one, gone, st, ox, 4, 1000 + g * 20 + i)
-        halo = np.zeros_like(mask)
-        for dx in range(-2, 3):
-            for dy in range(-2, 3):
-                halo |= moved(one, dx, dy)
-        mask = mask & ~halo | one  # 앞 글자와 닿는 자리는 틈을 낸다
-        dry |= gone
-    mask &= ~dry
-    y, x = np.mgrid[0:LH, 0:LW]
-    # 마지막 글자의 아래 곁줄기가 네모난 점으로 흩어진다. 뿌리는 붙어 있고 끝으로 갈수록 잘고 성기다
-    r = rng(1104)
-    left = 155 + 40
-    mask &= ~((x >= left) & (y > 31))
-    glitch = np.zeros((LH, LW), int)
-    for i, cx in enumerate(range(left, LW - 4, 4)):
-        t = i / 8
-        for row in range(-4, 6):
-            cy = 40 + row * 4 - round(t * 6)
-            core = row in (0, 1)
-            p = min(1.0, 1.5 - t * 1.25) if core else 0.78 * math.exp(-((abs(row - 0.5) - 1) / 2.0) ** 2) * min(1, t * 1.6) * (1.2 - t * 0.7)
-            if r.random() < p:
-                k = 4 if core and t < 0.5 else 3 if r.random() < 1.2 - t * 0.7 else 2
-                mask[cy:cy + k, cx:cx + k] = True
-                if t >= 0.3 and r.random() < 0.36:
-                    glitch[cy:cy + k, cx:cx + k] = 1 + (r.random() < 0.45)
-    # 글자 면: 위는 달빛, 아래로 갈수록 놋쇠빛
-    n = fbm(x.astype(float), y.astype(float), 9, 3, 1101, 2) - 0.5
-    lev = np.clip(np.floor(4.0 - (y / LH) ** 1.6 * 3.1 + n * 1.1), 0, 3).astype(int)
-    face = [BRASS[2], BRASS[3], PAPER[3], IVORY[3]]
-    for i, c in enumerate(face):
-        put(cv, mask & (lev == i), c)
-    put(cv, mask & ~moved(mask, 0, 1) & ~moved(mask, 1, 0), WHITE)
-    put(cv, mask & ~moved(mask, 0, 1) & (lev < 3) & moved(mask, 1, 0), IVORY[3])
-    low = mask & ~moved(mask, 0, -1)
-    put(cv, low & (lev >= 2), PAPER[2])
-    put(cv, low & (lev < 2), BRASS[1])
-    put(cv, mask & (glitch == 1), VOID[3])
-    put(cv, mask & (glitch == 2), VOID[4])
-    # 두께와 외곽선
-    base = mask.copy()
-    under = Cv(LW, LH)
-    thick = moved(base, 1, 1) | moved(base, 1, 2) | moved(base, 0, 1) | moved(base, 0, 2)
-    ink = np.zeros_like(base)
-    for m in (base, thick):
-        for q in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)):
-            ink |= moved(m, *q)
-    put(under, ink, INK)
-    put(under, thick & ~moved(base, 0, 1), LACQ[0])
-    put(under, moved(base, 0, 1) | moved(base, 1, 1), LACQ[2])
-    under.paste(cv, 0, 0)
-    return under
 
 
 # ---------------------------------------------------------------- 사냥터 지도
@@ -1347,6 +1276,7 @@ def spot_foxden(a: Art) -> None:
     for s in (-1, 1):
         a.poly([(24 + s * 2, 19), (24 + s * 9, 7), (24 + s * 10, 21)], F[2 if s < 0 else 1], sep=INK, full=True)
         a.poly([(24 + s * 5, 17), (24 + s * 8, 11), (24 + s * 8, 19)], RED[2])
+        a.px([(24 + s * 9, 7), (24 + s * 9, 8), (24 + s * 8, 8), (24 + s * 9, 9), (24 + s * 8, 9)], HAIR[1])
     jaw = [(15, 25), (33, 25), (29, 31), (25, 34), (23, 34), (19, 31)]
     a.poly(jaw, INK, sep=INK, full=True)
     a.ell(24, 23.5, 9.8, 7.4, F, sep=INK, full=True)
@@ -1365,31 +1295,53 @@ def spot_foxden(a: Art) -> None:
 
 
 def spot_goblin(a: Art) -> None:
-    """도깨비 고개: 장승 한 쌍과 방망이"""
-    a.ell(24, 42, 20, 7, GRASS[1:5], clip=a.yy < 43)
-    for x, hat, col in ((13, True, LACQ), (35, False, DIRT)):
-        a.limb([(x, 46), (x, 14)], [4.6, 4.8], [col[0], col[1], col[2], col[3]], sep=INK, clip=a.yy < 43)
+    """반달 고개: 장승 한 쌍 사이에서 떡메를 세워 든 반달가슴곰, 그 위에 뜬 반달"""
+    low = a.yy < 43
+    a.ell(24, 42, 21, 7, GRASS[1:5], clip=low)
+    for x, y, hat, col in ((8, 0, True, LACQ), (40, 6, False, DIRT)):  # 오른쪽은 떡메가 보이게 키가 작다
+        a.limb([(x, 46), (x, y + 14)], [4.6, 4.8], [col[0], col[1], col[2], col[3]], sep=INK, clip=low)
         if hat:
             a.poly([(x - 7, 12), (x + 7, 12), (x + 7, 10), (x - 7, 10)], HAIR[1], sep=INK, full=True)
             a.poly([(x - 4, 10), (x + 4, 10), (x + 3, 5), (x - 3, 5)], HAIR[2], sep=INK, full=True)
         else:
-            a.ell(x, 10, 5.4, 4, HAIR[:3], sep=INK, full=True)
-            a.line([(x - 6, 9), (x + 6, 9)], RED[2])
-        a.ell(x - 2.4, 17, 2, 2.2, [IVORY[3]], sep=INK, full=True)
-        a.ell(x + 2.4, 17, 2, 2.2, [IVORY[3]], sep=INK, full=True)
-        a.px([(x - 2, 17), (x + 2, 17), (x - 2, 18), (x + 2, 18)], INK)
-        a.ell(x, 21.5, 1.8, 1.8, [col[4]], sep=col[0], full=True)
-        a.poly([(x - 3, 25), (x + 3, 25), (x + 3, 28), (x - 3, 28)], RED[1])
+            a.ell(x, y + 10, 5.4, 4, HAIR[:3], sep=INK, full=True)
+            a.line([(x - 6, y + 9), (x + 6, y + 9)], RED[2])
+        a.ell(x - 2.4, y + 17, 2, 2.2, [IVORY[3]], sep=INK, full=True)
+        a.ell(x + 2.4, y + 17, 2, 2.2, [IVORY[3]], sep=INK, full=True)
+        a.px([(x - 2, y + 17), (x + 2, y + 17), (x - 2, y + 18), (x + 2, y + 18)], INK)
+        a.ell(x, y + 21.5, 1.8, 1.8, [col[4]], sep=col[0], full=True)
+        a.poly([(x - 3, y + 25), (x + 3, y + 25), (x + 3, y + 28), (x - 3, y + 28)], RED[1])
         for i in (-3, -1, 1, 3):
-            a.px([(x + i, 25), (x + i, 28)], IVORY[3])
-        a.line([(x, 31), (x, 40)], IVORY[2])
-        a.px([(x - 1, 33), (x + 1, 36)], IVORY[2])
-    B = P["foxfire"]
-    a.limb([(24, 29), (24.8, 24), (23, 18)], [3.6, 2.6, 0.7], B[:3], sep=B[0], full=True)
-    a.ell(24, 29, 2, 2.2, [B[3]])
-    a.px([(23, 29), (25, 29)], INK)
-    a.limb([(19, 41), (29, 36)], [1.3, 2.8], DIRT[1:5], sep=INK, full=True)
-    a.px([(27, 35), (30, 34), (29, 38), (25, 38)], DIRT[5])
+            a.px([(x + i, y + 25), (x + i, y + 28)], IVORY[3])
+        a.line([(x, y + 31), (x, 40)], IVORY[2])
+    a.cv.grid(18, 1, ["...ab", ".aabb", "aaabb", "aaabb", "aaabb", ".aabb", "...ab"], {"a": FIRE[4], "b": BRASS[3]})
+    F = [NIGHT[0], NIGHT[1], NIGHT[2], BLUE[2]]
+    a.ell(24, 42, 11, 11, TEAL, sep=INK, clip=low, full=True)  # 풀어 헤친 저고리
+    chest = a.poly([(19, 30), (29, 30), (30, 42), (18, 42)], NIGHT[1], sep=IVORY[2])
+    a.ell(24, 40, 5, 4, [NIGHT[1], NIGHT[2]], clip=chest)
+    a.line([(19, 31), (21, 34), (24, 35), (27, 34), (29, 31)], WHITE, chest)  # 가슴의 반달
+    a.line([(19, 32), (21, 35), (24, 36), (27, 35), (29, 32)], IVORY[3], chest)
+    a.poly([(14, 39), (34, 39), (34, 41), (14, 41)], RED[2])
+    a.line([(14, 41), (34, 41)], RED[1])
+    a.poly([(34, 8), (35, 8), (35, 36), (34, 36)], DIRT[4], sep=INK, full=True)  # 떡메
+    log = a.poly([(28, 3), (40, 3), (40, 9), (28, 9)], DIRT[3], sep=INK, full=True)
+    a.line([(28, 3), (40, 3)], DIRT[4], log)
+    a.poly([(28, 8), (40, 8), (40, 9), (28, 9)], DIRT[2])
+    a.poly([(28, 3), (29, 3), (29, 9), (28, 9)], DIRT[5])
+    for x in (31, 38):
+        a.line([(x, 3), (x, 9)], PAPER[3], log)
+    for s in (-1, 1):
+        a.ell(24 + s * 7, 15, 3.4, 3.4, F[1:], sep=INK, full=True)
+        a.px([(24 + s * 7, 15), (24 + s * 7, 16), (24 + s * 6, 15), (24 + s * 6, 16)], P["rose"][1])
+    face = a.ell(24, 22.4, 9.2, 7.8, F, sep=INK, full=True)
+    a.line([(15, 18), (20, 17), (28, 17), (33, 18)], RED[2], face)
+    a.line([(15, 19), (20, 18), (28, 18), (33, 19)], RED[1], face)
+    a.ell(24, 26, 4.6, 3.7, PAPER[1:], sep=NIGHT[0])
+    a.cv.grid(22, 23, [".kkk.", "..k..", "k...k", ".kkk."], {"k": INK})
+    for s in (-1, 1):  # 눈썹과 웃는 눈
+        a.px([(24 + s * 4, 20), (24 + s * 5, 20), (24 + s * 6, 20)], PAPER[2])
+        a.px([(24 + s * 4, 23), (24 + s * 5, 22), (24 + s * 6, 22), (24 + s * 7, 23)], PAPER[3])
+    a.ell(34, 32, 2.8, 2.2, F[1:], sep=INK, full=True)
 
 
 def spot_haunt(a: Art) -> None:
@@ -1420,7 +1372,8 @@ def spot_haunt(a: Art) -> None:
         a.cv.px(x, 24 - lift, NIGHT[0])
     a.poly([(16, 9), (31, 9), (31, 11), (16, 11)], STEEL[3], sep=STEEL[0])
     a.line([(16, 11), (31, 11)], STEEL[1])
-    a.cv.grid(33, 4, ["...kk..", "..kkkby", ".kkkk..", "kkkk...", "..y...."], {"k": INK, "b": INK, "y": BRASS[2]})  # 까마귀
+    a.cv.grid(17, 1, ["....hHH.....", "....vvv.....", ".hHHHHHHH...", "..ssbwb.....", "sssSbbbb....", "....bbBbbb..", ".....bbBBbbb", "......y.y..b"],
+              {"h": HAIR[3], "H": HAIR[1], "v": PURPLE[2], "s": STEEL[3], "S": STEEL[1], "b": BLUE[1], "B": BLUE[2], "w": IVORY[3], "y": STEEL[2]})  # 갓 쓴 까마귀
 
 
 def spot_lake(a: Art) -> None:

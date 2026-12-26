@@ -363,7 +363,7 @@ export class Walk implements FieldHooks {
       const { run, shell, sound, stage } = this.h;
       const guard = chestGuard(run, i);
       if (guard) {
-        shell.log.add('상자가 덜컹거리더니 도깨비가 튀어나온다!', 'bad');
+        shell.log.add('상자가 덜컹거리더니 안에서 누가 튀어나온다!', 'bad');
         if (!(await this.meet(guard, false))) return;
       }
       const got = openChest(run, i);

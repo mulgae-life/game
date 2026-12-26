@@ -16,7 +16,7 @@ export interface Spot extends Pt {
 
 export interface Chest extends Pt {
   open: boolean;
-  /** 열면 덤벼드는 궤짝도깨비 */
+  /** 열면 속에 숨어 있던 것이 덤벼든다 */
   mimic: boolean;
 }
 

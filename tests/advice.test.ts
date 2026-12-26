@@ -31,14 +31,14 @@ describe('주인에게 졌을 때 짚어 주는 것', () => {
 });
 
 describe('기를 모은 적이 다른 적과 함께 있을 때', () => {
-  /** 외다리도깨비 둘이 도깨비불과 섰다. gritty면 앞의 도깨비는 한 번 끊겨 이를 악물었다 */
+  /** 외다리왜가리 둘이 불반디와 섰다. gritty면 앞의 왜가리는 한 번 끊겨 이를 악물었다 */
   const scene = (gritty: boolean): { b: Battle; u: Unit; full: Unit[]; wisp: Unit } => {
     const b = stage({ heroes: ['mage'], mobs: ['onefoot', 'onefoot', 'dokbul'] });
     calm(b);
     const [one, two, wisp] = [foe(b, 0), foe(b, 1), foe(b, 2)];
     for (const f of [one, two]) Object.assign(f, { charging: { skill: 'stomp' }, plan: { kind: 'skill', skill: 'stomp' } });
-    Object.assign(one, { name: '앞 도깨비' });
-    Object.assign(two, { name: '뒤 도깨비' });
+    Object.assign(one, { name: '앞 왜가리' });
+    Object.assign(two, { name: '뒤 왜가리' });
     if (gritty) one.status.grit = 9;
     wisp.hp = 1;
     const u = hero(b, 'mage');
@@ -58,9 +58,9 @@ describe('기를 모은 적이 다른 적과 함께 있을 때', () => {
   it('설명은 겨눈 적에게 일어날 일을 말한다', () => {
     const { b, full: [one, two], wisp } = scene(true);
     expect(breaks(b, one)).toContain('끊기지 않는다');
-    expect(breaks(b, two)).toMatch(/지금 쓰면 뒤 도깨비.* 끊는다/);
-    expect(breaks(b, wisp)).toMatch(/뒤 도깨비.* 겨눠야/);
-    expect(breaks(b)).toMatch(/지금 쓰면 뒤 도깨비.* 끊는다/);
+    expect(breaks(b, two)).toMatch(/지금 쓰면 뒤 왜가리.* 끊는다/);
+    expect(breaks(b, wisp)).toMatch(/뒤 왜가리.* 겨눠야/);
+    expect(breaks(b)).toMatch(/지금 쓰면 뒤 왜가리.* 끊는다/);
     two!.charging = null;
     expect(breaks(b, wisp)).toBeNull();
   });
@@ -117,7 +117,7 @@ describe('연계가 걸려 있을 때', () => {
 });
 
 describe('명령판의 귀띔', () => {
-  /** 주술사의 이름을 부른 저승사자 앞 */
+  /** 주술사의 이름을 부른 저승 까마귀 앞 */
   const named = (): Battle => {
     const b = stage({ heroes: ['warrior', 'mage'], mobs: ['reaper'], boss: 'reaper' });
     hero(b, 'warrior').mem.called = 0;

@@ -12,7 +12,7 @@ from typing import Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from mobs import _L, Art, Pt, Ramp, spline
+from mob_kit import _L, Art, Pt, Ramp, spline
 from pix import INK, PAL, off_palette, rgba, save, sheet
 
 P = PAL

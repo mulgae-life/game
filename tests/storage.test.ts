@@ -47,7 +47,7 @@ const MOMENTS: Record<string, () => Run> = {
   },
   '이긴 직후': () => {
     const run = enter(squad('warrior', 12), 1);
-    fight(run, place(run, ['rabbit', 'pheasant']));
+    fight(run, place(run, ['hopper', 'pheasant']));
     return run;
   },
   '진 직후': () => {

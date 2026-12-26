@@ -270,7 +270,7 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
 
   facesteal: { name: '얼굴 훔치기', fx: 'curse', reach: 'any', power: 0.95, gives: { status: 'fear', turns: 2, chance: 0.7 } },
   wail: { name: '곡소리', fx: 'wail', reach: 'all', power: 0.5, gives: { status: 'fear', turns: 1, chance: 0.35 } },
-  hairbind: { name: '머리카락 감기', fx: 'hairbind', reach: 'any', power: 0.8, gives: { status: 'frost', turns: 2, chance: 0.7 } },
+  hairbind: { name: '깃 감기', fx: 'hairbind', reach: 'any', power: 0.8, gives: { status: 'frost', turns: 2, chance: 0.7 } },
   shadowclaw: { name: '어둠 할퀴기', fx: 'darkclaw', reach: 'near', power: 1.15 },
 
   drag: { name: '끌어당기기', fx: 'splash', reach: 'any', power: 0.85, pulls: 2 },
@@ -293,10 +293,10 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
   ratfire: { name: '흉내 낸 화염부', fx: 'firebolt', reach: 'any', power: 1.4 },
   ratheal: { name: '흉내 낸 축원', fx: 'heal', reach: 'self', power: 0, heal: 0.07 },
 
-  club: { name: '방망이질', fx: 'slam', reach: 'near', power: 1.55 },
+  club: { name: '떡메치기', fx: 'slam', reach: 'near', power: 1.55 },
   wrestle: { name: '씨름 한판', fx: 'slam', reach: 'any', power: 1.9, brace: true, duel: true },
-  gold: { name: '금 나와라 뚝딱', fx: 'coins', reach: 'all', power: 0.8 },
-  calldokbul: { name: '도깨비불 부르기', fx: 'poof', reach: 'self', power: 0 },
+  gold: { name: '판돈 뿌리기', fx: 'coins', reach: 'all', power: 0.8 },
+  calldokbul: { name: '불반디 부르기', fx: 'poof', reach: 'self', power: 0 },
 
   rope: { name: '포승줄', fx: 'chain', reach: 'any', power: 1.05, gives: { status: 'stun', turns: 1, chance: 0.35 } },
   deathwind: { name: '저승 바람', fx: 'deathwind', reach: 'all', power: 0.9 },
