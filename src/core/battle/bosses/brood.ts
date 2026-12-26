@@ -2,7 +2,7 @@ import type { Brood } from '../../../data/kings';
 import { josa } from '../../korean';
 import { foeAct, takeStance } from '../foes';
 import { living, summon } from '../state';
-import { improvise, intend, tick, type BossRule } from './rule';
+import { casts, improvise, intend, tick, type BossRule } from './rule';
 
 /** 몇 턴마다 새끼를 부르는 왕. 끝없이 불러 싸움이 끝나지 않는 일이 없게 부르는 수가 정해져 있다. 새끼가 서 있는 동안 덜 다치는 몫은 몹의 자료(cover)에 있다 */
 export const brood = (d: Brood): BossRule => ({
@@ -12,8 +12,10 @@ export const brood = (d: Brood): BossRule => ({
     else improvise(b, u, d.moves);
   },
 
+  brings: (u) => (casts(u, d.call) ? d.young : []),
+
   act(b, ev, u) {
-    if (u.plan?.kind !== 'skill' || u.plan.skill !== d.call) {
+    if (!casts(u, d.call)) {
       foeAct(b, ev, u);
       return;
     }

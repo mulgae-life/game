@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { ideasOf, partners } from '../src/core/ai/ideas';
 import { look } from '../src/core/ai/view';
-import { FULL, ORB_FULL, burstOf, forecast, has, living, resolveRound } from '../src/core/battle';
+import { FULL, ORB_FULL, bringsOf, burstOf, forecast, has, living, resolveRound } from '../src/core/battle';
 import { planOf } from '../src/core/party';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
@@ -470,5 +470,49 @@ describe('사람이 고른 명령을 보고', () => {
     const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['lostwarrior'], more: { bag: NONE } });
     const o = chooseOrders(b, [hero(b, 'rogue')], { warrior: does({ kind: 'rest' }) });
     expect(o.rogue!.cmd.kind).not.toBe('rest');
+  });
+});
+
+describe('체력을 걸 때는 다음 턴까지 본다', () => {
+  /** 여왕벌이 새끼를 부르는 턴. 지금은 아무도 맞지 않지만 다음 턴에는 셋이 한꺼번에 덤빈다. left는 여왕벌의 남은 체력이다 */
+  const calling = (left: number, seed: number): Battle => {
+    const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['beequeen'], level: 9, seed, boss: 'beequeen', more: { bag: NONE } });
+    const q = foe(b);
+    Object.assign(q, { hp: Math.round(q.maxHp * left), stance: 'normal', plan: { kind: 'skill', skill: 'callbee' }, tell: { text: '새끼를 부르려 한다', tone: 'info' } });
+    hero(b, 'warrior').slots = ['last'];
+    return b;
+  };
+  /** 전사가 무엇을 하는지. free면 도사가 아직 고르지 않았고, 아니면 이미 쉬기로 했다 */
+  const picksOf = (left: number, free: boolean): (SkillId | null)[] => {
+    const picks = Array.from({ length: 20 }, (_, seed) => {
+      const b = calling(left, seed + 1);
+      const w = hero(b, 'warrior');
+      return skillOf((free ? chooseOrders(b, [w, hero(b, 'taoist')]) : chooseOrders(b, [w], { taoist: does({ kind: 'rest' }) })).warrior!);
+    });
+    return [...new Set(picks)];
+  };
+
+  it('부르려는 새끼가 다음 턴에 때릴 것까지 넣어, 고쳐 줄 사람이 없으면 모두 걸지 않는다', () => {
+    expect(picksOf(0.6, false)).toEqual([null]);
+  });
+
+  it('나 다음에 고쳐 줄 사람이 남아 있으면 건다', () => {
+    expect(picksOf(0.6, true)).toEqual(['last']);
+  });
+
+  it('그 자리에서 끝낼 수 있으면 다음 턴은 오지 않는다', () => {
+    expect(picksOf(0.12, false)).toEqual(['last']);
+  });
+
+  it('새끼를 부르는 주인과 왕은 이번 턴에 부를 것을 알려 준다', () => {
+    const b = calling(1, 1);
+    expect(bringsOf(foe(b))).toEqual(['bee', 'grub']);
+    foe(b).plan = { kind: 'attack' };
+    expect(bringsOf(foe(b))).toEqual([]);
+    for (const [boss, skill, young] of [['gumiho', 'callfox', ['fox', 'firefox']], ['dokkaebi', 'calldokbul', ['dokbul', 'dokbul']]] as const) {
+      const b = stage({ heroes: ['warrior'], mobs: [boss], boss });
+      foe(b).plan = { kind: 'skill', skill };
+      expect(bringsOf(foe(b))).toEqual(young);
+    }
   });
 });

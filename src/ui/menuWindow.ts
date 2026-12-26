@@ -92,10 +92,10 @@ const guideButton = (d: Desk): HTMLButtonElement => {
 export async function menuWindow(s: Settings, run: Run | null, saves: boolean, d: Desk): Promise<MenuPick> {
   const pick = await whileWhole((live) => openWindow<MenuPick>({
     title: '설정',
-    cls: 'settings',
+    cls: 'settings sides',
     escape: { value: null },
     fill: (close) => {
-      const body = el('div', 'stack');
+      const body = el('div', 'stack duo');
       const come = button('옮겨 온다', () => close('receive'));
       come.disabled = !saves;
       const bring = el('div', 'set-row', el('div', '', el('p', '', '다른 기기에서 하던 캐릭터'), el('p', 'gear-sub', saves ? '옮기기 글을 붙여 넣어 이어서 한다' : '빈 자리가 없다. 캐릭터 하나를 지워야 한다.')), come);
@@ -133,10 +133,10 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, d
 export function tuneWindow(s: Settings, d: Desk): Promise<void> {
   return whileWhole((live) => openWindow<void>({
     title: '설정',
-    cls: 'settings',
+    cls: 'settings sides',
     escape: { value: undefined },
     fill: () => {
-      const body = el('div', 'stack');
+      const body = el('div', 'stack duo');
       const draw = (): void => body.replaceChildren(...settingRows(s, () => d.onChange(), () => keepFocus(draw)), el('div', 'window-foot', guideButton(d)));
       live(draw);
       return [body];

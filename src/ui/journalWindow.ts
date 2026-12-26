@@ -29,7 +29,7 @@ const present = (list: (HTMLElement | false | null)[]): HTMLElement[] => list.fi
 export function journalWindow(run: Run): Promise<void> {
   return openWindow<void>({
     title: '일지',
-    cls: 'journal paged',
+    cls: 'journal paged broad',
     keys: ['j'],
     sound: 'page',
     escape: { value: undefined },
@@ -43,10 +43,10 @@ export function journalWindow(run: Run): Promise<void> {
         const goal = goalOf(run);
         const quests = underway(run);
         return present([
-          goal !== '' && el('p', 'goal-line', goal),
+          goal !== '' && el('p', 'goal-line full', goal),
           ...quests.map((q) => el('div', 'todo', el('p', '', q.title), el('p', 'gear-sub', fulfilled(run, q.id) ? '다 했다. 게시판에 알리면 된다.' : `${q.need.label} ${progress(run, q.id)}/${q.need.n}`))),
-          quests.length === 0 && el('p', 'gear-sub', '맡은 부탁이 없다. 버들골 게시판에 묵은 부탁이 붙어 있다.'),
-          run.wish && el('p', 'gear-sub', `돌탑의 소원이 ${run.wish.left}번 더 이어진다`),
+          quests.length === 0 && el('p', 'gear-sub full', '맡은 부탁이 없다. 버들골 게시판에 묵은 부탁이 붙어 있다.'),
+          run.wish && el('p', 'gear-sub full', `돌탑의 소원이 ${run.wish.left}번 더 이어진다`),
         ]);
       };
 
@@ -63,7 +63,7 @@ export function journalWindow(run: Run): Promise<void> {
         REGION_IDS.map((r) => {
           const all = NOTES.filter((n) => n.region === r);
           const got = all.filter((n) => run.notes.includes(n.id));
-          return el('section', 'stack', el('h3', 'sub-title', `${knownRegions(run).includes(r) ? REGIONS[r].name : '아직 모르는 곳'} ${got.length}/${all.length}`), ...got.map((n) => paper(n, run.replied.includes(n.id))));
+          return el('section', 'stack duo', el('h3', 'sub-title full', `${knownRegions(run).includes(r) ? REGIONS[r].name : '아직 모르는 곳'} ${got.length}/${all.length}`), ...got.map((n) => paper(n, run.replied.includes(n.id))));
         });
 
       const beasts = (): HTMLElement[] => {
@@ -107,6 +107,7 @@ export function journalWindow(run: Run): Promise<void> {
             body.closest('.window-body')?.scrollTo({ top: 0 });
           })),
         );
+        body.classList.toggle('duo', open === 'todo');
         body.replaceChildren(...{ todo, notes, beasts, feats: deeds }[open]());
       };
       draw();

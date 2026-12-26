@@ -5,7 +5,7 @@ import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterPo
 import type { Battle, Order, StanceId, Unit } from '../types';
 import { comboIdeas, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { SURE, partnerIn, without, type Orders } from './foresee';
-import { blowWorth, hpWorth, incoming, leans, lifeWorth, look, markOf, peril, sooner, spared, type View } from './view';
+import { blowWorth, hpWorth, incoming, leans, lifeWorth, look, markOf, morrow, peril, sooner, spared, type View } from './view';
 
 export type { Orders } from './foresee';
 
@@ -63,11 +63,13 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   let dealt = 0;
   /** 먼저 쓰러뜨려 이번 턴에 때리지 못하게 될 적과 그 확률 */
   const spare = new Map<string, number>();
+  const felled = new Set<string>();
   if (stance === 'counter') n += riposte(v, i.pulls);
   for (const h of i.hits) {
     const amount = h.n * deal + (h.burst ?? 0);
     dealt += Math.min(h.to.hp, h.n * deal);
     n += blowWorth(v, h.to, amount, h.burns);
+    if (amount >= h.to.hp) felled.add(h.to.uid);
     // 움직이기 전에 쓰러뜨리면 이번 턴에 맞을 것도 없어진다
     if (!i.later && amount >= h.to.hp) for (const { than, worth } of spared(v, h.to)) {
       const odds = sooner(v, stance, i.cmd, than);
@@ -80,7 +82,14 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   const hp = unitOf(v.b, v.me.uid).hp - i.paid;
   if (dealt > 0 && i.back > 0) n += hpWorth(v, v.me, hp, Math.min(v.me.maxHp, hp + dealt * i.back));
   const take = braceOf(v.me, stance) * (i.still ? 1 - (charmOf(v.me)?.still ?? 0) : 1);
-  n -= hpWorth(v, v.me, hp - Math.max(0, incoming(v, v.me.uid) + i.draws) * take, hp);
+  const wound = Math.max(0, incoming(v, v.me.uid) + i.draws) * take;
+  n -= hpWorth(v, v.me, hp - wound, hp);
+  // 체력을 거는 일은 다음 턴을 버틸 수 있는지도 본다
+  if (i.paid > 0 && !v.foes.every((f) => felled.has(f.uid) || (v.b.boss && f.mob !== v.b.boss))) {
+    const next = { ...v, threats: morrow(v) };
+    const risk = (left: number): number => peril(next, v.me.uid, Math.max(1, Math.min(v.me.maxHp, left - wound + v.care)), { keep: (t) => (felled.has(t.from) ? 0 : 1) });
+    n -= lifeWorth(v, 0.3) * (risk(hp) - risk(hp + i.paid));
+  }
   // 수비로 넘기면 껍데기가 생기는 노리개는 다음 턴의 한 대를 막아 준다. 이번 턴에 나를 노리는 가장 큰 한 대로 어림한다
   if (stance === 'guard' && charmOf(v.me)?.guards && !v.me.mem.shell) n += hpWorth(v, v.me, v.me.maxHp - (1 - TRAITS.shell.by) * Math.max(0, ...v.threats.filter((t) => t.to === v.me.uid).map((t) => t.amount)), v.me.maxHp);
   // 버티지 못할지도 모르면 크게 꺼린다
@@ -105,9 +114,9 @@ function riposte(v: View, pulls: boolean): number {
 }
 
 /** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다 */
-function survey(b: Battle, u: Unit, given: Orders, mine?: Order): View {
-  const v = look(b, u, given, mine);
-  return v.foes.length > 0 ? v : look(b, u, {});
+function survey(b: Battle, u: Unit, given: Orders, free: readonly Unit[], mine?: Order): View {
+  const v = look(b, u, given, mine, free);
+  return v.foes.length > 0 ? v : look(b, u, {}, undefined, free);
 }
 
 /** 이 전망에서 할 만한 일과 자세마다의 값어치 */
@@ -121,15 +130,15 @@ function weigh(v: View, ideas: Idea[]): { order: Order; n: number }[] {
     poses.filter((stance) => stance === 'guard' || i.cut || threats.every((f) => fells(v, i, stance, f))).map((stance) => ({ order: { stance, cmd: i.cmd }, n: score(v, i, stance) })));
 }
 
-function decide(b: Battle, u: Unit, given: Orders, lead: boolean): Order {
+function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly Unit[]): Order {
   if (hushed(b, u)) return quiet(b, u);
   if (!canAct(u) || has(u, 'charm') || living(b, 'enemy').length === 0) return REST;
-  const v = survey(b, u, given);
+  const v = survey(b, u, given, free);
   // 합격기의 짝은 함께 나서므로 자세만 고른다. 명령은 쉬기로 채우지만 쉬는 것은 아니다
   const list = weigh(v, partnerIn(given) === u.uid ? [{ ...restIdea(v), still: false }] : ideasOf(v, lead));
   // 데려간 사람이 하려던 일은 벌어지지 않고, 합격기는 다른 사람들보다 먼저 나간다. 짝마다 그에 맞게 다시 내다본다
   if (lead) for (const mate of partners(b, u)) {
-    const both = survey(b, u, without(given, mate.uid), { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid } });
+    const both = survey(b, u, without(given, mate.uid), free, { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid } });
     list.push(...weigh(both, comboIdeas(both, mate)));
   }
   return list.reduce<(typeof list)[0] | null>((a, x) => (a === null || x.n > a.n ? x : a), null)?.order ?? REST;
@@ -143,7 +152,10 @@ export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: U
   const plan: Orders = { ...given };
   // 혼자 고를 때는 다시 볼 것이 없다
   for (let pass = who.length > 1 ? 0 : PASSES - 1; pass < PASSES; pass++) {
-    for (const u of who) plan[u.uid] = decide(b, u, without(plan, u.uid), u === lead);
+    // 마지막으로 훑을 때는 아직 차례가 오지 않은 사람만 나를 보고 다시 고른다
+    who.forEach((u, i) => {
+      plan[u.uid] = decide(b, u, without(plan, u.uid), u === lead, pass < PASSES - 1 ? who : who.slice(i + 1));
+    });
   }
   return Object.fromEntries(who.map((u) => [u.uid, plan[u.uid]!]));
 }

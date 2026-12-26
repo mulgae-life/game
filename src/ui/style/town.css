@@ -77,7 +77,7 @@
 }
 @media (min-width: 540px) and (orientation: landscape), (min-width: 680px) {
   .window.school {
-    width: min(calc(42 * var(--fs)), calc(var(--safe-w) - 16px));
+    width: var(--wide);
   }
   .ranks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -198,6 +198,8 @@
 
 .quest {
   display: grid;
+  /* 옆의 부탁보다 짧아도 단추는 맨 아래에 놓인다 */
+  grid-template-rows: auto 1fr auto;
   gap: calc(6 * var(--u));
   padding: calc(10 * var(--u));
   background: var(--hanji-light);
@@ -236,7 +238,7 @@
   min-width: calc(64 * var(--u));
 }
 .board-window .stack.posts {
-  gap: 0;
+  row-gap: 0;
 }
 .post {
   display: block;
@@ -303,6 +305,7 @@
 }
 .willow-note {
   display: grid;
+  grid-template-rows: 1fr auto;
   gap: calc(8 * var(--u));
 }
 .names {

@@ -1,8 +1,10 @@
 import { weighted } from '../../rng';
-import type { MobSkillId, Unit } from '../../types';
+import type { MobId, MobSkillId, Unit } from '../../types';
 import { again, foeAct, takeStance, windUp } from '../foes';
 import { clearStatus, living, ratio, spend, summon, BAD } from '../state';
-import { brew, intend, type BossRule } from './rule';
+import { brew, casts, intend, type BossRule } from './rule';
+
+const CUBS: MobId[] = ['fox', 'firefox'];
 
 /** 본모습은 여우불을 모으거나 터뜨리는 턴이 아니면 두 번 움직인다 */
 const twofold = (u: Unit): number => (u.form === 1 && u.plan?.kind !== 'charge' && !(u.plan?.kind === 'skill' && u.plan.skill === 'foxstorm') ? 0.8 : 0);
@@ -28,6 +30,8 @@ export const gumiho: BossRule = {
     intend(u, skill, undefined, skill === 'charm' ? { text: '홀리려 한다', tone: 'info' } : null);
   },
 
+  brings: (u) => (casts(u, 'callfox') ? CUBS : []),
+
   act(b, ev, u) {
     const plan = u.plan;
     if (plan?.kind === 'charge') {
@@ -35,9 +39,9 @@ export const gumiho: BossRule = {
       windUp(ev, u, plan.skill, '구미호의 꼬리마다 푸른 불이 맺힌다. 다음 턴이 위험하다!');
       return;
     }
-    if (plan?.kind === 'skill' && plan.skill === 'callfox') {
+    if (casts(u, 'callfox')) {
       ev.push({ t: 'act', uid: u.uid }, { t: 'mobskill', uid: u.uid, skill: 'callfox', targets: [] });
-      summon(b, ev, ['fox', 'firefox']);
+      summon(b, ev, CUBS);
       return;
     }
     foeAct(b, ev, u);

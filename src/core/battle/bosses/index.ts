@@ -1,4 +1,4 @@
-import type { BossId, KingId, LordId, Unit } from '../../types';
+import type { BossId, KingId, LordId, MobId, Unit } from '../../types';
 import type { RuleDef } from '../../../data/kings';
 import { KING_IDS, MOBS, isBoss } from '../../../data/mobs';
 import { brood } from './brood';
@@ -30,3 +30,5 @@ export const ruleOf = (u: Unit): BossRule | null => (isBoss(u.mob) ? RULES[u.mob
 
 /** 이 적이 제 차례에 뒤이어 한 번 더 때리는 힘. 0이면 때리지 않는다 */
 export const encore = (u: Unit): number => ruleOf(u)?.again?.(u) ?? twice(u);
+/** 이 적이 이번 턴에 부르려는 것 */
+export const bringsOf = (u: Unit): MobId[] => ruleOf(u)?.brings?.(u) ?? [];

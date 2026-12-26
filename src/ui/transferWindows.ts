@@ -18,11 +18,13 @@ export function saveLine(run: Run): HTMLElement {
 export function sendWindow(run: Run, code: string): Promise<void> {
   return openWindow<void>({
     title: '다른 기기로',
-    cls: 'transfer',
+    cls: 'transfer sides',
     escape: { value: undefined },
     fill: (close) => {
       const box = el('textarea', { class: 'code', attrs: { readonly: '', rows: '4', 'aria-label': '옮기기 글' } });
       box.value = code;
+      // 커서가 끝에 놓이면 브라우저가 글을 끝까지 굴려 놓는다
+      box.setSelectionRange(0, 0);
       const say = el('p', { class: 'gear-sub why', attrs: { 'aria-live': 'polite' } });
       const copy = button('복사한다', () => {
         // 앱 안 브라우저 가운데는 복사가 막힌 것도 있다. 그때는 손으로 복사하게 골라 둔다
@@ -43,9 +45,10 @@ export function sendWindow(run: Run, code: string): Promise<void> {
       const back = button('닫는다', () => close(undefined));
       back.dataset.sound = 'close';
       return [
-        el('div', 'save', heroSprite(run.party[0]!.cls, 'idle', run.party[0]!.rank), saveLine(run)),
-        el('p', '', '이 글을 다른 기기로 보낸다. 그 기기의 첫 화면에서 설정을 열고 ‘옮겨 온다’를 눌러 붙여 넣으면 이어서 할 수 있다.'),
-        box, say,
+        el('div', 'stack',
+          el('div', 'save', heroSprite(run.party[0]!.cls, 'idle', run.party[0]!.rank), saveLine(run)),
+          el('p', '', '이 글을 다른 기기로 보낸다. 그 기기의 첫 화면에서 설정을 열고 ‘옮겨 온다’를 눌러 붙여 넣으면 이어서 할 수 있다.')),
+        el('div', 'stack', box, say),
         el('div', 'window-foot', back, share, copy),
       ];
     },
@@ -56,7 +59,7 @@ export function sendWindow(run: Run, code: string): Promise<void> {
 export function receiveWindow(open: (text: string) => Promise<Run | null>, keep: (run: Run) => boolean): Promise<boolean> {
   return openWindow<boolean>({
     title: '옮겨 오기',
-    cls: 'transfer',
+    cls: 'transfer sides',
     escape: { value: false },
     fill: (close) => {
       let got: Run | null = null;
@@ -83,7 +86,7 @@ export function receiveWindow(open: (text: string) => Promise<Run | null>, keep:
       go.disabled = who.hidden = true;
       const back = button('그만둔다', () => close(false));
       back.dataset.sound = 'cancel';
-      return [el('p', '', '하던 기기의 캐릭터 창에서 ‘옮긴다’를 누르면 글이 나온다. 그 글을 여기에 붙여 넣는다.'), box, say, who, el('div', 'window-foot', back, go)];
+      return [el('div', 'stack', el('p', '', '하던 기기의 캐릭터 창에서 ‘옮긴다’를 누르면 글이 나온다. 그 글을 여기에 붙여 넣는다.'), who), el('div', 'stack', box, say), el('div', 'window-foot', back, go)];
     },
   });
 }

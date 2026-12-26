@@ -18,10 +18,11 @@ import { jeon } from './words';
 export function cairnWindow(run: Run): Promise<WishKind | null> {
   return openWindow<WishKind | null>({
     title: '돌탑',
+    cls: 'sides',
     escape: { value: null },
     fill: (close) => [
-      el('p', '', run.wish ? '돌 하나를 얹고 소원을 빈다. 먼저 빈 소원은 사라진다.' : '돌 하나를 얹고 소원을 빈다. 하나만 들어준다고 한다.'),
-      el('div', 'roads', ...WISHES.map((w) => {
+      el('p', 'full', run.wish ? '돌 하나를 얹고 소원을 빈다. 먼저 빈 소원은 사라진다.' : '돌 하나를 얹고 소원을 빈다. 하나만 들어준다고 한다.'),
+      el('div', 'roads duo', ...WISHES.map((w) => {
         const b = button([icon(w.icon), el('span', '', w.name), el('small', '', w.desc)], () => close(w.kind), 'btn wish');
         b.dataset.sound = 'stone';
         return b;
@@ -83,7 +84,7 @@ export function wellWindow(run: Run, onChange: () => void): Promise<void> {
 export function steleWindow(run: Run): Promise<boolean> {
   return openWindow<boolean>({
     title: '버들골 비석',
-    cls: 'stele',
+    cls: 'stele broad',
     escape: { value: false },
     fill: (close) => [
       el('p', 'gear-sub', `새겨진 기록 ${run.feats.length}/${FEATS.length}`),
@@ -94,7 +95,7 @@ export function steleWindow(run: Run): Promise<boolean> {
 }
 
 export const featList = (run: Run): HTMLElement =>
-  el('ul', 'feats', ...FEATS.map((f) => {
+  el('ul', 'feats duo', ...FEATS.map((f) => {
     const on = run.feats.includes(f.id);
     return el('li', on ? '' : 'locked', on ? icon(f.icon) : icon('ui_lock'), el('div', '', el('p', '', on ? f.name : '아직 새겨지지 않은 자리'), el('p', 'gear-sub', on ? f.desc : hintOf(f.id, f.name))));
   }));
@@ -109,12 +110,14 @@ export function mateWindow(run: Run, h: Hero): Promise<void> {
   const first = run.party.length === 2;
   return openWindow<void>({
     title: '새 동료',
+    cls: 'sides',
     sound: null,
     fill: (close) => [
-      el('div', 'meet', heroSprite(h.cls, 'win', h.rank), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
+      el('div', 'stack',
+        el('div', 'meet', heroSprite(h.cls, 'win', h.rank), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
+        el('p', 'gear-sub', first ? '싸움은 알아서 한다. 기세가 가득 차면 둘이 함께 합격기를 쓴다.' : '명령판의 ‘지휘’를 켜면 동료의 명령도 직접 고른다.')),
       el('ul', 'skills', ...h.slots.slice(0, first ? 0 : 2).map((id) => el('li', '', icon(SKILLS[id].icon), el('div', '', el('p', '', el('b', '', SKILLS[id].name)), el('p', 'gear-sub', SKILLS[id].desc)))),
         el('li', '', icon(c.icon), el('div', '', el('p', '', el('b', '', c.name), el('span', 'info-note', '둘의 합격기')), el('p', 'gear-sub', c.desc)))),
-      el('p', 'gear-sub', first ? '싸움은 알아서 한다. 기세가 가득 차면 둘이 함께 합격기를 쓴다.' : '명령판의 ‘지휘’를 켜면 동료의 명령도 직접 고른다.'),
       closeFoot(() => close(undefined), '같이 간다'),
     ],
   });
@@ -147,13 +150,16 @@ const TRIES = ['백두', '백세', '백네', '백다섯', '백여섯'];
 /** 모두가 와 준 마지막 싸움에서 졌을 때. 그 자리에서 일어나 바로 다시 붙을 수 있다 */
 export function onceMoreWindow(run: Run, times: number): Promise<'again' | 'ease' | 'later'> {
   const nth = run.loop === 0 && TRIES[times - 1];
+  const worn = run.difficulty !== 'spicy';
   return openWindow({
     title: run.loop === 0 ? '아직 자정 전이다' : '아직 끝나지 않았다',
+    cls: worn ? 'sides' : '',
     sound: null,
     fill: (close) => [
-      el('p', '', '누가 손을 잡아 일으킨다. 뒤에 선 사람들은 아무도 가지 않았다.'),
-      el('p', '', el('b', '', '돌주먹'), `: 야, 일어나. ${nth ? `${nth} 번째 가자.` : '한 번 더 가자.'}`),
-      run.difficulty !== 'spicy' && el('div', 'gear-sub tip', el('p', '', '불가살이도 조금 지쳤다. 다음에는 체력이 줄어 있다.')),
+      el('div', 'stack',
+        el('p', '', '누가 손을 잡아 일으킨다. 뒤에 선 사람들은 아무도 가지 않았다.'),
+        el('p', '', el('b', '', '돌주먹'), `: 야, 일어나. ${nth ? `${nth} 번째 가자.` : '한 번 더 가자.'}`)),
+      worn && el('div', 'stack', el('div', 'gear-sub tip', el('p', '', '불가살이도 조금 지쳤다. 다음에는 체력이 줄어 있다.'))),
       el('div', 'window-foot',
         button('채비를 하고 온다', () => close('later')),
         times >= STUCK && run.difficulty !== 'story' && button('이야기 난이도로 붙는다', () => close('ease')),
@@ -171,16 +177,20 @@ export function fallWindow(run: Run, { lost, tips, young, lord }: Fall): Promise
   const hint = chore ? CHORE_TEXT[chore] : grow || stuck || run.difficulty === 'story' ? null : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
   const worn = lord && run.difficulty !== 'spicy' ? `${lord.name}도 조금 지쳤다. 다음에는 체력이 줄어 있다.` : null;
   const lines = [grow, ...tips, worn, hint].filter((x) => x !== null);
+  const advice = stuck || lines.length > 0;
   return openWindow<boolean>({
     title: '모두 쓰러졌다',
+    cls: advice ? 'sides' : '',
     sound: null,
     fill: (close) => {
       const ease = stuck && button('이야기 난이도로 바꾸고 일어선다', () => close(true));
       return [
-        el('p', '', '눈을 떠 보니 서낭당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
-        el('p', '', `${lost > 0 ? `주머니에서 ${jeon(lost)}이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`),
-        lines.length > 0 && el('div', 'gear-sub tip', ...lines.map((x) => el('p', '', x))),
-        ease && el('p', 'gear-sub', '난이도를 낮춰도 이야기는 그대로다. 설정에서 언제든 되돌린다.'),
+        el('div', 'stack',
+          el('p', '', '눈을 떠 보니 서낭당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
+          el('p', '', `${lost > 0 ? `주머니에서 ${jeon(lost)}이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`)),
+        advice && el('div', 'stack',
+          lines.length > 0 && el('div', 'gear-sub tip', ...lines.map((x) => el('p', '', x))),
+          ease && el('p', 'gear-sub', '난이도를 낮춰도 이야기는 그대로다. 설정에서 언제든 되돌린다.')),
         el('div', 'window-foot', ease, button('다시 일어선다', () => close(false), 'btn main')),
       ];
     },

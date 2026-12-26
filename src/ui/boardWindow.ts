@@ -20,7 +20,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
   const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
   return openWindow<void>({
     title: '버들골 게시판',
-    cls: 'board-window paged',
+    cls: 'board-window paged broad',
     escape: { value: undefined },
     fill: () => {
       let open: 'quests' | 'free' = 'quests';
@@ -68,6 +68,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
 
       const draw = (): void => {
         body.classList.toggle('posts', open === 'free' && !reading);
+        body.classList.toggle('duo', !reading);
         tabs.replaceChildren(
           ...([['quests', '부탁합니다'], ['free', '자유게시판']] as const).map(([id, name]) => tab(name, id === open, () => {
             open = id;
@@ -95,7 +96,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
           return;
         }
         const list = [...underway(run), ...posted(run, tier), ...finished(run)];
-        body.replaceChildren(el('p', 'gear-sub', `오래 묵은 부탁이다. 한 번에 ${QUEST_LIMIT}개까지 맡는다.`), ...list.map(questRow));
+        body.replaceChildren(el('p', 'gear-sub full', `오래 묵은 부탁이다. 한 번에 ${QUEST_LIMIT}개까지 맡는다.`), ...list.map(questRow));
       };
       draw();
       return [tabs, body];

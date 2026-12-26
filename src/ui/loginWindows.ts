@@ -151,7 +151,7 @@ export type SlotPick = { kind: 'resume' | 'new' | 'erase' | 'send' | 'receive'; 
 export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
   return openWindow<SlotPick>({
     title: '캐릭터',
-    cls: 'slots-window',
+    cls: 'slots-window sides',
     escape: { value: null },
     fill: (close) => [
       ...saves.map((run, slot) => {

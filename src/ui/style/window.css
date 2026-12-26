@@ -5,6 +5,8 @@
   --sheet: var(--hanji);
   /* 위로 튀어나온 제목까지 화면 안에 들어오는 여백. 아래의 홈 막대도 이 안에 든다 */
   --room: calc(44 * var(--u));
+  /* 옆으로 벌린 창의 너비 */
+  --wide: min(calc(42 * var(--fs)), calc(var(--safe-w) - 16px));
   inset: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   width: min(calc(24 * var(--fs)), calc(var(--safe-w) - 20px));
   max-width: none;
@@ -77,7 +79,7 @@
     --tall: 30em;
     /* 아래에 더 있다는 표시가 놓이는 자리. 굴러가는 오른쪽 덩이의 가운데다 */
     --mark: 73%;
-    width: min(calc(42 * var(--fs)), calc(var(--safe-w) - 16px));
+    width: var(--wide);
   }
   .twofold .window-body > .stack {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -92,19 +94,37 @@
     align-self: start;
   }
 }
+/* 긴 목록이 든 창. 넓은 화면에서는 두 줄로 세운다. 한 줄을 다 쓸 것에는 full을 붙인다 */
+@media (min-width: 540px) and (orientation: landscape), (min-width: 680px) {
+  .window.broad {
+    width: var(--wide);
+  }
+  .broad .duo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: calc(14 * var(--u));
+  }
+  .broad .duo > .full {
+    grid-column: 1 / -1;
+  }
+}
 /* 낮고 넓은 화면에서는 설명 옆에 고를 것을 나란히 둔다.
    세워 든 휴대폰도 글쇠판이 올라오면 가로가 더 길어지므로 방향이 아니라 폭으로 가린다 */
 @media (min-width: 540px) and (max-height: 480px) {
   .window.sides {
-    width: min(calc(42 * var(--fs)), calc(var(--safe-w) - 16px));
+    width: var(--wide);
   }
   .sides .window-body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     column-gap: calc(14 * var(--u));
   }
-  .sides .window-body > :is(.gear-sub, .window-foot) {
+  .sides .window-body > :is(.full, .gear-sub, .npc-say, .duo, .window-foot),
+  .sides .duo > :is(.full, .gear-sub, .window-foot) {
     grid-column: 1 / -1;
+  }
+  .sides .duo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: calc(14 * var(--u));
   }
 }
 .window-foot {
@@ -269,7 +289,7 @@
 /* ───────── 설정 ───────── */
 
 .settings .stack {
-  gap: calc(5 * var(--u));
+  row-gap: calc(5 * var(--u));
 }
 .set-row {
   display: grid;
@@ -371,5 +391,12 @@ input[type='range']::-moz-range-thumb {
 @media (max-height: 480px) {
   .window-body {
     --gap: 0.4em;
+  }
+  /* 내용이 긴 창은 더 벌려 굴리는 일을 줄인다 */
+  .window:is(.twofold, .broad, .school) {
+    --wide: min(calc(52 * var(--fs)), calc(var(--safe-w) - 16px));
+  }
+  .tabs.text .tab {
+    min-height: var(--tap-s);
   }
 }

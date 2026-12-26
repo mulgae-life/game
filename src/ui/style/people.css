@@ -1,4 +1,7 @@
 /* 사람과 그 사람이 지닌 것: 인물, 전리품, 기술, 도감 */
+.hero-window .stats {
+  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+}
 .hero-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -217,6 +220,30 @@
 @media (max-height: 480px) {
   .meet .hero-sprite {
     --p: var(--u);
+  }
+  /* 기술 쪽에서는 이름만 얼굴 옆에 적어, 기술 자리와 짜임이 굴리지 않고 보이게 한다 */
+  .brief > .stack:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: start;
+    column-gap: calc(10 * var(--u));
+  }
+  .brief > .stack:first-child > :not(.tabs:first-child, .hero-card) {
+    flex: 1 1 100%;
+  }
+  /* 자리가 모자라면 아랫줄로 내려가 한 줄로 적힌다 */
+  .brief .hero-card {
+    display: block;
+    flex: 1 1 6em;
+  }
+  .brief .hero-card > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6em;
+  }
+  .brief .hero-card :is(.hero-sprite, .bar, .gear-sub) {
+    display: none;
   }
 }
 

@@ -42,7 +42,8 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         redraw();
       };
 
-      const bodyPage = (h: Hero): HTMLElement[] => {
+      /** 왼쪽에 둘 먹을 것과 오른쪽에 둘 능력. 먹이는 단추는 사람을 바꿔도 같은 자리에 있다 */
+      const bodyPage = (h: Hero): [HTMLElement[], HTMLElement[]] => {
         const s = statsOf(h);
         const stat = (id: StatId, value: string): HTMLElement => el('li', '', el('span', '', STAT[id].label), el('b', '', value));
         const feed = (id: ItemId): HTMLElement => {
@@ -56,13 +57,12 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         };
         const next = h.rank < 2 ? CLASSES[h.cls].ranks[h.rank as 0 | 1] : null;
         const names = next && ((last: [string, string]): string => `${josa(next[0].name, '이나', '나')} ${josa(next[1].name, ...last)}`);
-        return [
+        return [[el('div', 'window-foot', ...FIELD_ITEMS.map(feed))], [
           el('ul', 'stats', stat('hp', `${h.hp}/${s.maxHp}`), stat('mp', `${h.mp}/${s.maxMp}`), ...(['atk', 'def', 'spd', 'crit'] as const).map((k) => stat(k, statText(k, s[k]))), s.leech > 0 && stat('leech', statText('leech', s.leech)), s.power > 0 && stat('power', `+${statText('power', s.power)}`)),
           gearLine(h, 'weapon'), gearLine(h, 'armor'),
           ...artsOf(h, run.flags).map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)),
           names && el('p', 'gear-sub', h.level >= RANK_LEVELS[h.rank as 0 | 1] ? `서당에서 ${names(['으로', '로'])} 승급할 수 있다` : `${RANK_LEVELS[h.rank as 0 | 1]}레벨이 되면 서당에서 ${names(['이', '가'])} 된다`),
-          el('div', 'window-foot', ...FIELD_ITEMS.map(feed)),
-        ].filter((x): x is HTMLElement => x instanceof HTMLElement);
+        ].filter((x): x is HTMLElement => x instanceof HTMLElement)];
       };
 
       const skillLine = (h: Hero, id: SkillId, act: HTMLElement | null): HTMLElement => {
@@ -78,7 +78,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         const now = wornBuild(h);
         const yet = now < 0 ? [] : awaited(h.cls, h.level, now).map((id) => `${SKILLS[id].name} ${SKILLS[id].learn}레벨`);
         return el('div', 'set-row wide',
-          el('div', '', el('p', '', '권하는 짜임'), el('p', 'gear-sub', BUILDS[h.cls][now]?.desc ?? '지금은 손수 고른 짜임이다'), yet.length > 0 && el('p', 'gear-sub', `아직 배우지 않은 기술: ${yet.join(', ')}`)),
+          el('p', '', '권하는 짜임'),
           el('div', { class: 'choice', attrs: { role: 'group', 'aria-label': '권하는 짜임' } }, ...BUILDS[h.cls].map((d, i) => {
             const b = button(d.name, () => {
               takeBuild(run, h, i);
@@ -89,7 +89,8 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
             b.dataset.sound = 'none';
             b.setAttribute('aria-pressed', String(i === now));
             return b;
-          })));
+          })),
+          el('div', '', el('p', 'gear-sub', BUILDS[h.cls][now]?.desc ?? '지금은 손수 고른 짜임이다'), yet.length > 0 && el('p', 'gear-sub', `아직 배우지 않은 기술: ${yet.join(', ')}`)));
       };
 
       /** 왼쪽에 둘 기술 자리와 짜임, 오른쪽에 둘 기술 목록. 두 덩이로 나뉘면 목록을 굴리는 동안에도 자리가 보인다 */
@@ -164,7 +165,8 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
           })),
         );
         const card = el('div', 'hero-card', heroSprite(h.cls, 'idle', h.rank), el('div', '', el('b', '', h.name), el('p', '', `${titleOf(h, run.flags)} ${h.level}레벨`), el('span', 'bar bar-exp', el('i', { class: 'fill', style: { width: `${(h.exp / EXP_PER_LEVEL) * 100}%` } })), el('p', 'gear-sub', `다음 레벨까지 ${EXP_PER_LEVEL - h.exp}`), h.charm && el('p', 'gear-sub', icon(CHARMS[h.charm].icon), CHARMS[h.charm].name)));
-        const [side, main] = open === 'skills' ? skillsPage(h) : [[], open === 'body' ? bodyPage(h) : charmPage(h)];
+        const [side, main] = open === 'skills' ? skillsPage(h) : open === 'body' ? bodyPage(h) : [[], charmPage(h)];
+        body.classList.toggle('brief', open === 'skills');
         body.replaceChildren(el('div', 'stack', people, card, pages, ...side), el('div', 'stack', ...main));
       };
       draw();

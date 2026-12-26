@@ -17,7 +17,7 @@ interface Trade {
   jingle(name: string): void;
 }
 
-const purse = (run: Run): HTMLElement => el('p', 'purse', icon('it_coin'), `가진 돈 ${jeon(run.coins)}`);
+const purse = (run: Run, cls = ''): HTMLElement => el('p', `purse ${cls}`, icon('it_coin'), `가진 돈 ${jeon(run.coins)}`);
 
 function goods(pic: string, name: string, desc: string, count: number, label: string, can: boolean, act: () => void): HTMLElement {
   const b = about(name, button(label, act));
@@ -42,10 +42,11 @@ const shelf = (run: Run, markup: number, done: () => void): HTMLElement[] =>
 export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '주막',
+    cls: 'sides',
     escape: { value: undefined },
     fill: () => {
       const say = el('p', 'npc-say', `“${greeting}”`);
-      const body = el('div', 'stack');
+      const body = el('div', 'stack duo');
       const draw = (): void => {
         const price = Math.min(run.coins, roomPrice(run));
         const tired = run.party.some((h) => h.hp < derive(h, h.level).maxHp || h.mp < derive(h, h.level).maxMp);
@@ -84,15 +85,16 @@ export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
 export function peddlerWindow(run: Run, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '떠돌이 장수',
+    cls: 'sides',
     escape: { value: undefined },
     fill: () => {
-      const body = el('div', 'stack');
+      const body = el('div', 'stack duo');
       const draw = (): void => {
         const redraw = (): void => {
           t.onChange();
           keepFocus(draw);
         };
-        body.replaceChildren(purse(run), ...shelf(run, PEDDLER_MARKUP, redraw));
+        body.replaceChildren(purse(run, 'full'), ...shelf(run, PEDDLER_MARKUP, redraw));
       };
       draw();
       return [el('p', 'npc-say', '“여기까지 온 값이 붙었소. 그래도 죽는 것보다 싸지.”'), body];
@@ -104,11 +106,11 @@ export function peddlerWindow(run: Run, t: Trade): Promise<void> {
 export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '대장간',
-    cls: 'smithy',
+    cls: 'smithy broad',
     escape: { value: undefined },
     fill: () => {
       const say = el('p', 'npc-say', `“${greeting}”`);
-      const body = el('div', 'stack');
+      const body = el('div', 'stack duo');
       const row = (h: Hero, slot: SlotId): HTMLElement => {
         const lv = h.forge[slot];
         const price = forgePrice(h, slot);

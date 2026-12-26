@@ -1,10 +1,12 @@
 import { MOB_SKILLS } from '../../../data/skills';
 import { int, weighted } from '../../rng';
-import type { MobSkillId, StanceId } from '../../types';
+import type { MobId, MobSkillId, StanceId } from '../../types';
 import { hurt, rouse } from '../damage';
 import { foeAct, foeTarget, lost, reaim, takeStance, unleash, windUp } from '../foes';
 import { ratio, setStatus, spend, summon } from '../state';
-import { brew, intend, tick, type BossRule } from './rule';
+import { brew, casts, intend, tick, type BossRule } from './rule';
+
+const FIRES: MobId[] = ['dokbul', 'dokbul'];
 
 /** 대장의 몸이 쏠린 쪽과 그때 이기는 자세 */
 export const LEANS: { text: string; beat: StanceId }[] = [
@@ -37,6 +39,8 @@ export const dokkaebi: BossRule = {
     intend(u, skill);
   },
 
+  brings: (u) => (casts(u, 'calldokbul') ? FIRES : []),
+
   act(b, ev, u) {
     const plan = u.plan;
     if (plan?.kind === 'charge') {
@@ -44,10 +48,10 @@ export const dokkaebi: BossRule = {
       windUp(ev, u, 'wrestle', '반달 장사가 샅바를 움켜쥔다. 몸이 쏠리는 쪽을 봐야 한다!', plan.target);
       return;
     }
-    if (plan?.kind === 'skill' && plan.skill === 'calldokbul') {
+    if (casts(u, 'calldokbul')) {
       spend(u, 'fires');
       ev.push({ t: 'act', uid: u.uid }, { t: 'mobskill', uid: u.uid, skill: 'calldokbul', targets: [] });
-      summon(b, ev, ['dokbul', 'dokbul']);
+      summon(b, ev, FIRES);
       return;
     }
     if (plan?.kind !== 'skill' || plan.skill !== 'wrestle') {

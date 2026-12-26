@@ -1,9 +1,9 @@
 import { CLASSES } from '../../data/classes';
 import { MOBS } from '../../data/mobs';
-import { MOB_SKILLS, SKILLS, type MobSkillDef } from '../../data/skills';
+import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { around, backing, caught, critMean, encore, evadeOf, forecast, has, living, plainDamage, reachable, seen, splits, traitOf, unitOf } from '../battle';
+import { around, backing, blockedBy, bringsOf, canAct, caught, critMean, encore, evadeOf, forecast, has, healPower, living, masteryLv, plainDamage, reachable, seen, splits, summon, traitOf, turnOf, unitOf } from '../battle';
 import type { Battle, Command, Order, SkillId, StanceId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -61,6 +61,8 @@ export interface View extends Omit<Sketch, 'slip'> {
   zeal: number;
   /** 사람마다 한 턴에 주는 피해. 한 번 셈한 것을 적어 둔다 */
   rates: Map<string, number>;
+  /** 내가 움직인 뒤에 나를 고쳐 줄 양 */
+  care: number;
 }
 
 /** 체력의 값어치. 적게 남았을수록 한 칸이 귀하고, 최대치를 넘은 몫은 덜 친다 */
@@ -154,8 +156,8 @@ export function rateOf(v: Pick<View, 'b' | 'rates'>, u: Unit): number {
 /** 하려는 일을 정하기 전에는 보통 자세의 차례로 셈한다 */
 const PLAIN: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 
-/** given은 앞사람이 정한 명령이고, mine은 내가 하려는 일이다 */
-export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN): View {
+/** given은 앞사람이 정한 명령, mine은 내가 하려는 일, free는 나를 보고 다시 고를 수 있는 사람이다 */
+export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: readonly Unit[] = []): View {
   const { turn, b, onTurn, slip } = foresee(real, u, given, mine);
   const [foes, mates] = [living(b, 'enemy'), around(b, 'ally')];
   /** 이번 턴에 움직일 확률 */
@@ -167,7 +169,18 @@ export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN): View {
   const left = foes.filter(main).reduce((n, f) => n + f.hp, 0);
   // 끝이 보이지 않게 단단한 상대라도 눈앞의 몇 턴을 기준으로 잰다
   const foeHp = Math.max(1, Math.min(pace * FAR, b.units.filter(main).reduce((n, f) => n + f.maxHp, 0)));
-  return { now: real, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shelled(acting.flatMap((f) => threatsOf(b, f, mates, chance(f))), mates), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates };
+  return { now: real, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shelled(acting.flatMap((f) => threatsOf(b, f, mates, chance(f))), mates), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates, care: careOf(real, u, given, free, mine) };
+}
+/** 내가 움직인 뒤에 나를 고쳐 줄 양. 명령이 정해진 사람은 정한 대로, 다시 고를 수 있는 사람은 고칠 수 있으면 고쳐 준다고 본다 */
+function careOf(b: Battle, me: Unit, given: Orders, free: readonly Unit[], mine: Order): number {
+  const cures = (u: Unit, id: SkillId): number => healPower(u, id) * masteryBoost(masteryLv(u, id));
+  return Math.max(0, ...living(b, 'ally').map((u) => {
+    if (u.uid === me.uid || !canAct(u) || has(u, 'charm')) return 0;
+    const { stance, cmd } = given[u.uid] ?? PLAIN;
+    if (free.includes(u)) return turnOf(b, u, stance) < turnOf(b, me, mine.stance, mine.cmd) ? Math.max(0, ...u.slots.filter((id) => blockedBy(b, u, id) === null).map((id) => cures(u, id))) : 0;
+    if (cmd.kind !== 'skill' || turnOf(b, u, stance, cmd) >= turnOf(b, me, mine.stance, mine.cmd)) return 0;
+    return SKILLS[cmd.skill].target === 'allies' || cmd.target === me.uid ? cures(u, cmd.skill) : 0;
+  }));
 }
 /** 이 턴을 넘기면 결판을 내려 든다 */
 const PATIENCE = 25;
@@ -197,10 +210,18 @@ export const menace = (v: View, f: Unit): number => wound(v, from(v, f));
 /** f가 이번 턴에 쓰려는 기술이 to에 기대는지 */
 export const leans = (f: Unit, to: Unit): boolean => f.plan?.kind === 'skill' && to.mob !== undefined && MOB_SKILLS[f.plan.skill].needs === to.mob;
 
+/** 그냥 때리기만 할 때의 타격 */
+const plainly = (v: View, f: Unit, b = v.b): Threat[] => threatsOf(b, { ...f, plan: { kind: 'attack' }, tell: null }, v.mates, 1);
+/** 다음 턴에 올 것으로 보이는 타격. 모으던 기는 터지고, 이번 턴에 부르는 것까지 와 있다고 본다. 그 밖에는 무엇을 할지 모르므로 그냥 때린다고 본다 */
+export function morrow(v: View): Threat[] {
+  const b = structuredClone(v.b);
+  for (const f of v.acting) summon(b, [], bringsOf(f), true);
+  return living(b, 'enemy').flatMap((f) => (f.plan?.kind === 'charge' ? threatsOf(b, { ...f, plan: { ...f.plan, kind: 'skill' } }, v.mates, 1) : plainly(v, f, b)));
+}
+
 /** to를 than보다 먼저 쓰러뜨려 덜게 되는 상처의 값어치. to에 기대어 쓰려던 기술은 보통 공격이 된다 */
 export function spared(v: View, to: Unit): { than: Unit; worth: number }[] {
-  const plain = (f: Unit): Threat[] => threatsOf(v.b, { ...f, plan: { kind: 'attack' }, tell: null }, v.mates, 1);
-  return [{ than: to, worth: menace(v, to) }, ...v.acting.filter((f) => leans(f, to)).map((f) => ({ than: f, worth: menace(v, f) - wound(v, plain(f)) }))];
+  return [{ than: to, worth: menace(v, to) }, ...v.acting.filter((f) => leans(f, to)).map((f) => ({ than: f, worth: menace(v, f) - wound(v, plainly(v, f)) }))];
 }
 /** 이 적이 앞으로 때릴 힘. 깨어날 것은 깨어난 뒤의 힘으로 본다 */
 function might(b: Battle, f: Unit): number {

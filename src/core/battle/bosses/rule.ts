@@ -1,6 +1,6 @@
 import type { Moves } from '../../../data/kings';
 import { next } from '../../rng';
-import type { Battle, BattleEvent, Command, MobSkillId, Tell, Unit } from '../../types';
+import type { Battle, BattleEvent, Command, MobId, MobSkillId, Tell, Unit } from '../../types';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
 export interface BossRule {
@@ -12,6 +12,8 @@ export interface BossRule {
   act(b: Battle, ev: BattleEvent[], u: Unit): void;
   /** 제 차례에 뒤이어 한 번 더 때리는 힘. 0이면 때리지 않는다 */
   again?(u: Unit): number;
+  /** 이번 턴에 부르려는 것. 다음 턴을 내다볼 때 본다 */
+  brings?(u: Unit): MobId[];
   /** 누군가 움직인 뒤마다. 아군이 움직였으면 무엇을 했는지 함께 받는다 */
   after?(b: Battle, ev: BattleEvent[], u: Unit, actor: Unit, cmd: Command | null): void;
   /** 한 턴이 끝날 때 */
@@ -40,6 +42,9 @@ export function improvise(b: Battle, u: Unit, moves: Moves): void {
   }
   u.plan = { kind: 'attack' };
 }
+
+/** 이번 턴에 이 기술을 쓰기로 했는지 */
+export const casts = (u: Unit, skill: MobSkillId): boolean => u.plan?.kind === 'skill' && u.plan.skill === skill;
 
 /** 이번 턴에 기를 모으고 다음 턴에 터뜨린다 */
 export function brew(u: Unit, skill: MobSkillId, target: string | undefined, text: string): void {

@@ -61,6 +61,9 @@
   .window.guide {
     width: min(calc(52 * var(--fs)), calc(var(--safe-w) - 16px));
   }
+  .window.info-window {
+    width: var(--wide);
+  }
   .guide .window-body {
     --gap: 0.8em;
     grid-template: auto 1fr / auto minmax(0, 1fr);
@@ -103,6 +106,7 @@
 
 .page {
   gap: calc(10 * var(--u));
+  container-type: inline-size;
 }
 .page .sub-title {
   margin-top: calc(6 * var(--u));
@@ -133,6 +137,12 @@
 }
 .entries li {
   display: contents;
+}
+/* 넓은 쪽에서는 두 줄로 세운다 */
+@container (min-width: 33em) {
+  .entries {
+    grid-template-columns: repeat(2, auto minmax(0, 1fr));
+  }
 }
 .entry-pic {
   display: grid;
