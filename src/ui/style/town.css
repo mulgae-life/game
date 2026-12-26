@@ -229,12 +229,14 @@
   align-items: center;
   gap: calc(2 * var(--u)) calc(12 * var(--u));
 }
-.quest-foot > :not(.btn) {
+.quest-foot > :not(.btn, .taken) {
   grid-column: 1;
 }
-.quest-foot .btn {
+.quest-foot > :is(.btn, .taken) {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+.quest-foot .btn {
   min-width: calc(64 * var(--u));
 }
 .board-window .stack.posts {

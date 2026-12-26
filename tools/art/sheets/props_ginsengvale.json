@@ -1,0 +1,56 @@
+{
+ "ginsengvale_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 138
+ },
+ "ginsengvale_hut": {
+  "x": 0,
+  "y": 139,
+  "w": 52,
+  "h": 48
+ },
+ "ginsengvale_herbs": {
+  "x": 53,
+  "y": 139,
+  "w": 48,
+  "h": 40
+ },
+ "ginsengvale_altar": {
+  "x": 102,
+  "y": 139,
+  "w": 40,
+  "h": 36
+ },
+ "ginsengvale_glow0": {
+  "x": 0,
+  "y": 188,
+  "w": 30,
+  "h": 30
+ },
+ "ginsengvale_glow1": {
+  "x": 31,
+  "y": 188,
+  "w": 30,
+  "h": 30
+ },
+ "ginsengvale_glow2": {
+  "x": 62,
+  "y": 188,
+  "w": 30,
+  "h": 30
+ },
+ "ginsengvale_hoe": {
+  "x": 93,
+  "y": 188,
+  "w": 34,
+  "h": 28
+ },
+ "ginsengvale_mark": {
+  "x": 128,
+  "y": 188,
+  "w": 24,
+  "h": 28
+ }
+}

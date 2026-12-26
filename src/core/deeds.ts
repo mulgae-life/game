@@ -97,6 +97,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   spicy: (r) => count(r, 'spicy') >= 1,
   meadowkings: (r) => toured(r, 'meadow'),
   barnkings: (r) => toured(r, 'ratden'),
+  foxkings: (r) => toured(r, 'foxden'),
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */

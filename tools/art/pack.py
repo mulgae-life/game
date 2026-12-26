@@ -18,7 +18,8 @@ SHEETS = Path(__file__).resolve().parent / "sheets"
 OUT = ROOT / "src" / "atlas.json"
 
 # 곁 사냥터
-DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill", "snakepit", "centden", "mushroom", "oldwell", "granary")
+DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill", "snakepit", "centden", "mushroom", "oldwell", "granary",
+        "wolfden", "deerwood", "spiderwood", "chestnut", "flowerbed", "cliffnest", "ginsengvale")
 REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots", *(f"_{den}" for den in DENS))
 # 먼저 그린 그림이라 이름에 boss_가 붙지 않고, 좌표도 여기에 적는다
 GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 82, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}
@@ -69,11 +70,16 @@ def mobs() -> dict:
         # 싸우면서 자라는 몹은 줄마다 키가 다르다
         if h > fh:
             out[name]["grown"] = [{k: b[k] for k in ("tall", "box")} for b in (body(p.stem, w // 5, fh, i) for i in range(1, h // fh))]
-    # 한 사냥터의 몹을 한 장에 담은 것. 줄마다 누구인지는 이름표에 적혀 있다
+    # 한 사냥터의 몹을 한 장에 담은 것. 줄마다 누구인지는 이름표에 적혀 있다. "이름+수"는 바로 앞의 몹이 그만큼 자란 모습이다
     for p in sorted(SHEETS.glob("mobs_*.json")):
         s = json.loads(p.read_text())
-        for i, name in enumerate(s["rows"]):
-            out[name] = body(p.stem, s["fw"], s["fh"], i)
+        for i, row in enumerate(s["rows"]):
+            name, _, step = row.partition("+")
+            b = body(p.stem, s["fw"], s["fh"], i)
+            if step:
+                out[name].setdefault("grown", []).append({k: b[k] for k in ("tall", "box")})
+            else:
+                out[name] = b
     return out
 
 
@@ -83,7 +89,7 @@ def bosses() -> dict:
 
 
 def main() -> None:
-    fx = merge("fx", ("", "2", "3", "4", "5", "6"))
+    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7"))
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),

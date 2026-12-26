@@ -1,12 +1,12 @@
-export { EXP_PER_LEVEL, backOf, backing, baneOf, braceOf, crack, critMean, evadeOf, lasting, mark, endure, plainDamage, pop, raise, refill, seethe, smart, splits, spread, stands, tickOf } from './damage';
+export { EXP_PER_LEVEL, backOf, backing, baneOf, braceOf, crack, critMean, dazesOn, evadeOf, inStep, lasting, mark, endure, pierces, plainDamage, pop, pricks, raise, recoil, refill, seethe, slips, smart, splits, sprawl, sprawls, spread, stands, tickOf } from './damage';
 export { FULL, comboHeal, comboSear, leave, ready } from './combos';
 export { LEANS } from './bosses/dokkaebi';
 export { HUSH_MAX, NAMED_MAX, SILENT, called } from './bosses/reaper';
 export { ORB_FULL, brimming } from './bosses/imugi';
-export { bringsOf, encore, rinses, topples } from './bosses';
-export { foil, habitsOf, planFoe, volley } from './foes';
+export { bringsOf, encore, prizeOf, react, rinses, topples } from './bosses';
+export { drawn, foil, habitsOf, planFoe, volley } from './foes';
 export { COUNTERS, REST_GAIN, SWING_GAIN, bestow, coat, countersOf, interrupt, relish, smear, struckBack, wash } from './heroes';
 export { linksOn } from './links';
 export { SEEP, resolveRound, startBattle, turnOf, type BattleSetup } from './round';
-export { counterPower, blockedBy, blowsOf, burstBy, burstOf, extrasOf, feasted, force, forecast, swings, healPower, hpSpend, inkCost, itemTargets, karmaTo, stake, masteryLv, mpCost, mpSpend, pierced, poisonTick, readyLinks, searOf, skillTargets, tainted, undrained, wastesHide } from './skills';
-export { BAD, aimable, around, bossUnit, canAct, caught, clearStatus, dueling, fallen, has, living, loaded, poised, posture, quarry, ratio, reachable, seen, setStatus, sting, summon, traitOf, unearth, unitOf, veiled, weakest } from './state';
+export { counterPower, blockedBy, blowsOf, burstBy, burstOf, evades, extrasOf, feasted, force, forecast, swings, healPower, hpSpend, inkCost, itemTargets, karmaTo, stake, masteryLv, mpCost, mpSpend, pierced, poisonTick, readyLinks, searOf, skillTargets, tainted, undrained, wastesHide } from './skills';
+export { BAD, aimable, around, bossUnit, canAct, caught, clearStatus, delves, dueling, fallen, has, living, loaded, poised, posture, quarry, ratio, reachable, seen, setStatus, sting, summon, traitOf, unearth, unitOf, veiled, weakest } from './state';

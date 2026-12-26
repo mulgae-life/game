@@ -12,13 +12,20 @@ import den_anthill
 import den_beehill
 import den_cabbage
 import den_centden
+import den_chestnut
+import den_cliffnest
+import den_deerwood
+import den_flowerbed
 import den_frogpond
+import den_ginsengvale
 import den_granary
 import den_molehill
 import den_mushroom
 import den_oldwell
 import den_ricefield
 import den_snakepit
+import den_spiderwood
+import den_wolfden
 from icons_new import ramp_legend, small
 from pix import INK, PAL, Cv, atlas, off_palette, preview, save
 
@@ -28,6 +35,8 @@ CHARMS = {
     "snailhouse": den_cabbage.charm, "storkclog": den_ricefield.charm, "stonebuddha": den_molehill.charm,
     "moltskin": den_snakepit.charm, "strawshoes": den_centden.charm, "sporebag": den_mushroom.charm,
     "wellpail": den_oldwell.charm, "roachhorn": den_granary.charm,
+    "wolfcollar": den_wolfden.charm, "blossom": den_deerwood.charm, "spool": den_spiderwood.charm, "burrthorn": den_chestnut.charm,
+    "pollen": den_flowerbed.charm, "eaglefeather": den_cliffnest.charm, "oldroot": den_ginsengvale.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
@@ -56,6 +65,32 @@ STATUS = {
         ".33333332.",
         "..333322..",
     ], {**ramp_legend(P["leaf"]), "h": P["skin"][3], "g": P["skin"][1], "w": "#ffffff", "#": INK}),
+    # 실에 둘둘 감겨 눈만 보인다
+    "s_wrapped": ([
+        "...3333...",
+        "..wwwww3..",
+        ".33222233.",
+        ".wwwwwwww.",
+        "3########2",
+        "3#y##y###2",
+        "wwwwwwwww3",
+        ".33222233.",
+        ".wwwwwww3.",
+        "..r2222...",
+    ], {**ramp_legend(P["ivory"], w="#ffffff", y=P["brass"][3], r=P["red"][2]), "2": P["ivory"][1]}),
+    # 과녁의 두 고리와 한가운데
+    "s_marked": ([
+        "...3333...",
+        ".33wwww32.",
+        ".3w3333w2.",
+        "3w33ww33w2",
+        "3w3wrrw3w2",
+        "3w3wrrw2w2",
+        "3w33ww22w2",
+        ".3w3322w2.",
+        ".32wwww22.",
+        "...2222...",
+    ], ramp_legend(P["red"], w="#ffffff", r=P["red"][1])),
 }
 
 

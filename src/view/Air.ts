@@ -51,6 +51,14 @@ const DENS: Partial<Record<DenId, Kind>> = {
   beehill: { ...POLLEN, count: 26, colors: [0xf0d870, 0xf0b048, 0xf0e8d8], vy: [-6, 3] },
   frogpond: { count: 12, colors: [0xd8f0e8, 0x98d0b8], size: [1, 2], vx: [-3, 3], vy: [-10, -3], sway: 5, blink: 0.9, alpha: 0.8 },
   ricefield: { ...POLLEN, count: 18, colors: [0xe0b858, 0xf0d870], vx: [8, 18], vy: [2, 8] },
+  // 억새 씨, 꽃잎, 이슬, 낙엽, 빛나는 꽃가루, 구름, 반딧불이
+  wolfden: { count: 18, colors: [0xd8d8d0, 0xa8a8a0], size: [1, 1], vx: [14, 26], vy: [-3, 4], sway: 4, blink: 0, alpha: 0.7 },
+  deerwood: { count: 18, colors: [0xf0a8b8, 0xf0e8d8], size: [1, 2], vx: [-7, 3], vy: [7, 15], sway: 12, blink: 0, alpha: 0.85 },
+  spiderwood: { count: 16, colors: [0xd8e8f0, 0x98b8c8], size: [1, 1], vx: [-1, 1], vy: [-2, 2], sway: 3, blink: 1.4, alpha: 0.9 },
+  chestnut: { count: 16, colors: [0xe0883c, 0xc85028, 0xf0c048], size: [2, 3], vx: [-10, 2], vy: [13, 24], sway: 16, blink: 0, alpha: 0.9 },
+  flowerbed: { ...POLLEN, count: 26, colors: [0xf0d870, 0xf0a0c0], vy: [-7, 2], blink: 0.9 },
+  cliffnest: { count: 12, colors: [0xe8e0f0, 0xc0b0d8], size: [2, 5], vx: [12, 26], vy: [-1, 1], sway: 2, blink: 0.4, alpha: 0.4, streak: 'mist' },
+  ginsengvale: FIREFLY,
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

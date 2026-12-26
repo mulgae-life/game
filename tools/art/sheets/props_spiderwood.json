@@ -1,0 +1,50 @@
+{
+ "spiderwood_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 158,
+  "h": 136
+ },
+ "spiderwood_web": {
+  "x": 0,
+  "y": 137,
+  "w": 52,
+  "h": 50
+ },
+ "spiderwood_cocoon0": {
+  "x": 53,
+  "y": 137,
+  "w": 26,
+  "h": 44
+ },
+ "spiderwood_cocoon1": {
+  "x": 80,
+  "y": 137,
+  "w": 26,
+  "h": 44
+ },
+ "spiderwood_clothes": {
+  "x": 0,
+  "y": 188,
+  "w": 62,
+  "h": 42
+ },
+ "spiderwood_spool": {
+  "x": 63,
+  "y": 188,
+  "w": 34,
+  "h": 40
+ },
+ "spiderwood_loom": {
+  "x": 98,
+  "y": 188,
+  "w": 42,
+  "h": 36
+ },
+ "spiderwood_basket": {
+  "x": 0,
+  "y": 231,
+  "w": 34,
+  "h": 34
+ }
+}

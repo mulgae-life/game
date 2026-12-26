@@ -1,17 +1,17 @@
 import { STANCES, SKILLS } from '../../data/skills';
 import { ARTS } from '../../data/classes';
 import { CHARMS, charmOf } from '../../data/gear';
-import { MOBS } from '../../data/mobs';
+import { MOBS, planted } from '../../data/mobs';
 import { TRAITS } from '../../data/traits';
 import { heroUnit, type Flags } from '../party';
 import { chance, next, type Rng } from '../rng';
 import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StanceId, StatusId, Unit, WishKind } from '../types';
-import { ruleOf } from './bosses';
+import { react, ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
 import { hurt, lose, mend, raise, refill, seared, tickOf, wishedAtk } from './damage';
-import { foeAct, planFoe, ripen, takeStance } from './foes';
+import { arise, foeAct, planFoe, recall, ripen, takeStance } from './foes';
 import { attack, charmed, heroAct, kindle, relish, struggle } from './heroes';
-import { around, bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, spend, unitOf, weakest } from './state';
+import { around, bossUnit, buried, caught, clearStatus, fallen, freeLane, has, held, living, mobUnit, poised, spend, unitOf, weakest } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
@@ -87,13 +87,20 @@ function beginRound(b: Battle, ev: BattleEvent[]): void {
   b.struck = {};
   for (const u of living(b, 'ally')) delete u.mem.still;
   // 주인이 다른 적의 머리 위에 예고를 띄우기도 하므로 먼저 모두 비운다
-  for (const u of living(b, 'enemy')) Object.assign(u, { counters: 0, tell: null });
+  for (const u of living(b, 'enemy')) {
+    Object.assign(u, { counters: 0, tell: null });
+    recall(u);
+  }
   for (const u of living(b, 'enemy')) {
     if (!u.mob) continue;
     if (has(u, 'stun')) {
       u.plan = { kind: 'idle' };
       u.stance = 'normal';
-      u.tell = { text: u.mob === 'orb' ? '빛이 멎었다' : '움직이지 못한다', tone: 'info' };
+      u.tell = { text: u.mob === 'orb' ? '빛이 멎었다' : '몸이 굳었다', tone: 'info' };
+      continue;
+    }
+    if (has(u, 'charm') || has(u, 'sprawled')) {
+      Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: has(u, 'charm') ? '넋이 나갔다' : '뻗어 있다', tone: 'info' } });
       continue;
     }
     if (caught(b)) {
@@ -150,14 +157,15 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
       ev.push({ t: 'log', text: `${u.name}, 몸이 굳어 움직이지 못한다`, tone: u.side === 'ally' ? 'bad' : 'plain' });
       continue;
     }
+    if (has(u, 'sprawled')) continue;
     let done: Command | null = null;
-    if (has(u, 'gulped')) struggle(b, ev, u);
+    if (held(u)) struggle(b, ev, u);
+    else if (has(u, 'charm')) charmed(b, ev, u);
     else if (u.side === 'enemy') {
       const rule = ruleOf(u);
       if (rule) rule.act(b, ev, u);
       else foeAct(b, ev, u);
-    } else if (has(u, 'charm')) charmed(b, ev, u);
-    else {
+    } else {
       const cmd = cmds.get(u.uid)!;
       done = allyAct(b, ev, u, cmd);
       // 함께 나서지 못했으면 짝은 제 할 일을 한다
@@ -166,8 +174,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
         calm(unitOf(b, cmd.mate));
       }
     }
-    const boss = bossUnit(b);
-    if (boss && !b.over) ruleOf(boss)?.after?.(b, ev, boss, u, done);
+    if (!b.over) react(b, ev, u, done);
     if (Math.floor(b.momentum) !== shown) {
       shown = Math.floor(b.momentum);
       ev.push({ t: 'momentum', value: shown });
@@ -271,12 +278,12 @@ function coin(b: Battle, ev: BattleEvent[]): boolean {
 
 function finish(b: Battle, ev: BattleEvent[], result: BattleResult): void {
   b.over = result;
-  // 삼킨 것이 독이나 화상에 쓰러져도 배 속에서 나온다
-  for (const u of living(b, 'ally')) clearStatus(b, ev, u, 'gulped');
+  // 붙들고 있던 것이 독이나 화상에 쓰러져도 풀려난다
+  for (const u of living(b, 'ally')) for (const s of ['gulped', 'wrapped'] as const) clearStatus(b, ev, u, s);
   if (result === 'win') {
     for (const u of living(b, 'enemy')) {
       u.gone = true;
-      ev.push({ t: 'leave', uid: u.uid });
+      ev.push({ t: 'leave', uid: u.uid, ...(planted(u.mob!) ? { fades: true } : {}) });
     }
   }
   ev.push({ t: 'over', result });
@@ -292,7 +299,7 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
   for (const u of b.units) {
     if (u.hp <= 0 || u.gone) continue;
     for (const s of ['burn', 'poison'] as const) {
-      if (!has(u, s) || has(u, 'under') || has(u, 'vajra')) continue;
+      if (!has(u, s) || buried(u) || has(u, 'vajra')) continue;
       // 아군은 독과 화상만으로 쓰러지지 않는다
       lose(b, ev, u, tickOf(u, s), s, u.side === 'enemy');
     }
@@ -306,6 +313,7 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
     if (draws && u.stance === 'guard' && u.mp < u.maxMp) refill(ev, u, u.maxMp * draws);
     knit(b, ev, u);
     if (!ripen(b, ev, u)) fade(b, ev, u);
+    arise(ev, u);
   }
   care(b, ev);
   coin(b, ev);
@@ -332,13 +340,13 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
   b.pending = b.pending.filter((p) => p.round > b.round);
   for (const p of due) {
     const from = unitOf(b, p.from);
-    const targets = living(b, 'enemy').filter((x) => !has(x, 'under'));
+    const targets = living(b, 'enemy').filter((x) => !buried(x));
     if (targets.length === 0) continue;
     ev.push({ t: 'skill', uid: from.uid, skill: p.skill, targets: targets.map((x) => x.uid), lv: 1, echo: true });
     const { raw, elem } = SKILLS[p.skill].blow!;
     const { downs } = b;
     for (const x of targets) {
-      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem });
+      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem, wide: true });
       if (dealt > 0 && elem === 'fire') kindle(ev, from, x);
     }
     relish(b, ev, from, downs);

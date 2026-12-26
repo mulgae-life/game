@@ -33,8 +33,13 @@ export class BossBar {
     this.jobShare.textContent = text;
   }
 
+  /** 싸우다 이름이 바뀌는 왕이 있다 */
+  title(name: string): void {
+    if (this.name.textContent !== name) this.name.textContent = name;
+  }
+
   show(name: string, hp: number, maxHp: number): void {
-    this.name.textContent = name;
+    this.title(name);
     this.root.hidden = false;
     this.status([]);
     this.shell(0);

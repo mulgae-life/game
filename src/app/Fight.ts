@@ -257,7 +257,7 @@ export class Fight {
       }
       const lord = bossUnit(b);
       shell.boss.hide();
-      shell.showBanner(lord ? `${josa(lord.name, '을', '를')} 이겼다!` : '이겼다!', this.reward(spoils!), lord ? 3000 : 1500, lord !== null);
+      shell.showBanner(lord ? `${josa(MOBS[lord.mob!].name, '을', '를')} 이겼다!` : '이겼다!', this.reward(spoils!), lord ? 3000 : 1500, lord !== null);
       await pause(lord ? (this.h.settings.fast ? 1200 : 2100) : this.h.settings.fast ? 350 : 700);
     } else if (result === 'lose') {
       sound.music(null);
@@ -355,6 +355,7 @@ export class Fight {
     if (!boss) return;
     if (bar.root.hidden) bar.show(boss.name, boss.hp, boss.maxHp);
     else bar.set(boss.hp, boss.maxHp);
+    bar.title(boss.name);
     bar.shell(boss.mem.shell ?? 0);
     bar.status(Object.keys(boss.status) as StatusId[]);
   }
@@ -440,6 +441,11 @@ export class Fight {
         return;
       case 'down':
         party.patch(e.uid, { hp: 0, status: [], named: 0 });
+        // 형제가 모두 쓰러져 함께 진 왕은 맞지 않고 쓰러진다
+        if (lord) {
+          bar.set(0);
+          this.h.sound.music(null, 0.12);
+        }
         log.add(`${subject(name(e.uid))} 쓰러졌다`, unit(e.uid)?.side === 'ally' ? 'bad' : 'plain');
         return;
       case 'say':

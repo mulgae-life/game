@@ -7,7 +7,7 @@ import { slotSkill } from '../src/core/party';
 import { count, drinkSpring, enter, healAll, leader, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
 import { sceneFor } from '../src/core/story';
 import type { Difficulty, MobId } from '../src/core/types';
-import { denOf } from '../src/data/dens';
+import { DEN_IDS, denOf } from '../src/data/dens';
 import { FEATS, type FeatId } from '../src/data/feats';
 import { LINKS, LINK_IDS } from '../src/data/links';
 import { ALL_FLOORS, densIn, firstFloor, FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
@@ -84,6 +84,14 @@ describe('의뢰', () => {
     const got = QUESTS.map((q) => accept(run, q.id));
     expect(got.filter(Boolean)).toHaveLength(QUEST_LIMIT);
     expect(underway(run)).toHaveLength(QUEST_LIMIT);
+  });
+
+  it('부탁은 그것을 할 수 있는 땅에 붙고, 곁 사냥터의 부탁은 그곳이 딸린 땅에 붙는다', () => {
+    for (const { id, land, tier } of QUESTS) {
+      const den = DEN_IDS.find((d) => d === id);
+      if (den) expect([land, tier], id).toEqual([denOf(den).land, REGION_IDS.indexOf(land) + 1]);
+      else expect(REGION_IDS.indexOf(land), id).toBe(tier);
+    }
   });
 
   it('같은 부탁을 두 번 맡지 않는다', () => {
@@ -215,6 +223,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   spicy: { tier: 6, spicy: true, act: (r) => hunt(r, ['bulgasari']) },
   meadowkings: { tier: 2, act: (r) => densIn('meadow').forEach((id) => hunt(r, [denOf(id).king])) },
   barnkings: { tier: 3, act: (r) => densIn('ratden').forEach((id) => hunt(r, [denOf(id).king])) },
+  foxkings: { tier: 4, act: (r) => densIn('foxden').forEach((id) => hunt(r, [denOf(id).king])) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */
@@ -250,6 +259,23 @@ describe('기록', () => {
       tally(run, `link:${id}`);
     }
     expect(carve(run)).toContain('link6');
+  });
+
+  it('둘레의 사냥터가 딸린 땅마다, 그 왕을 모두 이긴 기록이 하나씩 있다', () => {
+    for (const land of new Set(DEN_IDS.map((id) => denOf(id).land))) {
+      const run = squad('warrior', 9);
+      for (const id of densIn(land)) {
+        expect(carve(run), id).toEqual([]);
+        tally(run, `kill:${denOf(id).king}`);
+      }
+      expect(carve(run).length, land).toBe(1);
+    }
+  });
+
+  it('산삼 잎은 쓰러지지 않고 지지만, 산삼을 이기면 도감에 물리친 것으로 적힌다', () => {
+    const run = party(4);
+    until(run, () => count(run, 'kill:oldginseng') > 0, () => hunt(run, ['oldginseng']));
+    expect(count(run, 'kill:sprout')).toBeGreaterThan(0);
   });
 
   it('아무것도 하지 않았으면 새기지 않는다', () => {

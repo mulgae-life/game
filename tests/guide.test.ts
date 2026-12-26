@@ -19,7 +19,7 @@ import { COMBOS, MOB_SKILLS, SKILLS, STANCES, thrift } from '../src/data/skills'
 import { STATUSES, statusOf } from '../src/data/status';
 import { PLACES } from '../src/data/town';
 import { CHAPTERS } from '../src/ui/guide';
-import { folkOf } from '../src/ui/guide/beasts';
+import { beastEntry, folkOf } from '../src/ui/guide/beasts';
 import type { Block, Entry, Pic, Reader } from '../src/ui/guide/block';
 import { infoBlocks } from '../src/ui/infoWindow';
 import { costText, skillNotes } from '../src/ui/skillText';
@@ -147,6 +147,13 @@ describe('설명서의 글', () => {
     for (const s of Object.values(SKILLS)) if (s.follows) expect(text, s.name).toContain(s.name);
   });
 
+  it('모습이 여럿이어도 같은 약점은 한 번만 적는다', () => {
+    for (const id of BESTIARY_IDS) {
+      const weak = beastEntry(id, 1, {}).notes.map((n) => n.text).find((t) => t.startsWith('약점: '))?.slice(4).split('. ') ?? [];
+      expect(new Set(weak).size, MOBS[id].name).toBe(weak.length);
+    }
+  });
+
   it('연계를 거는 재주도 적는다', () => {
     const lines = entries(CHAPTERS.find((c) => c.id === 'fight')!.leaves.find((l) => l.id === 'link')!.fill(reader(null))!);
     for (const l of Object.values(LINKS)) {
@@ -183,6 +190,9 @@ describe('설명서의 글', () => {
         seen[u.stance] = (seen[u.stance] ?? 0) + 1 / N;
         // 기를 모으기로 했으면 다음 턴에 터뜨린다
         u.charging = u.plan?.kind === 'charge' ? { skill: u.plan.skill, target: u.plan.target } : null;
+        // 달아났으면 새로 만난 것이다
+        const { trait } = MOBS[id];
+        if (trait?.id === 'runner' && u.plan?.kind === 'flee') u.mem.left = trait.turns;
         // 땅속으로 숨기로 했으면 다음 턴에 솟구친다
         u.status.under = u.plan?.kind === 'skill' && MOB_SKILLS[u.plan.skill].buries ? 1 : 0;
       }

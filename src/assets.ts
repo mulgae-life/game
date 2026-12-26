@@ -1,5 +1,5 @@
 import raw from './atlas.json';
-import type { ClassId, DenId, Dir, MobId, Rank, RegionId } from './core/types';
+import type { ClassId, DenId, Dir, MobId, Rank, RegionId, StoryRegion } from './core/types';
 import { DEN_IDS, denOf } from './data/dens';
 
 /** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
@@ -28,7 +28,7 @@ export interface MobSheet {
   /** 싸우면서 자라는 몹의 다음 줄마다의 키와 몸 */
   grown?: Pick<MobSheet, 'tall' | 'box'>[];
 }
-export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'crack' | `glow${number}`;
+export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'crack' | `glow${number}`;
 export interface BossSheet {
   sheet: string;
   fw: number;
@@ -84,8 +84,14 @@ export const BACKDROP: Record<RegionId, string> = {
   ...(Object.fromEntries(DEN_IDS.map((id) => [id, `bg_${id}`])) as Record<DenId, string>),
 };
 
+/** 그 땅에 딸린 사냥터의 기술과 왕만 쓰는 효과 그림 */
+export const LAND_FX: Partial<Record<StoryRegion, string>> = { foxden: 'fx7' };
 /** 곁 사냥터에서만 쓰는 그림. 처음에 모두 받으면 오래 걸리므로 들어설 때 받는다 */
-export const denSheets = (id: DenId): string[] => [`tiles_${id}`, `props_${id}`, BACKDROP[id], `mobs_${id}`, `boss_${denOf(id).king}`];
+export const denSheets = (id: DenId): string[] => {
+  const { king, land } = denOf(id);
+  const fx = LAND_FX[land];
+  return [`tiles_${id}`, `props_${id}`, BACKDROP[id], `mobs_${id}`, `boss_${king}`, ...(fx ? [fx] : [])];
+};
 
 export function mobSheet(mob: MobId): MobSheet {
   const m = ATLAS.mobs[mob];

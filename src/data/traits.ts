@@ -10,6 +10,10 @@ export interface TraitDef {
   at?: number;
   /** 이어 때리는 수 */
   hits?: number;
+  /** 이어지는 턴 */
+  turns?: number;
+  /** 아무리 세져도 넘지 않는 배율 */
+  most?: number;
   desc: string;
   /** 어떻게 맞서는지 */
   tip: string;
@@ -35,6 +39,19 @@ export const TRAITS = {
   blind: T({ name: '눈멂', desc: '앞을 보지 못해 제 편까지 아무나 문다. 숨은 사람도 찾아낸다.', tip: '수비로 버티며 저희끼리 물게 둔다. 호령하면 이끌려 온다.' }),
   flurry: T({ name: '여러 발', by: 0.42, hits: 3, desc: '기본 공격을 {by%} 힘으로 {hits}번 이어 한다', tip: '반격 자세로 받으면 찰 때마다 되받아친다' }),
   decoy: T({ name: '대신 맞는 허물', desc: '서 있는 동안 하나만 겨누는 공격을 모두 대신 맞는다', tip: '먼저 치운다. 모두를 때리는 기술은 뒤에 있는 것에도 닿는다.' }),
+  hunter: T({ name: '사냥', by: 0.35, at: 0.5, desc: '닿는 사람 가운데 가장 많이 다친 사람을 쫓는다. 체력이 {at%} 아래인 사람은 {by%} 더 아프게 문다.', tip: '다친 사람부터 고친다. 쫓기는 사람은 수비로 받고, 호령하면 이끌려 온다.' }),
+  leap: T({ name: '뛰어넘기', desc: '앞줄을 뛰어넘어 뒷줄을 때린다', tip: '뒷줄이 수비로 받거나, 먼저 잡는다' }),
+  nimble: T({ name: '날쌤', desc: '처음 오는 공격 하나를 피한다. 피하고 나면 다음 턴까지는 숨이 차서 피하지 못한다.', tip: '가벼운 공격을 먼저 보낸다. 모두를 때리는 기술은 피하지 못한다.' }),
+  thorns: T({ name: '가시', by: 0.15, desc: '가까이서 때리면 준 피해의 {by%}를 되돌려 받는다', tip: '멀리서 치는 기술을 쓴다' }),
+  pierce: T({ name: '뚫기', desc: '수비나 반격 자세를 뚫어, 막아도 덜 다치지 않는다', tip: '막지 말고 먼저 잡는다. 마비시켜도 좋다.' }),
+  parrot: T({ name: '흉내', by: 0.2, most: 2, desc: '지난 턴에 맞은 가장 센 한 방의 {by%}를 흉내 내어 얹어 때린다. {most}배를 넘지는 않는다.', tip: '약하게 여러 번 치거나 한 번에 끝낸다' }),
+  rash: T({ name: '옻', turns: 2, desc: '가까이서 때린 사람은 옻이 올라 {turns}턴 동안 쇠약해진다', tip: '멀리서 치는 기술을 쓴다. 정화하면 가라앉는다.' }),
+  grow: T({ name: '자람', by: 0.28, desc: '턴마다 자라서 {by%}씩 더 아프게 때린다', tip: '자라기 전에 잡는다. 얼거나 마비되면 그 턴에는 자라지 않는다.' }),
+  runner: T({ name: '달아남', desc: '몇 턴 뒤 달아난다', tip: '다른 것을 두고 이것부터 잡는다' }),
+  bloom: T({ name: '꽃봉오리', desc: '몇 턴 뒤 활짝 피어 저마다 다른 일을 하고 진다', tip: '무엇부터 꺾을지 고른다. 얼거나 마비되면 피지 못한다.' }),
+  wrap: T({ name: '실뭉치', desc: '안에 사람이 감겨 있다. 깨뜨리면 풀려난다.', tip: '왕을 두고 실뭉치부터 친다. 불에 잘 탄다.' }),
+  kin: T({ name: '형제', turns: 2, by: 0.45, desc: '형제가 하나라도 서 있으면, 쓰러져도 {turns}턴 뒤 체력 {by%}로 다시 일어난다', tip: '셋을 고르게 깎아 함께 쓰러뜨린다' }),
+  bait: T({ name: '산삼 잎', desc: '하나만 진짜다. 가짜를 건드리면 옻이 오른다.', tip: '떨고 있는 것을 뽑는다' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -52,7 +69,14 @@ export type Trait =
   /** 솟구치며 쓰는 기술 */
   | { id: 'burrow'; strike: MobSkillId }
   /** 훔치는 기술 */
-  | { id: 'thief'; snatch: MobSkillId };
+  | { id: 'thief'; snatch: MobSkillId }
+  | { id: 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'wrap' | 'kin' | 'bait' }
+  /** 자라는 단계의 수와, 자랄 때 적는 말. 이름 뒤에 이어진다 */
+  | { id: 'grow'; steps: number; how: string }
+  /** 이만큼의 턴이 지나면 달아난다 */
+  | { id: 'runner'; turns: number }
+  /** 이만큼의 턴이 지나면 이 기술을 쓰고 진다 */
+  | { id: 'bloom'; skill: MobSkillId; turns: number };
 
 /** 거꾸로 움직이는 몹이 머리 위에 내거는 자세 */
 export const MIRROR: Record<StanceId, StanceId> = { normal: 'normal', assault: 'guard', guard: 'assault', first: 'counter', counter: 'first' };

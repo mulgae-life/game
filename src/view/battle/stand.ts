@@ -113,7 +113,8 @@ export function throne(y: Yard, { right, height }: Ground, body: { wide: readonl
   const whole = right - wide[1];
   // 몸이 큰 주인은 화면 오른쪽 끝에 조금 걸치게 세운다
   const x = !rooted ? Math.min(want, whole + 8) : want - whole < GRAZE ? Math.min(want, whole) : Math.max(want, whole + TUCK);
-  return { x: Math.round(x), y: Math.round(foot) };
+  // 발이 곁의 적보다 낮게 내려서도 그 뒤에 그린다
+  return { x: Math.round(x), y: Math.round(foot), z: Math.round(Math.min(foot, y.low - 1, y.bottom - 1)) };
 }
 
 /** 곁의 적이 견줄 주인의 자리와 몸 */
@@ -128,14 +129,25 @@ export interface Lordly {
  * 넷이 서도 주인의 얼굴과 앞사람을 가리지 않고 서로의 체력 막대를 덮지 않는 자리다. 앞줄의 0번은 주인의 것이라 1번부터 센다
  */
 const BEFORE = [[8, 1.16], [-3, 0], [48, 1.22], [112, 1.18]] as const;
+/**
+ * BEFORE의 자리를 채우는 차례. 뒷줄이 비었으면 주인의 몸 앞(2번)을 나중에 쓰고,
+ * 뿔이나 주둥이가 뒤쪽 자리(1번)를 가리면(shut) 그 자리를 맨 나중에 쓴다. 땅이 얕아 0번과 1번이 겹치면(flat) 둘째는 주인의 뒤(3번)로 간다.
+ * 뒷줄이 있으면 3번이 그 자리와 겹쳐 적힌 차례를 따른다
+ */
+const FILL = { shared: [0, 1, 2, 3], open: [0, 1, 3, 2], shut: [0, 2, 3, 1], flat: [0, 3, 1, 2] } as const;
 /** 뒷줄은 셋째 수가 주인의 등에서 떨어지는 거리다. 화면이 넓으면 그만큼 주인의 뒤로 나와 선다. 0이면 주인의 발치에 머문다 */
 const BEHIND = [[90, 1.02, 10], [77, 0, 66], [70, 1.2, 0], [-12, 0.5, 0]] as const;
 /** 화면 끝에 선 졸개의 몸이 잘리지 않는 폭 */
 const EDGE = 18;
 
-/** 주인의 졸개가 설 자리. right는 화면의 오른쪽 끝 */
-export function beside(y: Yard, right: number, lord: Lordly, row: 0 | 1, lane: number): Spot {
-  const [dx, t, gap] = row === 0 ? [...BEFORE[(lane + BEFORE.length - 1) % BEFORE.length]!, 0] : BEHIND[lane % BEHIND.length]!;
+/** 주인의 졸개가 설 자리. right는 화면의 오른쪽 끝, half는 졸개의 가운데에서 오른쪽 끝까지, alone은 뒷줄이 비었는지 */
+export function beside(y: Yard, right: number, lord: Lordly, row: 0 | 1, lane: number, { half = 0, alone = false }: { half?: number; alone?: boolean } = {}): Spot {
+  const nth = (lane + BEFORE.length - 1) % BEFORE.length;
+  const foot = (t: number): number => Math.min(y.low, y.top + (y.bottom - y.top) * t);
+  const shut = lord.x - lord.wide[0] < y.mid + BEFORE[1][0] * y.spread + EDGE / 2;
+  const flat = foot(BEFORE[0][1]) - foot(BEFORE[1][1]) < NEAR;
+  const fill = FILL[!alone ? 'shared' : shut ? 'shut' : flat ? 'flat' : 'open'];
+  const [dx, t, gap] = row === 0 ? [...BEFORE[fill[nth]!]!, 0] : BEHIND[lane % BEHIND.length]!;
   const back = gap > 0 ? lord.x + lord.wide[1] + gap : 0;
-  return { x: Math.round(Math.min(right - EDGE, Math.max(y.mid + dx * y.spread, back))), y: Math.round(Math.min(y.low, y.top + (y.bottom - y.top) * t)) };
+  return { x: Math.round(Math.min(right - Math.max(EDGE, half), Math.max(y.mid + dx * y.spread, back))), y: Math.round(foot(t)) };
 }

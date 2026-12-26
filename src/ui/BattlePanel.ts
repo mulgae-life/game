@@ -1,19 +1,19 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, blockedBy, called, canAct, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, blockedBy, called, canAct, delves, evades, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, bolt, breaks, chain, COWED, dueFoe, readNature, readStance, urge } from './advice';
+import { advice, bolt, breaks, chain, choosing, COWED, dueFoe, readNature, readStance, urge } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
 import type { PartyBar } from './PartyBar';
-import { josa, tidy } from './words';
+import { josa, subject, tidy } from './words';
 
 /** 전투 화면에서 대상을 가리키는 일. 화면 쪽이 구현한다 */
 export interface Pointer {
@@ -278,7 +278,8 @@ export class BattlePanel {
     const { b, u } = this.turn!;
     const a = this.action;
     const foe = unitOf(b, uid);
-    if (has(foe, 'under')) return traitOf(foe)?.id === 'burrow' ? '땅속이다' : '물속이다';
+    if (has(foe, 'under')) return delves(foe) ? '땅속이다' : '물속이다';
+    if (has(foe, 'sprawled')) return '뻗어 있다';
     if (a.kind !== 'attack' && (a.kind !== 'skill' || SKILLS[a.skill].target !== 'enemy')) {
       if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : null;
       this.lastTarget.set(u.uid, uid);
@@ -367,7 +368,8 @@ export class BattlePanel {
     }
     const last = this.lastTarget.get(u.uid);
     const left = list.some((x) => x.hp > 0) ? list.filter((x) => x.hp > 0) : list;
-    const to = (a.kind === 'skill' ? dueFoe(soon.b, u, a.skill, links, left) : undefined) ?? left.find((x) => x.uid === last);
+    // 갇힌 동료를 꺼내는 일이 지난번 적을 마저 치는 것보다 급하다
+    const to = (a.kind === 'skill' ? dueFoe(soon.b, u, a.skill, links, left) : undefined) ?? left.find((x) => traitOf(x)?.id === 'wrap') ?? left.find((x) => x.uid === last);
     return (to ?? left.reduce((p, c) => (c.hp < p.hp ? c : p))).uid;
   }
 
@@ -550,7 +552,8 @@ export class BattlePanel {
     const { turn, me } = this.sight();
     const amount = this.aimed ? forecast(turn, me, this.orderFor(this.aimed)) : null;
     const healing = a.kind === 'skill' && SKILLS[a.skill].mend !== undefined;
-    return amount !== null && el('span', 'info-sum', `${healing ? '회복' : '피해'} 약 ${amount}`);
+    // 날쌘 적은 처음 오는 한 대를 피한다
+    return amount !== null && el('span', 'info-sum', amount === 0 ? '피한다' : `${healing ? '회복' : '피해'} 약 ${amount}`);
   }
 
   /** 이 기술로 지금 겨눈 적을 치면 터지는 연계들 */
@@ -569,6 +572,7 @@ export class BattlePanel {
       const sharp = ['기본 공격', ...u.slots.filter((x) => SKILLS[x].blow?.hidden).map((x) => SKILLS[x].name)];
       return `숨은 것이 풀리기만 하고 더 세지지 않는다. 숨어서는 ${josa(sharp.join(', '), '으로', '로')} 벤다`;
     }
+    if (to && evades(soon.turn, id, to)) return `${subject(to.name)} 이 한 대를 피한다. 가벼운 공격이나 모두를 때리는 기술을 먼저 쓴다`;
     const links = this.linksAt(id);
     if (links.length > 0) return links.map((l) => `${l.name}! ${l.then}`).join('. ');
     const cut = s.cuts ? breaks(soon.b, s.target === 'enemy' ? to : null, (f) => leads(b, u, this.stance, { kind: 'skill', skill: id, target: f.uid }, f), skillTargets(soon.b, soon.me, id)) : null;
@@ -614,12 +618,12 @@ export class BattlePanel {
 
   private attackDesc(): string {
     const { u, soon } = this.turn!;
-    const lead = this.guide();
+    const foe = this.aimed ? unitOf(soon.turn, this.aimed) : null;
+    const lead = this.guide() ?? choosing(soon.turn, foe);
     if (lead) return lead;
     if (this.stance === 'counter') return '기다렸다가 맞는 순간 되받아친다';
     if (has(u, 'hide')) return `숨어 있어 이번 공격은 ${STATUSES.hide.by}배로 들어간다`;
-    const foe = this.aimed ? unitOf(soon.turn, this.aimed) : null;
-    return (foe && (readStance(soon.turn, u, foe) ?? readNature(foe))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
+    return (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
   }
 
   /** 턴이 끝나면 정보 창이 열린다고 단추에 불을 켜 둔다 */

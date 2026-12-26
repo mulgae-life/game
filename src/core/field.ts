@@ -201,6 +201,31 @@ function roomsIn(r: Rng, d: FloorDef, wide: [number, number], tall: [number, num
   return rooms.sort((a, b) => a.y + a.x * 0.4 - (b.y + b.x * 0.4));
 }
 
+/** 벽을 파낸다. 가장자리와, 앞면이 들어갈 위쪽 두 줄은 남긴다 */
+function dig(f: Field, x0: number, y0: number, w: number, h: number): void {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x > 0 && y > 2 && x < f.w - 1 && y < f.h - 1) f.wall[at(f, x, y)] = 0;
+}
+
+/** 위아래로 얇은 벽은 앞면을 그릴 수 없으므로 파낸다 */
+function thin(f: Field): void {
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 3; y < f.h - 2; y++) {
+      for (let x = 1; x < f.w - 1; x++) {
+        if (f.wall[at(f, x, y)] && !f.wall[at(f, x, y - 1)] && (!f.wall[at(f, x, y + 1)] || !f.wall[at(f, x, y + 2)])) {
+          f.wall[at(f, x, y)] = 0;
+          if (!f.wall[at(f, x, y + 2)]) f.wall[at(f, x, y + 1)] = 0;
+        }
+      }
+    }
+  }
+}
+
+/** 방을 차례대로 잇고, 넷 이상이면 한 바퀴 돌 수 있게 하나를 더 잇는다 */
+function chain(rooms: Room[], link: (a: Pt, b: Pt) => void): void {
+  for (let i = 1; i < rooms.length; i++) link(mid(rooms[i - 1]!), mid(rooms[i]!));
+  if (rooms.length > 3) link(mid(rooms[0]!), mid(rooms[rooms.length - 2]!));
+}
+
 function openField(r: Rng, d: FloorDef): Field {
   const f = framed(d);
   // 위쪽과 옆에 절벽을 들쭉날쭉하게 내민다
@@ -217,31 +242,40 @@ function openField(r: Rng, d: FloorDef): Field {
 
 function caveField(r: Rng, d: FloorDef): Field {
   const f = blank(d.w, d.h, 1);
-  const dig = (x0: number, y0: number, w: number, h: number): void => {
-    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x > 0 && y > 2 && x < d.w - 1 && y < d.h - 1) f.wall[at(f, x, y)] = 0;
-  };
   // 벽 앞면이 두 칸 높이라 위아래 방 사이를 넉넉히 띄운다
   const rooms = roomsIn(r, d, [5, 8], [4, 6], { x: 2, y: 4 });
-  for (const o of rooms) dig(o.x, o.y, o.w, o.h);
-  const link = (a: Pt, b: Pt): void => {
-    const x0 = Math.min(a.x, b.x);
-    const y0 = Math.min(a.y, b.y);
-    dig(x0, a.y, Math.abs(a.x - b.x) + 2, 2);
-    dig(b.x, y0, 2, Math.abs(a.y - b.y) + 2);
-  };
-  for (let i = 1; i < rooms.length; i++) link(mid(rooms[i - 1]!), mid(rooms[i]!));
-  if (rooms.length > 3) link(mid(rooms[0]!), mid(rooms[rooms.length - 2]!));
-  // 한 칸짜리 얇은 벽은 앞면을 그릴 수 없으므로 파낸다
-  for (let pass = 0; pass < 2; pass++) {
-    for (let y = 3; y < d.h - 2; y++) {
-      for (let x = 1; x < d.w - 1; x++) {
-        if (f.wall[at(f, x, y)] && !f.wall[at(f, x, y - 1)] && (!f.wall[at(f, x, y + 1)] || !f.wall[at(f, x, y + 2)])) {
-          f.wall[at(f, x, y)] = 0;
-          if (!f.wall[at(f, x, y + 2)]) f.wall[at(f, x, y + 1)] = 0;
-        }
+  for (const o of rooms) dig(f, o.x, o.y, o.w, o.h);
+  chain(rooms, (a, b) => {
+    dig(f, Math.min(a.x, b.x), a.y, Math.abs(a.x - b.x) + 2, 2);
+    dig(f, b.x, Math.min(a.y, b.y), 2, Math.abs(a.y - b.y) + 2);
+  });
+  thin(f);
+  return f;
+}
+
+/** 나무가 빽빽한 사이로 둥근 빈터가 있고, 굽은 오솔길이 빈터를 잇는다 */
+function woodField(r: Rng, d: FloorDef): Field {
+  const f = blank(d.w, d.h, 1);
+  const rooms = roomsIn(r, d, [7, 10], [6, 8], { x: 1, y: 3 });
+  for (const o of rooms) {
+    const [cx, cy] = [o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2];
+    for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (((x - cx) / (o.w / 2)) ** 2 + ((y - cy) / (o.h / 2)) ** 2 <= 1.05) dig(f, x, y, 1, 1);
+  }
+  // 남은 거리에 견주어 가로와 세로를 섞어 걸으면 길이 비스듬히 굽는다
+  chain(rooms, (a, b) => {
+    const p = { ...a };
+    while (dist(p, b) > 0) {
+      const [dx, dy] = [b.x - p.x, b.y - p.y];
+      const across = chance(r, Math.abs(dx) / dist(p, b));
+      const stride = Math.min(int(r, 1, 3), Math.abs(across ? dx : dy));
+      for (let i = 0; i < stride; i++) {
+        if (across) p.x += Math.sign(dx);
+        else p.y += Math.sign(dy);
+        dig(f, p.x, p.y, 2, 2);
       }
     }
-  }
+  });
+  thin(f);
   return f;
 }
 
@@ -343,7 +377,7 @@ function afloat(r: Rng, f: Field, kind: PropKind, odds: number): void {
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.water[at(f, x, y)] && !isFord(f, x, y) && !f.props.some((p) => p.x === x && p.y === y) && chance(r, odds)) f.props.push({ kind, x, y });
 }
 
-const SHAPES: Record<ShapeId, (r: Rng, d: FloorDef) => Field> = { open: openField, cave: caveField, isle: isleField, paddy: paddyField };
+const SHAPES: Record<ShapeId, (r: Rng, d: FloorDef) => Field> = { open: openField, cave: caveField, isle: isleField, paddy: paddyField, wood: woodField };
 
 const SPOT_ODDS = { spring: 0.55, cairn: 0.5, peddler: 0.3 };
 

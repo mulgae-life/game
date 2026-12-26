@@ -1,10 +1,10 @@
 import { CLASSES } from '../../data/classes';
 import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
-import { STATUSES } from '../../data/status';
+import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, backing, blockedBy, bringsOf, canAct, caught, critMean, encore, evadeOf, forecast, has, healPower, living, masteryLv, plainDamage, quarry, reachable, seen, splits, summon, topples, traitOf, turnOf, unitOf, veiled, volley } from '../battle';
-import type { Battle, Command, Order, SkillId, StanceId, Unit } from '../types';
+import { aimable, around, backing, blockedBy, bringsOf, canAct, caught, critMean, drawn, encore, evadeOf, forecast, has, healPower, living, masteryLv, pierces, plainDamage, pricks, prizeOf, quarry, reachable, seen, slips, splits, summon, topples, traitOf, turnOf, unitOf, veiled, volley } from '../battle';
+import type { Battle, Command, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
 // 동료가 고르기 전에 읽는 형편. 화면에 보이는 예고와, 앞사람이 이미 정한 명령만 본다
@@ -40,6 +40,8 @@ interface Threat {
   wide: boolean;
   /** 다가와서 때린다. 되받아칠 수 있다 */
   near: boolean;
+  /** 자세를 뚫는다. 막아도 덜 다치지 않는다 */
+  pierces: boolean;
 }
 
 export interface View extends Omit<Sketch, 'slip'> {
@@ -78,12 +80,11 @@ export const lifeWorth = (v: View, r: number): number => (W.alive + W.hp * worth
 /** 적에게 주는 피해 하나의 값어치 */
 export const harmWorth = (v: View, amount: number): number => (W.foe * v.zeal * amount) / v.foeHp;
 
-/** 이 적이 한 사람을 노릴 때 맞을 사람. 누가 호령했으면 그 사람이다. 예고하지 않았거나 그 사람이 숨었으면 없다 */
+/** 이 적이 한 사람을 노릴 때 맞을 사람. 누가 호령했거나 표적이 되었으면 그 사람이다. 예고하지 않았거나 그 사람이 숨었으면 없다 */
 export function markOf(b: Battle, f: Unit): Unit | undefined {
-  const open = reachable(b, f, 'any');
   // 저승 까마귀의 예고에 적힌 사람은 이름이 불린 사람이라 계획을 본다
   const told = f.tell && f.plan && 'target' in f.plan ? f.plan.target : undefined;
-  return open.find((m) => has(m, 'taunt')) ?? open.find((m) => m.uid === told);
+  return drawn(b, f) ?? reachable(b, f, 'any').find((m) => m.uid === told);
 }
 
 /** 이 적이 이번 턴에 누구를 얼마나 때릴지. chance는 쓰러지기 전에 움직일 확률이다. 껍데기를 두른 사람은 shelled로 따로 깎는다 */
@@ -98,7 +99,7 @@ function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number): Threat[] 
     const blow = (to: Unit, share: number): Threat => {
       const [odds, lands] = [share * chance, has(to, 'vajra') ? 0 : 1 - evadeOf(to)];
       const n = plainDamage(b, seen(f), { ...to, mem: { ...to.mem, shell: 0 } }, f.atk * power, { kind: s ? 'skill' : 'hit' }) * critMean(f);
-      return { from: f.uid, to: to.uid, odds, lands, blow: n, amount: n * odds * lands, wide, near: !s || s.reach === 'near' };
+      return { from: f.uid, to: to.uid, odds, lands, blow: n, amount: n * odds * lands, wide, near: !s || s.reach === 'near', pierces: pierces(f) };
     };
     if (s?.reach === 'all') return mates.map((m) => blow(m, 1));
     const front = mates.filter((m) => m.row === 0);
@@ -127,9 +128,12 @@ const BLIND = 1.1;
 
 /** 끼운 기술로 한 턴에 주는 피해의 어림. 기다리는 턴에는 기본 공격을 한다 */
 export function output(b: Battle, u: Unit): number {
-  const to = reachable(b, u, 'any')[0];
+  const open = reachable(b, u, 'any');
+  const to = open.find((x) => !slips(b, x)) ?? open[0];
   if (!to) return 0;
-  const hit = (cmd: Command): number => forecast(b, u, { stance: 'normal', cmd }) ?? 0;
+  // 날쌘 적만 남았으면 숨이 찼을 때로 셈한다. 한 대를 피하는 것은 그 턴의 일일 뿐이다
+  const calm = slips(b, to) ? { ...b, units: b.units.map((x) => (x.uid === to.uid ? { ...x, mem: { ...x.mem, slipped: b.round } } : x)) } : b;
+  const hit = (cmd: Command): number => forecast(calm, u, { stance: 'normal', cmd }) ?? 0;
   const basic = hit({ kind: 'attack', target: to.uid });
   const blows = u.slots.flatMap((skill): { n: number; every: number }[] => {
     const s = SKILLS[skill];
@@ -156,7 +160,7 @@ export function rateOf(v: Pick<View, 'b' | 'rates'>, u: Unit): number {
 }
 
 /** 하려는 일을 정하기 전에는 보통 자세의 차례로 셈한다 */
-const PLAIN: Order = { stance: 'normal', cmd: { kind: 'rest' } };
+export const PLAIN: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 
 /** given은 앞사람이 정한 명령, mine은 내가 하려는 일, free는 나를 보고 다시 고를 수 있는 사람이다 */
 export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: readonly Unit[] = []): View {
@@ -165,7 +169,7 @@ export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: r
   /** 이번 턴에 움직일 확률 */
   const chance = (f: Unit): number => (f.hp > 0 ? 1 : slip.get(f.uid)!);
   const acting = caught(real) ? [] : living(real, 'enemy').map((x) => unitOf(b, x.uid)).filter((f) => chance(f) > 0);
-  const main = (f: Unit): boolean => f.side === 'enemy' && (!b.boss || f.mob === b.boss);
+  const main = (f: Unit): boolean => f.side === 'enemy' && counts(b, f);
   const rates = new Map<string, number>();
   const pace = Math.max(1, mates.reduce((n, m) => n + rateOf({ b, rates }, m), 0));
   const left = foes.filter(main).reduce((n, f) => n + f.hp, 0);
@@ -189,16 +193,25 @@ const PATIENCE = 25;
 /** 내다보는 턴의 끝 */
 const FAR = 25;
 
+/** 쓰러뜨려야 싸움이 끝나는 적인지. 주인과 싸울 때는 주인뿐이지만, 삼 형제는 모두 쓰러뜨려야 한다 */
+const counts = (b: Battle, f: Unit): boolean => !b.boss || f.mob === b.boss || traitOf(f)?.id === 'kin';
+
+/** 타격마다 받는 배율 */
+type Take = (t: Threat) => number;
+/** 이 자세로 받는 배율. 뚫는 적 앞에서는 막아도 덜 다치지 않는다. calm은 자세와 상관없이 덜 다치는 몫이다 */
+export const taking = (brace: number, calm = 1): Take => (t) => (t.pierces ? Math.max(1, brace) : brace) * calm;
+const PLAINLY: Take = () => 1;
+
 /** 이번 턴에 이 사람이 맞을 것으로 보이는 피해 */
-export const incoming = (v: View, uid: string): number => v.threats.reduce((n, t) => n + (t.to === uid ? t.amount : 0), 0);
+export const incoming = (v: View, uid: string, take = PLAINLY): number => v.threats.reduce((n, t) => n + (t.to === uid ? t.amount * take(t) : 0), 0);
 
 /** 이만큼(hurt) 맞으면 쓰러질 만한지. 피해에 15%를 얹은 것이 체력의 여섯 할을 넘으면 걱정하기 시작하고, 체력만큼이면 1이다 */
 const shaky = (hp: number, hurt: number): number => Math.max(0, Math.min(1, (hurt * 1.15) / Math.max(1, hp) - 0.6) / 0.4);
-/** 이번 턴에 이 사람이 쓰러질 위험. 드물게 맞아도 한 방이 크면 그 확률만큼은 위험하다. take는 자세가 받는 배율, more는 더 맞게 되는 피해, keep은 저마다 남는 몫이다 */
-export function peril(v: View, uid: string, hp: number, { take = 1, more = 0, keep = () => 1 }: { take?: number; more?: number; keep?(t: Threat): number } = {}): number {
-  const list = v.threats.filter((t) => t.to === uid).map((t) => ({ blow: t.blow, odds: t.odds * t.lands * keep(t) }));
+/** 이번 턴에 이 사람이 쓰러질 위험. 드물게 맞아도 한 방이 크면 그 확률만큼은 위험하다. take는 타격마다 받는 배율, more는 더 맞게 되는 피해, keep은 저마다 남는 몫이다 */
+export function peril(v: View, uid: string, hp: number, { take = PLAINLY, more = 0, keep = () => 1 }: { take?: Take; more?: number; keep?(t: Threat): number } = {}): number {
+  const list = v.threats.filter((t) => t.to === uid).map((t) => ({ blow: t.blow * take(t), odds: t.odds * t.lands * keep(t) }));
   const mean = Math.max(0, list.reduce((n, t) => n + t.blow * t.odds, more));
-  return Math.max(shaky(hp, mean * take), ...list.map((t) => t.odds * shaky(hp, (mean + t.blow * (1 - t.odds)) * take)));
+  return Math.max(shaky(hp, mean), ...list.map((t) => t.odds * shaky(hp, mean + t.blow * (1 - t.odds))));
 }
 const wound = (v: View, list: Threat[]): number =>
   list.reduce((n, t) => {
@@ -223,17 +236,39 @@ export function morrow(v: View): Threat[] {
 
 /** to를 than보다 먼저 쓰러뜨려 덜게 되는 상처의 값어치. to에 기대어 쓰려던 기술은 보통 공격이 된다 */
 export function spared(v: View, to: Unit): { than: Unit; worth: number }[] {
-  return [{ than: to, worth: menace(v, to) }, ...v.acting.filter((f) => leans(f, to)).map((f) => ({ than: f, worth: menace(v, f) - wound(v, plainly(v, f)) }))];
+  return [{ than: to, worth: menace(v, to) + (to.plan?.kind === 'skill' ? bloom(v, to) : 0) }, ...v.acting.filter((f) => leans(f, to)).map((f) => ({ than: f, worth: menace(v, f) - wound(v, plainly(v, f)) }))];
 }
-/** 이 적이 앞으로 때릴 힘. 깨어날 것은 깨어난 뒤의 힘으로 본다 */
+/** 이 적이 앞으로 때릴 힘. 깨어날 것은 깨어난 뒤의 힘으로, 자라는 것은 한 번 더 자란 힘으로 본다. 가만히 있는 것에는 없다 */
 function might(b: Battle, f: Unit): number {
   const trait = traitOf(f);
-  return (trait?.id === 'hatch' ? (MOBS[trait.into].atk * f.maxHp) / MOBS[f.mob!].hp : f.atk) * backing(b, f);
+  if (trait?.id === 'hatch') return ((MOBS[trait.into].atk * f.maxHp) / MOBS[f.mob!].hp) * backing(b, f);
+  if (trait?.id === 'bloom') return 0;
+  return f.atk * backing(b, f) * (trait?.id === 'grow' && f.form < trait.steps ? 1 + TRAITS.grow.by : 1);
 }
-/** 곁의 적에게 보태 주는 힘. 쓰러뜨리면 함께 사라진다 */
+/** 곁의 적에게 보태 주는 힘. 쓰러뜨리면 함께 사라진다. 잃고 사나워지는 왕이 있으면 0보다 작을 수 있다 */
 const lends = (b: Battle, f: Unit): number => living(b, 'enemy').reduce((n, x) => n + (x.uid === f.uid ? 0 : x.atk * (backing(b, x) - backing(b, x, f))), 0);
+/** 이만한 힘으로 한 번 맞을 때 입을 상처의 어림 */
+const bite = (v: View, atk: number): number => (W.hp * 0.9 * atk) / (v.mates.reduce((n, m) => n + m.maxHp, 1) / v.mates.length) / v.party;
 /** 그 적이 앞으로 한 턴마다 입힐 상처의 어림. 이번 턴에 무엇을 하는지는 보지 않는다 */
-export const danger = (v: View, f: Unit): number => (W.hp * 0.9 * (might(v.b, f) + lends(v.b, f))) / (v.mates.reduce((n, m) => n + m.maxHp, 1) / v.mates.length) / v.party;
+export const danger = (v: View, f: Unit): number => bite(v, might(v.b, f) + lends(v.b, f));
+/** 적 모두가 앞으로 한 턴마다 한 사람에게 입힐 상처의 어림 */
+export const pressure = (v: View): number => v.foes.reduce((n, f) => n + danger(v, f), 0) / v.mates.length;
+
+/** 이 기술이 적에게 보태 주는 것의 값어치. 저희를 고치거나 세지게 하는 것이다 */
+function helps(v: View, id: MobSkillId): number {
+  const { heal = 0, gives, reach } = MOB_SKILLS[id];
+  if (reach !== 'mates') return 0;
+  const lift = gives ? ((statusOf(gives.status).deals ?? 1) - 1) * gives.turns : 0;
+  return v.foes.reduce((n, f) => n + danger(v, f) * lift + (counts(v.b, f) ? harmWorth(v, Math.min(f.maxHp - f.hp, f.maxHp * heal)) : 0), 0);
+}
+/** 꽃봉오리가 피어서 벌일 일의 값어치. 이번 턴에 피는 것이 때리는 몫은 이미 타격(threats)에 있다 */
+export function bloom(v: View, f: Unit): number {
+  const trait = traitOf(f);
+  if (trait?.id !== 'bloom') return 0;
+  const { power, reach } = MOB_SKILLS[trait.skill];
+  const blow = f.plan?.kind === 'skill' ? 0 : bite(v, f.atk * power) * (reach === 'all' ? v.mates.length : 1);
+  return helps(v, trait.skill) + blow;
+}
 
 /** 이번 턴에 그 사람보다 먼저 움직일 확률 */
 export const sooner = (v: View, stance: StanceId, cmd: Command, than: Unit): number => leads(v.now, v.me, stance, cmd, than);
@@ -248,44 +283,101 @@ export function meets(v: View, stance: StanceId, cmd: Command): boolean {
   return open(v.now) || open(foresee(v.now, unitOf(v.now, v.me.uid), v.given, { stance, cmd }).turn);
 }
 
-/** 왕의 곁에 선 것 하나를 없애면 왕에게 더 들어갈 피해 */
+/** 실뭉치에 감긴 사람을 풀어 주는 값어치 */
+function frees(v: View): number {
+  const who = living(v.b, 'ally').find((x) => has(x, 'wrapped'));
+  const { rule } = MOBS[v.b.boss!];
+  if (!who || rule?.kind !== 'web') return 0;
+  const turns = Math.min(who.status.wrapped!, v.long);
+  return harmWorth(v, rateOf(v, who) * turns) + hpWorth(v, who, who.hp - who.maxHp * rule.squeeze * turns, who.hp);
+}
+
+/** 왕의 곁에 선 것 하나를 없애면 얻는 것. 왕에게 더 들어갈 피해가 대부분이다 */
 function uncovers(v: View, f: Unit): number {
   if (!v.b.boss) return 0;
+  const { id } = traitOf(f) ?? {};
   // 대신 맞는 허물이 서 있으면 하나만 겨누는 공격이 왕에게 닿지 않는다
-  if (traitOf(f)?.id === 'decoy') return harmWorth(v, v.pace * Math.min(v.long, 1));
+  if (id === 'decoy') return harmWorth(v, v.pace * Math.min(v.long, 1));
+  if (id === 'wrap') return frees(v);
+  const { rule } = MOBS[v.b.boss];
+  const boss = v.foes.find((x) => x.mob === v.b.boss);
+  // 지키던 알이 깨지면 왕이 성을 낸다
+  if (boss && rule?.kind === 'sky' && rule.nest === f.mob) return has(boss, 'rage') ? 0 : -danger(v, boss) * (STATUSES.rage.deals - 1) * Math.min(v.long, 4);
   const { cover = 0, feeds = 0 } = MOBS[v.b.boss];
-  const [turns, hp] = [Math.min(v.long, 3), v.foes.find((x) => x.mob === v.b.boss)?.maxHp ?? 0];
+  const [turns, hp] = [Math.min(v.long, 3), boss?.maxHp ?? 0];
   // 가려 주던 것은 마지막 하나까지 치워야 하므로 부하 수로 나눈다
   return harmWorth(v, (v.pace * turns * cover) / Math.max(1, v.foes.length - 1) + hp * feeds * turns);
 }
 
-/** 어떻게 때리는지. burns는 불로, near는 다가가서 때리는 것이고, later는 다음 턴이 끝날 때에야 떨어지는 것이다. last는 한 번 버티는 적에게 헛되이 쓰일 마지막 한 대다 */
+/** 어떻게 때리는지. burns는 불로, near는 다가가서 때리는 것이고, later는 다음 턴이 끝날 때에야 떨어지는 것이다. last는 한 번 버티는 적에게 헛되이 쓰일 마지막 한 대, top은 가장 센 한 대다 */
 export interface Manner {
   burns?: boolean;
   near?: boolean;
   later?: boolean;
   last?: number;
+  top?: number;
 }
 /** 이만큼 때리면 쓰러질 확률의 어림 */
 const fells = (f: Unit, amount: number): number => Math.max(0, Math.min(1, (amount / f.hp - 0.9) / 0.2));
-/** 가까이서 쓰러뜨린 적이 터져 내가 잃을 체력 */
-export const popOf = (v: View, f: Unit, amount: number, { near = false, last = 0 }: Manner): number =>
-  near && traitOf(f)?.id === 'burst' && !has(v.me, 'vajra') ? fells(f, amount - last) * v.me.maxHp * TRAITS.burst.by : 0;
+/** 가까이서 쳐서 내가 잃을 체력. 쓰러지며 터지는 적과 가시가 돋은 적이 있다 */
+export const tollOf = (v: View, f: Unit, amount: number, { near = false, last = 0 }: Manner): number =>
+  !near || has(v.me, 'vajra') ? 0 : Math.min(f.hp, amount) * pricks(f) + (traitOf(f)?.id === 'burst' ? fells(f, amount - last) * v.me.maxHp * TRAITS.burst.by : 0);
+/** 모두가 이만큼의 턴 동안 비틀거리는 왕을 때려 더 넣는 피해의 값어치 */
+const dazeWorth = (v: View, turns: number): number => harmWorth(v, v.pace * Math.min(v.long, turns) * (STATUSES.broken.takes - 1));
+/** 이 상태가 앞으로 한 사람에게 끼칠 해. 더 다치고 덜 아프게 때린다 */
+export function ails(v: View, x: Unit, s: StatusId, turns: number): number {
+  const { deals, takes } = statusOf(s);
+  return (deals ? harmWorth(v, rateOf(v, x) * (1 - deals) * turns) : 0) + (takes ? pressure(v) * (takes - 1) * turns : 0);
+}
+
+/** 이 적이 홀린 이 사람을 삼키려고 기다리는지. 그 전에 정신을 차리면 삼키지 못한다 */
+export function awaits(f: Unit, x: Unit): boolean {
+  const { rule } = MOBS[f.mob!];
+  return rule?.kind === 'swallow' && rule.lures !== undefined && has(x, rule.lures) && !f.charging && f.plan?.kind === 'skill' && f.plan.skill === rule.gulp && f.plan.target === x.uid;
+}
+
+/** 형제 하나를 쓰러뜨리는 값어치. 서 있는 형제가 있으면 곧 다시 일어나므로, 나머지도 그 전에 쓰러뜨릴 수 있을 때라야 덕을 본다 */
+function layWorth(v: View, f: Unit): number {
+  const { turns, by } = TRAITS.kin;
+  const rest = v.foes.filter((x) => x.uid !== f.uid && traitOf(x)?.id === 'kin' && !has(x, 'sprawled')).reduce((n, x) => n + x.hp, 0);
+  return rest === 0 ? W.win : danger(v, f) * turns - harmWorth(v, f.maxHp * by) * Math.min(1, rest / (v.pace * turns));
+}
+/** 고르게 깎으려고, 체력이 많이 남은 형제를 치는 것을 더 친다 */
+function evenly(v: View, f: Unit): number {
+  const kin = v.foes.filter((x) => traitOf(x)?.id === 'kin' && !has(x, 'sprawled'));
+  return kin.length < 2 || !kin.some((x) => x.uid === f.uid) ? 1 : Math.max(0.6, Math.min(1.4, (f.hp * kin.length) / kin.reduce((n, x) => n + x.hp, 0)));
+}
+/** 돈이나 산삼을 들고 곧 달아날 적을 붙잡는 값어치 */
+const LOOT = 0.3;
+
 /** 적 하나를 이만큼 때리는 값어치. 쓰러뜨리면 앞으로 덜 맞는 몫까지 친다 */
 export function blowWorth(v: View, f: Unit, amount: number, how: Manner = {}): number {
-  const { burns = false, later = false, last = 0 } = how;
-  const main = !v.b.boss || f.mob === v.b.boss;
+  const { burns = false, later = false, last = 0, top = 0 } = how;
+  const { id } = traitOf(f) ?? {};
+  // 산삼 잎은 얼마나 세게 치는지가 아니라 어느 것을 건드리는지가 중요하다
+  if (id === 'bait') {
+    const prize = amount > 0 ? prizeOf(v.b, f) : 0;
+    return prize > 0 ? harmWorth(v, prize) + dazeWorth(v, 1.5) : amount > 0 && !has(v.me, 'vajra') ? -ails(v, v.me, 'curse', TRAITS.rash.turns) : 0;
+  }
   const down = fells(f, amount - last);
   // 갈라질 적은 불이 아니면 쓰러뜨려도 때리는 수가 줄지 않는다
   const kill = splits(v.b, f) && !burns ? 0 : down;
   const dealt = Math.min(f.hp, amount);
-  const popped = hpWorth(v, v.me, v.me.hp - popOf(v, f, amount, how), v.me.hp);
+  const toll = hpWorth(v, v.me, v.me.hp - tollOf(v, f, amount, how), v.me.hp);
   // 비틀거리는 동안 모두가 더 아프게 때린다. 늦게 떨어지는 것은 다음 턴에 닿는다
-  const daze = topples(f, amount, burns, later ? 1 : 0) ? harmWorth(v, v.pace * Math.min(v.long, 1) * (STATUSES.broken.takes - 1)) : 0;
-  if (main) return harmWorth(v, dealt) + kill * (v.b.boss ? W.win : W.body / v.foes.length + danger(v, f)) + daze - popped;
+  const daze = topples(f, amount, burns, later ? 1 : 0) ? dazeWorth(v, 1) : 0;
+  // 흉내 내는 적은 쓰러뜨리지 못하면 맞은 만큼 되갚는다
+  const echo = id === 'parrot' ? (1 - down) * bite(v, Math.min((TRAITS.parrot.most - 1) * f.atk, top * TRAITS.parrot.by)) : 0;
+  const prey = id === 'runner' || f.mem.loot ? LOOT * ((0.4 * dealt) / f.maxHp + 0.6 * kill) : 0;
+  if (counts(v.b, f)) {
+    const end = !v.b.boss ? W.body / v.foes.length + danger(v, f) : id === 'kin' ? layWorth(v, f) : W.win;
+    return harmWorth(v, dealt) * evenly(v, f) + kill * end + daze + prey - echo - toll;
+  }
   // 빛이 차오르는 여의주는 다 차기 전에 깨야 한다
   const lit = f.mob === 'orb' ? (0.1 * (f.mem.light ?? 0) * dealt) / f.maxHp + kill * 0.3 : 0;
-  return W.minion * ((0.6 * dealt) / f.maxHp + 0.4 * kill) + kill * (danger(v, f) + uncovers(v, f)) + lit - popped;
+  // 여럿이 나눠 쳐야 깨지는 실뭉치는 깎은 만큼도 친다
+  const [boon, share] = [uncovers(v, f), id === 'wrap' ? 0.5 * kill + (0.5 * dealt) / f.hp : kill];
+  return W.minion * ((0.6 * dealt) / f.maxHp + 0.4 * kill) + kill * (danger(v, f) + (f.plan?.kind === 'skill' ? 0 : bloom(v, f))) + share * boon + lit - toll;
 }
 
 /** 이 사람이 숨었다가 치면 더 들어가는 몫. 숨은 덕을 가장 크게 보는 공격으로 셈한다 */

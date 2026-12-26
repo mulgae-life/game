@@ -1,0 +1,56 @@
+{
+ "flowerbed_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 150,
+  "h": 130
+ },
+ "flowerbed_arch": {
+  "x": 0,
+  "y": 131,
+  "w": 64,
+  "h": 66
+ },
+ "flowerbed_yawn0": {
+  "x": 65,
+  "y": 131,
+  "w": 44,
+  "h": 58
+ },
+ "flowerbed_yawn1": {
+  "x": 110,
+  "y": 131,
+  "w": 44,
+  "h": 58
+ },
+ "flowerbed_bulb": {
+  "x": 0,
+  "y": 198,
+  "w": 28,
+  "h": 42
+ },
+ "flowerbed_censer0": {
+  "x": 29,
+  "y": 198,
+  "w": 28,
+  "h": 40
+ },
+ "flowerbed_censer1": {
+  "x": 58,
+  "y": 198,
+  "w": 28,
+  "h": 40
+ },
+ "flowerbed_pot": {
+  "x": 87,
+  "y": 198,
+  "w": 38,
+  "h": 38
+ },
+ "flowerbed_shoes": {
+  "x": 0,
+  "y": 241,
+  "w": 50,
+  "h": 22
+ }
+}

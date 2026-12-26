@@ -2,20 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { fitBattle } from '../src/scale';
 import type { Spot } from '../src/view/battle/Fighter';
 import { beside, stand, throne, yardOf, type Ground } from '../src/view/battle/stand';
+import { FIELDS, TALLEST } from './screens';
 
-// 싸움터의 크기(px). 세워 든 휴대폰, 눕힌 휴대폰, 나눠 쓰는 창, 태블릿, 책상 위의 화면까지 모두 섞는다
-const WIDTHS = [280, 320, 360, 390, 412, 480, 568, 640, 740, 844, 932, 1024, 1280, 1920, 2560];
-const HEIGHTS = [100, 130, 170, 210, 260, 330, 420, 560, 800, 1200];
-const DENSITIES = [1, 1.25, 2, 2.625, 2.8125, 3, 3.5, 4];
-/** 이런 모양의 싸움터만 있다. 눕힌 휴대폰은 납작하고, 접는 휴대폰의 겉 화면은 길쭉하고, 좁은 창에서는 명령판을 줄여 170px은 남긴다 */
-const real = (w: number, h: number): boolean => w / h < 6 && h / w < 1.9 && (w >= 540 || h >= 170) && (w >= 320 || h >= 330);
-/** 위쪽 판이 덮는 높이(px). 주인의 체력과 단추가 한 줄이거나 두 줄이다. 두 줄로 쌓이는 것은 세워 든 화면뿐이다 */
-const ROOFS = [0, 28, 47, 86];
-const TALLEST = Math.max(...ROOFS);
 /** 사람의 키(도트) */
 const TALL = 52;
-
-const FIELDS = WIDTHS.flatMap((w) => HEIGHTS.filter((h) => real(w, h)).flatMap((h) => DENSITIES.flatMap((dpr) => ROOFS.filter((r) => r < TALLEST || (w < 540 && h > 200)).map((roof) => ({ w, h, dpr, roof })))));
 
 describe('싸움터에 서는 자리', () => {
   it('넷이 두 줄로 서면 어느 화면에서나 서로 가리지 않고 화면 안에 든다', () => {
@@ -127,5 +117,60 @@ describe('싸움터에 서는 자리', () => {
         for (const b of at.slice(i + 1)) expect(shared(a, b, PUP.w, PUP.h) / (PUP.w * PUP.h), name).toBeLessThan(0.2);
       }
     }
+  });
+
+  it('땅이 얕아 앞뒤로 비킬 수 없으면 둘째는 첫째의 옆이 아니라 주인의 뒤로 간다', () => {
+    let shallow = 0;
+    for (const wide of [[30, 34], [56, 56], [64, 80]] as const) for (const { w, h, dpr, roof } of FIELDS.filter((x) => x.roof < TALLEST)) {
+      const f = fitBattle(w, h, dpr);
+      const ground: Ground = { left: 0, right: f.width, height: f.height, roof: () => roof / f.zoom };
+      const y = yardOf('enemy', ground);
+      const lord = throne(y, ground, { wide, tall: 108, rooted: false });
+      const [a, c] = [1, 2].map((lane) => beside(y, f.width, { x: lord.x, wide }, 0, lane, { alone: true })) as [Spot, Spot];
+      const shared = (Math.max(0, 36 - Math.abs(a.x - c.x)) * Math.max(0, 40 - Math.abs(a.y - c.y))) / (36 * 40);
+      expect(shared, `${w}×${h}, 화소 밀도 ${dpr}, 판 ${roof}: ${JSON.stringify([lord, a, c])}`).toBeLessThan(0.3);
+      if (y.bottom - y.top < 6) shallow += 1;
+    }
+    expect(shallow).toBeGreaterThan(20);
+  });
+
+  /** 화면마다 주인과, 앞줄에 선 곁의 적 넷. cover는 맨 아래를 덮은 단추의 높이(도트)다 */
+  const courts = (wide: readonly [number, number], cover: number, more: Parameters<typeof beside>[5]): { name: string; right: number; lord: Spot; at: Spot[] }[] =>
+    FIELDS.map(({ w, h, dpr, roof }) => {
+      const f = fitBattle(w, h, dpr);
+      const ground: Ground = { left: 0, right: f.width, height: f.height, floor: f.height - cover, roof: () => roof / f.zoom };
+      const y = yardOf('enemy', ground);
+      const lord = throne(y, ground, { wide, tall: 108, rooted: false });
+      return { name: `${w}×${h}, 화소 밀도 ${dpr}, 판 ${roof}, 단추 ${cover}`, right: f.width, lord, at: [1, 2, 3, 4].map((lane) => beside(y, f.width, { x: lord.x, wide }, 0, lane, more)) };
+    });
+
+  it('발치에 선 곁의 적은 단추에 밀려 올라서도 주인의 앞에 그린다', () => {
+    for (const cover of [0, 14, 30]) {
+      for (const { name, lord, at: [first, , third, fourth] } of courts([56, 56], cover, {})) {
+        for (const x of [first!, third!, fourth!]) expect(x.y, name).toBeGreaterThan(lord.z!);
+      }
+    }
+  });
+
+  it('뒷줄이 비었으면 곁의 적 셋까지는 주인의 몸 앞을 비워 둔다', () => {
+    for (const { name, lord, at } of courts([30, 34], 0, { alone: true })) {
+      for (const x of at.slice(0, 3)) expect(x.y <= lord.z! || Math.abs(x.x - lord.x) >= 24, `${name}: ${JSON.stringify([lord, x])}`).toBe(true);
+    }
+  });
+
+  it('주인의 뒤에 서는 자리는, 주인의 몸에 가려지면 맨 나중에 쓴다', () => {
+    const wide = [84, 40] as const;
+    let last = 0;
+    for (const { name, lord, at } of courts(wide, 0, { alone: true })) {
+      // 땅이 얕은 화면에서는 모두 주인의 앞에 선다
+      const behind = at.findIndex((x) => x.y <= lord.z!);
+      if (behind === 3) last += 1;
+      else if (behind >= 0) expect(lord.x - wide[0], name).toBeGreaterThan(at[behind]!.x);
+    }
+    expect(last).toBeGreaterThan(100);
+  });
+
+  it('곁의 적은 몸이 커도 화면 오른쪽 끝에 잘리지 않는다', () => {
+    for (const half of [18, 30]) for (const { name, right, at } of courts([30, 34], 0, { half, alone: true })) for (const x of at) expect(x.x + half, name).toBeLessThanOrEqual(right);
   });
 });

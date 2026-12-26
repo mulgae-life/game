@@ -58,7 +58,7 @@ export interface BeastDef {
 }
 
 /** 사냥터의 끝에 있는 왕. hp와 atk는 같은 레벨의 몹에 견준 배율이다 */
-export interface KingDef extends Omit<BeastDef, 'role' | 'row' | 'windup' | 'still' | 'trait'> {
+export interface KingDef extends Omit<BeastDef, 'role' | 'row' | 'windup' | 'still'> {
   /** 나타날 때 이름 아래에 적는 말 */
   title: string;
   hp: number;
@@ -68,6 +68,10 @@ export interface KingDef extends Omit<BeastDef, 'role' | 'row' | 'windup' | 'sti
   cover?: number;
   /** 곁에 선 것 하나마다 턴이 끝날 때 아무는 몫 */
   feeds?: number;
+  /** 곁의 것이 쓰러질 때마다 더 아프게 때리는 몫 */
+  mourns?: number;
+  /** 가까이서 친 사람에게 되돌려 주는 몫. 모습마다 다르다 */
+  pricks?: number[];
   rule: RuleDef;
   /** 처음 만났을 때와 처음 이겼을 때의 장면 */
   before: Step[];
@@ -77,8 +81,8 @@ export interface KingDef extends Omit<BeastDef, 'role' | 'row' | 'windup' | 'sti
 /** 그림이 뒤쪽 칸을 덮는 크기. [좌우, 위] */
 export type Shade = [number, number];
 
-/** 지도의 생김새. 들, 굴, 디딤으로 이어진 섬, 물을 댄 논 */
-export type ShapeId = 'open' | 'cave' | 'isle' | 'paddy';
+/** 지도의 생김새. 들, 굴, 디딤으로 이어진 섬, 물을 댄 논, 빈터를 오솔길로 이은 숲 */
+export type ShapeId = 'open' | 'cave' | 'isle' | 'paddy' | 'wood';
 
 export interface DenProp {
   /** 땅에 흩어 놓을 때 섞이는 몫. 없으면 1 */

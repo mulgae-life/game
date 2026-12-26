@@ -42,7 +42,7 @@ export const tusk: BossRule = {
     const held = to.stance === 'guard';
     const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill: 'rush', targets: [to.uid] };
     ev.push(hit);
-    const dealt = hurt(b, ev, u, to, u.atk * MOB_SKILLS.rush.power, { kind: 'skill' });
+    const dealt = hurt(b, ev, u, to, u.atk * MOB_SKILLS.rush.power, { kind: 'skill', near: true });
     if (!held) {
       if (dealt > 0) countered(b, ev, u, to);
       return;

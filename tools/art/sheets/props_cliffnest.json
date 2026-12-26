@@ -1,0 +1,50 @@
+{
+ "cliffnest_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 156,
+  "h": 120
+ },
+ "cliffnest_pine": {
+  "x": 0,
+  "y": 121,
+  "w": 60,
+  "h": 62
+ },
+ "cliffnest_ladder": {
+  "x": 61,
+  "y": 121,
+  "w": 30,
+  "h": 50
+ },
+ "cliffnest_flag0": {
+  "x": 92,
+  "y": 121,
+  "w": 36,
+  "h": 48
+ },
+ "cliffnest_flag1": {
+  "x": 0,
+  "y": 184,
+  "w": 36,
+  "h": 48
+ },
+ "cliffnest_rock": {
+  "x": 37,
+  "y": 184,
+  "w": 34,
+  "h": 46
+ },
+ "cliffnest_nest": {
+  "x": 72,
+  "y": 184,
+  "w": 46,
+  "h": 32
+ },
+ "cliffnest_feathers": {
+  "x": 119,
+  "y": 184,
+  "w": 32,
+  "h": 24
+ }
+}

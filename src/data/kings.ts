@@ -1,4 +1,4 @@
-import type { MobId, MobSkillId, StanceId } from '../core/types';
+import type { MobId, MobSkillId, StanceId, StatusId } from '../core/types';
 
 // 곁 사냥터의 왕이 따르는 규칙과 그 수치. 규칙은 core/battle/bosses가 이 값을 읽어 움직인다
 
@@ -26,6 +26,8 @@ export interface Brood extends Rule {
   calls: number;
   /** 모두 부른 뒤에 적는 말. 이름 뒤에 이어진다 */
   spent: string;
+  /** 부르고 나면 앙상한 모습이 되었다가, 다시 부르기 한 턴 전에 돌아온다. 돌아올 때 적는 말이다. 이름 뒤에 이어진다 */
+  regains?: string;
 }
 
 /** 한 사람을 산 채로 삼킨다. 배를 세게 맞으면 뱉는다 */
@@ -41,6 +43,12 @@ export interface Swallow extends Rule {
   digest: number;
   /** 뱉을 때까지의 턴 */
   turns: number;
+  /** 삼키려고 벼를 때 머리 위에 띄우는 말과 적는 말, 삼킨 동안 띄우는 말. 적는 말은 이름 뒤에 이어진다 */
+  says: { ready: string; readies: string; full: string };
+  /** 삼킨 것을 물고 있는 곳. at은 때릴 자리, inside는 갇힌 자리다 */
+  maw: { at: string; inside: string };
+  /** 이 상태에 걸린 사람은 벼르지 않고 바로 삼킨다 */
+  lures?: StatusId;
 }
 
 /** 껍데기가 여러 겹이다. 다 깨지면 맨몸으로 버티다가 다시 두른다 */
@@ -65,6 +73,8 @@ export interface Sky extends Rule {
   hint: string;
   /** 떠 있는 동안 이만큼 맞으면 떨어진다. 최대 체력에 견준 몫 */
   crash: number;
+  /** 곁에 두고 지키는 것. 하나라도 깨지면 싸움이 끝날 때까지 성을 내고, 떠 있었으면 바로 내려온다 */
+  nest?: MobId;
 }
 
 /** 둔갑한 모습 하나 */
@@ -148,4 +158,66 @@ export interface Crowd extends Rule {
   flip: number;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd;
+/** 몇 턴마다 한 사람을 표적으로 짚어 부하와 함께 덮친다. 부하가 쓰러질 때마다 사나워지는 몫은 몹의 자료(mourns)에 있다 */
+export interface Pack extends Rule {
+  kind: 'pack';
+  every: number;
+  /** 짚을 때 머리 위에 띄우는 말 */
+  hint: string;
+  /** 부하를 잃었을 때 적는 말. 이름 뒤에 이어진다 */
+  grieves: string;
+}
+
+/** 한 사람을 실로 감는다. 감긴 사람은 실뭉치가 깨질 때까지 움직이지 못한다 */
+export interface Web extends Rule {
+  kind: 'web';
+  every: number;
+  bind: MobSkillId;
+  /** 감으려고 벼를 때 머리 위에 띄우는 말과 적는 말. 적는 말은 이름 뒤에 이어진다 */
+  says: { ready: string; readies: string };
+  /** 감긴 사람을 가두고 앞에 서는 것 */
+  cocoon: MobId;
+  /** 저절로 풀릴 때까지의 턴 */
+  turns: number;
+  /** 감긴 사람이 턴마다 잃는 체력의 몫 */
+  squeeze: number;
+}
+
+/** 껍데기에 싸여 있다가, 다 깨지거나 많이 다치면 형제들과 함께 나온다 */
+export interface Trio extends Rule {
+  kind: 'trio';
+  /** 껍데기가 막아 주는 수 */
+  hits: number;
+  /** 껍데기가 남아 있어도 체력이 이 몫 아래로 내려가면 나온다 */
+  at: number;
+  brothers: MobId[];
+  /** 나온 뒤에 왕을 부르는 이름. 셋을 함께 부르던 이름은 헷갈린다 */
+  first: string;
+  /** 나온 뒤에 쓰는 기술 */
+  out: Moves;
+  /** 나올 때 적는 말 */
+  opens: string;
+}
+
+/** 크게 다칠 때마다 땅속에 숨고, 앞에 똑같은 잎이 돋는다. 진짜를 건드리면 끌려 나와 크게 다친다 */
+export interface Shuffle extends Rule {
+  kind: 'shuffle';
+  /** 이만큼 깎일 때마다 숨는다. 최대 체력에 견준 몫 */
+  each: number;
+  dig: MobSkillId;
+  hint: string;
+  /** 숨은 동안 쓰는 기술. 남은 몫은 가만히 있는다 */
+  below: Moves;
+  leaf: MobId;
+  /** 돋는 잎의 수. 그 가운데 하나만 진짜다 */
+  leaves: number;
+  /** 가짜를 건드리면 뿜는 것 */
+  puff: MobSkillId;
+  /** 숨어 있는 턴과, 그동안 턴마다 아무는 몫 */
+  turns: number;
+  heals: number;
+  /** 뽑혀 나올 때 잃는 체력의 몫 */
+  pull: number;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle;

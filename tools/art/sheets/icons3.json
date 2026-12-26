@@ -1,78 +1,132 @@
 {
- "ch_croaksac": {
+ "ch_blossom": {
   "x": 0,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_feeler": {
+ "ch_burrthorn": {
   "x": 25,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_honeypot": {
+ "ch_croaksac": {
   "x": 50,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_moltskin": {
+ "ch_eaglefeather": {
   "x": 75,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_roachhorn": {
+ "ch_feeler": {
   "x": 100,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_snailhouse": {
+ "ch_honeypot": {
   "x": 125,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_sporebag": {
+ "ch_moltskin": {
   "x": 150,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_stonebuddha": {
+ "ch_oldroot": {
   "x": 175,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_storkclog": {
+ "ch_pollen": {
   "x": 200,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_strawshoes": {
+ "ch_roachhorn": {
   "x": 225,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_wellpail": {
+ "ch_snailhouse": {
   "x": 0,
   "y": 25,
   "w": 24,
   "h": 24
  },
- "s_gulped": {
+ "ch_spool": {
   "x": 25,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "ch_sporebag": {
+  "x": 50,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "ch_stonebuddha": {
+  "x": 75,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "ch_storkclog": {
+  "x": 100,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "ch_strawshoes": {
+  "x": 125,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "ch_wellpail": {
+  "x": 150,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "ch_wolfcollar": {
+  "x": 175,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "s_gulped": {
+  "x": 200,
+  "y": 25,
+  "w": 12,
+  "h": 12
+ },
+ "s_marked": {
+  "x": 213,
   "y": 25,
   "w": 12,
   "h": 12
  },
  "s_rage": {
-  "x": 38,
+  "x": 226,
+  "y": 25,
+  "w": 12,
+  "h": 12
+ },
+ "s_wrapped": {
+  "x": 239,
   "y": 25,
   "w": 12,
   "h": 12

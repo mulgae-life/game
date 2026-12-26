@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { incoming, look, sooner } from '../src/core/ai/view';
-import { NAMED_MAX, ORB_FULL, forecast, has, linksOn, living, readyLinks, resolveRound, startBattle, unitOf } from '../src/core/battle';
+import { NAMED_MAX, ORB_FULL, forecast, has, linksOn, living, react, readyLinks, resolveRound, slips, startBattle, unitOf } from '../src/core/battle';
 import { castCombo } from '../src/core/battle/combos';
 import { heroAct } from '../src/core/battle/heroes';
 import { dragOut } from '../src/core/battle/state';
@@ -13,7 +13,7 @@ import { ITEMS, ITEM_IDS } from '../src/data/items';
 import { LINKS } from '../src/data/links';
 import { COMBOS, SKILLS, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
-import type { ArtId, Battle, ClassId, ItemId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
+import type { ArtId, Battle, ClassId, ItemId, KingId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
 import { calm, cast, does, foe, foes, hero, hit, near, stage, still, sum, damage } from './kit';
 
 // 뒷사람은 앞사람이 고른 일이 벌어진 뒤를 그려 보고 명령을 고른다. 그린 것이 실제 규칙과 어긋나면 연계와 예상치가 틀린다
@@ -249,6 +249,112 @@ describe('앞사람의 일을 미리 그린 것', () => {
         }
       }
     }
+  });
+
+  describe('여우굴 둘레의 성질과 왕', () => {
+    /** 왕의 반응까지 치른다 */
+    const whole = (b: Battle, u: Unit, o: Order): void => {
+      heroAct(b, [], u, o.cmd as never);
+      react(b, [], u, o.cmd);
+    };
+    /** 저마다의 기본 공격, 하나를 치는 기술, 모두를 치는 기술 */
+    const ways: [ClassId, (u: Unit, to: Unit) => Order][] = [
+      ...CLASS_IDS.map((cls): [ClassId, (u: Unit, to: Unit) => Order] => [cls, (_, to) => hit(to)]),
+      ...(['skysplit', 'double', 'quake', 'backstab', 'hide', 'venom', 'fire', 'shock', 'thunder', 'ember', 'curse', 'judge'] as const).map((id): [ClassId, (u: Unit, to: Unit) => Order] => [SKILLS[id].cls, (u, to) => cast(u, id, to)]),
+    ];
+
+    it('날쌘 적이 첫 한 대를 피하고 숨이 차는 것까지 그린다', () => {
+      for (const [cls, order] of ways) {
+        for (const status of [null, 'echo', 'double', 'venom'] as const) {
+          const trio = both(cls, [], (b, u) => {
+            if (status) u.status[status] = 3;
+            return order(u, foe(b));
+          }, undefined, ['roe', 'lostrogue', 'lostmage']);
+          const name = `${cls}, ${JSON.stringify(order(hero(trio[0], cls), foe(trio[0])).cmd)}, ${status ?? '걸린 것 없음'}`;
+          alike(trio, name);
+          expect(slips(trio[1], foe(trio[1])), name).toBe(slips(trio[2], foe(trio[2])));
+        }
+      }
+    });
+
+    it('가시에 찔리고 옻이 오르는 것까지 그린다', () => {
+      for (const mob of ['burr', 'nettle'] as const) {
+        for (const [cls, order] of ways) {
+          for (const vajra of [false, true]) {
+            const trio = both(cls, [], (b, u) => {
+              if (vajra) u.status.vajra = 2;
+              foe(b).stance = 'normal';
+              return order(u, foe(b));
+            }, undefined, [mob, 'lostrogue', 'lostmage']);
+            alike(trio, `${mob}, ${cls}, ${JSON.stringify(order(hero(trio[0], cls), foe(trio[0])).cmd)}, ${vajra ? '금강불괴' : '맨몸'}`);
+          }
+        }
+      }
+    });
+
+    /** 왕과 맞선 자리를 꾸미고 그린 것과 치른 것을 견준다. 남아 있는지와 모습까지 본다 */
+    const against = (king: KingId, mobs: MobId[], cls: ClassId, set: (b: Battle, u: Unit) => Order): Trio => {
+      const trio = both(cls, [], (b, u) => {
+        b.boss = king;
+        return set(b, u);
+      }, whole, [king, ...mobs]);
+      alike(trio, `${king}, ${cls}`);
+      const looks = (b: Battle): object[] => b.units.map((u) => ({ uid: u.uid, gone: u.gone, form: u.form }));
+      expect(looks(trio[1]), king).toEqual(looks(trio[2]));
+      return trio;
+    };
+
+    it('산삼 잎을 건드리면 왕이 끌려 나오거나 옻이 오르는 것까지 그린다', () => {
+      for (const cls of ['warrior', 'mage'] as const) {
+        for (const real of [true, false]) {
+          const [, , after] = against('oldginseng', ['sprout', 'sprout', 'sprout'], cls, (b, u) => {
+            const [king, ...leaves] = foes(b) as [Unit, ...Unit[]];
+            Object.assign(king, { form: 1, status: { under: 3 }, mem: { mark: king.hp } });
+            for (const x of leaves) Object.assign(x, { hp: 100, maxHp: 100 });
+            leaves[real ? 0 : 1]!.mem.real = 1;
+            return cls === 'mage' ? cast(u, 'fire', leaves[0]!) : hit(leaves[0]!);
+          });
+          expect([has(foe(after), 'under'), has(hero(after, cls), 'curse')]).toEqual(real ? [false, false] : [true, true]);
+        }
+      }
+    });
+
+    it('실뭉치를 깨뜨리면 감긴 사람이 풀려나는 것까지 그린다', () => {
+      for (const hp of [1, 1_000_000]) {
+        const [, , after] = against('weaver', ['bobbin'], 'warrior', (b) => {
+          hero(b, 'mage').status.wrapped = 3;
+          Object.assign(foe(b, 1), { hp, charging: null });
+          return hit(foe(b, 1));
+        });
+        expect(has(hero(after, 'mage'), 'wrapped')).toBe(hp > 1);
+      }
+    });
+
+    it('형제가 뻗는 것과, 마지막 하나를 쓰러뜨리면 함께 지는 것까지 그린다', () => {
+      const ready = (b: Battle): [Unit, Unit, Unit] => {
+        const [king, second, third] = foes(b) as [Unit, Unit, Unit];
+        Object.assign(king, { form: 1, mem: {}, stance: 'normal' });
+        Object.assign(second, { hp: 30, charging: null });
+        return [king, second, third];
+      };
+      const [, one] = against('nutbros', ['nut2', 'nut3'], 'warrior', (b) => hit(ready(b)[1]));
+      expect(foes(one).map((u) => has(u, 'sprawled'))).toEqual([false, true, false]);
+      const [, drawn, after] = both('warrior', [], (b) => {
+        const [king, second, third] = ready(b);
+        for (const x of [king, third]) Object.assign(x, { hp: 1, status: { sprawled: 2 } });
+        return hit(second);
+      }, whole, ['nutbros', 'nut2', 'nut3']);
+      expect([drawn, after].map((b) => living(b, 'enemy').length)).toEqual([0, 0]);
+    });
+
+    it('꽃가지와 산삼 뿌리가 곁의 사람까지 낫게 하는 것을 그린다', () => {
+      alike(both('taoist', [], (b, u) => ((u.charm = 'blossom'), cast(u, 'heal', hero(b, 'mage')))), '꽃가지');
+      alike(both('warrior', [], (b, u) => {
+        u.charm = 'oldroot';
+        hero(b, 'mage').hp = 0;
+        return does({ kind: 'item', item: 'ginseng', target: 'mage' });
+      }), '산삼 뿌리');
+    });
   });
 
   it('먼저 움직일 수 있는 적은 도적이 다시 숨기 전에 때린다', () => {

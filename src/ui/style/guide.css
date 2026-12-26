@@ -34,6 +34,10 @@
   font-size: var(--fs-s);
   text-align: center;
 }
+.leaf small {
+  margin-left: calc(4 * var(--u));
+  color: var(--ink-soft);
+}
 .leaf[aria-selected='true'] {
   box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--lacquer);
   color: var(--lacquer);

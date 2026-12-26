@@ -52,7 +52,10 @@ export const STATUSES = {
   rage: T('rage', { name: '성남', good: true, deals: TRAITS.enrage.by, desc: '성이 나서 주는 피해가 {deals%} 늘어난다' }),
   under: T('under', { name: '숨음', icon: null, good: true, desc: '물속이나 땅속에 있어 아무것도 닿지 않는다' }),
   aloft: T('aloft', { name: '날아오름', icon: null, good: true, desc: '하늘에 떠 있어 가까이서 치는 공격이 닿지 않는다' }),
-  gulped: T('gulped', { name: '삼켜짐', good: false, pose: 'drop', shout: '삼켜졌다!', desc: '배 속에 갇혀 움직이지 못한다. 배를 세게 때리면 뱉는다.' }),
+  gulped: T('gulped', { name: '삼켜짐', good: false, pose: 'drop', shout: '삼켜졌다!', desc: '산 채로 삼켜져 움직이지 못한다. 세게 때리면 뱉는다.' }),
+  wrapped: T('wrapped', { name: '감김', good: false, pose: 'drop', shout: '감겼다!', desc: '실에 감겨 움직이지 못한다. 실뭉치를 깨뜨리면 풀려난다.' }),
+  sprawled: T('sprawled', { name: '뻗음', icon: null, good: false, pose: 'drop', desc: '뻗어 있어 아무도 건드리지 않는다. 형제가 서 있으면 곧 다시 일어난다.' }),
+  marked: T('marked', { name: '표적', good: false, shout: '표적!', desc: '적이 모두 이 사람을 노린다. 호령한 사람이 있으면 그쪽으로 쏠린다.' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];

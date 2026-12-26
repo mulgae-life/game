@@ -17,8 +17,10 @@ export const other = (side: Unit['side']): Unit['side'] => (side === 'ally' ? 'e
 export const living = (b: Battle, side: Unit['side']): Unit[] => b.units.filter((u) => u.side === side && u.hp > 0 && !u.gone);
 export const fallen = (b: Battle, side: Unit['side']): Unit[] => b.units.filter((u) => u.side === side && u.hp <= 0 && !u.gone);
 
-/** 손이 닿는 같은 편. 산 채로 삼켜진 사람은 뺀다 */
-export const around = (b: Battle, side: Unit['side']): Unit[] => living(b, side).filter((u) => !has(u, 'gulped'));
+/** 삼켜지거나 실에 감겨, 움직이지 못하고 누구의 손도 닿지 않는 사람인지 */
+export const held = (u: Unit): boolean => has(u, 'gulped') || has(u, 'wrapped');
+/** 손이 닿는 같은 편. 붙들린 사람은 뺀다 */
+export const around = (b: Battle, side: Unit['side']): Unit[] => living(b, side).filter((u) => !held(u));
 
 export function unitOf(b: Battle, uid: string): Unit {
   const u = b.units.find((x) => x.uid === uid);
@@ -29,7 +31,7 @@ export function unitOf(b: Battle, uid: string): Unit {
 export const bossUnit = (b: Battle): Unit | null => b.units.find((u) => u.mob !== undefined && u.mob === b.boss) ?? null;
 
 export const has = (u: Unit, s: StatusId): boolean => (u.status[s] ?? 0) > 0;
-export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun') && !has(u, 'gulped');
+export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun') && !has(u, 'sprawled') && !held(u);
 /** 몹이 타고난 성질 */
 export const traitOf = (u: Unit): Trait | undefined => (u.mob ? MOBS[u.mob].trait : undefined);
 /** 뒤를 잡힌 적들이 쉬는 첫 턴인지 */
@@ -57,8 +59,10 @@ export function spend(u: Unit, key: string): boolean {
   return true;
 }
 
-/** 숨거나 삼켜져 아무것도 닿지 않는 사람과 적을 뺀 상대편 */
-const open = (b: Battle, from: Unit): Unit[] => living(b, other(from.side)).filter((u) => !has(u, 'hide') && !has(u, 'gulped'));
+/** 물속이나 땅속에 숨었거나 뻗어 있어 아무것도 닿지 않는 적인지 */
+export const buried = (u: Unit): boolean => has(u, 'under') || has(u, 'sprawled');
+/** 숨거나 붙들려 아무것도 닿지 않는 사람과 적을 뺀 상대편 */
+const open = (b: Battle, from: Unit): Unit[] => living(b, other(from.side)).filter((u) => !has(u, 'hide') && !has(u, 'sprawled') && !held(u));
 const inFront = (list: Unit[]): Unit[] => list.filter((u) => u.row === 0);
 
 /** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다. 떠 있는 적에게도 닿지 않는다 */
@@ -79,21 +83,28 @@ export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   return front.some((u) => traitOf(u)?.id === 'guard' && canAct(u)) ? front : foes;
 }
 
-/** 적이 노릴 수 있는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다 */
+/** 적이 노릴 수 있는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노린다 */
 export function quarry(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
-  if (traitOf(u)?.id !== 'blind') return reachable(b, u, reach);
+  const trait = traitOf(u)?.id;
+  if (trait === 'leap') {
+    const back = reachable(b, u, 'any').filter((x) => x.row === 1);
+    if (back.length > 0) return back;
+  }
+  if (trait !== 'blind') return reachable(b, u, reach);
   const heroes = around(b, other(u.side));
   const front = inFront(heroes);
-  return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !has(x, 'under') && !has(x, 'aloft'))];
+  return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !buried(x) && !has(x, 'aloft'))];
 }
 
+/** 숨을 때 물속이 아니라 땅속에 숨는 적인지 */
+export const delves = (u: Unit): boolean => traitOf(u)?.id === 'burrow' || (u.mob !== undefined && MOBS[u.mob].rule?.kind === 'shuffle');
 /** 땅을 흔들면 닿는 적. 땅속에 숨은 것까지 닿고, 떠 있는 것에는 닿지 않는다 */
-export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u) => !has(u, 'aloft') && (!has(u, 'under') || traitOf(u)?.id === 'burrow'));
+export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u) => !has(u, 'aloft') && (!has(u, 'under') || delves(u)));
 
 // ───────── 상태 ─────────
 
 /** 정화와 부적으로 씻기는 것 */
-export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken'];
+export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked'];
 
 /** 허물을 단 사람은 전투마다 한 번, 처음 걸리는 나쁜 것을 벗어 버린다 */
 function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
@@ -103,7 +114,8 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
 }
 
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
-  if (molts(ev, u, s)) return;
+  // 뻗어 있는 것에는 아무것도 닿지 않는다
+  if ((has(u, 'sprawled') && BAD.includes(s)) || molts(ev, u, s)) return;
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
   u.status[s] = Math.max(u.status[s] ?? 0, turns + 1);
   if (statusOf(s).pose === 'drop') u.stance = 'normal';
@@ -127,7 +139,7 @@ export function cleanse(b: Battle, ev: BattleEvent[], u: Unit): boolean {
 
 /** 턴마다 피해를 주는 상태. 더 센 쪽이 남는다 */
 export function sting(ev: BattleEvent[], u: Unit, s: 'burn' | 'poison', turns: number, amount: number): void {
-  if (has(u, 'vajra') || u.hp <= 0 || molts(ev, u, s)) return;
+  if (has(u, 'vajra') || has(u, 'sprawled') || u.hp <= 0 || molts(ev, u, s)) return;
   u.sting[s] = Math.max(u.sting[s] ?? 0, Math.max(1, Math.round(amount)));
   setStatus(ev, u, s, turns);
 }
@@ -167,6 +179,7 @@ function goHome(b: Battle, ev: BattleEvent[], u: Unit): void {
 function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   if (trait?.id === 'hatch') return { hatch: trait.turns };
   if (trait?.id === 'shell') return { shell: trait.hits };
+  if (trait?.id === 'runner' || trait?.id === 'bloom') return { left: trait.turns };
   // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
   if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };
   return {};

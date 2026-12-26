@@ -31,8 +31,6 @@ export interface MobDef {
   windup?: { skill: MobSkillId; chance: number };
   /** 얼굴이 없거나 가려 무엇을 하려는지 보이지 않는다 */
   faceless?: boolean;
-  /** 턴마다 자라는 단계 수 */
-  grows?: number;
   /** 한 턴에 두 번 움직이거나 쉬는 확률 */
   twitch?: number;
   /** 적지 않으면 두 발로 걷는다 */
@@ -59,6 +57,10 @@ export interface MobDef {
   cover?: number;
   /** 곁에 선 것 하나마다 턴이 끝날 때 아무는 몫 */
   feeds?: number;
+  /** 곁의 것이 쓰러질 때마다 더 아프게 때리는 몫 */
+  mourns?: number;
+  /** 가까이서 친 사람에게 되돌려 주는 몫. 모습(form) 차례대로다 */
+  pricks?: number[];
   /** 곁 사냥터의 왕이 따르는 규칙 */
   rule?: RuleDef;
   drop?: Partial<Record<ItemId | 'acorn', number>>;
@@ -94,7 +96,7 @@ export const MOBS: Record<MobId, MobDef> = {
   // 달 없는 절
   egg: M('egg', { name: '달걀귀신', level: 18, hp: 5050, atk: 419, def: 6, spd: 13, exp: 13, coins: [20, 36], row: 0, stances: { normal: 2, assault: 3, counter: 3, first: 2 }, skills: { facesteal: 0.4 }, faceless: true, strike: 'bash', gear: 0.12 }),
   maiden: M('maiden', { name: '접동새', level: 18, hp: 4200, atk: 399, def: 5, spd: 15, evade: 0.08, exp: 14, coins: [22, 38], row: 1, stances: { normal: 5, first: 2, guard: 2 }, skills: { wail: 0.32, hairbind: 0.45 }, drop: { wine: 0.2 }, gait: 'fly', gear: 0.13 }),
-  shade: M('shade', { name: '그림자두꺼비', level: 19, hp: 5900, atk: 350, def: 7, spd: 10, exp: 16, coins: [24, 42], row: 0, stances: { normal: 5, assault: 2 }, skills: { shadowclaw: 0.5 }, grows: 2, gait: 'slide', gear: 0.15 }),
+  shade: M('shade', { name: '그림자두꺼비', level: 19, hp: 5900, atk: 350, def: 7, spd: 10, exp: 16, coins: [24, 42], row: 0, stances: { normal: 5, assault: 2 }, skills: { shadowclaw: 0.5 }, trait: { id: 'grow', steps: 2, how: '올려다볼수록 커진다' }, gait: 'slide', gear: 0.15 }),
   // 이무기 늪
   drowned: M('drowned', { name: '늪메기', level: 21, hp: 6950, atk: 478, def: 7, spd: 12, exp: 14, coins: [26, 46], row: 0, stances: { normal: 4, assault: 3, first: 2 }, skills: { drag: 0.5 }, drop: { wine: 0.2 }, gait: 'slide', sunk: true, gear: 0.13 }),
   crab: M('crab', { name: '참게', level: 21, hp: 6000, atk: 462, def: 190, spd: 8, exp: 15, coins: [28, 48], row: 0, stances: { normal: 3, guard: 4, assault: 1 }, skills: { pinch: 0.45 }, drop: { meat: 0.3 }, gear: 0.14 }),
@@ -134,6 +136,8 @@ const among = <T extends MobId>(list: readonly T[]) => (m: MobId | undefined): m
 export const isLord = among(BOSS_IDS);
 /** 주인이거나 왕. 이겨야 사냥터가 끝난다 */
 export const isBoss = among<BossId>([...BOSS_IDS, ...KING_IDS]);
+/** 제자리를 떠나지 못하는 것. 알, 꽃봉오리, 실뭉치 같은 것이다 */
+export const planted = (id: MobId): boolean => MOBS[id].still === true || MOBS[id].trait?.id === 'bloom';
 /** 주인이나 왕과 싸울 때만 나오는 것 */
 export const retinue = (id: BossId): MobId[] => BOSS_SIDE[id] ?? (isLord(id) ? [] : strays(denWith(id)));
 /** 그것을 데리고 나오는 주인이나 왕 */

@@ -317,8 +317,8 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     tally(run, 'kill');
     tally(run, `kill:${mob}`);
   }
-  // 왕에게 불려 나올 때만 볼 수 있는 것은 얻을 것이 없어도 도감에는 센다
-  for (const u of b.units) if (u.mem.hollow && u.hp <= 0 && keeperOf(u.mob!)) tally(run, `kill:${u.mob}`);
+  // 왕에게 불려 나올 때만 볼 수 있는 것은 얻을 것이 없어도 도감에는 센다. 산삼 잎은 건드리면 쓰러지지 않고 진다
+  for (const u of b.units) if (u.mem.hollow && (u.hp <= 0 || u.mem.spent) && keeperOf(u.mob!)) tally(run, `kill:${u.mob}`);
   run.field.groups = run.field.groups.filter((x) => x.id !== g.id);
   const got: Spoils = { coins: Math.max(0, b.coins), acorn: 0, items: {} };
   for (const mob of b.slain) {

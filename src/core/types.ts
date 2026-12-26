@@ -17,6 +17,13 @@ export interface Dens {
   mushroom: { mob: 'puffball' | 'toadstool' | 'mold' | 'hericium'; king: 'reishi'; charm: 'sporebag'; skill: 'bellybump' | 'sporefan' | 'fuzz' | 'hotpour' | 'decoction' | 'staffblow' | 'sporerain' | 'sowspore' };
   oldwell: { mob: 'newt' | 'crayfish' | 'waterbug' | 'cavefish'; king: 'wellfrog'; charm: 'wellpail'; skill: 'pebbleroll' | 'backthrust' | 'sicklehook' | 'drumroll' | 'bucketsmash' | 'royalcroak' | 'welllid' | 'nightleap' };
   granary: { mob: 'weevil' | 'roach' | 'cricket' | 'silverfish' | 'roachling'; king: 'roachking'; charm: 'roachhorn'; skill: 'riceprick' | 'shellslam' | 'bowscrape' | 'lullaby' | 'nibble' | 'cloakslam' | 'bellydrum' };
+  wolfden: { mob: 'wolf' | 'whitewolf' | 'wilddog' | 'dhole'; king: 'oneeye'; charm: 'wolfcollar'; skill: 'packbite' | 'pawslam' | 'anklebite' | 'rakepass' | 'maul' | 'kinghowl' };
+  deerwood: { mob: 'waterdeer' | 'roe' | 'stagbeetle' | 'deer' | 'redbud' | 'whitebud' | 'goldbud'; king: 'flowerstag'; charm: 'blossom'; skill: 'scream' | 'hindkick' | 'pincerthrow' | 'antlerhook' | 'petalstorm' | 'antlerpush' | 'shakebuds' | 'redbloom' | 'whitebloom' | 'goldbloom' };
+  spiderwood: { mob: 'jumper' | 'orbweaver' | 'trapdoor' | 'spiderling' | 'bobbin'; king: 'weaver'; charm: 'spool'; skill: 'stompdown' | 'netthrow' | 'hatchburst' | 'shuttledart' | 'scissorcut' | 'wrapup' };
+  chestnut: { mob: 'burr' | 'nutweevil' | 'jay' | 'piglet' | 'nut2' | 'nut3'; king: 'nutbros'; charm: 'burrthorn'; skill: 'hug' | 'drillnose' | 'fancut' | 'bowlbutt' | 'nutpunch' | 'ointment' | 'rollover' | 'shieldpush' };
+  flowerbed: { mob: 'nettle' | 'burweed' | 'sunflower' | 'dandelion'; king: 'flytrap'; charm: 'pollen'; skill: 'leafslap' | 'burstick' | 'facebutt' | 'sneeze' | 'perfume' | 'vinewhip' | 'gobble' | 'munch' };
+  cliffnest: { mob: 'goat' | 'hawk' | 'nestegg' | 'martin'; king: 'eagle'; charm: 'eaglefeather'; skill: 'cliffbutt' | 'talondive' | 'swallowcut' | 'talonrake' | 'wingstorm' | 'takeoff' | 'skyfall' };
+  ginsengvale: { mob: 'rootling' | 'bellflower' | 'lacquer' | 'pitviper' | 'sprout'; king: 'oldginseng'; charm: 'oldroot'; skill: 'bellring' | 'tonic' | 'lacquerflick' | 'sevensteps' | 'rootkick' | 'rootsnare' | 'digin' };
 }
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
@@ -45,7 +52,8 @@ export type MobId =
   | BossId;
 
 /** 몹의 성질. 같은 답으로 두 무리를 이기지 못하게 하는 것 */
-export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff' | 'shell' | 'burrow' | 'regen' | 'slippery' | 'thief' | 'split' | 'burst' | 'sturdy' | 'blind' | 'flurry' | 'decoy';
+export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff' | 'shell' | 'burrow' | 'regen' | 'slippery' | 'thief' | 'split' | 'burst' | 'sturdy' | 'blind' | 'flurry' | 'decoy'
+  | 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'grow' | 'runner' | 'bloom' | 'wrap' | 'kin' | 'bait';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -116,7 +124,13 @@ export type StatusId =
   /** 하늘에 떠 있다. 가까이서 치는 공격이 닿지 않는다 */
   | 'aloft'
   /** 산 채로 삼켜졌다. 움직이지 못하고, 적도 건드리지 못한다 */
-  | 'gulped';
+  | 'gulped'
+  /** 실에 감겼다. 실뭉치가 깨질 때까지 삼켜진 것과 같다 */
+  | 'wrapped'
+  /** 뻗었다. 형제가 서 있으면 다시 일어난다. 그동안에는 아무도 건드리지 못한다 */
+  | 'sprawled'
+  /** 과녁이 되었다. 호령한 사람이 없으면 적이 모두 이 사람을 노린다 */
+  | 'marked';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -194,7 +208,7 @@ export interface Bag extends Record<ItemId, number> {
 }
 
 export type FoePlan =
-  | { kind: 'attack' }
+  | { kind: 'attack'; target?: string }
   | { kind: 'skill'; skill: MobSkillId; target?: string }
   | { kind: 'charge'; skill: MobSkillId; target?: string }
   | { kind: 'idle' }
@@ -352,7 +366,8 @@ export type BattleEvent =
   /** 쓰러지며 터졌다 */
   | { t: 'burst'; uid: string }
   | { t: 'revive'; uid: string; hp: number }
-  | { t: 'leave'; uid: string }
+  /** fades는 달아나지 않고 그 자리에서 사라지는 것이다 */
+  | { t: 'leave'; uid: string; fades?: true }
   /** 알이나 애벌레가 다른 것이 되었다 */
   | { t: 'become'; uid: string; unit: Unit }
   /** 껍데기가 막아 줄 남은 수 */

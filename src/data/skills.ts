@@ -255,6 +255,8 @@ export interface MobSkillDef {
   duel?: true;
   /** 땅속으로 숨는다 */
   buries?: true;
+  /** 왕이 제 규칙대로 몸을 숨기는 곳. 이 기술을 쓰고 나면 닿지 않는다 */
+  hides?: 'under' | 'aloft';
   /** 맞은 사람의 돈을 훔친다 */
   steals?: true;
 }
@@ -317,7 +319,7 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
   coil: { name: '몸 조이기', fx: 'coil', reach: 'any', power: 0.95, gives: { status: 'stun', turns: 1, chance: 0.6 } },
   tailswipe: { name: '꼬리치기', fx: 'splash', reach: 'front', power: 1.1 },
   tidal: { name: '해일', fx: 'tidal', reach: 'all', power: 2.6, needs: 'orb' },
-  dive: { name: '물속으로', fx: 'splash', reach: 'self', power: 0 },
+  dive: { name: '물속으로', fx: 'splash', reach: 'self', power: 0, hides: 'under' },
   surge: { name: '솟구치기', fx: 'tidal', reach: 'all', power: 1.35 },
   neworb: { name: '여의주 빚기', fx: 'orbglow', reach: 'self', power: 0 },
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
 import { LEANS, ORB_FULL, has, living, posture, reachable, readyLinks, resolveRound, skillTargets } from '../src/core/battle';
-import { advice, breaks, chain, dueFoe, hindsight, readNature, readStance, shatter, tastes, urge } from '../src/ui/advice';
+import { advice, breaks, chain, choosing, dueFoe, hindsight, readNature, readStance, shatter, tastes, urge } from '../src/ui/advice';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
-import type { Battle, KingId, Order, SkillId, Unit } from '../src/core/types';
+import type { Battle, KingId, MobId, Order, SkillId, Unit } from '../src/core/types';
 import { MOBS, escortOf } from '../src/data/mobs';
 import { ELEMS, SKILLS, STANCES } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, stage, turn } from './kit';
@@ -379,6 +379,15 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     expect(advice(frog, hero(frog, 'warrior'), false)).toMatch(/땅울림.*아껴 두었다가/);
   });
 
+  it('앞사람의 몫만으로 뱉으면 더 때릴 만큼을 적지 않는다', () => {
+    const { b, f } = until('bullfrog', (x) => x.form === 1);
+    const free = living(b, 'ally').find((x) => !has(x, 'gulped'))!;
+    expect(advice(b, free, false)).toMatch(/배를 \d+만큼 더 때리면 뱉는다$/);
+    // 앞사람들이 때리고 난 싸움을 본다
+    f.hp -= f.maxHp * 0.2;
+    expect(advice(b, free, false)).toMatch(/배 속에 있다. 앞사람이 때리고 나면 뱉는다$/);
+  });
+
   it('배 속에 있는 사람을 고치라고 하지 않는다', () => {
     const b = stage({ heroes: ['warrior', 'taoist'], mobs: ['bullfrog'], boss: 'bullfrog' });
     const [w, t, f] = [hero(b, 'warrior'), hero(b, 'taoist'), foe(b)];
@@ -501,6 +510,143 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     expect(slap(need - dealt)).toEqual([dealt, true]);
   });
 
+  describe('여우굴 둘레의 왕', () => {
+    /** 왕과 데려온 것, 네 사람. 주술사는 화염부만 쓴다 */
+    const court = (king: KingId, extra: MobId[] = escortOf(king)): { b: Battle; f: Unit; u: Unit } => {
+      const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs: [king, ...extra], boss: king });
+      for (const x of b.units) Object.assign(x, x.side === 'ally' ? { hp: 99_999, maxHp: 99_999, evade: 0 } : { hp: 1_000_000, maxHp: 1_000_000, def: 0, evade: 0, tell: null, stance: 'normal', plan: { kind: 'idle' } });
+      const u = hero(b, 'mage');
+      u.slots = ['fire'];
+      return { b, f: foe(b), u };
+    };
+
+    it('표적을 짚으면 누구를 노리는지 말하고, 호령할 수 있는 사람에게는 끌어오라고 한다', () => {
+      const { b, f, u } = court('oneeye');
+      const aim = (uid: string): void => void Object.assign(f, { plan: { kind: 'attack', target: uid }, tell: { text: '한 사람을 가리킨다', tone: 'warn', target: uid } });
+      aim(u.uid);
+      expect(advice(b, u, false)).toBe('모두 나를 노린다. 수비로 받는다');
+      aim('taoist');
+      expect(advice(b, u, false)).toMatch(/노린다. 그 사람은 수비로 받는다$/);
+      const w = hero(b, 'warrior');
+      w.slots = ['roar'];
+      expect(advice(b, w, false)).toMatch(/나에게 쏠린다$/);
+    });
+
+    it('실로 감으려 하면 받는 법을, 감긴 사람이 있으면 푸는 법을 말한다', () => {
+      const { b, f, u } = court('weaver', ['bobbin']);
+      Object.assign(f, { plan: { kind: 'charge', skill: 'wrapup', target: 'taoist' } });
+      expect(advice(b, u, false)).toMatch(/실을 뽑는다.*실로 감는다.*수비로 받는다/);
+      Object.assign(f, { charging: { skill: 'wrapup', target: 'taoist' }, plan: { kind: 'skill', skill: 'wrapup', target: 'taoist' } });
+      expect(advice(b, u, false)).toMatch(/수비로 받으면 실이 끊어진다/);
+      Object.assign(f, { charging: null, plan: { kind: 'idle' } });
+      hero(b, 'taoist').status.wrapped = 3;
+      expect(advice(b, u, false)).toMatch(/감겨 있다. 실뭉치를 깨뜨리면 풀려난다. 불/);
+    });
+
+    it('홀린 사람을 삼키려 하면 정신을 차리게 하라고 한다', () => {
+      const { b, f, u } = court('flytrap');
+      hero(b, 'rogue').status.charm = 2;
+      Object.assign(f, { plan: { kind: 'skill', skill: 'gobble', target: 'rogue' } });
+      expect(advice(b, u, false)).toMatch(/홀려서 제 발로 들어간다. 그 전에 .*씻는다/);
+      // 앞사람이 정신을 차리게 하기로 했으면 다시 시키지 않는다
+      hero(b, 'taoist').spd = 999;
+      const soon = look(b, u, { taoist: cast(hero(b, 'taoist'), 'purify') });
+      expect(has(soon.b.units.find((x) => x.uid === 'rogue')!, 'charm')).toBe(false);
+      expect(advice(soon.b, soon.me, false)).toBeNull();
+    });
+
+    it('떠 있는 왕에게 닿지 않는 기술로는 끊으라고 하지 않는다', () => {
+      const { b, f } = court('eagle');
+      const w = hero(b, 'warrior');
+      w.slots = ['quake'];
+      Object.assign(f, { status: { aloft: 3 }, charging: { skill: 'skyfall', target: w.uid }, plan: { kind: 'skill', skill: 'skyfall', target: w.uid } });
+      // 땅에 남은 알에는 닿으므로 쓸 수는 있다
+      expect(skillTargets(b, w, 'quake').map((x) => x.mob)).toEqual(['nestegg', 'nestegg']);
+      expect(advice(b, w, false)).toMatch(/내리꽂는다. 수비로 받으면 부리가 땅에 박힌다$/);
+      expect(urge(b, w)).toBeNull();
+      const m = hero(b, 'mage');
+      m.slots = ['shock'];
+      expect(advice(b, m, false)).toMatch(/마비를 쓰면 떨어진다$/);
+      expect(urge(b, m)).toBe('shock');
+    });
+
+    it('지키는 알은 깨뜨리면 성을 낸다고 알리고, 얼릴 수 있으면 얼리라고 한다', () => {
+      const { b, u } = court('eagle');
+      expect(advice(b, u, false)).toMatch(/두면 매가 되고, 깨뜨리면 .*성을 낸다. 얼리면 깨어나지 않는다/);
+      foe(b, 1).mem.hatch = 1;
+      expect(advice(b, u, false)).toMatch(/곧 매가 된다. 그 전에 깨뜨리면 .*성을 낸다$/);
+      u.slots = ['frost'];
+      expect(advice(b, u, false)).toMatch(/걸면 멎는다$/);
+    });
+
+    it('왕이 이미 성을 냈으면 남은 알은 여느 알처럼 깨뜨리라고 한다', () => {
+      const { b, f, u } = court('eagle');
+      f.status.rage = Infinity;
+      expect(advice(b, u, false)).toBeNull();
+      foe(b, 1).mem.hatch = 1;
+      expect(advice(b, u, false)).toMatch(/곧 매가 된다. 그 전에 쓰러뜨린다$/);
+    });
+
+    it('형제가 고르지 않으면 많이 남은 쪽을, 뻗은 형제가 있으면 나머지를 치라고 한다', () => {
+      const { b, f, u } = court('nutbros', ['nut2', 'nut3']);
+      expect(advice(b, u, false)).toMatch(/껍데기가 \d겹 남았다.*가시에 찔린다/);
+      Object.assign(f, { form: 1, mem: {} });
+      expect(advice(b, u, false)).toBeNull();
+      foe(b, 1).hp = 100_000;
+      expect(advice(b, u, false)).toMatch(/^둘째 알밤만 쓰러뜨리면 곧 다시 일어난다. .+부터 깎는다$/);
+      // 뒷줄에 있어 닿지 않는 형제부터 깎으라고 하지 않는다
+      Object.assign(f, { hp: 500_000 });
+      const w = hero(b, 'warrior');
+      w.slots = ['double'];
+      expect(reachable(b, w, 'near')).not.toContain(foe(b, 2));
+      expect(advice(b, w, false)).toMatch(/다시 일어난다. 셋을 고르게 깎는다$/);
+      foe(b, 1).status.sprawled = 2;
+      expect(advice(b, u, false)).toMatch(/^둘째 알밤이 뻗어 있다. 일어나기 전에/);
+    });
+
+    it('숨은 산삼은 떨고 있는 잎을 치라고 하고, 땅을 흔들 수 있으면 그것을 알린다', () => {
+      const { b, f, u } = court('oldginseng', ['sprout', 'sprout', 'sprout']);
+      Object.assign(f, { plan: { kind: 'skill', skill: 'digin' } });
+      expect(advice(b, u, false)).toMatch(/똑같은 잎이 3개 돋는다. 떨고 있는 것이 진짜다/);
+      Object.assign(f, { form: 1, status: { under: 3 }, plan: { kind: 'idle' } });
+      expect(advice(b, u, false)).toMatch(/떨고 있는 잎을 치면 끌려 나온다. 가짜를 건드리면/);
+      const w = hero(b, 'warrior');
+      w.slots = ['quake'];
+      expect(advice(b, w, false)).toMatch(/땅울림을 쓰면 고를 것도 없이 튀어나온다/);
+    });
+  });
+
+  it('날쌘 적은 지금 피하는지까지, 꽃봉오리는 피면 무슨 일이 있는지까지 말한다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['roe', 'goldbud'] });
+    expect(readNature(b, foe(b))).toMatch(/^날쌤. 가벼운 공격을 먼저 보낸다/);
+    foe(b).mem.slipped = b.round;
+    expect(readNature(b, foe(b))).toBe('날쌤. 지금은 피하지 못한다');
+    expect(readNature(b, foe(b, 1))).toMatch(/^꽃봉오리. 피면 .+\. 무엇부터/);
+  });
+
+  it('꽃봉오리를 겨누면 그 봉오리가 할 일을, 아니면 정보에서 보라고 한다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['goldbud', 'redbud', 'deer'] });
+    const [gold, red, deer] = foes(b) as [Unit, Unit, Unit];
+    const said = [gold, red].map((f) => choosing(b, f));
+    expect(said).toEqual([readNature(b, gold), readNature(b, red)]);
+    expect(said[0]).not.toBe(said[1]);
+    for (const other of [deer, null]) expect(choosing(b, other)).toMatch(/정보에서 보고/);
+    for (const f of [gold, red]) f.hp = 0;
+    expect(choosing(b, deer)).toBeNull();
+  });
+
+  it('지난 턴에 맞은 것을 흉내 내려는 적과, 곧 달아날 적을 알린다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['jay'] });
+    const u = hero(b, 'warrior');
+    expect(advice(b, u, false)).toBeNull();
+    foe(b).mem.mimic = 200;
+    expect(advice(b, u, false)).toMatch(/흉내 내 크게 때린다/);
+    const c = stage({ heroes: ['warrior'], mobs: ['rootling'] });
+    expect(advice(c, hero(c, 'warrior'), false)).toBeNull();
+    foe(c).mem.left = 0;
+    expect(advice(c, hero(c, 'warrior'), false)).toMatch(/곧 달아난다. 그 전에 잡으면 .*줄 때가 있다/);
+  });
+
   it('거꾸로 움직이는 적은 보이는 자세에 속지 말라고 한다', () => {
     const b = stage({ heroes: ['warrior'], mobs: ['treefrog', 'frog'] });
     const [f, u] = [foes(b).find((x) => MOBS[x.mob!].trait?.id === 'bluff')!, hero(b, 'warrior')];
@@ -535,9 +681,9 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
 
   it('갈라진 반쪽은 다시 갈라진다고 하지 않는다', () => {
     const b = stage({ heroes: ['warrior'], mobs: ['worm'] });
-    expect(readNature(foe(b))).toContain('갈라');
+    expect(readNature(b, foe(b))).toContain('갈라');
     foe(b).mem.half = 1;
-    expect(readNature(foe(b))).toBeNull();
+    expect(readNature(b, foe(b))).toBeNull();
   });
 
   it('어느 싸움에서든 글이 온전하다', () => {
@@ -548,7 +694,7 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
       const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs, boss: king, level: 9, seed: seed + 1 });
       for (let i = 0; i < 14 && !b.over; i++) {
         for (const u of living(b, 'ally')) {
-          for (const text of [advice(b, u, true), ...living(b, 'enemy').flatMap((f) => [readStance(b, u, f), readNature(f)])]) if (text) said.add(text);
+          for (const text of [advice(b, u, true), ...living(b, 'enemy').flatMap((f) => [readStance(b, u, f), readNature(b, f)])]) if (text) said.add(text);
         }
         resolveRound(b, chooseOrders(b, living(b, 'ally')));
       }

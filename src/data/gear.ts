@@ -76,6 +76,20 @@ export interface CharmDef {
   draws?: number;
   /** 맞을 때마다 세지는 몫과, 쌓이는 수 */
   grudge?: { by: number; most: number };
+  /** 모두 같은 자세를 잡은 턴에 더 세게 때리는 몫 */
+  packs?: number;
+  /** 한 사람을 고치면 곁의 사람도 함께 낫는 몫 */
+  spills?: number;
+  /** 느려진 적을 더 아프게 때리는 몫 */
+  snares?: number;
+  /** 가까이서 맞으면 되돌려 주는 몫 */
+  pricks?: number;
+  /** 치명타를 맞은 적에게 거는 상태. 주인과 왕에게는 걸리지 않는다 */
+  dazes?: { status: StatusId; turns: number };
+  /** 멀리서 치는 기술이 더 세지는 몫 */
+  afar?: number;
+  /** 산삼을 쓰면 모두가 되찾는 체력의 몫 */
+  broth?: number;
   desc: string;
 }
 

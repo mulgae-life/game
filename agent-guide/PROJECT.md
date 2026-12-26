@@ -1,7 +1,7 @@
 ---
 name: project
 description: 금수강산 프로젝트 핵심 요약. 프로젝트 구조와 기술 스택 파악용.
-last-updated: 2026-12-26
+last-updated: 2026-12-27
 ---
 
 # 프로젝트 개요
@@ -92,7 +92,7 @@ game/
 | 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
 | 전투 규칙 | `src/core/battle/{state,damage,skills,heroes,foes,combos,links}.ts` | 상태와 대상, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기, 연계 | 영역 |
-| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
 | 전투 규칙 | `src/core/ai/{foresee,view,ideas,index}.ts` | 동료와 자동 전투의 판단. 앞사람이 할 일을 그려 보기, 이번 턴의 전망, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
 | 전투 규칙 | `src/core/yard.ts`, `src/data/yard.ts`, `src/ui/yardWindow.ts` | 연습장. 기술과 갈래를 잃는 것 없이 시험하기 | 영역 |
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
@@ -103,7 +103,7 @@ game/
 | 화면 바탕 | `src/view/{Stage,BootScene,Captions}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록, 지도 위의 이름과 말 | 영역 |
 | 화면 바탕 | `src/ui/{dress,Stick,fingers}.ts` | 화면과 설정에 맞춰 도트와 글자 크기를 CSS 변수로 넣기, 방향 스틱, 스틱을 잡은 채 다른 손가락으로 단추 누르기 | 영역 |
 | 첫 화면 | `src/ui/{titleScreen,TitleArt}.ts` | 첫 화면의 단추와 배경 그림 | 영역 |
-| 전투 화면 | `src/view/BattleScene.ts`, `src/view/battle/` | 사건 재생(`Replay`), 인물(`Fighter`), 효과(`Effects`), 화면의 크기에서 정하는 설 자리(`stand`) | 영역 |
+| 전투 화면 | `src/view/BattleScene.ts`, `src/view/battle/` | 사건 재생(`Replay`), 인물(`Fighter`), 효과(`Effects`), 화면의 크기에서 정하는 설 자리(`stand`), 머리 위 예고를 겹치지 않게 놓는 자리(`tags`) | 영역 |
 | 전투 화면 | `src/ui/{BattlePanel,advice,Momentum,BossBar,PartyBar}.ts` | 명령판, 귀띔, 기세, 체력 표시 | 영역 |
 | 창 | `src/ui/{Shell,window,dom}.ts`, `src/ui/*Window*.ts`, `src/ui/style/` | 화면 뼈대, 창과 단추의 공통 동작, 창마다의 내용 | 영역 |
 | 설명서 | `src/ui/guideWindow.ts`, `src/ui/guide/` | 설명서의 장과 쪽. 수치와 이름은 자료에서 읽어 그린다 | 영역 |

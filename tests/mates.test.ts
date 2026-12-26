@@ -2,22 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { ideasOf, partners } from '../src/core/ai/ideas';
 import { blowWorth, incoming, look, meets } from '../src/core/ai/view';
-import { FULL, ORB_FULL, aimable, bringsOf, burstOf, forecast, has, living, resolveRound } from '../src/core/battle';
+import { FULL, ORB_FULL, aimable, bringsOf, burstOf, forecast, has, living, resolveRound, slips } from '../src/core/battle';
 import { planOf } from '../src/core/party';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
 import type { Crowd } from '../src/data/kings';
-import { MOBS } from '../src/data/mobs';
+import { MOBS, escortOf } from '../src/data/mobs';
 import { SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
-import type { Battle, CharmId, ClassId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import type { Battle, CharmId, ClassId, DenId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import { openBattle } from '../src/core/run';
 import { all, calm, cast, chooseOrder, does, foe, foes, hero, hit, stage } from './kit';
+import { outfit, place, squad } from './play';
 
 // 동료의 판단. 어떤 형편에서 무엇을 골라야 하는지 하나씩 본다
 
 const NONE = { meat: 0, wine: 0, ginseng: 0, talisman: 0, acorn: 0 };
 const skillOf = (o: Order): SkillId | null => (o.cmd.kind === 'skill' ? o.cmd.skill : null);
+const aims = (o: Order): string | undefined => ('target' in o.cmd ? o.cmd.target : undefined);
 
 /** 적이 모아 둔 기를 터뜨리는 턴 */
 function unleash(f: Unit, skill: MobSkillId, target?: string): void {
@@ -397,6 +400,25 @@ describe('사람이 고른 명령을 보고', () => {
     expect(helped((w, f) => cast(w, 'last', f))).toBe(20);
   });
 
+  it('체력을 걸기로 한 사람보다 먼저 움직이는 자세로는 고치지 않는다', () => {
+    let healed = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      // 전사가 먼저 체력을 걸고, 적이 때리고, 도사가 마지막에 움직인다
+      const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['piglet', 'piglet'], level: 17, seed, more: { bag: NONE } });
+      const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+      for (const f of foes(b)) Object.assign(f, { stance: 'normal', plan: { kind: 'attack' }, tell: null, spd: 20, atk: 160, hp: 99_999, maxHp: 99_999 });
+      Object.assign(w, { spd: 40, evade: 0 });
+      Object.assign(t, { spd: 5, slots: ['heal'] });
+      const given = { warrior: cast(w, 'taegeuk', foe(b)) };
+      const o = chooseOrders(b, [t], given).taoist!;
+      if (skillOf(o) !== 'heal' || aims(o) !== 'warrior') continue;
+      const ev = resolveRound(b, { ...given, taoist: o });
+      healed += 1;
+      expect(all(ev, 'heal').some((e) => e.uid === 'warrior'), `씨앗 ${seed} ${o.stance}`).toBe(true);
+    }
+    expect(healed).toBeGreaterThan(0);
+  });
+
   it('늦게 올 회복을 믿고, 남은 체력으로 치는 기술을 먼저 쓰지 않는다', () => {
     const pick = (spd: number): SkillId | null => {
       const b = stage({ heroes: ['taoist', 'warrior'], mobs: ['lostwarrior'], more: { bag: NONE } });
@@ -642,6 +664,231 @@ describe('타고난 성질을 알고 친다', () => {
       return skillOf(o) === 'hide' ? o.stance : 'normal';
     }));
     expect(stances(['newt', 'crayfish'])).not.toContain('counter');
+  });
+});
+
+describe('여우굴 둘레의 적을 알고 친다', () => {
+  const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+  const ideaFor = (b: Battle, cls: ClassId, want: (o: Order['cmd']) => boolean) => ideasOf(look(b, hero(b, cls), {}), false).find((i) => want(i.cmd))!;
+  /** 모두 보통 자세로 때리려는 적 */
+  const plain = (b: Battle): Unit[] => foes(b).map((u) => Object.assign(u, { stance: 'normal' as const, plan: { kind: 'attack' as const }, tell: null, evade: 0 }));
+
+  it('표적이 된 사람에게 모두가 달려든다고 본다', () => {
+    const b = stage({ heroes: ['warrior', 'rogue', 'taoist'], mobs: ['oneeye', 'wolf', 'wolf'], boss: 'oneeye', level: 15 });
+    plain(b);
+    hero(b, 'taoist').status.marked = 1;
+    expect(new Set(look(b, hero(b, 'warrior'), {}).threats.map((t) => t.to))).toEqual(new Set(['taoist']));
+    // 호령한 사람이 있으면 그쪽이 먼저다
+    hero(b, 'warrior').status.taunt = 1;
+    expect(new Set(look(b, hero(b, 'taoist'), {}).threats.map((t) => t.to))).toEqual(new Set(['warrior']));
+  });
+
+  it('뚫는 적 앞에서는 막아도 소용없으므로 수비하지 않는다', () => {
+    const guards = (mob: MobId): number => SEEDS.filter((seed) => {
+      const b = stage({ heroes: ['warrior'], mobs: [mob], level: 16, seed, more: { bag: NONE } });
+      const [w, [f]] = [hero(b, 'warrior'), plain(b) as [Unit]];
+      Object.assign(f, { atk: 300, spd: 999, hp: 99_999, maxHp: 99_999 });
+      w.slots = [];
+      w.hp = Math.round(look(b, w, {}).threats[0]!.blow * 1.1);
+      return chooseOrder(b, w).stance === 'guard';
+    }).length;
+    expect(guards('piglet')).toBe(SEEDS.length);
+    expect(guards('nutweevil')).toBe(0);
+  });
+
+  it('가시가 돋은 적과 옻나무를 가까이서 치는 것을 낮게 친다', () => {
+    const w = (mob: MobId, set: (u: Unit) => void = () => {}): { near: number; far: number; gain: number } => {
+      const b = stage({ heroes: ['warrior'], mobs: [mob], level: 17 });
+      const u = hero(b, 'warrior');
+      set(u);
+      const [v, f] = [look(b, u, {}), foe(b)];
+      return { near: blowWorth(v, f, f.hp / 2, { near: true }), far: blowWorth(v, f, f.hp / 2), gain: ideaFor(b, 'warrior', (c) => c.kind === 'attack').gain };
+    };
+    const [burr, clad] = [w('burr'), w('burr', (u) => (u.status.vajra = 2))];
+    expect(burr.near).toBeLessThan(burr.far);
+    expect(clad.near).toBe(clad.far);
+    // 이미 쇠약하면 옻이 더 오르지 않는다
+    expect(w('nettle').gain).toBeLessThan(w('nettle', (u) => (u.status.curse = 4)).gain);
+  });
+
+  it('산삼 잎은 진짜만 건드린다', () => {
+    for (const seed of SEEDS) {
+      const b = stage({ heroes: ['warrior', 'rogue', 'mage'], mobs: ['oldginseng', 'sprout', 'sprout', 'sprout'], boss: 'oldginseng', level: 18, seed, more: { bag: NONE } });
+      const [king, ...leaves] = foes(b) as [Unit, ...Unit[]];
+      Object.assign(king, { form: 1, status: { under: 3 }, plan: { kind: 'idle' } });
+      const real = leaves[seed % 3]!;
+      real.mem.real = 1;
+      const orders = chooseOrders(b, living(b, 'ally'));
+      const touched = Object.values(orders).map(aims).filter((uid) => leaves.some((x) => x.uid === uid));
+      expect(touched, `씨앗 ${seed}`).toContain(real.uid);
+      // 앞사람이 뽑은 뒤에는 잎이 남아 있지 않으므로 다른 잎을 겨누는 사람이 없다
+      expect(new Set(touched)).toEqual(new Set([real.uid]));
+    }
+  });
+
+  it('삼 형제는 고르게 깎고, 나머지가 멀쩡하면 하나만 끝내는 것을 값지게 보지 않는다', () => {
+    const brothers = (...left: number[]): Battle => {
+      const b = stage({ heroes: ['warrior', 'mage'], mobs: ['nutbros', 'nut2', 'nut3'], boss: 'nutbros', level: 17, more: { bag: NONE } });
+      plain(b).forEach((u, i) => Object.assign(u, { form: i === 0 ? 1 : 0, hp: Math.round(u.maxHp * left[i]!), mem: {}, row: 0 }));
+      return b;
+    };
+    const worth = (b: Battle, i: number): number => blowWorth(look(b, hero(b, 'warrior'), {}), foe(b, i), 1000);
+    const uneven = brothers(0.9, 0.3, 0.9);
+    expect(worth(uneven, 2)).toBeGreaterThan(worth(uneven, 1));
+    const kill = (b: Battle): number => blowWorth(look(b, hero(b, 'warrior'), {}), foe(b, 1), foe(b, 1).hp * 2);
+    const fresh = brothers(1, 0.2, 1);
+    const last = brothers(1, 0.2, 1);
+    for (const i of [0, 2]) Object.assign(foe(last, i), { hp: 1, status: { sprawled: 2 } });
+    expect(kill(last)).toBeGreaterThan(kill(fresh) + 1);
+  });
+
+  it('감긴 사람이 있으면 실뭉치부터 깨뜨린다', () => {
+    // 실뭉치가 얼마나 빨리 깨지는지에 따라 달라지므로, 그곳까지 온 일행답게 장비를 갖추고 잰다
+    const goes = (cls: ClassId | null): number => SEEDS.filter((seed) => {
+      const run = outfit(squad('warrior', 16, seed), 2);
+      const b = openBattle(run, place(run, ['weaver', 'bobbin']), false);
+      Object.assign(foe(b), { stance: 'normal', plan: { kind: 'attack' }, tell: null });
+      const who = living(b, 'ally').find((u) => u.cls === cls);
+      if (who) who.status.wrapped = 3;
+      const orders = chooseOrders(b, living(b, 'ally').filter((u) => u !== who));
+      return Object.values(orders).filter((o) => aims(o) === foe(b, 1).uid).length >= 2;
+    }).length;
+    for (const cls of ['rogue', 'mage', 'taoist'] as const) expect(goes(cls), cls).toBeGreaterThanOrEqual(SEEDS.length * 0.7);
+  });
+
+  it('꽃봉오리는 피어서 벌일 일만큼 꺾는 것을 더 친다', () => {
+    const b = stage({ heroes: ['warrior', 'mage', 'taoist'], mobs: ['flowerstag', 'goldbud', 'redbud', 'whitebud'], boss: 'flowerstag', level: 15 });
+    const [king, ...buds] = foes(b) as [Unit, ...Unit[]];
+    // 흰 꽃이 고칠 것이 있다
+    king.hp = Math.round(king.maxHp / 2);
+    const v = look(b, hero(b, 'mage'), {});
+    for (const u of buds) {
+      const idle: Unit = { ...u, mob: 'spiderling', atk: 0 };
+      expect(blowWorth(v, u, u.hp * 2), u.name).toBeGreaterThan(blowWorth(v, idle, u.hp * 2));
+    }
+  });
+
+  it('얼리면 피지 못하는 것을 알고, 꽃봉오리를 얼리는 것을 더 친다', () => {
+    const hurry = (mob: MobId): number => {
+      const b = stage({ heroes: ['mage'], mobs: ['flowerstag', mob], boss: 'flowerstag', level: 16 });
+      hero(b, 'mage').slots = ['frost'];
+      const f = foe(b, 1);
+      Object.assign(f, { atk: 100, stance: 'normal', plan: { kind: 'idle' }, tell: null });
+      return ideaFor(b, 'mage', (c) => c.kind === 'skill' && c.target === f.uid).haste.filter((h) => h.than.uid === f.uid).reduce((n, h) => n + h.worth, 0);
+    };
+    expect(hurry('goldbud')).toBeGreaterThan(hurry('sprout'));
+  });
+
+  it('산삼을 들고 달아날 동자삼을, 다른 것이 같은 적보다 먼저 잡는다', () => {
+    /** 똑같은 둘 가운데 뒤에 적힌 것을 겨눈 수. 값어치가 같으면 앞에 적힌 것을 겨눈다 */
+    const second = (mobs: MobId[]): number => SEEDS.filter((seed) => {
+      const b = stage({ heroes: ['warrior'], mobs, level: 18, seed, more: { bag: NONE } });
+      for (const u of plain(b)) Object.assign(u, { hp: 40, maxHp: 4000, atk: 100, def: 0, row: 0, spd: 1, plan: { kind: 'idle' } });
+      // 잘 듣는 성질이 달라 갈리지 않게 칼로만 친다
+      hero(b, 'warrior').slots = [];
+      return aims(chooseOrder(b, hero(b, 'warrior'))) === foe(b, 1).uid;
+    }).length;
+    expect([second(['goat', 'goat']), second(['goat', 'rootling'])]).toEqual([0, SEEDS.length]);
+  });
+
+  it('홀린 사람을 삼키려고 기다리는 왕보다 먼저 정신을 차리게 한다', () => {
+    let woke = 0;
+    for (const seed of SEEDS) {
+      const b = stage({ heroes: ['taoist', 'warrior', 'mage'], mobs: ['flytrap'], boss: 'flytrap', level: 17, seed, more: { bag: NONE } });
+      const mage = hero(b, 'mage');
+      mage.status.charm = 3;
+      Object.assign(foe(b), { stance: 'normal', plan: { kind: 'skill', skill: 'gobble', target: mage.uid }, tell: { text: '제 발로 들어온다', tone: 'warn', target: mage.uid } });
+      hero(b, 'taoist').slots = ['purify', 'heal', 'curse'];
+      const orders = chooseOrders(b, living(b, 'ally').filter((u) => !has(u, 'charm')));
+      if (skillOf(orders.taoist!) !== 'purify') continue;
+      const ev = resolveRound(b, { ...orders, mage: does({ kind: 'rest' }) });
+      if (!has(mage, 'gulped') && all(ev, 'log').some((e) => e.text.includes('정신을 차리고'))) woke += 1;
+    }
+    expect(woke).toBeGreaterThanOrEqual(SEEDS.length * 0.8);
+  });
+
+  it('날쌘 적이 피할 한 대에 큰 기술을 쓰지 않는다', () => {
+    const big = (tired: boolean): number => SEEDS.filter((seed) => {
+      const b = stage({ heroes: ['mage'], mobs: ['roe'], level: 16, seed, more: { bag: NONE } });
+      const [f] = plain(b) as [Unit];
+      if (tired) f.mem.slipped = b.round;
+      expect(slips(b, f)).toBe(!tired);
+      Object.assign(f, { hp: 99_999, maxHp: 99_999, atk: 1 });
+      hero(b, 'mage').slots = ['frost', 'fire'];
+      return skillOf(chooseOrder(b, hero(b, 'mage'))) === 'frost';
+    }).length;
+    expect(big(false)).toBe(0);
+    expect(big(true)).toBeGreaterThan(SEEDS.length / 2);
+    /** 잔불로 이 적을 칠 때 피해 말고 얻는 것 */
+    const burns = (tired: boolean): number => {
+      const b = stage({ heroes: ['mage'], mobs: ['roe'], level: 20 });
+      hero(b, 'mage').slots = ['ember'];
+      if (tired) foe(b).mem.slipped = b.round;
+      return ideaFor(b, 'mage', (c) => c.kind === 'skill').gain;
+    };
+    // 피한 적에게는 불도 붙지 않는다
+    expect(burns(false)).toBeLessThan(burns(true));
+  });
+
+  it('몸을 숨기려는 적은 그보다 먼저 움직일 수 있을 때만 노린다', () => {
+    /** 이번 턴에 숨을 적을 겨눈 씨앗의 수. early면 적이 누구보다 먼저 움직인다 */
+    const aimed = (cls: ClassId, slots: SkillId[], mob: MobId, skill: MobSkillId, early: boolean): number => SEEDS.filter((seed) => {
+      const b = stage({ heroes: [cls], mobs: [mob], boss: mob === 'eagle' ? mob : undefined, level: 20, seed, more: { bag: NONE } });
+      const u = hero(b, cls);
+      Object.assign(foe(b), { evade: 0, stance: early ? 'first' : 'normal', spd: early ? 999 : 1, plan: { kind: 'skill', skill }, tell: { text: '숨으려 한다', tone: 'info' } });
+      u.slots = slots;
+      return aims(chooseOrder(b, u)) === foe(b).uid;
+    }).length;
+    const [NEVER, ALWAYS] = [0, SEEDS.length];
+    // 날아오른 적에게는 칼이 닿지 않고, 멀리서 치는 것은 닿는다
+    expect([true, false].map((early) => aimed('rogue', [], 'eagle', 'takeoff', early))).toEqual([NEVER, ALWAYS]);
+    expect([true, false].map((early) => aimed('mage', ['fire'], 'eagle', 'takeoff', early))).toEqual([ALWAYS, ALWAYS]);
+    // 땅속으로 들어가면 멀리서 치는 것도, 피해 없이 묶기만 하는 것도 닿지 않는다
+    expect([true, false].map((early) => aimed('mage', ['fire'], 'trapdoor', 'burrow', early))).toEqual([NEVER, ALWAYS]);
+    expect([true, false].map((early) => aimed('mage', ['shock'], 'trapdoor', 'burrow', early))).toEqual([NEVER, ALWAYS]);
+  });
+
+  it('남이 명령을 고친 뒤에도 저마다 겨눈 적에게 닿는다', () => {
+    const wasted: string[] = [];
+    for (const [den, cls, seed] of [['cliffnest', 'warrior', 1], ['cliffnest', 'rogue', 7], ['cliffnest', 'mage', 7], ['cliffnest', 'taoist', 7], ['ginsengvale', 'warrior', 1], ['ginsengvale', 'mage', 1]] as [DenId, ClassId, number][]) {
+      const { king, advise } = denOf(den);
+      const run = outfit(squad(cls, advise + 1, seed), 2);
+      const b = openBattle(run, place(run, [king, ...escortOf(king)]), false);
+      while (!b.over && b.round < 40) {
+        const team = living(b, 'ally');
+        const orders = chooseOrders(b, team, {}, team[0]!);
+        for (const u of team) {
+          const { [u.uid]: mine, ...rest } = orders;
+          if (!meets(look(b, u, rest), mine!.stance, mine!.cmd)) wasted.push(`${den} ${cls} ${b.round}턴 ${u.name}: 차례가 어긋남`);
+        }
+        const ev = resolveRound(b, orders);
+        for (const e of all(ev, 'log')) if (e.text.endsWith('닿는 적이 없다')) wasted.push(`${den} ${cls} ${b.round}턴 ${e.text}`);
+      }
+    }
+    expect(wasted).toEqual([]);
+  });
+
+  it('왕이 지키는 알은 깨뜨리면 왕이 성을 내므로 낮게 친다', () => {
+    const kill = (angry: boolean): number => {
+      const b = stage({ heroes: ['warrior', 'mage'], mobs: ['eagle', 'nestegg', 'nestegg'], boss: 'eagle', level: 17 });
+      if (angry) foe(b).status.rage = Infinity;
+      const v = look(b, hero(b, 'mage'), {});
+      return blowWorth(v, foe(b, 1), foe(b, 1).hp * 2);
+    };
+    expect(kill(false)).toBeLessThan(kill(true));
+  });
+
+  it('노리개로 곁의 사람까지 고칠 몫을 친다', () => {
+    const gain = (charm: CharmId | null, hurt: boolean): number => {
+      const b = stage({ heroes: ['taoist', 'warrior', 'rogue'], mobs: ['goat'], level: 17 });
+      const t = hero(b, 'taoist');
+      Object.assign(t, { charm, slots: ['heal'] });
+      hero(b, 'warrior').hp = 100;
+      if (hurt) hero(b, 'rogue').hp = 100;
+      return ideaFor(b, 'taoist', (c) => c.kind === 'skill' && c.target === 'warrior').gain;
+    };
+    expect(gain('blossom', true)).toBeGreaterThan(gain(null, true));
+    expect(gain('blossom', false)).toBeCloseTo(gain(null, false));
   });
 });
 

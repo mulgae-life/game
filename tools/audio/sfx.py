@@ -860,6 +860,16 @@ def _(r, i):  # 캥! 하고 길게 꺾이는 울음
     return space(lay((0, .75, yip), (.19, 1, howl)), 'cave', .3, .4)
 
 
+@make('howl', HIT - .5)
+def _(r, i):  # 아우우우: 한 마리가 부르면 멀리서 두 마리가 받는다
+    def wolf(s, lo, hi):
+        t = T(s)
+        f = glide(s, [(0, lo), (.16 * s, hi * .93), (.34 * s, hi), (.74 * s, hi * .97), (s, lo * 1.2)]) * (1 + .013 * np.sin(2 * np.pi * 5.4 * t) * _smooth(t / (.5 * s)))
+        body = tone(f, s, (1, .6, .34, .2, .11, .06)) + .06 * bp(noise(s, r), 500, 3200, 1)
+        return mouth(body, [(0, '아'), (.13 * s, '오'), (.4 * s, '우'), (s, '우')], 1.0, 1.6) * env(s, [(0, 0), (.05, .8), (.3 * s, 1), (.72 * s, .8), (s, 0)])
+    return space(lay((0, 1, wolf(1.25, 262, 523)), (.3, .42, wolf(1.05, 330, 659)), (.46, .32, wolf(.95, 196, 392))), 'cave', .3, .35)[:int(1.6 * SR)]
+
+
 @make('laugh', HIT - .5)
 def _(r, i):  # 껄껄껄껄
     parts = []

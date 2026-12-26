@@ -203,9 +203,11 @@ describe('삼키는 왕', () => {
   it('왕이 쓰러지면 배 속에서 나온다', () => {
     for (const kill of [(b: Battle, u: Unit) => ((u.hp = 1), turn(b, { [living(b, 'ally').find((x) => !has(x, 'gulped'))!.cls!]: hit(u) })), (b: Battle, u: Unit) => (Object.assign(u, { hp: 5, status: { poison: 2 }, sting: { poison: 50 } }), living(b, 'ally').forEach((x) => (x.atk = 0)), turn(b))]) {
       const [b, u, prey] = swallowed();
-      kill(b, u);
+      const ev = kill(b, u);
       expect(b.over).toBe('win');
       expect(has(prey, 'gulped')).toBe(false);
+      // 쓰러진 왕이 다시 일어선 모습으로 바뀌지 않는다
+      expect(ev.slice(ev.findIndex((e) => e.t === 'down' && e.uid === u.uid)).filter((e) => e.t === 'form')).toEqual([]);
     }
   });
 });

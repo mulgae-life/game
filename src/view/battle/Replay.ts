@@ -57,6 +57,9 @@ const STOP: Record<Weight, number> = { 0: 30, 1: 50, 2: 90, 3: 150 };
 const AURA: Record<ClassId | 'foe', number> = { warrior: 0xff9878, rogue: 0xa8f0dc, mage: 0xffb060, taoist: 0xfff4c0, foe: 0xff7860 };
 const auraOf = (v: Fighter): number => (v.cls ? AURA[v.cls] : (flairOf(v).aura ?? AURA.foe));
 
+/** 붙들린 상태. 왕이 삼켰거나 실뭉치에 감겼다 */
+type Held = Extract<StatusId, 'gulped' | 'wrapped'>;
+
 /** 피해가 덜 들어간 까닭 */
 const DULLED = new Set<Edge>(['guard', 'dull', 'shell', 'cover']);
 /** 숫자 곁에 함께 띄우는 까닭. 수비는 스스로 고른 것이라 적지 않는다 */
@@ -292,7 +295,7 @@ export class Replay {
       case 'revive':
         return v ? this.showRevive(v, e.hp) : undefined;
       case 'leave':
-        if (v) await this.showLeave(v);
+        if (v) await (e.fades ? this.showFade(v, together) : this.showLeave(v));
         return;
       case 'mastery':
         if (v) this.fx.pop(v, `${MASTERY_NAMES[e.lv]}!`, '#f0d870', 1, -8);
@@ -425,6 +428,8 @@ export class Replay {
       return;
     }
     v.pose('ready');
+    // 뛰어넘는 적은 앞줄의 머리 위로 뛴다
+    if (v.mob && MOBS[v.mob].trait?.id === 'leap') return this.leap(v, to.home.x - dir * gap, y, 44, DASH);
     await this.move(v, to.home.x - dir * gap, y, how === 'ram' ? RAM : DASH, how === 'ram' ? 'Expo.easeIn' : 'Quad.easeIn');
   }
 
@@ -798,34 +803,39 @@ export class Replay {
     void this.fxOn(flairOf(v).emerge ?? 'broomdust', v);
   }
 
-  /** 사람을 삼킨 왕과 그 입의 자리 */
-  private maw(): { lord: Fighter; at: Spot } {
-    const lord = [...this.board.views.values()].find((x) => x.boss)!;
-    return { lord, at: { x: lord.sprite.x - lord.body.wide[0] * 0.55, y: lord.sprite.y - lord.tall * 0.5 } };
+  /** 사람을 가둔 것과 그 자리. 삼켜졌으면 왕의 입이고, 감겼으면 앞에 선 실뭉치다 */
+  private cage(s: Held): { by: Fighter; at: Spot } {
+    const all = [...this.board.views.values()];
+    if (s === 'gulped') {
+      const by = all.find((x) => x.boss)!;
+      return { by, at: { x: by.sprite.x - by.body.wide[0] * 0.55, y: by.sprite.y - by.tall * 0.5 } };
+    }
+    const by = all.findLast((x) => x.mob && MOBS[x.mob].trait?.id === 'wrap')!;
+    return { by, at: { x: by.home.x, y: by.home.y - by.tall * 0.5 } };
   }
 
-  /** 산 채로 삼켜진다 */
-  private async showGulped(v: Fighter): Promise<void> {
-    const { at } = this.maw();
+  /** 산 채로 갇힌다 */
+  private async showHeld(v: Fighter, s: Held): Promise<void> {
+    const { at } = this.cage(s);
     this.engage(v);
     v.stop?.();
     this.board.tweens.killTweensOf(v.sprite);
     v.hidden = true;
     v.shadow.setVisible(false);
-    this.cue('drink');
+    this.cue(s === 'gulped' ? 'drink' : 'flee');
     await new Promise<void>((ok) => this.board.tweens.add({ targets: v.sprite, x: at.x, y: at.y + v.tall * 0.4, alpha: 0, duration: this.fx.ms(200), ease: 'Quad.easeIn', onComplete: () => ok() }));
     v.busy = false;
   }
 
-  /** 입에서 튀어나와 제자리에 떨어진다 */
-  private async showSpat(v: Fighter): Promise<void> {
-    const { lord, at } = this.maw();
+  /** 튀어나와 제자리에 떨어진다 */
+  private async showFreed(v: Fighter, s: Held): Promise<void> {
+    const { by, at } = this.cage(s);
     // 배가 꺼진 모습으로 바뀔 때까지 입을 벌리고 있는다
-    if (!lord.down) {
-      this.engage(lord);
-      lord.pose('spit');
+    if (s === 'gulped' && !by.down) {
+      this.engage(by);
+      by.pose('spit');
     }
-    this.cue('wave', { rate: 1.4, volume: 0.7 });
+    this.cue(s === 'gulped' ? 'wave' : 'slash2', { rate: s === 'gulped' ? 1.4 : 0.8, volume: 0.7 });
     this.engage(v);
     v.hidden = false;
     v.sprite.setPosition(at.x, at.y + v.tall * 0.4).setAlpha(v.shade);
@@ -927,7 +937,7 @@ export class Replay {
     v.stop?.();
     const back = (v.rooted ? [3, 5, 8, 10] : [6, 10, 16, 22])[force]!;
     this.board.tweens.add({ targets: v.sprite, x: v.home.x + (v.side === 'ally' ? -back : back), duration: this.fx.ms(60), ease: 'Quad.easeOut' });
-    if (force >= 2) void this.fx.strip('smoke', v.home.x, v.home.y - 8, { depth: v.home.y - 0.5, scale: 0.75 });
+    if (force >= 2) void this.fx.strip('smoke', v.home.x, v.home.y - 8, { depth: v.depth - 0.5, scale: 0.75 });
     if (!dying) this.later(v, 220 + force * 40, () => this.home(v));
   }
 
@@ -985,7 +995,8 @@ export class Replay {
       v.rest = on ? 'fly' : 'idle';
       return;
     }
-    if (s === 'gulped') return on ? this.showGulped(v) : this.showSpat(v);
+    if (s === 'gulped' || s === 'wrapped') return on ? this.showHeld(v, s) : this.showFreed(v, s);
+    if (s === 'sprawled') return on ? this.showSprawl(v) : this.showRise(v);
     const t = statusOf(s);
     if (!on || !t.icon) return;
     const word = t.shout ?? t.name;
@@ -1004,6 +1015,33 @@ export class Replay {
     this.fx.pop(v, word, t.good ? '#98d0b8' : '#b084c8', 0, -10);
     if (!this.voiced) this.cue(t.good ? 'buff' : 'debuff', { volume: 0.6 });
     await this.fx.wait(together ? 40 : 140);
+  }
+
+  /** 옆으로 나동그라진다 */
+  private async showSprawl(v: Fighter): Promise<void> {
+    this.engage(v);
+    v.stop?.();
+    this.board.tweens.killTweensOf(v.sprite);
+    v.lay(true);
+    this.fx.pop(v, '뻗었다!', '#f0d870', 1);
+    this.cue('quake', { volume: 0.5, rate: 1.3 });
+    // 누운 그림은 옆구리를 짚으므로, 서 있던 자리에서 이어지게 세워서 시작한다
+    v.sprite.setAngle(0).setPosition(v.home.x + v.body.wide[1], v.home.y - v.body.tall / 2);
+    await new Promise<void>((ok) => this.board.tweens.add({ targets: v.sprite, x: v.home.x, y: v.home.y, angle: 90, duration: this.fx.ms(360), ease: 'Bounce.easeOut', onComplete: () => ok() }));
+    v.busy = false;
+    v.settle();
+  }
+
+  /** 벌떡 일어난다 */
+  private async showRise(v: Fighter): Promise<void> {
+    this.engage(v);
+    v.lay(false);
+    v.pose('ready');
+    this.cue('interrupt', { volume: 0.6 });
+    await this.leap(v, v.home.x, v.home.y, 20, 240);
+    v.busy = false;
+    v.pose(v.rest);
+    v.settle();
   }
 
   /** 모으던 기운이 깨져 흩어진다 */
@@ -1056,7 +1094,8 @@ export class Replay {
     v.shadow.setVisible(false);
   }
 
-  private async showDown(v: Fighter, together: boolean): Promise<void> {
+  /** 싸움에서 물러나게 한다 */
+  private retire(v: Fighter): void {
     v.down = true;
     v.tell('');
     v.setStatus([]);
@@ -1065,6 +1104,18 @@ export class Replay {
     // 맞고 물러나던 중에 쓰러져도 화면 크기가 바뀌면 제자리로 옮긴다
     v.busy = false;
     this.board.tweens.killTweensOf(v.sprite);
+  }
+
+  /** 할 일을 마치고 그 자리에서 스러진다 */
+  private async showFade(v: Fighter, together: boolean): Promise<void> {
+    this.retire(v);
+    v.shadow.setVisible(false);
+    this.board.tweens.add({ targets: v.sprite, alpha: 0, duration: this.fx.ms(260) });
+    await this.fx.wait(together ? 40 : 200);
+  }
+
+  private async showDown(v: Fighter, together: boolean): Promise<void> {
+    this.retire(v);
     if (v.side === 'ally') return this.showFall(v, together);
     v.shadow.setVisible(false);
     if (v.boss) return this.showBossDown(v);
@@ -1190,7 +1241,8 @@ export class Replay {
     if (sfx) this.cue(sfx, { rate });
     if (reveal) return this.reveal(v, next, reveal, wait, hooks);
     v.wear(next);
-    this.home(v);
+    // 숨은 동안에는 가라앉던 움직임을 끊지 않는다
+    if (!v.hidden) this.home(v);
     if (fx) void this.fxOn(fx, v);
     if (shake) this.fx.shake(...shake);
     if (flash) this.fx.flash(260, flash);

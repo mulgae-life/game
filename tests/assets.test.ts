@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
-import { ATLAS, BACKDROP, bossSheet, denSheets, mobSheet } from '../src/assets';
+import { ATLAS, BACKDROP, bossSheet, denSheets, LAND_FX, mobSheet } from '../src/assets';
 import { makeField } from '../src/core/field';
 import { makeRng } from '../src/core/rng';
 import { BESTIARY_IDS } from '../src/data/bestiary';
@@ -100,17 +100,41 @@ describe('그림', () => {
     expect(missing(used, ATLAS.tiles)).toEqual([]);
   });
 
+  it('한 땅의 둘레에서만 쓰는 효과를 다른 데서 부르지 않는다', () => {
+    const sheets = new Map(Object.entries(LAND_FX).map(([land, sheet]) => [sheet as string, land]));
+    /** 이 효과를 받아 두는 땅. 어디서나 쓰는 것이면 없다 */
+    const kept = (names: (string | undefined)[]): string[] => [...new Set(names.flatMap((n) => (n && sheets.get(ATLAS.fx[n]!.sheet)) || []))];
+    const dens = DEN_IDS.map(denOf);
+    const flair = (id: string): (string | undefined)[] => {
+      const f = FLAIR[id as keyof typeof FLAIR];
+      return f ? [f.spark, f.last, f.emerge, ...(f.change ? [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].map((c) => (a === c ? undefined : f.change!(a, c).fx))) : [])] : [];
+    };
+    for (const d of dens) {
+      const own = [...Object.keys(d.mobs), d.king].map((m) => strikeOf(m as Parameters<typeof strikeOf>[0], undefined).fx);
+      const used = kept([...own, ...Object.values(d.skills).map((s) => s.fx), ...flair(d.king)]);
+      expect(used.filter((land) => land !== d.land), d.king).toEqual([]);
+    }
+    const local = new Set(dens.flatMap((d) => [...Object.keys(d.skills), d.king]));
+    const common = [
+      ...Object.values(SKILLS).map((s) => s.fx), ...Object.values(COMBO_ACTS).map((c) => c.fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx),
+      ...Object.entries(MOB_SKILLS).flatMap(([id, s]) => (local.has(id) ? [] : [s.fx])), ...Object.keys(FLAIR).flatMap((id) => (local.has(id) ? [] : flair(id))),
+      ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g),
+    ];
+    expect(kept(common)).toEqual([]);
+  });
+
   it('곁 사냥터의 그림은 그곳에 들어설 때 받고, 다른 데서는 쓰지 않는다', () => {
     const late = new Set(DEN_IDS.flatMap(denSheets));
     const used = new Set<string>();
     for (const id of DEN_IDS) {
       const named = [...Object.entries(ATLAS.tiles), ...Object.entries(ATLAS.props)].flatMap(([name, r]) => (name.startsWith(`${id}_`) ? [r.sheet] : []));
-      const needs = [...named, ...Object.keys(denOf(id).mobs).map((m) => mobSheet(m as Parameters<typeof mobSheet>[0]).sheet), bossSheet(denOf(id).king).sheet, BACKDROP[id]];
+      const needs = [...named, ...Object.keys(denOf(id).mobs).map((m) => mobSheet(m as Parameters<typeof mobSheet>[0]).sheet), bossSheet(denOf(id).king).sheet, BACKDROP[id], ...[LAND_FX[denOf(id).land]].filter((s) => s !== undefined)];
       expect([...new Set(needs)].sort(), id).toEqual([...denSheets(id)].sort());
       for (const s of needs) used.add(s);
     }
     expect(used).toEqual(late);
-    const own = (name: string): boolean => DEN_IDS.some((id) => name.startsWith(`${id}_`) || denOf(id).king === name || name in denOf(id).mobs);
+    const fx = new Set<string>(Object.values(LAND_FX));
+    const own = (name: string): boolean => DEN_IDS.some((id) => name.startsWith(`${id}_`) || denOf(id).king === name || name in denOf(id).mobs) || fx.has(ATLAS.fx[name]?.sheet ?? '');
     const early = [ATLAS.tiles, ATLAS.props, ATLAS.icons, ATLAS.fx, ATLAS.mobs, ATLAS.bosses].flatMap((all) => Object.entries(all as Record<string, { sheet: string }>).flatMap(([name, r]) => (own(name) ? [] : [r.sheet])));
     expect([...early, ...REGION_IDS.map((r) => BACKDROP[r])].filter((s) => late.has(s))).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import type { DenId, ItemId } from '../core/types';
+import type { DenId, ItemId, StoryRegion } from '../core/types';
 import { DEN_IDS, denOf } from './dens';
 import { REGION_IDS } from './floors';
 
@@ -18,9 +18,11 @@ export interface QuestDef {
   thanks: string;
   /** 이 사냥터(순서)까지 열려야 붙는다 */
   tier: number;
+  /** 게시판에서 묶어 놓는 땅 */
+  land: StoryRegion;
 }
 
-const OLD: QuestDef[] = [
+const OLD: Omit<QuestDef, 'land'>[] = [
   { id: 'acorn', title: '도토리 삽니다', who: '묵장수', day: '2001.3.2', text: '도토리 여덟 개 삽니다. 많이 드립니다. 늦어도 됩니다.', need: { key: 'acorn', n: 8, label: '도토리' }, reward: { coins: 160 }, thanks: '많이 늦으셨네요. 괜찮아요, 묵은 원래 기다렸다 먹는 거예요.', tier: 0 },
   { id: 'pheasant', title: '꿩 때문에 못 자겠어요', who: '밤샘금지', day: '2002.5.8', text: '장끼 두 마리만 잡아 주세요. 스피커를 끄면 되는데 그럼 재미가 없어요.', need: { key: 'kill:pheasant', n: 2, label: '장끼' }, reward: { coins: 90, items: { meat: 3 } }, thanks: '스무 해 만에 조용하네요. 막상 조용하니 좀 서운합니다.', tier: 0 },
   { id: 'spring', title: '물맛 비교', who: '물맛감별사', day: '2000.9.1', text: '사냥터마다 샘물 맛이 다르다는데 사실인가요? 세 군데만 마셔 봐 주세요.', need: { key: 'spring', n: 3, label: '마신 샘' }, reward: { coins: 160, items: { wine: 2 } }, thanks: '다 똑같죠? 역시. 그래도 듣고 싶었어요.', tier: 0 },
@@ -38,10 +40,10 @@ const OLD: QuestDef[] = [
 /** 곁 사냥터의 부탁. 딸린 큰 사냥터의 주인을 이겨 그곳이 열리면 붙는다 */
 const pleaOf = (id: DenId): QuestDef => {
   const { land, mobs, plea: { mob, n, ...note } } = denOf(id);
-  return { ...note, id, need: { key: `kill:${mob}`, n, label: mobs[mob].name }, tier: REGION_IDS.indexOf(land) + 1 };
+  return { ...note, id, need: { key: `kill:${mob}`, n, label: mobs[mob].name }, tier: REGION_IDS.indexOf(land) + 1, land };
 };
 
-export const QUESTS: QuestDef[] = [...OLD, ...DEN_IDS.map(pleaOf)].sort((a, b) => a.tier - b.tier);
+export const QUESTS: QuestDef[] = [...OLD.map((q) => ({ ...q, land: REGION_IDS[q.tier]! })), ...DEN_IDS.map(pleaOf)].sort((a, b) => a.tier - b.tier);
 
 export function questOf(id: QuestId): QuestDef {
   const q = QUESTS.find((x) => x.id === id);

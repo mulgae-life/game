@@ -1,0 +1,19 @@
+{
+ "fw": 112,
+ "fh": 112,
+ "ox": 56,
+ "oy": 110,
+ "tall": 110,
+ "rows": [
+  {
+   "idle": 0,
+   "breathe": 1,
+   "ready": 2,
+   "strike": 3,
+   "cast": 4,
+   "hurt": 5,
+   "hide": 6,
+   "pulled": 7
+  }
+ ]
+}

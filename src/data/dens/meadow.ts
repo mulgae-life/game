@@ -92,7 +92,7 @@ const frogpond: DenDef<'frogpond'> = {
   king: 'bullfrog',
   lord: {
     name: '황소개구리', title: '배 속에 빈방이 있는', level: 8, hp: 10, atk: 1.08, spd: 9, exp: 17, strike: 'bash', stances: { normal: 5, assault: 3, guard: 1 }, bane: [{ bolt: 1.25 }],
-    rule: { kind: 'swallow', every: 4, gulp: 'gulp', full: 'bellyflop', spill: 0.11, digest: 0.07, turns: 3, moves: { tongue: 0.35, croak: 0.25 } },
+    rule: { kind: 'swallow', maw: { at: '배', inside: '배 속' }, says: { ready: '볼을 부풀린다', readies: '볼을 잔뜩 부풀린다. 다음 턴에 삼킨다!', full: '배가 불룩하다' }, every: 4, gulp: 'gulp', full: 'bellyflop', spill: 0.11, digest: 0.07, turns: 3, moves: { tongue: 0.35, croak: 0.25 } },
     lore: ['삼킨 것이 무엇인지 나중에 세어 본다.', '볼을 부풀리면 한 사람을 삼킨다. 노려진 사람은 수비로 버티고, 삼켜졌으면 배를 세게 쳐야 뱉는다.'],
     before: [
       say('bullfrog', '꾸르륵. 어서 오시게. 빈방 있네.'),
@@ -293,7 +293,7 @@ const ricefield: DenDef<'ricefield'> = {
     snatch: { name: '채 가기', fx: 'claw', reach: 'any', power: 0.6, steals: true },
     longkick: { name: '긴 다리 차기', fx: 'slash', reach: 'near', power: 1.45 },
     wingwind: { name: '날개 바람', fx: 'gust', reach: 'all', power: 0.65 },
-    soar: { name: '날아오르기', fx: 'gust', reach: 'self', power: 0 },
+    soar: { name: '날아오르기', fx: 'gust', reach: 'self', power: 0, hides: 'aloft' },
     plunge: { name: '부리로 내리꽂기', fx: 'slam', reach: 'any', power: 2.4, brace: true },
   },
   charm: 'storkclog',

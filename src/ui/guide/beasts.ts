@@ -7,7 +7,7 @@ import { DEN_IDS } from '../../data/dens';
 import { REGIONS, REGION_IDS, densIn, dwellers, isDen, landOf } from '../../data/floors';
 import { CHARMS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
-import { LOOP_LEVELS, MOBS, isBoss, isLord, keeperOf, retinue } from '../../data/mobs';
+import { LOOP_LEVELS, MOBS, isBoss, isLord, keeperOf, planted, retinue } from '../../data/mobs';
 import { MOB_SKILLS, STANCES } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { traitDef } from '../../data/traits';
@@ -36,7 +36,7 @@ function trick(id: MobSkillId, slow = false): string {
 function habits(id: MobId): string | null {
   const m = MOBS[id];
   if (m.faceless) return '얼굴이 보이지 않아 자세를 알 수 없다';
-  if (m.still) return null;
+  if (planted(id)) return null;
   if (m.rule?.kind === 'suitors') return `잡는 자세: ${m.rule.guises.map((g) => `${g.name} 모습은 ${STANCES[g.stance].name}`).join(', ')}`;
   const odds = Object.entries(habitsOf(id)) as [StanceId, number][];
   const most = Math.max(...odds.map(([, n]) => n));
@@ -71,15 +71,15 @@ function nature(id: MobId, fighting: boolean): string | null {
   return `성질: ${name}. ${fighting ? `${ended(desc)} ${ended(tip)}` : desc}`;
 }
 
-/** 잘 듣는 것과 덜 듣는 것. 둔갑하는 왕은 모습마다 적는다 */
+/** 잘 듣는 것과 덜 듣는 것. 둔갑하는 왕은 모습마다 적고, 모습이 바뀌어도 같으면 한 번만 적는다 */
 function weakness(id: MobId): string | null {
   const { bane = [], rule } = MOBS[id];
   const list = rule?.kind === 'suitors' ? rule.guises.map((g, i) => [`${g.name} 모습에는 `, bane[i + 1] ?? {}] as const) : bane.map((x) => ['', x] as const);
-  const said = list.flatMap(([when, x]) => {
+  const said = new Set(list.flatMap(([when, x]) => {
     const how = tastes(x);
     return how ? [`${when}${how}`] : [];
-  });
-  return said.length > 0 ? `약점: ${said.join('. ')}` : null;
+  }));
+  return said.size > 0 ? `약점: ${[...said].join('. ')}` : null;
 }
 
 /** 몹 하나를 풀어 쓴 항목. 싸우는 중(fighting)이면 싸우는 데 쓸 것만 적는다 */

@@ -349,6 +349,16 @@ describe('갈라짐', () => {
     expect(c.over).toBe('win');
   });
 
+  it('뒷줄까지 가르는 기술이 갈라져 나온 반쪽까지 베지는 않는다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['worm', 'butterfly'] });
+    const [worm, back] = foes(b) as [Unit, Unit];
+    Object.assign(worm, { hp: 1, row: 1 });
+    turn(b, { warrior: cast(hero(b, 'warrior'), 'pierce', worm) });
+    const halves = foes(b).filter((u) => u.mem.half);
+    expect(halves.map((u) => [u.row, u.hp === u.maxHp])).toEqual([[1, true], [1, true]]);
+    expect(back.hp).toBeLessThan(back.maxHp);
+  });
+
   it('독에 쓰러지면 갈라진다', () => {
     const [b] = fell('warrior', (x, u) => (Object.assign(u, { hp: 5, status: { poison: 2 }, sting: { poison: 50 } }), turn(x)));
     expect(living(b, 'enemy')).toHaveLength(2);

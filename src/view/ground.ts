@@ -66,7 +66,18 @@ const STORY: Record<StoryRegion, Look> = {
   },
 };
 
-/** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작하고, 하늘과 바깥의 빛깔은 딸린 땅을 따른다 */
+/** 딸린 땅은 굴이지만 저는 바깥에 있는 곁 사냥터. 바깥 색은 벽 윗면의 빛깔에 맞춘다 */
+const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
+  wolfden: { backdrop: '#241c1c', footing: 'step_grass' },
+  deerwood: { backdrop: '#2c4828', footing: 'step_grass' },
+  spiderwood: { backdrop: '#182038', footing: 'step_grass' },
+  chestnut: { backdrop: '#4a3018', footing: 'step_grass' },
+  flowerbed: { backdrop: '#0c2830', footing: 'step_grass' },
+  cliffnest: { backdrop: '#1c3020', footing: 'step_stone' },
+  ginsengvale: { backdrop: '#181010', footing: 'step_grass' },
+};
+
+/** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */
 function denLook(id: DenId): Look {
   const { land, shape } = denOf(id);
   const { backdrop, sunlit, footing } = STORY[land];
@@ -76,6 +87,7 @@ function denLook(id: DenId): Look {
     ...(shape === 'open' ? { road: { edge: `${id}_edge`, middle: t('path', 4) } } : {}),
     ...(shape === 'isle' || shape === 'paddy' ? { water: { shore: `${id}_shore`, pond: t('water', 3), ford: t('ford', 3) } } : {}),
     ...(shape === 'cave' ? { backdrop: CAVE, footing: 'step_stone' } : { backdrop, sunlit, footing }),
+    ...OUTSIDE[id],
   };
 }
 

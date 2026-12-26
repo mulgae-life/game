@@ -31,7 +31,7 @@ export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id:
 function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, targets: Unit[]): void {
   const c = COMBOS[id];
   const { blow } = c;
-  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem }) : 0);
+  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem, wide: c.target === 'foes' }) : 0);
   if (blow?.times) {
     for (let i = 0; i < blow.times; i++) {
       const left = reachable(b, u, 'any');

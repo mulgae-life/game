@@ -1,3 +1,4 @@
+import { ATLAS } from '../../assets';
 import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId } from '../../core/types';
 import { DEN_SKILLS } from '../../data/dens';
 import { MOBS, type Strike } from '../../data/mobs';
@@ -65,13 +66,18 @@ const VOICE: Record<string, string> = {
   nick: 'stab', vital: 'stab', slash: 'slash', claw: 'claw', bite: 'bite', bash: 'blunt', slam: 'quake', gust: 'wind', roar: 'roar', devour: 'bite', drain: 'drain',
   venom: 'venom', splash: 'water', healrain: 'water', hellfire: 'bigfire', curse: 'curse', mpup: 'buff', gather: 'buff', poof: 'smoke',
   heal: 'heal', broomdust: 'wind', ripple: 'water', melody: 'squeak',
+  web: 'debuff', coil: 'debuff', scent: 'curse', lacquer: 'venom', spines: 'stab', drill: 'stab', hooves: 'blunt', roots: 'stone', petals: 'wind', feathers: 'wind', seeds: 'snort', wail: 'wail', scream: 'wail', howl: 'howl',
+  redbloom: 'buff', whitebloom: 'heal', goldbloom: 'smoke',
 };
-const HOW: Record<MobSkillDef['reach'], How> = { near: 'close', any: 'each', mates: 'each', front: 'wide', all: 'wide', self: 'self' };
+const HOW: Record<Exclude<MobSkillDef['reach'], 'front' | 'all'>, How> = { near: 'close', any: 'each', mates: 'each', self: 'self' };
+/** 여럿을 덮치는 그림이 이만큼 넓으면 무리 한가운데에 하나만, 좁으면 맞는 사람마다 그린다(도트) */
+const SPAN = 80;
 /** 기술의 자료에서 몸짓을 정한다. 닿는 거리가 움직임을, 그림이 소리를 정하고, 한 사람을 노리는 큰 한 방은 무겁다 */
 function usual({ reach, fx, brace }: MobSkillDef): Act {
   const sfx = VOICE[fx];
   if (!sfx) throw new Error(`소리가 정해지지 않은 그림입니다: ${fx}`);
-  return A(HOW[reach], sfx, brace ? { weight: 2, shake: [360, 0.012] } : {});
+  const how = reach === 'front' || reach === 'all' ? (ATLAS.fx[fx]!.w >= SPAN ? 'wide' : 'each') : HOW[reach];
+  return A(how, sfx, brace ? { weight: 2, shake: [360, 0.012] } : {});
 }
 type DenSkill = Dens[DenId]['skill'];
 
@@ -101,6 +107,13 @@ export const MOB_ACTS: Record<MobSkillId, Act> = {
   drumroll: A('each', 'blunt'), royalcroak: A('wide', 'roar', { shake: [360, 0.006] }), welllid: A('self', 'stone'), nightleap: A('leap', 'quake', { shake: [360, 0.012] }),
   lullaby: A('wide', 'heal'), bellydrum: A('each', 'blunt'),
   snatch: A('leap', 'coin'), soar: A('self', 'wind', { pose: 'fly' }), plunge: A('leap', 'quake', { weight: 2, pose: 'fly', brew: 'fly', shake: [520, 0.016] }),
+  rakepass: A('leap', 'claw'), maul: A('close', 'bite', { shake: [200, 0.008] }), kinghowl: A('self', 'howl', { shake: [420, 0.006] }),
+  antlerpush: A('close', 'blunt', { shake: [220, 0.008] }), shakebuds: A('self', 'wind'),
+  stompdown: A('leap', 'quake', { shake: [200, 0.008] }), hatchburst: A('close', 'claw', { veil: 'up', first: 'stone' }), wrapup: A('each', 'debuff', { weight: 2, shake: [260, 0.01] }),
+  bowlbutt: A('close', 'rush', { weight: 2, brew: 'ready', ram: true, shake: [420, 0.014] }), rollover: A('leap', 'quake', { shake: [420, 0.012] }),
+  gobble: A('close', 'bite', { weight: 2, shake: [260, 0.01] }),
+  cliffbutt: A('close', 'rush', { weight: 2, brew: 'ready', ram: true, shake: [420, 0.016] }), talondive: A('leap', 'claw'), swallowcut: A('leap', 'slash2'), takeoff: A('self', 'wind', { pose: 'fly' }), skyfall: A('leap', 'quake', { weight: 2, pose: 'fly', brew: 'fly', shake: [520, 0.016] }),
+  bellring: A('each', 'shrine'), digin: A('self', 'stone', { pose: 'hide', veil: 'down' }),
 };
 
 /** 효과가 실제로 닿는 때(ms). 숫자, 흔들림, 번쩍임, 멈춤, 소리의 가장 큰 순간을 여기에 맞춘다 */
@@ -111,6 +124,7 @@ export const IMPACT: Record<string, number> = {
   combo_cross: 158, combo_flame: 158, combo_spark: 10, combo_storm: 80,
   slam: 75, quake: 80, gust: 80, broomdust: 145, foxfire: 275, foxstorm: 368, darkclaw: 75, wail: 335, hairbind: 420, splash: 220, roar: 170,
   coins: 310, chain: 390, deathwind: 235, ledger: 240, coil: 335, tidal: 458, devour: 160, ironrain: 300, inferno: 240,
+  web: 250, petals: 290, scent: 330, spines: 100, seeds: 340, feathers: 120, lacquer: 90, howl: 180, drill: 140, hooves: 75, roots: 417, scream: 250, redbloom: 270, whitebloom: 270, goldbloom: 270,
   heal: 220, mpup: 200, vajra: 240, purify: 300, revive: 230, might: 150, healrain: 350, combo_ward: 190, combo_life: 190,
 };
 
@@ -199,6 +213,16 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   // 1이 캄캄한 모습이다
   wellfrog: { aura: 0xa0d8ff, broken: { word: '눈이 부시다!' }, last: 'splash', change: (form) => (form === 1 ? { shake: [280, 0.008], night: true, wait: 420 } : { sfx: 'stone', flash: [255, 240, 200], night: false, wait: 240 }) },
   roachking: { aura: 0xffc080, broken: { word: '뒤집혔다!' }, last: 'coins' },
+  // 1이 부하를 잃고 성난 모습이다
+  oneeye: { aura: 0xc0d0ff, last: 'howl', change: () => ({ fx: 'howl', sfx: 'howl', shake: [420, 0.01], wait: 460 }) },
+  // 1이 꽃을 다 떨군 앙상한 뿔이다
+  flowerstag: { aura: 0xffb8d0, last: 'petals', change: (form) => (form === 1 ? { wait: 60 } : { fx: 'petals', sfx: 'spring', wait: 300 }) },
+  weaver: { aura: 0xd8d8f8, last: 'web' },
+  nutbros: { aura: 0xf0c888, broken: { word: '껍데기가 깨졌다!' }, last: 'spines', change: () => ({ fx: 'spines', sfx: 'orb_break', shake: [420, 0.014], wait: 420 }) },
+  flytrap: { aura: 0xa8e098, broken: { word: '턱이 빠졌다!' }, last: 'petals', change: (form) => (form === 1 ? { sfx: 'drink', shake: [240, 0.008], wait: 300 } : { wait: 60 }) },
+  eagle: { aura: 0xffe0a0, broken: { word: '처박혔다!', pose: 'crash' }, last: 'feathers' },
+  oldginseng: { aura: 0xf8e088, broken: { word: '뽑혔다!', pose: 'pulled' }, last: 'goldbloom', change: () => ({ wait: 60 }) },
+  sunflower: { change: () => ({ fx: 'might', sfx: 'buff', wait: 260 }) },
 };
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
 export const changeOf = (v: { mob?: MobId }, form: number, from: number): Change => flairOf(v).change?.(form, from) ?? { fx: 'smoke', wait: 200 };
@@ -224,5 +248,5 @@ export const GROUNDED: Record<string, number> = {
   hellfire: 8, heal: 14, mpup: 8, vajra: 8, shock: 8, curse: 8, quake: 8,
   blood: 4, skysplit: 4, smokescreen: 4, thunder: 4, frost: 4, ember: 4, meteor: 4, purify: 4, revive: 4, might: 4, judgement: 4, shadow: 4,
   combo_flame: 4, combo_ward: 4, combo_storm: 4, broomdust: 4,
-  levelup: 14, slam: 14, splash: 11, tidal: 7, inferno: 8, ironrain: 20, coins: 18, healrain: 14, burst: 8,
+  levelup: 14, slam: 14, splash: 11, tidal: 7, inferno: 8, ironrain: 20, coins: 18, healrain: 14, burst: 8, roots: 6,
 };

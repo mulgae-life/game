@@ -1,6 +1,10 @@
 import type { Moves } from '../../../data/kings';
+import { MOB_SKILLS } from '../../../data/skills';
 import { next } from '../../rng';
 import type { Battle, BattleEvent, Command, MobId, MobSkillId, Tell, Unit } from '../../types';
+import { hurt } from '../damage';
+import { foeTarget, lost, unleash } from '../foes';
+import { has } from '../state';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
 export interface BossRule {
@@ -18,6 +22,8 @@ export interface BossRule {
   rinses?(u: Unit): boolean;
   /** 한 사람이 이만큼 때리면 하려던 일을 잊고 비틀거리는지. burns는 불로 때리는 것이고, wait는 닿을 때까지의 턴이다 */
   topples?(u: Unit, amount: number, burns: boolean, wait: number): boolean;
+  /** 곁에 선 이것을 건드리면 왕이 잃을 체력 */
+  prize?(u: Unit, bait: Unit): number;
   /** 누군가 움직인 뒤마다. 아군이 움직였으면 무엇을 했는지 함께 받는다 */
   after?(b: Battle, ev: BattleEvent[], u: Unit, actor: Unit, cmd: Command | null): void;
   /** 한 턴이 끝날 때 */
@@ -55,6 +61,20 @@ export function brew(u: Unit, skill: MobSkillId, target: string | undefined, tex
   u.plan = { kind: 'charge', skill, target };
   u.stance = 'normal';
   u.tell = { text, tone: 'info', target };
+}
+
+/** 모은 기를 한 사람에게 터뜨린다. braced는 수비하거나 무적이라 받아 냈는지다. 겨눌 사람이 없으면 null */
+export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want, sure }: { want?: string; sure?: boolean }): { to: Unit; braced: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {
+  const to = foeTarget(b, u, 'any', want);
+  if (!to) {
+    lost(ev, u);
+    return null;
+  }
+  unleash(b, ev, u);
+  const braced = to.stance === 'guard' || has(to, 'vajra');
+  const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill, targets: [to.uid] };
+  ev.push(hit);
+  return { to, braced, hit, dealt: hurt(b, ev, u, to, u.atk * MOB_SKILLS[skill].power, { kind: 'skill', sure }) };
 }
 
 /** 몇 번째 턴인지 세는 시계. 기절해 있는 동안에는 가지 않는다 */
