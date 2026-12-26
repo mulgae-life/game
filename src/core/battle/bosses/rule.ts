@@ -1,3 +1,5 @@
+import type { Moves } from '../../../data/kings';
+import { next } from '../../rng';
 import type { Battle, BattleEvent, Command, MobSkillId, Tell, Unit } from '../../types';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
@@ -24,6 +26,19 @@ export function intend(u: Unit, skill: MobSkillId, target?: string, tell: Tell |
   // 기술을 쓰는 동안에는 반격 자세를 잡지 못한다
   if (u.stance === 'counter') u.stance = 'normal';
   u.tell = tell;
+}
+
+/** 여느 턴에 할 일. 적힌 확률대로 기술을 쓰고, 남은 몫은 그냥 때린다 */
+export function improvise(b: Battle, u: Unit, moves: Moves): void {
+  let roll = next(b.rng);
+  for (const [skill, p] of Object.entries(moves) as [MobSkillId, number][]) {
+    if (roll < p) {
+      intend(u, skill);
+      return;
+    }
+    roll -= p;
+  }
+  u.plan = { kind: 'attack' };
 }
 
 /** 이번 턴에 기를 모으고 다음 턴에 터뜨린다 */

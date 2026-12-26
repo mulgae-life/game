@@ -725,13 +725,13 @@ def check(im: Image.Image, who: str, count: int) -> None:
                 raise SystemExit(f"{who} {i}번째 표정: {side} 가장자리에서 그림이 잘렸다({int(cut.sum())}점)")
 
 
-def put(who: str, moods: Sequence[tuple[str, Callable[[], Bust]]]) -> None:
-    """한 주인의 얼굴을 저장하고 표정의 차례를 faces_boss.json에 적는다. 따로 그리는 주인도 여기로 저장한다"""
+def put(who: str, moods: Sequence[tuple[str, Callable[[], Bust]]], book: str = "faces_boss") -> None:
+    """한 주인의 얼굴을 저장하고 표정의 차례를 book.json에 적는다. 따로 그리는 주인도 여기로 저장한다"""
     im = sheet([[f().done() for _, f in moods]], N, N)
     check(im, who, len(moods))
     save(im, f"face_{who}.png")
-    at = SHEETS / "faces_boss.json"
-    order = {**json.loads(at.read_text(encoding="utf-8")), who: [m for m, _ in moods]}
+    at = SHEETS / f"{book}.json"
+    order = {**(json.loads(at.read_text(encoding="utf-8")) if at.exists() else {}), who: [m for m, _ in moods]}
     at.write_text(json.dumps(order, ensure_ascii=False, indent=1), encoding="utf-8")
     if "--preview" in sys.argv:
         preview(im, Path(sys.argv[sys.argv.index("--preview") + 1]) / f"{who}_6.png", 6)

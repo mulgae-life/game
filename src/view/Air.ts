@@ -1,5 +1,7 @@
 import type Phaser from 'phaser';
-import type { RegionId } from '../core/types';
+import type { DenId, RegionId, StoryRegion } from '../core/types';
+import { denOf } from '../data/dens';
+import { isDen } from '../data/floors';
 
 /** 떠다니는 것 하나. 자리는 화면에서 잰 도트 */
 interface Mote {
@@ -29,19 +31,34 @@ interface Kind {
 }
 
 const POLLEN: Kind = { count: 16, colors: [0xf0e8d8, 0xf0d870], size: [1, 2], vx: [4, 12], vy: [-3, 5], sway: 6, blink: 0.4, alpha: 0.85 };
+const DUST: Kind = { count: 14, colors: [0x806858, 0xa08868], size: [1, 1], vx: [-2, 2], vy: [6, 16], sway: 2, blink: 0, alpha: 0.6 };
 const FIREFLY: Kind = { count: 14, colors: [0xf0d870, 0xb8d860], size: [2, 2], vx: [-7, 7], vy: [-6, 4], sway: 10, blink: 1.5, alpha: 0.95 };
 
-const KINDS: Record<RegionId | 'day' | 'night', Kind> = {
+const KINDS: Record<StoryRegion | 'day' | 'night', Kind> = {
   day: POLLEN,
   night: FIREFLY,
   meadow: POLLEN,
-  ratden: { count: 14, colors: [0x806858, 0xa08868], size: [1, 1], vx: [-2, 2], vy: [6, 16], sway: 2, blink: 0, alpha: 0.6 },
+  ratden: DUST,
   foxden: { count: 12, colors: [0x60ccd8, 0x98d0b8], size: [1, 2], vx: [-4, 4], vy: [-12, -4], sway: 8, blink: 1.1, alpha: 0.9 },
   goblin: { ...FIREFLY, colors: [0x60ccd8, 0xf0d870, 0xe87848] },
   haunt: { count: 18, colors: [0x98a0b8, 0x687090], size: [2, 5], vx: [3, 10], vy: [-1, 1], sway: 3, blink: 0.5, alpha: 0.45, streak: 'mist' },
   lake: { count: 40, colors: [0x6888a8, 0x98b8c8], size: [1, 1], vx: [-18, -12], vy: [90, 130], sway: 0, blink: 0, alpha: 0.6, streak: 'rain' },
   void: { count: 22, colors: [0xf0e8d8, 0x60ccd8, 0xc83c8c, 0x687090], size: [2, 4], vx: [0, 0], vy: [-26, -8], sway: 0, blink: 2.4, alpha: 0.9 },
 };
+
+/** 곁 사냥터에만 떠다니는 것 */
+const DENS: Partial<Record<DenId, Kind>> = {
+  beehill: { ...POLLEN, count: 26, colors: [0xf0d870, 0xf0b048, 0xf0e8d8], vy: [-6, 3] },
+  frogpond: { count: 12, colors: [0xd8f0e8, 0x98d0b8], size: [1, 2], vx: [-3, 3], vy: [-10, -3], sway: 5, blink: 0.9, alpha: 0.8 },
+  ricefield: { ...POLLEN, count: 18, colors: [0xe0b858, 0xf0d870], vx: [8, 18], vy: [2, 8] },
+};
+
+/** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */
+function kindOf(where: RegionId | 'day' | 'night'): Kind {
+  if (where === 'day' || where === 'night' || !isDen(where)) return KINDS[where];
+  const { shape, land } = denOf(where);
+  return DENS[where] ?? (shape === 'cave' ? DUST : KINDS[land]);
+}
 
 const between = ([a, b]: [number, number]): number => a + Math.random() * (b - a);
 
@@ -59,7 +76,7 @@ export class Air {
   ) {}
 
   set(place: RegionId | 'day' | 'night', calm: boolean): void {
-    this.kind = KINDS[place];
+    this.kind = kindOf(place);
     const { w, h } = this.size();
     const n = calm ? Math.floor(this.kind.count / 3) : this.kind.count;
     this.motes = Array.from({ length: n }, () => ({

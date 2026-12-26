@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claim, clearRun, hasShelved, isRun, loadRun, loadRuns, markRecent, saveRun, slotToResume, taken } from '../src/app/storage';
 import { enter, goTown, newRun, nextLoop, openChest, pickNote, replyNote, stackCairn, type Run } from '../src/core/run';
 import { accept } from '../src/core/deeds';
-import { FLOORS } from '../src/data/floors';
+import { ALL_FLOORS, FLOORS } from '../src/data/floors';
 import { loadSettings, saveSettings } from '../src/settings';
 import { copy, fight, place, squad, win } from './play';
 import geared from './saves/2026-12-25-gear.json';
@@ -151,7 +151,8 @@ describe('저장과 이어하기', () => {
 type Loose = Record<string, any>;
 const BROKEN: Record<string, (r: Loose) => void> = {
   '다른 판의 형식': (r) => (r.version = 99),
-  '없는 층': (r) => (r.depth = FLOORS.length),
+  '없는 층': (r) => (r.depth = ALL_FLOORS.length),
+  '이야기에 없는 층에 닿음': (r) => (r.reached = FLOORS.length),
   '닿은 층이 없음': (r) => (r.reached = null),
   '모르는 곳': (r) => (r.place = 'sea'),
   '모르는 난이도': (r) => (r.difficulty = 'easy'),

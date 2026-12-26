@@ -1,0 +1,50 @@
+{
+ "ricefield_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 68,
+  "h": 84
+ },
+ "ricefield_scarecrow": {
+  "x": 69,
+  "y": 0,
+  "w": 32,
+  "h": 52
+ },
+ "ricefield_stack": {
+  "x": 102,
+  "y": 0,
+  "w": 52,
+  "h": 52
+ },
+ "ricefield_jige": {
+  "x": 0,
+  "y": 85,
+  "w": 36,
+  "h": 40
+ },
+ "ricefield_sheaf": {
+  "x": 37,
+  "y": 85,
+  "w": 28,
+  "h": 36
+ },
+ "ricefield_cans": {
+  "x": 66,
+  "y": 85,
+  "w": 44,
+  "h": 28
+ },
+ "ricefield_rice0": {
+  "x": 111,
+  "y": 85,
+  "w": 20,
+  "h": 24
+ },
+ "ricefield_rice1": {
+  "x": 132,
+  "y": 85,
+  "w": 20,
+  "h": 24
+ }
+}

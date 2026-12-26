@@ -19,17 +19,21 @@ export interface Yard {
   out: 1 | -1;
   /** 가운데에서 화면 끝까지 */
   reach: number;
-  /** 앞줄과 뒷줄 사이를 벌리는 배율 */
+  /** 옆으로 벌리는 배율 */
   spread: number;
   /** 맨 윗사람과 맨 아랫사람의 발이 닿는 높이 */
   top: number;
   bottom: number;
+  /** 발이 내려설 수 있는 맨 아래 */
+  low: number;
   /** 이 땅을 덮은 판의 아래 끝 */
   roof: number;
 }
 
 /** 가운데에서 앞줄과 뒷줄까지 */
 const ROW = [34, 86] as const;
+/** 폭이 이만큼이면 벌리지 않고, 넓을수록 most배까지 벌려 선다. 눕힌 화면에서 가운데로 몰리지 않게 한다 */
+const WIDE = { from: 260, most: 1.9 };
 /** 사람의 키와 머리 위의 틈 */
 const TALL = 56;
 /** 머리 위에 뜨는 세모의 높이. 두 줄 사이를 DEEP만큼 벌리고도 남으면 이만큼 더 비운다 */
@@ -52,7 +56,7 @@ const ASIDE = { empty: 40, taken: 24 };
 export function yardOf(side: 'ally' | 'enemy', { left, right, height, roof }: Ground): Yard {
   const room = right - left;
   // 뒷줄이 화면 끝에 잘릴 만큼 좁으면 앞뒤 사이를 좁힌다
-  const spread = room < 232 ? room / 232 : Math.min(1.25, Math.max(1, room / 260));
+  const spread = room < 232 ? room / 232 : Math.min(WIDE.most, Math.max(1, room / WIDE.from));
   const mid = left + room / 2;
   const out = side === 'ally' ? -1 : 1;
   const [near, far] = [mid + out * SLANT, mid + out * (ROW[1] * spread + HALF)];
@@ -60,15 +64,16 @@ export function yardOf(side: 'ally' | 'enemy', { left, right, height, roof }: Gr
   // 윗줄의 머리가 화면 끝이나 위쪽 판에 가리지 않는 데까지 내려세운다
   const bottom = Math.min(height - SOLE, Math.max(height - FRONT, over + TALL + MARK + DEEP));
   const top = Math.min(bottom, Math.max(height - Math.min(116, height * 0.56), over + TALL, Math.min(over + TALL + MARK, bottom - DEEP)));
-  return { mid, out, reach: room / 2, spread, top, bottom, roof: over };
+  return { mid, out, reach: room / 2, spread, top, bottom, low: height - SOLE, roof: over };
 }
 
 /** 앞줄과 뒷줄에 lanes만큼 설 때, row줄 lane째 사람의 자리 */
 export function stand(y: Yard, row: 0 | 1, lane: number, lanes: readonly [number, number]): Spot {
   const deep = y.bottom - y.top;
   const tall = deep * (1 - RIM);
+  const lean = SLANT * Math.max(1, y.spread);
   /** 한 줄에 n명이 설 때 이웃과 옆으로 떨어지는 거리 */
-  const slant = (n: number): number => SLANT / Math.max(1, n - 1);
+  const slant = (n: number): number => lean / Math.max(1, n - 1);
   const step = (n: number): number => (n > 1 && tall / (n - 1) < NEAR ? APART : slant(n));
   const extra = lanes.map((n) => (step(n) - slant(n)) * Math.max(0, n - 1)) as [number, number];
   // 화면이 좁으면 벌리는 폭을 줄인다. 뒷줄이 비었으면 그 자리까지 쓴다
@@ -77,10 +82,31 @@ export function stand(y: Yard, row: 0 | 1, lane: number, lanes: readonly [number
   const n = lanes[row];
   const t = n === 1 ? (row === 0 ? 0.62 : 0.3) : RIM + (lane / (n - 1)) * (1 - RIM);
   const centre = ROW[row] * y.spread + (row === 0 ? extra[0] / 2 : extra[0] + extra[1] / 2) * fit;
-  const lean = n === 1 ? 0 : (0.5 - lane / (n - 1)) * (SLANT + extra[row] * fit);
-  const room = lanes[row === 0 ? 1 : 0] === 0 ? ASIDE.empty : ASIDE.taken;
+  const off = n === 1 ? 0 : (0.5 - lane / (n - 1)) * (lean + extra[row] * fit);
+  const room = (lanes[row === 0 ? 1 : 0] === 0 ? ASIDE.empty : ASIDE.taken) * Math.max(1, y.spread);
   const aside = n > 2 && extra[row] === 0 && lane % 2 === 1 ? (row === 0 ? room : -room) : 0;
   // 뒷줄은 조금 위에 선다. 땅의 위쪽 끝을 넘지 않아야 머리가 가리지 않는다
   const back = row === 1 ? Math.min(10, deep * RIM) : 0;
-  return { x: Math.round(y.mid + y.out * (centre + lean + aside)), y: Math.round(y.top + deep * t - back) };
+  return { x: Math.round(y.mid + y.out * (centre + off + aside)), y: Math.round(y.top + deep * t - back) };
+}
+
+/** 주인의 몸 */
+export interface Lordly {
+  x: number;
+  /** 가운데에서 왼쪽 끝과 오른쪽 끝까지 */
+  wide: readonly [number, number];
+}
+
+/** 주인의 곁에서 저마다 설 자리. 자리 번호 차례로 [가운데에서 바깥으로 간 거리, 땅의 깊이에 견준 높이]. 앞줄의 첫 자리는 주인의 것이다 */
+const BEFORE = [[2, 0.3], [14, 1], [2, 0.3], [-14, 0.66], [26, 0.7]] as const;
+/** 뒷줄은 셋째 수가 주인의 등에서 떨어지는 거리다. 화면이 넓으면 그만큼 주인의 뒤로 나와 선다. 0이면 주인의 발치에 머문다 */
+const BEHIND = [[100, 0, 14], [108, 0.96, 38], [70, 1.1, 0], [116, 0.5, 62], [92, 0.3, 26]] as const;
+/** 화면 끝에 선 졸개의 몸이 잘리지 않는 폭 */
+const EDGE = 18;
+
+/** 주인의 졸개가 설 자리. right는 화면의 오른쪽 끝 */
+export function beside(y: Yard, right: number, lord: Lordly, row: 0 | 1, lane: number): Spot {
+  const [dx, t, gap] = row === 0 ? [...BEFORE[lane % BEFORE.length]!, 0] : BEHIND[lane % BEHIND.length]!;
+  const back = gap > 0 ? lord.x + lord.wide[1] + gap : 0;
+  return { x: Math.round(Math.min(right - EDGE, Math.max(y.mid + dx * y.spread, back))), y: Math.round(Math.min(y.low, y.top + (y.bottom - y.top) * t)) };
 }

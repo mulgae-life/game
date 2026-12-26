@@ -6,7 +6,7 @@ import { makeHero, planOf, statsOf, wayFlag } from '../src/core/party';
 import { newRun, type Run } from '../src/core/run';
 import { Ledger, openYard, rivalsOf, type Drill, type Rival } from '../src/core/yard';
 import { BUILDS, CLASS_IDS, RANK_LEVELS } from '../src/data/classes';
-import { BOSS_IDS, MOBS } from '../src/data/mobs';
+import { BOSS_IDS, KING_IDS, MOBS } from '../src/data/mobs';
 import { DUMMIES } from '../src/data/yard';
 import type { Battle, BattleEvent, ClassId, Order, Rank } from '../src/core/types';
 import { REST, all, does } from './kit';
@@ -160,6 +160,7 @@ describe('저마다 한 일', () => {
     for (let build = 0; build < 3; build++) {
       const run = runAt(27, CLASS_IDS, build);
       run.flags = CLASS_IDS.map((c) => wayFlag(c, 0));
+      for (const id of KING_IDS) run.tally[`kill:${id}`] = 1;
       for (const r of rivalsOf(run)) {
         const hp = new Map<string, number>();
         let lost = 0;
@@ -167,7 +168,7 @@ describe('저마다 한 일', () => {
         for (const u of b0.units) if (u.side === 'enemy') hp.set(u.uid, u.hp);
         const { drill } = spar(run, r, build + 1, (_, ev) => {
           for (const e of ev) {
-            if (e.t === 'join') hp.set(e.unit.uid, e.unit.hp);
+            if (e.t === 'join' || e.t === 'become') hp.set(e.unit.uid, e.unit.hp);
             else if (e.t === 'heal' || e.t === 'maxhp') hp.has(e.uid) && hp.set(e.uid, e.hp);
             else if (e.t === 'damage' && hp.has(e.uid)) {
               lost += Math.max(0, hp.get(e.uid)! - e.hp);
@@ -180,6 +181,19 @@ describe('저마다 한 일', () => {
         expect(Math.abs(dealt - lost), `${r.name} ${BUILDS.warrior[build]!.name}`).toBeLessThanOrEqual(CLASS_IDS.length);
       }
     }
+  });
+
+  it('배 속에서 발버둥 친 피해는 삼켜진 사람의 몫이다', () => {
+    const run = runAt(12, ['warrior', 'rogue', 'mage']);
+    run.tally['kill:bullfrog'] = 1;
+    const b = openYard(run, rivalsOf(run).find((r) => r.id === 'bullfrog')!, 1);
+    const [f, u] = [living(b, 'enemy')[0]!, living(b, 'ally')[2]!];
+    u.status.gulped = 3;
+    Object.assign(f, { form: 1, plan: { kind: 'idle' } });
+    f.mem.belly = f.hp;
+    const ledger = new Ledger(b);
+    ledger.read(resolveRound(b, Object.fromEntries(living(b, 'ally').map((x) => [x.uid, REST]))));
+    expect(Object.entries(ledger.drill.people).map(([id, p]) => [id, p.dealt > 0])).toEqual(living(b, 'ally').map((x) => [x.uid, x === u]));
   });
 
   it('화상과 독은 그 상태를 거는 직업의 몫이고, 고친 체력은 고친 사람의 몫이다', () => {

@@ -2,13 +2,15 @@ import { fulfilled, underway } from '../core/deeds';
 import { endOf, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import {
-  beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, lowerFlag, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
+  beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, lordsDown, lowerFlag, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
 } from '../core/run';
 import { errandOf, lordAhead, onlineOf, quarryOf, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
-import type { BossId, CharmId } from '../core/types';
+import type { BossId, CharmId, RegionId } from '../core/types';
+import { REGIONS, densIn } from '../data/floors';
 import { CHARMS } from '../data/gear';
+import { isLord } from '../data/mobs';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { STAY_CHATTER, TOWN_CHATTER } from '../data/lines';
 import { questOf, type QuestId } from '../data/quests';
@@ -25,6 +27,7 @@ import { noteWindow, willowWindow } from '../ui/noteWindows';
 import { schoolWindow } from '../ui/schoolWindow';
 import { innWindow, peddlerWindow, smithyWindow } from '../ui/shopWindows';
 import { learnedWindow, skillWindow } from '../ui/skillWindow';
+import { warmBust } from '../ui/sprite';
 import { cairnWindow, mateWindow, shrineWindow, steleWindow, wellWindow } from '../ui/spotWindows';
 import { confirmWindow } from '../ui/window';
 import { yardWindow, type Past } from '../ui/yardWindow';
@@ -68,7 +71,10 @@ export class Walk implements FieldHooks {
     stage.show('field');
     stage.field.show(run, this);
     sound.music(songOf(run));
-    if (run.place === 'field') sound.preload('battle', regionOf(run).id === 'void' ? 'final1' : 'boss');
+    if (run.place === 'field') {
+      sound.preload('battle', regionOf(run).id === 'void' ? 'final1' : 'boss');
+      warmBust(regionOf(run).boss);
+    }
     this.h.refresh();
   }
 
@@ -104,6 +110,7 @@ export class Walk implements FieldHooks {
     sound.play('gate');
     await shell.cover(true, 260);
     change(run);
+    if (run.place === 'field') await this.h.prepare(regionOf(run).id);
     this.show();
     this.h.save();
     await shell.cover(false, 260);
@@ -206,14 +213,21 @@ export class Walk implements FieldHooks {
     await this.spoils();
     await this.owed();
     this.remind();
-    if (boss && (await confirmWindow('마을로 돌아갈까', `${regionOf(run).name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.`, '돌아간다', '더 둘러본다'))) await this.home();
+    if (boss && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : `${regionOf(run).name}의 왕을 잡았다.`, '돌아간다', '더 둘러본다'))) await this.home();
     return true;
+  }
+
+  /** 주인을 잡은 뒤에 달라진 것 */
+  private news(region: RegionId): string {
+    const dens = densIn(region).length;
+    return `${REGIONS[region].name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.${dens > 0 ? ` 성문의 지도에 둘레의 사냥터 ${dens}곳도 열렸다.` : ''}`;
   }
 
   /** 이긴 주인에게 아직 듣지 않은 이야기가 있는지 */
   private unheard(boss: BossId): boolean {
     const { run } = this.h;
-    return run.loop > 0 ? boss === 'imugi' : !flagged(run, `scene:after-${boss}`);
+    // 주인의 이야기는 첫 바퀴에만, 왕의 이야기는 처음 이겼을 때 나온다
+    return run.loop > 0 && isLord(boss) ? boss === 'imugi' : !flagged(run, `scene:after-${boss}`);
   }
 
   /** 주인을 이긴 뒤의 이야기. 물러난 주인이 그 자리에 앉아 있다 */
@@ -520,7 +534,7 @@ export class Walk implements FieldHooks {
         tally(run, `talk:${f.id}`);
         return shell.talk.chat(f.name, [lines[n % lines.length]!], face, mood);
       };
-      if (f.kind === 'stay') return shell.talk.chat(f.name, [USER_TALK[f.id][run.loop > 0 ? 6 : Math.min(6, Math.max(0, run.beaten.length - 1))]!], f.id, 'smile');
+      if (f.kind === 'stay') return shell.talk.chat(f.name, [USER_TALK[f.id][run.loop > 0 ? 6 : Math.min(6, Math.max(0, lordsDown(run) - 1))]!], f.id, 'smile');
       if (f.kind === 'lord') {
         const t = LORD_TALK[f.id]!;
         return say(t.lines, t.who, t.mood);

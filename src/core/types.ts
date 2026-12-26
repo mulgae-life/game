@@ -1,12 +1,29 @@
 import type { Rng } from './rng';
 
 export type ClassId = 'warrior' | 'rogue' | 'mage' | 'taoist';
-export type RegionId = 'meadow' | 'ratden' | 'foxden' | 'goblin' | 'haunt' | 'lake' | 'void';
-export type FloorId =
-  | 'meadow1' | 'meadow2' | 'ratden1' | 'ratden2' | 'foxden1' | 'foxden2'
-  | 'goblin1' | 'goblin2' | 'haunt1' | 'haunt2' | 'lake1' | 'lake2' | 'void1';
+/** 이야기가 흐르는 사냥터 */
+export type StoryRegion = 'meadow' | 'ratden' | 'foxden' | 'goblin' | 'haunt' | 'lake' | 'void';
 
-export type BossId = 'tusk' | 'ratlord' | 'gumiho' | 'dokkaebi' | 'reaper' | 'imugi' | 'bulgasari';
+/** 곁 사냥터마다 사는 것과 쓰는 기술. 사냥터 하나가 한 줄이다. 저마다의 자료는 data/dens에 있다 */
+export interface Dens {
+  beehill: { mob: 'bee' | 'bumble' | 'wasp' | 'grub'; king: 'beequeen'; charm: 'honeypot'; skill: 'beesting' | 'lidbash' | 'waspdive' | 'royalsting' | 'fanwind' | 'callbee' };
+  frogpond: { mob: 'tadpole' | 'treefrog' | 'frog' | 'diver'; king: 'bullfrog'; charm: 'croaksac'; skill: 'upkick' | 'frogleap' | 'divespin' | 'tongue' | 'croak' | 'gulp' | 'bellyflop' };
+  anthill: { mob: 'ant' | 'soldierant' | 'fireant' | 'antlion' | 'antegg'; king: 'antqueen'; charm: 'feeler'; skill: 'graindrop' | 'jaws' | 'acid' | 'pitbite' | 'queenclaw' | 'marchall' | 'layegg' };
+  cabbage: { mob: 'caterpillar' | 'butterfly' | 'snail' | 'ladybug'; king: 'snailking'; charm: 'snailhouse'; skill: 'wingdust' | 'housebash' | 'fanslap' | 'roofcrush' | 'slime' | 'bodypush' | 'rebuild' };
+  ricefield: { mob: 'sparrow' | 'leech' | 'mudfish' | 'magpie'; king: 'stork'; charm: 'storkclog'; skill: 'peck' | 'bloodsuck' | 'mudsplash' | 'snatch' | 'longkick' | 'wingwind' | 'soar' | 'plunge' };
+  molehill: { mob: 'worm' | 'molecricket' | 'whitegrub' | 'beetle'; king: 'moleking'; charm: 'stonebuddha'; skill: 'bodylash' | 'digout' | 'shellram' | 'shovel' | 'disguise' | 'sunblaze' | 'cloudburst' | 'whirlwind' | 'stonegaze' };
+}
+export type DenId = keyof Dens;
+export type RegionId = StoryRegion | DenId;
+export type FloorId = `${RegionId}${number}`;
+
+/** 이야기의 주인 */
+export type LordId = 'tusk' | 'ratlord' | 'gumiho' | 'dokkaebi' | 'reaper' | 'imugi' | 'bulgasari';
+/** 곁 사냥터의 왕 */
+export type KingId = Dens[DenId]['king'];
+/** 사냥터의 끝에서 기다리는 것 */
+export type BossId = LordId | KingId;
+export type DenMob = Dens[DenId]['mob'];
 export type MobId =
   | 'squirrel' | 'hopper' | 'pheasant'
   | 'rat' | 'bat' | 'snake'
@@ -19,7 +36,13 @@ export type MobId =
   | 'orb'
   /** 연습장의 허수아비 */
   | 'straw'
+  | DenMob
   | BossId;
+
+/** 몹의 성질. 같은 답으로 두 무리를 이기지 못하게 하는 것 */
+export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff' | 'shell' | 'burrow' | 'regen' | 'slippery' | 'thief' | 'split';
+/** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
+export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
 export type SkillId =
   | 'double' | 'taegeuk' | 'pierce' | 'last' | 'roar' | 'quake' | 'oath' | 'skysplit'
@@ -46,7 +69,10 @@ export type MobSkillId =
   | 'club' | 'wrestle' | 'gold' | 'calldokbul'
   | 'rope' | 'deathwind' | 'callname'
   | 'waterbite' | 'coil' | 'tailswipe' | 'tidal' | 'dive' | 'surge' | 'neworb'
-  | 'devour' | 'needles' | 'trample' | 'inferno';
+  | 'devour' | 'needles' | 'trample' | 'inferno'
+  /** 땅속으로 숨는다. 여러 몹이 함께 쓴다 */
+  | 'burrow'
+  | Dens[DenId]['skill'];
 
 export type StanceId = 'normal' | 'assault' | 'guard' | 'first' | 'counter';
 
@@ -78,8 +104,14 @@ export type StatusId =
   | 'ward'
   /** 자세가 무너졌다. 더 아프게 맞는다 */
   | 'broken'
-  /** 물속에 숨었다. 아무도 건드리지 못한다 */
-  | 'under';
+  /** 성이 났다. 싸움이 끝날 때까지 더 세게 때린다 */
+  | 'rage'
+  /** 물속이나 땅속에 숨었다. 아무도 건드리지 못한다 */
+  | 'under'
+  /** 하늘에 떠 있다. 가까이서 치는 공격이 닿지 않는다 */
+  | 'aloft'
+  /** 산 채로 삼켜졌다. 움직이지 못하고, 적도 건드리지 못한다 */
+  | 'gulped';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -88,8 +120,8 @@ export type ArtId =
   | 'callus' | 'unyield' | 'quickfoot' | 'keeneye' | 'manaflow' | 'ember' | 'warmth' | 'care'
   | 'riposte' | 'laststand' | 'contagion' | 'vanish' | 'bloodink' | 'hail' | 'cower' | 'karma';
 
-/** 누구나 하나씩 다는 노리개. 사냥터의 주인이 준다 */
-export type CharmId = 'tusk' | 'gat' | 'foxbead' | 'gamtu' | 'deathcoin' | 'pearl' | 'ironscale';
+/** 누구나 하나씩 다는 노리개. 사냥터의 주인과 왕이 준다 */
+export type CharmId = 'tusk' | 'gat' | 'foxbead' | 'gamtu' | 'deathcoin' | 'pearl' | 'ironscale' | Dens[DenId]['charm'];
 
 export type Difficulty = 'story' | 'normal' | 'spicy';
 export type WishKind = 'atk' | 'def' | 'exp';
@@ -268,6 +300,10 @@ export interface Battle {
   nextUid: number;
   coins: number;
   slain: MobId[];
+  /** 지금까지 쓰러뜨린 적의 수. 얻을 것이 없는 적은 slain에 적지 않아도 여기에는 센다 */
+  downs: number;
+  /** 이번 턴에 맞은 쪽마다 누가 쳤는지 */
+  struck: Record<string, string[]>;
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
   wish: WishKind | null;
   growth: Record<string, Growth>;
@@ -287,8 +323,8 @@ export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
-/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다 */
-export type Edge = 'weak' | 'broken' | 'guard';
+/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다 */
+export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover';
 
 export type BattleEvent =
   | { t: 'act'; uid: string }
@@ -297,7 +333,7 @@ export type BattleEvent =
   | { t: 'combo'; uids: [string, string]; combo: ComboId; targets: string[] }
   /** 연계가 터졌다. by는 터뜨린 사람, uid는 맞은 적이나 힘을 받은 사람 */
   | { t: 'link'; link: LinkId; by: string; uid: string }
-  | { t: 'mobskill'; uid: string; skill: MobSkillId; targets: string[]; note?: 'win' | 'lose' | 'stuck' }
+  | { t: 'mobskill'; uid: string; skill: MobSkillId; targets: string[]; note?: 'win' | 'lose' | 'stuck' | 'held' }
   | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'burn' | 'cost'; edge?: Edge }
   /** from은 체력을 빼앗긴 쪽, by는 움직이지 않고도 고쳐 준 사람 */
   | { t: 'heal'; uid: string; amount: number; hp: number; from?: string; by?: string }
@@ -310,6 +346,10 @@ export type BattleEvent =
   | { t: 'down'; uid: string }
   | { t: 'revive'; uid: string; hp: number }
   | { t: 'leave'; uid: string }
+  /** 알이나 애벌레가 다른 것이 되었다 */
+  | { t: 'become'; uid: string; unit: Unit }
+  /** 껍데기가 막아 줄 남은 수 */
+  | { t: 'shell'; uid: string; left: number }
   | { t: 'mastery'; uid: string; skill: SkillId; lv: number }
   | { t: 'level'; uid: string; level: number; hp: number; maxHp: number; mp: number; maxMp: number }
   | { t: 'exp'; uid: string; exp: number; gain: number }

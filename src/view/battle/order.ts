@@ -13,6 +13,7 @@ export function partOf(e: BattleEvent): number | null {
       return -1;
     case 'heal':
     case 'mp':
+    case 'shell':
       return 1;
     case 'status':
     case 'interrupt':

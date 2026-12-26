@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { ideasOf, partners } from '../src/core/ai/ideas';
 import { look } from '../src/core/ai/view';
-import { ORB_FULL, burstOf, forecast, has, living, resolveRound } from '../src/core/battle';
+import { FULL, ORB_FULL, burstOf, forecast, has, living, resolveRound } from '../src/core/battle';
 import { planOf } from '../src/core/party';
+import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
 import { SKILLS, STANCES } from '../src/data/skills';
-import type { Battle, ClassId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
-import { all, calm, cast, does, foe, foes, hero, hit, stage } from './kit';
+import type { Battle, CharmId, ClassId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import { all, calm, cast, chooseOrder, does, foe, foes, hero, hit, stage } from './kit';
 
 // 동료의 판단. 어떤 형편에서 무엇을 골라야 하는지 하나씩 본다
 
@@ -427,6 +428,28 @@ describe('사람이 고른 명령을 보고', () => {
     expect(order().stance).toBe('guard');
     m.status.fear = 3;
     expect(order()).toMatchObject({ stance: 'normal', cmd: { kind: 'skill', skill: 'fire' } });
+  });
+
+  it('합격기의 짝은 쉬는 것이 아니므로, 쉴 때 덜 다치는 노리개를 달아도 자세가 달라지지 않는다', () => {
+    const groups = DEN_IDS.flatMap((id) => denOf(id).floor.groups);
+    const poses = (charm: CharmId | null): StanceId[] => groups.map((mobs, i) => {
+      const b = stage({ heroes: ['warrior', 'mage'], mobs, level: 10, seed: i + 1, ready: (h) => void (h.charm = h.cls === 'mage' ? charm : null) });
+      b.momentum = FULL;
+      for (const u of living(b, 'ally')) u.hp = Math.round(u.maxHp * 0.35);
+      const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
+      return chooseOrders(b, [m], { [w.uid]: does({ kind: 'combo', combo: 'flamesword', mate: m.uid, target: foe(b).uid }) })[m.uid]!.stance;
+    });
+    expect(poses('stonebuddha')).toEqual(poses(null));
+  });
+
+  it('자세에 붙은 노리개를 달면 그 자세를 더 자주 잡는다', () => {
+    const fights = [1, 2, 3, 4].flatMap((seed) => DEN_IDS.flatMap((id) => denOf(id).floor.groups.map((mobs) => ({ mobs, seed }))));
+    const times = (stance: StanceId, charm: CharmId | null): number => fights.filter(({ mobs, seed }, i) => {
+      const b = stage({ heroes: ['mage', 'taoist'], mobs, level: 10, seed: seed + i * 4, ready: (h) => void (h.charm = h.cls === 'mage' ? charm : null) });
+      return chooseOrder(b, hero(b, 'mage')).stance === stance;
+    }).length;
+    expect(times('first', 'storkclog')).toBeGreaterThan(times('first', null));
+    expect(times('guard', 'snailhouse')).toBeGreaterThan(times('guard', null));
   });
 
   it('이미 끊기로 한 적을 또 끊지 않는다', () => {

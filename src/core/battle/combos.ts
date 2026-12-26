@@ -4,7 +4,7 @@ import type { Battle, BattleEvent, ClassId, ComboId, Unit } from '../types';
 import { hurt, mend, raise } from './damage';
 import { aim, interrupt, wash } from './heroes';
 import { comboForce, comboRate, emberTick, healPower } from './skills';
-import { canAct, fallen, has, living, reachable, setStatus, sting } from './state';
+import { aimable, around, canAct, fallen, has, reachable, setStatus, sting } from './state';
 
 // 두 사람이 기세를 모두 써서 함께 펼치는 합격기
 
@@ -18,8 +18,8 @@ export const ready = (b: Battle, u: Unit, mate: Unit): boolean =>
 export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, target?: string): boolean {
   const c = COMBOS[id];
   const foes = reachable(b, u, 'any');
-  const to = c.target === 'enemy' ? aim(b, target, foes) : null;
-  const targets = c.target === 'allies' ? living(b, 'ally') : to ? [to] : foes;
+  const to = c.target === 'enemy' ? aim(b, target, aimable(b, u, 'any')) : null;
+  const targets = c.target === 'allies' ? around(b, 'ally') : to ? [to] : foes;
   if (targets.length === 0) return false;
   b.momentum = 0;
   ev.push({ t: 'momentum', value: 0 }, { t: 'combo', uids: [u.uid, mate.uid], combo: id, targets: targets.map((x) => x.uid) });
@@ -31,7 +31,7 @@ export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id:
 function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, targets: Unit[]): void {
   const c = COMBOS[id];
   const { blow } = c;
-  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, fire: blow.fire }) : 0);
+  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem }) : 0);
   if (blow?.times) {
     for (let i = 0; i < blow.times; i++) {
       const left = reachable(b, u, 'any');
@@ -41,7 +41,7 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
     return;
   }
   if (c.raise) for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
-  for (const x of c.target === 'allies' ? living(b, 'ally') : targets) {
+  for (const x of c.target === 'allies' ? around(b, 'ally') : targets) {
     if (blow && (hit(x) === 0 || x.hp <= 0)) continue;
     if (c.washes) wash(b, ev, x);
     if (c.heals) mend(ev, x, comboHeal(u, mate, id, x));

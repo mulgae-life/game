@@ -1,4 +1,5 @@
 import type { MobId } from '../core/types';
+import { DEN_LORE } from './dens';
 
 /** 도감에 적는 말. 앞은 생김새, 뒤는 싸울 때 알아 두면 좋은 것 */
 export const BESTIARY: Partial<Record<MobId, [string, string]>> = {
@@ -35,7 +36,7 @@ export const BESTIARY: Partial<Record<MobId, [string, string]>> = {
   imugi: ['천 년째 용이 되지 못했다. 한 사람만 불러 주면 되는데.', '여의주가 차기 전에 깨야 한다. 물속에서 솟구칠 때는 수비가 낫다.'],
   orb: ['이무기가 품고 있는 구슬. 아직 여의주가 아니다.', '빛이 다 차면 해일이 온다.'],
   bulgasari: ['쇠를 먹고 자란다. 체력에 0이 하나 더 붙어 있던 것을 26년 동안 아무도 몰랐다.', '불에 약하다. 처음에는 버티는 것이 이기는 것이다.'],
+  ...DEN_LORE,
 };
 
-/** 도감에 나오는 차례 */
 export const BESTIARY_IDS = Object.keys(BESTIARY) as MobId[];

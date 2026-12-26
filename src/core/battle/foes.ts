@@ -1,11 +1,13 @@
 import { CLASSES } from '../../data/classes';
 import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS } from '../../data/skills';
-import { chance, weighted } from '../rng';
+import type { Trait } from '../../data/traits';
+import { jeon, josa } from '../korean';
+import { chance, int, weighted } from '../rng';
 import type { Battle, BattleEvent, MobId, MobSkillId, StanceId, Unit } from '../types';
 import { hurt, mend } from './damage';
 import { countered } from './heroes';
-import { caught, clearStatus, dragOut, has, living, poised, reachable, setStatus, sting, unitOf } from './state';
+import { become, caught, clearStatus, dragOut, has, living, poised, reachable, setStatus, sting, traitOf, unitOf } from './state';
 
 // 적이 하려는 일을 정하고(예고) 실제로 움직인다
 
@@ -15,11 +17,21 @@ const GROWTH = 1.28;
 /** 명령을 고르기 전에 자세와 행동을 정한다. 플레이어는 이 예고를 보고 고른다 */
 export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   const m = MOBS[u.mob!];
+  const { trait } = m;
+  if (trait?.id === 'hatch') {
+    stir(u);
+    return;
+  }
   if (m.still) {
     u.plan = { kind: 'idle' };
     return;
   }
   takeStance(b, u);
+  if (trait?.id === 'burrow' && lurk(b, u, trait)) return;
+  if (trait?.id === 'thief') {
+    prowl(b, u, trait);
+    return;
+  }
   if (m.grows) grow(ev, u, m.grows, b.round > 1);
   if (u.charging) {
     const { skill } = u.charging;
@@ -60,6 +72,60 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   }
 }
 
+/** 깨어날 때까지 남은 턴을 알린다. 그동안에는 약하게 때리거나 가만히 있는다 */
+function stir(u: Unit): void {
+  const left = u.mem.hatch ?? 1;
+  u.stance = 'normal';
+  u.plan = { kind: MOBS[u.mob!].still ? 'idle' : 'attack' };
+  u.tell = left > 1 ? { text: `${left}턴 뒤 깨어난다`, tone: 'info' } : { text: '곧 깨어난다', tone: 'warn' };
+}
+
+/** 턴이 끝날 때 깨어날 날이 하루 가까워진다. 굳거나 얼면 멎는다. 깨어났으면 true */
+export function ripen(b: Battle, ev: BattleEvent[], u: Unit): boolean {
+  const trait = traitOf(u);
+  if (trait?.id !== 'hatch' || has(u, 'stun') || has(u, 'frost')) return false;
+  u.mem.hatch = (u.mem.hatch ?? 1) - 1;
+  if (u.mem.hatch > 0) return false;
+  become(b, ev, u, trait.into);
+  return true;
+}
+
+/** 한 번 때리고, 땅속에 숨고, 솟구치기를 되풀이한다. 숨거나 솟구칠 차례면 true */
+function lurk(b: Battle, u: Unit, { strike: skill }: Extract<Trait, { id: 'burrow' }>): boolean {
+  const under = has(u, 'under');
+  if (!under) u.mem.clock = (u.mem.clock ?? 0) + 1;
+  if (!under && u.mem.clock! % 2 !== 0) return false;
+  u.stance = 'normal';
+  const target = under ? foeTarget(b, u, 'near')?.uid : undefined;
+  u.plan = { kind: 'skill', skill: under ? skill : 'burrow', target };
+  u.tell = under ? { text: '땅이 들썩인다', tone: 'warn', target } : { text: '땅속으로 숨는다', tone: 'info' };
+  return true;
+}
+
+/** 돈을 훔치고, 훔쳤으면 달아난다 */
+function prowl(b: Battle, u: Unit, { snatch: skill }: Extract<Trait, { id: 'thief' }>): void {
+  if (u.mem.loot) {
+    u.stance = 'normal';
+    u.plan = { kind: 'flee' };
+    u.tell = { text: '훔친 돈을 들고 달아난다', tone: 'warn' };
+    return;
+  }
+  if (u.stance === 'counter') u.stance = 'normal';
+  const target = foeTarget(b, u, 'any')?.uid;
+  u.plan = { kind: 'skill', skill, target };
+  u.tell = { text: '주머니를 노린다', tone: 'info', target };
+}
+
+/** 한 번에 훔치는 돈. 레벨에 곱한다 */
+const LOOT: [number, number] = [2, 4];
+/** 훔친 만큼 전리품에서 빠진다. 달아나기 전에 잡으면 돌려받는다 */
+function steal(b: Battle, ev: BattleEvent[], u: Unit, to: Unit): void {
+  if (b.yard || u.mem.loot) return;
+  u.mem.loot = u.level * int(b.rng, ...LOOT);
+  b.coins -= u.mem.loot;
+  ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${to.name}의 돈 ${jeon(u.mem.loot)}을 훔쳤다`, tone: 'bad' });
+}
+
 export function takeStance(b: Battle, u: Unit): void {
   u.stance = poised(u) ? weighted(b.rng, MOBS[u.mob!].stances) : 'normal';
   // 뒤를 잡힌 적은 되받아치지도 못한다
@@ -68,11 +134,13 @@ export function takeStance(b: Battle, u: Unit): void {
 
 /** 자세마다 실제로 잡는 몫. planFoe가 보통으로 되돌리는 때까지 셈한다. 제 규칙대로 움직이는 주인은 어림이다 */
 export function habitsOf(id: MobId): Partial<Record<StanceId, number>> {
-  const { stances, skills, twitch = 0, windup } = MOBS[id];
+  const { stances, skills, twitch = 0, windup, trait } = MOBS[id];
+  if (trait?.id === 'hatch') return { normal: 1 };
   const winds = (1 - twitch) * (windup?.chance ?? 0);
   // 기를 모으면 모으는 턴과 터뜨리는 턴이 모두 보통 자세다
-  const free = (1 - twitch - winds) / (1 + winds);
-  const plain = Object.values(skills).reduce((n, p) => n * (1 - p), 1);
+  // 땅속에 숨는 적은 세 턴에 한 번만 자세를 고른다
+  const free = ((1 - twitch - winds) / (1 + winds)) * (trait?.id === 'burrow' ? 1 / 3 : 1);
+  const plain = trait?.id === 'thief' ? 0 : Object.values(skills).reduce((n, p) => n * (1 - p), 1);
   const total = Object.values(stances).reduce((n, w) => n + w, 0);
   const out: Partial<Record<StanceId, number>> = {};
   const add = (s: StanceId, n: number): void => void (out[s] = (out[s] ?? 0) + n);
@@ -168,6 +236,7 @@ export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
   const plan = u.plan ?? { kind: 'attack' as const };
   if (plan.kind === 'idle' || (plan.kind === 'attack' && u.stance === 'counter')) return;
   ev.push({ t: 'act', uid: u.uid });
+  clearStatus(b, ev, u, 'under');
   switch (plan.kind) {
     case 'flee':
       u.gone = true;
@@ -185,6 +254,9 @@ export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
   }
 }
 
+/** 여럿을 덮치는 기술이 닿는 사람들. 숨은 사람도 맞는다 */
+const exposed = (b: Battle): Unit[] => living(b, 'ally').filter((x) => !has(x, 'gulped'));
+
 /** 기술의 대상. 노릴 사람이 없으면 빈 목록 */
 export function skillAim(b: Battle, u: Unit, id: MobSkillId, want?: string): Unit[] {
   const s = MOB_SKILLS[id];
@@ -194,10 +266,10 @@ export function skillAim(b: Battle, u: Unit, id: MobSkillId, want?: string): Uni
     case 'mates':
       return living(b, u.side);
     case 'all':
-      return living(b, 'ally').filter((x) => !has(x, 'under'));
+      return exposed(b);
     case 'front': {
-      const front = living(b, 'ally').filter((x) => x.row === 0);
-      return front.length > 0 ? front : living(b, 'ally');
+      const front = exposed(b).filter((x) => x.row === 0);
+      return front.length > 0 ? front : exposed(b);
     }
     default: {
       const to = foeTarget(b, u, s.reach, want);
@@ -212,6 +284,10 @@ export function foeSkill(b: Battle, ev: BattleEvent[], u: Unit, id: MobSkillId, 
   if (targets.length === 0) return lost(ev, u);
   unleash(b, ev, u);
   ev.push({ t: 'mobskill', uid: u.uid, skill: id, targets: targets.map((x) => x.uid) });
+  if (s.buries) {
+    setStatus(ev, u, 'under', 1);
+    ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 땅속으로 숨었다. 곧 솟구친다!`, tone: 'bad' });
+  }
   for (const to of targets) {
     if (s.heal) mend(ev, to, to.maxHp * s.heal);
     if (s.power === 0) {
@@ -221,6 +297,8 @@ export function foeSkill(b: Battle, ev: BattleEvent[], u: Unit, id: MobSkillId, 
     const dealt = hurt(b, ev, u, to, u.atk * s.power, { kind: 'skill' });
     if (dealt === 0) continue;
     if (s.drain) mend(ev, u, dealt * s.drain, { from: to.uid });
+    // 되돌려 받은 피해로 먼저 쓰러졌으면 훔치지 못한다
+    if (s.steals && u.hp > 0) steal(b, ev, u, to);
     if (to.hp > 0) {
       if (s.gives) afflict(b, ev, u, to, id);
       if (s.pulls) dragOut(b, ev, to, s.pulls);

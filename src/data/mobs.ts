@@ -1,4 +1,10 @@
-import type { BossId, ClassId, ItemId, MobId, MobSkillId, StanceId } from '../core/types';
+import type { BossId, ClassId, Elem, ItemId, KingId, LordId, MobId, MobSkillId, StanceId } from '../core/types';
+import { DEN_IDS, DENS, DEN_MOBS } from './dens';
+import type { RuleDef } from './kings';
+import type { Trait } from './traits';
+
+/** 기술의 성질마다 듣는 정도. 1보다 크면 약점이다 */
+export type Bane = Partial<Record<Elem, number>>;
 
 /** 걸음새. 지도에서 옮겨 다니는 모습을 정한다 */
 export type Gait = 'walk' | 'hop' | 'fly' | 'slide';
@@ -37,19 +43,25 @@ export interface MobDef {
   was?: ClassId;
   /** 스스로 움직이지 않는 것 */
   still?: boolean;
+  /** 몸집이 커서 다가가지 않고 제자리에서 몸을 내민다 */
+  rooted?: boolean;
+  /** 몸의 아래쪽이 물에 잠겨 그림자가 지지 않는다 */
+  sunk?: boolean;
+  /** 이만큼(도트) 떠 있어 그림자가 아래에 진다 */
+  hover?: number;
   /** 지워지는 중이라 쓰러지면 네모난 조각으로 흩어진다 */
   erased?: boolean;
+  /** 싸우는 법을 바꾸는 성질 */
+  trait?: Trait;
+  /** 모습(form)마다 잘 듣는 것과 안 듣는 것. 모습이 더 많으면 마지막 것을 쓴다 */
+  bane?: Bane[];
+  /** 부하가 서 있는 동안 덜 다치는 몫 */
+  cover?: number;
+  /** 곁 사냥터의 왕이 따르는 규칙 */
+  rule?: RuleDef;
   drop?: Partial<Record<ItemId | 'acorn', number>>;
   gear: number;
 }
-
-/**
- * 레벨마다 몹이 대체로 지니는 체력과 공격. [레벨, 체력, 공격]
- * 바퀴가 돌면 같은 몹이 이 곡선을 따라 세진다. 배율을 하나로 정하면 첫 사냥터의 약한 몹은 상대가 되지 않는다.
- */
-export const CURVE: [number, number, number][] = [
-  [5, 95, 29], [8.5, 645, 108], [12.3, 1870, 159], [15.3, 3600, 306], [18.3, 5040, 390], [21.3, 7000, 460], [24.7, 8700, 523], [30, 11400, 628],
-];
 
 /** 한 바퀴마다 오르는 몹의 레벨. 사냥터 일곱 곳 x 3 */
 export const LOOP_LEVELS = 21;
@@ -82,7 +94,7 @@ export const MOBS: Record<MobId, MobDef> = {
   maiden: M('maiden', { name: '접동새', level: 18, hp: 4200, atk: 399, def: 5, spd: 15, evade: 0.08, exp: 14, coins: [22, 38], row: 1, stances: { normal: 5, first: 2, guard: 2 }, skills: { wail: 0.32, hairbind: 0.45 }, drop: { wine: 0.2 }, gait: 'fly', gear: 0.13 }),
   shade: M('shade', { name: '그림자두꺼비', level: 19, hp: 5900, atk: 350, def: 7, spd: 10, exp: 16, coins: [24, 42], row: 0, stances: { normal: 5, assault: 2 }, skills: { shadowclaw: 0.5 }, grows: 2, gait: 'slide', gear: 0.15 }),
   // 이무기 늪
-  drowned: M('drowned', { name: '늪메기', level: 21, hp: 6950, atk: 478, def: 7, spd: 12, exp: 14, coins: [26, 46], row: 0, stances: { normal: 4, assault: 3, first: 2 }, skills: { drag: 0.5 }, drop: { wine: 0.2 }, gait: 'slide', gear: 0.13 }),
+  drowned: M('drowned', { name: '늪메기', level: 21, hp: 6950, atk: 478, def: 7, spd: 12, exp: 14, coins: [26, 46], row: 0, stances: { normal: 4, assault: 3, first: 2 }, skills: { drag: 0.5 }, drop: { wine: 0.2 }, gait: 'slide', sunk: true, gear: 0.13 }),
   crab: M('crab', { name: '참게', level: 21, hp: 6000, atk: 462, def: 190, spd: 8, exp: 15, coins: [28, 48], row: 0, stances: { normal: 3, guard: 4, assault: 1 }, skills: { pinch: 0.45 }, drop: { meat: 0.3 }, gear: 0.14 }),
   turtle: M('turtle', { name: '자라', level: 22, hp: 8050, atk: 443, def: 80, spd: 6, exp: 15, coins: [28, 48], row: 0, stances: { counter: 6, guard: 2, normal: 2 }, skills: { latch: 0.3 }, drop: { meat: 0.2 }, strike: 'bite', gear: 0.14 }),
   // 하늘문
@@ -103,14 +115,24 @@ export const MOBS: Record<MobId, MobDef> = {
   gumiho: M('gumiho', { name: '구미호', level: 14, hp: 18600, atk: 288, def: 8, spd: 15, exp: 130, coins: [220, 300], row: 0, stances: { normal: 4, assault: 3, first: 2, counter: 1 }, skills: {}, gear: 1 }),
   dokkaebi: M('dokkaebi', { name: '반달 장사', level: 17, hp: 33000, atk: 730, def: 12, spd: 12, exp: 130, coins: [320, 420], row: 0, stances: { normal: 5, assault: 3 }, skills: {}, strike: 'bash', gear: 1 }),
   reaper: M('reaper', { name: '저승 까마귀', level: 20, hp: 45600, atk: 780, def: 12, spd: 17, exp: 130, coins: [420, 540], row: 0, stances: { normal: 5, first: 2, guard: 1 }, skills: {}, strike: 'slash', gear: 1 }),
-  imugi: M('imugi', { name: '이무기', level: 23, hp: 51000, atk: 930, def: 16, spd: 13, exp: 140, coins: [540, 680], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bite', gear: 1 }),
-  orb: M('orb', { name: '여의주', level: 23, hp: 8700, atk: 0, def: 0, spd: 1, evade: 0, exp: 0, coins: [0, 0], row: 1, stances: { normal: 1 }, skills: {}, still: true, gait: 'slide', gear: 0 }),
-  bulgasari: M('bulgasari', { name: '불가살이', level: 26, hp: 99000, atk: 1560, def: 20, spd: 11, exp: 200, coins: [999, 999], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bash', gear: 1 }),
+  imugi: M('imugi', { name: '이무기', level: 23, hp: 51000, atk: 930, def: 16, spd: 13, exp: 140, coins: [540, 680], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bite', rooted: true, gear: 1 }),
+  orb: M('orb', { name: '여의주', level: 23, hp: 8700, atk: 0, def: 0, spd: 1, evade: 0, exp: 0, coins: [0, 0], row: 1, stances: { normal: 1 }, skills: {}, still: true, gait: 'slide', hover: 40, gear: 0 }),
+  bulgasari: M('bulgasari', { name: '불가살이', level: 26, hp: 99000, atk: 1560, def: 20, spd: 11, exp: 200, coins: [999, 999], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, bane: [{}, { fire: 1.5 }], strike: 'bash', rooted: true, gear: 1 }),
+
+  ...DEN_MOBS,
 };
 
 /** 주인과 함께 나오는 것 */
 export const BOSS_SIDE: Partial<Record<BossId, MobId[]>> = { imugi: ['orb'] };
-export const BOSS_IDS: BossId[] = ['tusk', 'ratlord', 'gumiho', 'dokkaebi', 'reaper', 'imugi', 'bulgasari'];
-export const isBoss = (m: MobId | undefined): m is BossId => m !== undefined && (BOSS_IDS as MobId[]).includes(m);
-/** 주인이거나 그 곁에 있는 것 */
+/** 이야기의 주인. 이야기가 흐르는 차례대로 */
+export const BOSS_IDS: LordId[] = ['tusk', 'ratlord', 'gumiho', 'dokkaebi', 'reaper', 'imugi', 'bulgasari'];
+/** 곁 사냥터의 왕 */
+export const KING_IDS: KingId[] = DEN_IDS.map((id) => DENS[id].king);
+const among = <T extends MobId>(list: readonly T[]) => (m: MobId | undefined): m is T => m !== undefined && (list as readonly MobId[]).includes(m);
+export const isLord = among(BOSS_IDS);
+/** 주인이거나 왕. 이겨야 사냥터가 끝난다 */
+export const isBoss = among<BossId>([...BOSS_IDS, ...KING_IDS]);
+/** 싸움이 시작될 때 주인이나 왕의 곁에 서는 것 */
+export const escortOf = (id: BossId): MobId[] => BOSS_SIDE[id] ?? MOBS[id].rule?.escort ?? [];
+/** 주인이나 왕이거나, 주인과 한 몸인 것. 흡기공이 통하지 않는다 */
 export const isLordly = (m: MobId | undefined): boolean => isBoss(m) || Object.values(BOSS_SIDE).some((side) => side.some((x) => x === m));

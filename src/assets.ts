@@ -1,5 +1,6 @@
 import raw from './atlas.json';
-import type { ClassId, Dir, MobId, Rank, RegionId } from './core/types';
+import type { ClassId, DenId, Dir, MobId, Rank, RegionId } from './core/types';
+import { DEN_IDS, denOf } from './data/dens';
 
 /** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
 export interface Rect {
@@ -27,7 +28,7 @@ export interface MobSheet {
   /** 싸우면서 자라는 몹의 다음 줄마다의 키와 몸 */
   grown?: Pick<MobSheet, 'tall' | 'box'>[];
 }
-export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'crack' | `glow${number}`;
+export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'crack' | `glow${number}`;
 export interface BossSheet {
   sheet: string;
   fw: number;
@@ -78,7 +79,13 @@ export const MOB_POSES = Object.keys(MOB_POSE).length;
 export const costume = (sheet: 'heroes_battle' | 'heroes_field', rank: Rank): string => (rank === 0 ? sheet : `${sheet}${rank + 1}`);
 
 /** 전투 배경. 앞의 세 사냥터는 먼저 그린 그림을 쓴다 */
-export const BACKDROP: Record<RegionId, string> = { meadow: 'bg_field', ratden: 'bg_cave', foxden: 'bg_den', goblin: 'bg_goblin', haunt: 'bg_haunt', lake: 'bg_lake', void: 'bg_void' };
+export const BACKDROP: Record<RegionId, string> = {
+  meadow: 'bg_field', ratden: 'bg_cave', foxden: 'bg_den', goblin: 'bg_goblin', haunt: 'bg_haunt', lake: 'bg_lake', void: 'bg_void',
+  ...(Object.fromEntries(DEN_IDS.map((id) => [id, `bg_${id}`])) as Record<DenId, string>),
+};
+
+/** 곁 사냥터에서만 쓰는 그림. 처음에 모두 받으면 오래 걸리므로 들어설 때 받는다 */
+export const denSheets = (id: DenId): string[] => [`tiles_${id}`, `props_${id}`, BACKDROP[id], `mobs_${id}`, `boss_${denOf(id).king}`];
 
 export function mobSheet(mob: MobId): MobSheet {
   const m = ATLAS.mobs[mob];

@@ -1,13 +1,14 @@
 import { fulfilled, progress, underway } from '../core/deeds';
 import { count, knownRegions, met, type Run } from '../core/run';
 import { goalOf } from '../core/story';
-import type { MobId } from '../core/types';
+import type { MobId, RegionId } from '../core/types';
 import { BESTIARY, BESTIARY_IDS } from '../data/bestiary';
 import { FEATS } from '../data/feats';
-import { REGIONS, REGION_IDS } from '../data/floors';
-import { MOBS, isLordly } from '../data/mobs';
+import { REGIONS, REGION_IDS, densIn } from '../data/floors';
+import { MOBS, isBoss } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import { button, el, keepFocus, tab } from './dom';
+import { folkOf } from './guide/beasts';
 import { paper } from './noteWindows';
 import { featList } from './spotWindows';
 import { SEAT, portrait } from './sprite';
@@ -66,28 +67,35 @@ export function journalWindow(run: Run): Promise<void> {
         });
 
       const beasts = (): HTMLElement[] => {
-        const beatenTimes = (id: MobId): number => count(run, `kill:${id}`);
-        const done = BESTIARY_IDS.filter((id) => beatenTimes(id) > 0).length;
+        const wins = (id: MobId): number => count(run, `kill:${id}`);
         const cell = (id: MobId): HTMLElement => {
-          const b = button([portrait(id, met(run, id), isLordly(id) ? SEAT.lord : SEAT.cell)], () => {
+          const known = met(run, id);
+          const b = button([portrait(id, known, isBoss(id) ? SEAT.lord : SEAT.cell)], () => {
             mob = mob === id ? null : id;
             keepFocus(draw);
-            // 설명은 그림들 위에 나온다
-            if (mob) body.closest('.window-body')?.scrollTo({ top: 0 });
-          }, 'beast');
+            body.querySelector('.beast-info')?.scrollIntoView({ block: 'nearest' });
+          }, isBoss(id) ? 'beast lord' : 'beast');
           b.dataset.sound = 'move';
-          b.disabled = !met(run, id);
+          b.disabled = !known;
           b.setAttribute('aria-pressed', String(mob === id));
-          b.setAttribute('aria-label', met(run, id) ? MOBS[id].name : '아직 만나지 못한 것');
+          b.setAttribute('aria-label', known ? MOBS[id].name : '아직 만나지 못한 것');
           return b;
         };
-        const about = mob ? BESTIARY[mob]! : null;
+        const about = (id: MobId): HTMLElement => {
+          const [looks, tip] = BESTIARY[id]!;
+          return el('div', 'beast-info', portrait(id, true, SEAT.entry), el('div', '', el('p', '', el('b', '', MOBS[id].name), el('span', 'info-note', wins(id) > 0 ? ` ${wins(id)}번 물리침` : ' 아직 이기지 못했다')), el('p', '', looks), el('p', 'gear-sub', tip)));
+        };
+        const page = (r: RegionId): HTMLElement => {
+          const all = folkOf(r);
+          return el('section', 'stack', el('h3', 'sub-title', REGIONS[r].name, el('small', '', `${all.filter((id) => wins(id) > 0).length}/${all.length}`)), el('div', 'beasts', ...all.map(cell)), mob !== null && all.includes(mob) && about(mob));
+        };
+        const known = knownRegions(run);
+        const open = REGION_IDS.flatMap((r): RegionId[] => [r, ...densIn(r)]).filter((r) => known.includes(r));
+        const left = BESTIARY_IDS.length - open.flatMap(folkOf).length;
         return present([
-          el('p', 'gear-sub', `물리친 것 ${done}/${BESTIARY_IDS.length}. 그림을 누르면 자세히 본다.`),
-          about && mob ? el('div', 'beast-info', portrait(mob, true, SEAT.entry), el('div', '', el('p', '', el('b', '', MOBS[mob].name), el('span', 'info-note', beatenTimes(mob) > 0 ? ` ${beatenTimes(mob)}번 물리침` : ' 아직 이기지 못했다')), el('p', '', about[0]), el('p', 'gear-sub', about[1]))) : null,
-          el('div', 'beasts', ...BESTIARY_IDS.filter((id) => !isLordly(id)).map(cell)),
-          el('h3', 'sub-title', '사냥터의 주인'),
-          el('div', 'beasts lords', ...BESTIARY_IDS.filter(isLordly).map(cell)),
+          el('p', 'gear-sub', `물리친 것 ${BESTIARY_IDS.filter((id) => wins(id) > 0).length}/${BESTIARY_IDS.length}. 그림을 누르면 자세히 본다.`),
+          ...open.map(page),
+          left > 0 && el('p', 'gear-sub', `아직 가 보지 못한 곳에 ${left}가지가 더 있다.`),
         ]);
       };
 

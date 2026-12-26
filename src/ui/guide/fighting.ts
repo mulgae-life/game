@@ -1,12 +1,16 @@
-import { COUNTERS, REST_GAIN, SEEP, SWING_GAIN } from '../../core/battle';
+import { BAD, COUNTERS, REST_GAIN, SEEP, SWING_GAIN } from '../../core/battle';
+import { met } from '../../core/run';
 import type { StanceId, StatusId } from '../../core/types';
+import { BESTIARY_IDS } from '../../data/bestiary';
 import { ARTS, CLASSES, CLASS_IDS, type ArtDef } from '../../data/classes';
 import { LINKS } from '../../data/links';
+import { MOBS } from '../../data/mobs';
 import { COMBOS, SKILLS, STANCES, STANCE_IDS, type SkillDef } from '../../data/skills';
 import { STATUS_IDS, statusOf } from '../../data/status';
+import { TRAIT_IDS, traitDef } from '../../data/traits';
 import { facing } from '../advice';
 import { WASHERS, josa, listed } from '../words';
-import { head, percent, say, type Block, type Chapter, type Entry } from './block';
+import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
 // 설명서의 둘째 장: 한 턴의 흐름, 자세, 기 끊기, 합격기, 연계, 상태
 
@@ -28,7 +32,7 @@ const round = (): Block[] => [
   head('마력'),
   { kind: 'terms', of: [['공격', `기본 공격이 맞을 때마다 ${percent(SWING_GAIN)}가 돌아온다.`], ['쉬기', `${percent(REST_GAIN)}가 돌아온다.`], ['턴이 끝날 때', `저절로 ${percent(SEEP)}가 돌아온다.`]] },
   head('도망'),
-  say('빠를수록 잘 달아난다. 달아나면 그 무리는 한동안 쫓아오지 않는다. 사냥터의 주인에게는 등을 보일 수 없다.'),
+  say('빠를수록 잘 달아난다. 달아나면 그 무리는 한동안 쫓아오지 않는다. 사냥터의 주인과 왕에게는 등을 보일 수 없다.'),
 ];
 
 /** 먼저 움직이는 자세부터. 차례가 같은 것은 한데 묶는다 */
@@ -55,7 +59,7 @@ const stances = (): Block[] => [
 ];
 
 const cutting = (): Block[] => [
-  say('어떤 적은 한 턴 동안 기를 모으고 다음 턴에 크게 때린다. 모으는 턴에는 머리 위에 ‘기를 모은다’가 뜬다. 주인은 저마다 다른 몸짓을 한다.'),
+  say('어떤 적은 한 턴 동안 기를 모으고 다음 턴에 크게 때린다. 모으는 턴에는 머리 위에 ‘기를 모은다’가 뜬다. 주인과 왕은 저마다 다른 몸짓을 한다.'),
   say(`기를 모은 다음 턴, 적이 때리기 전에 끊는다. 그래서 먼저 움직이는 선공 자세가 좋다. ${josa(listed(pick((s) => s.gives?.status === 'stun')), '은', '는')} 모으려는 턴에 먼저 걸어도 막는다.`),
   {
     kind: 'list',
@@ -69,7 +73,7 @@ const cutting = (): Block[] => [
 ];
 
 const combos = (): Block[] => [
-  say('때리고 맞을 때마다 기세가 찬다. 수비로 받아 내거나 적을 쓰러뜨리면 더 차고, 주인과 싸울 때는 훨씬 빨리 찬다.'),
+  say('때리고 맞을 때마다 기세가 찬다. 수비로 받아 내거나 적을 쓰러뜨리면 더 차고, 주인이나 왕과 싸울 때는 훨씬 빨리 찬다.'),
   say('가득 차면 두 사람이 제 차례를 함께 써서 합격기를 펼친다. 쓰고 나면 기세는 비워진다.'),
   { kind: 'list', of: Object.values(COMBOS).map((c): Entry => ({ pic: { faces: c.pair }, name: c.name, tag: c.pair.map((x) => CLASSES[x].name).join(', '), notes: [{ text: c.desc }] })) },
 ];
@@ -101,6 +105,7 @@ function givers(s: StatusId): string | undefined {
 const statuses = (): Block[] => {
   // 그림이 없는 상태는 화면에 보이지 않는다
   const shown = STATUS_IDS.filter((id) => statusOf(id).icon);
+  const stuck = shown.filter((id) => !statusOf(id).good && !BAD.includes(id));
   const list = (good: boolean): Block => ({
     kind: 'list',
     of: shown.filter((id) => statusOf(id).good === good).map((id): Entry => ({ pic: { icon: statusOf(id).icon! }, name: statusOf(id).name, tag: givers(id), notes: [{ text: statusOf(id).desc }] })),
@@ -108,11 +113,22 @@ const statuses = (): Block[] => {
   return [
     say('머리 위와 얼굴 옆에 작은 그림으로 뜬다. 싸우는 동안에는 ‘정보’에서 걸린 것만 모아 본다.'),
     head('해로운 것'),
-    say(`${josa(WASHERS, '으로', '로')} 씻는다.`),
+    say(`${josa(WASHERS, '으로', '로')} 씻는다.${stuck.length > 0 ? ` ${josa(stuck.map((id) => statusOf(id).name).join(', '), '은', '는')} 씻기지 않는다.` : ''}`),
     list(false),
     head('이로운 것'),
     list(true),
   ];
+};
+
+/** 만나 본 몹의 성질만 적는다 */
+const natures = ({ run }: Reader): Block[] | null => {
+  const seen = BESTIARY_IDS.filter((id) => run && met(run, id));
+  const of = TRAIT_IDS.flatMap((id): Entry[] => {
+    const who = seen.filter((m) => MOBS[m].trait?.id === id);
+    const { name, desc, tip } = traitDef(id);
+    return who[0] ? [{ pic: { mob: who[0], known: true }, name, tag: who.map((m) => MOBS[m].name).join(', '), notes: [{ text: desc }, { text: tip, tone: 'tip' }] }] : [];
+  });
+  return of.length > 0 ? [say('둘레의 사냥터에는 성질을 타고난 몹이 많다. 만나 본 것만 적는다.'), { kind: 'list', of }] : null;
 };
 
 export const FIGHTING: Chapter = {
@@ -125,5 +141,6 @@ export const FIGHTING: Chapter = {
     { id: 'combo', name: '합격기', fill: combos },
     { id: 'link', name: '연계', fill: links },
     { id: 'status', name: '상태', fill: statuses },
+    { id: 'nature', name: '성질', fill: natures },
   ],
 };

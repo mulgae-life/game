@@ -36,8 +36,8 @@ export type Block =
   | { kind: 'dress'; cls: ClassId }
   /** 지도와 그 풀이. 넓은 화면에서는 나란히 놓인다. world는 사냥터를 고르는 큰 지도, here는 지금 있는 곳 */
   | { kind: 'map'; of: 'world' | 'here'; beside: Block[] }
-  /** 몹을 나란히 세운다. 누르면 to 쪽을 편다 */
-  | { kind: 'crowd'; mobs: { id: MobId; known: boolean }[]; to: string }
+  /** 몹을 나란히 세우고 아래에 text를 적는다. 누르면 to 쪽을 편다 */
+  | { kind: 'crowd'; mobs: { id: MobId; known: boolean }[]; to: string; text: string }
   | { kind: 'link'; text: string; label: string; href: string };
 
 /** 누가 어디서 펼쳤는지 */
@@ -54,6 +54,8 @@ export interface Reader {
 export interface Leaf {
   id: string;
   name: string;
+  /** 다른 쪽에 딸린 쪽. 단추를 따로 내놓지 않고, 펴 있는 동안 그 쪽의 단추가 눌려 있다 */
+  under?: string;
   /** 아직 모르는 쪽이면 null */
   fill(r: Reader): Block[] | null;
 }

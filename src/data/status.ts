@@ -1,5 +1,6 @@
 import type { StatusId } from '../core/types';
 import { fill } from './fill';
+import { TRAITS } from './traits';
 
 export interface StatusDef {
   name: string;
@@ -48,7 +49,10 @@ export const STATUSES = {
   eaten: T('eaten', { name: '빈손', good: false, deals: 0.5, shout: '무기를 뺏겼다', desc: '무기를 빼앗겨, 주는 피해가 {deals%} 줄어든다' }),
   steady: T('steady', { name: '버팀', icon: null, good: true, desc: '한동안 마비가 듣지 않는다' }),
   grit: T('grit', { name: '오기', good: true, desc: '모으던 기를 한 번 끊겨 이를 악물었다. 다음 한 번은 끊기지 않는다.' }),
-  under: T('under', { name: '물속', icon: null, good: true, desc: '물속에 있어 아무것도 닿지 않는다' }),
+  rage: T('rage', { name: '성남', good: true, deals: TRAITS.enrage.by, desc: '성이 나서 주는 피해가 {deals%} 늘어난다' }),
+  under: T('under', { name: '숨음', icon: null, good: true, desc: '물속이나 땅속에 있어 아무것도 닿지 않는다' }),
+  aloft: T('aloft', { name: '날아오름', icon: null, good: true, desc: '하늘에 떠 있어 가까이서 치는 공격이 닿지 않는다' }),
+  gulped: T('gulped', { name: '삼켜짐', good: false, pose: 'drop', shout: '삼켜졌다!', desc: '배 속에 갇혀 움직이지 못한다. 배를 세게 때리면 뱉는다.' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];

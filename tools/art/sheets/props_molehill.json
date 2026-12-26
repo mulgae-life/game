@@ -1,0 +1,56 @@
+{
+ "molehill_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 120,
+  "h": 88
+ },
+ "molehill_beam": {
+  "x": 0,
+  "y": 89,
+  "w": 40,
+  "h": 52
+ },
+ "molehill_buddha": {
+  "x": 41,
+  "y": 89,
+  "w": 28,
+  "h": 40
+ },
+ "molehill_chest": {
+  "x": 70,
+  "y": 89,
+  "w": 36,
+  "h": 28
+ },
+ "molehill_lamp0": {
+  "x": 107,
+  "y": 89,
+  "w": 16,
+  "h": 28
+ },
+ "molehill_lamp1": {
+  "x": 124,
+  "y": 89,
+  "w": 16,
+  "h": 28
+ },
+ "molehill_lamp2": {
+  "x": 141,
+  "y": 89,
+  "w": 16,
+  "h": 28
+ },
+ "molehill_roots": {
+  "x": 0,
+  "y": 142,
+  "w": 32,
+  "h": 28
+ },
+ "molehill_mound": {
+  "x": 33,
+  "y": 142,
+  "w": 32,
+  "h": 24
+ }
+}

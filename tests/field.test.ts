@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLOORS, REGIONS, type FloorDef } from '../src/data/floors';
-import { at, covered, detour, DIRS, dist, endOf, flood, makeField, pathTo, pursue, stepMobs, walkable, type Field } from '../src/core/field';
+import { ALL_FLOORS, FLOORS, REGIONS, type FloorDef } from '../src/data/floors';
+import { at, covered, detour, DIRS, dist, endOf, flood, isFord, makeField, pathTo, pursue, stepMobs, walkable, type Field } from '../src/core/field';
 import { makeRng } from '../src/core/rng';
 import type { FloorId, Pt } from '../src/core/types';
 
@@ -26,7 +26,7 @@ function each(d: FloorDef, look: (f: Field, steps: (p: Pt) => number, seed: numb
 }
 
 describe('지도', () => {
-  describe.each(FLOORS)('$id', (d) => {
+  describe.each(ALL_FLOORS)('$id', (d) => {
     it('시작점에서 출구나 주인에게 갈 수 있다', () => {
       each(d, (f, steps, seed) => {
         const goal = f.exit ?? f.groups.find((g) => g.boss)!;
@@ -88,7 +88,7 @@ describe('지도', () => {
   });
 
   it('한 층에 똑같은 무리가 셋 넘게 나오지 않는다', () => {
-    for (const d of FLOORS.filter((x) => x.region !== 'meadow')) {
+    for (const d of ALL_FLOORS.filter((x) => x.region !== 'meadow')) {
       each(d, (f, _, seed) => {
         const kinds = f.groups.filter((g) => !g.boss).map((g) => g.mobs.join());
         for (const k of kinds) expect(kinds.filter((x) => x === k).length, `${d.id} 시드 ${seed} ${k}`).toBeLessThanOrEqual(3);
@@ -98,8 +98,38 @@ describe('지도', () => {
 
   it('첫 사냥터에는 장수가 없고 다음부터는 나온다', () => {
     const sells = new Set<FloorId>();
-    for (const d of FLOORS) each(d, (f) => void (f.spots.some((s) => s.kind === 'peddler') && sells.add(d.id)));
-    expect(FLOORS.map((d) => d.id).filter((id) => !sells.has(id))).toEqual(['meadow1', 'meadow2']);
+    for (const d of ALL_FLOORS) each(d, (f) => void (f.spots.some((s) => s.kind === 'peddler') && sells.add(d.id)));
+    expect(ALL_FLOORS.map((d) => d.id).filter((id) => !sells.has(id))).toEqual(['meadow1', 'meadow2']);
+  });
+});
+
+describe('물과 넓은 자리', () => {
+  it('디딤은 물길을 잇고, 그 위에는 아무것도 놓이지 않는다', () => {
+    const fords = new Map<FloorId, number>();
+    for (const d of ALL_FLOORS) {
+      each(d, (f, _, seed) => {
+        for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (isFord(f, x, y)) fords.set(d.id, (fords.get(d.id) ?? 0) + 1);
+        for (const p of [f.start, f.mate, ...f.chests, ...f.spots, ...f.groups]) if (p) expect(isFord(f, p.x, p.y), `${d.id} 시드 ${seed}`).toBe(false);
+      });
+    }
+    expect([...fords.keys()].sort()).toEqual(ALL_FLOORS.filter((d) => ['isle', 'paddy'].includes(REGIONS[d.region].shape)).map((d) => d.id).sort());
+  });
+
+  it('왕의 자리는 다른 것과 겹치지 않고, 왕의 앞은 트여 있다', () => {
+    for (const d of ALL_FLOORS) {
+      const { seat, altar } = REGIONS[d.region];
+      if (!seat) continue;
+      each(d, (f, _, seed) => {
+        const lord = f.groups.find((g) => g.boss)!;
+        const place = f.props.find((p) => p.kind === altar)!;
+        expect(place, `${d.id} 시드 ${seed}`).toMatchObject({ x: lord.x, y: lord.y - seat.back });
+        for (let x = lord.x - seat.side; x <= lord.x + seat.side; x++) {
+          for (let y = place.y; y < lord.y; y++) expect(f.props.some((p) => p !== place && p.x === x && p.y === y), `${d.id} 시드 ${seed}`).toBe(false);
+          expect(walkable(f, x, place.y), `${d.id} 시드 ${seed}`).toBe(false);
+        }
+        expect(walkable(f, lord.x, lord.y + 1), `${d.id} 시드 ${seed}`).toBe(true);
+      });
+    }
   });
 });
 
@@ -135,7 +165,7 @@ describe('몹을 돌아가는 길', () => {
 
   it('돌아갈 데가 있으면 몹이 선 칸을 지나지 않는다', () => {
     let around = 0;
-    for (const d of FLOORS) {
+    for (const d of ALL_FLOORS) {
       each(d, (f, _, seed) => {
         if (seed > 40) return;
         for (const p of [...f.chests, ...f.spots]) {
@@ -160,7 +190,7 @@ describe('몹을 돌아가는 길', () => {
 
   it('무리를 쫓을 때 고르지 않은 주인에게 부딪히거나 문을 밟지 않는다', () => {
     let near = 0;
-    for (const d of FLOORS) {
+    for (const d of ALL_FLOORS) {
       each(d, (f, _, seed) => {
         if (seed > 40) return;
         const lord = f.groups.find((g) => g.boss);
@@ -192,7 +222,7 @@ describe('몹의 움직임', () => {
   }
 
   it('풀밭의 몹은 먼저 덤비지 않고 다른 사냥터의 몹은 쫓아온다', () => {
-    for (const d of FLOORS) expect(touch(d), d.id).toBe(d.region !== 'meadow');
+    for (const d of ALL_FLOORS) expect(touch(d), d.id).toBe(d.region !== 'meadow');
   });
 
   it('등 뒤에서는 바로 곁에 올 때까지 알아채지 못한다', () => {

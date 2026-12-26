@@ -66,7 +66,7 @@ type Worn = Pick<Hero, 'cls' | 'rank' | 'slots'>;
 const marksByArt = (h: Worn, s: StatusId, flags: Flags): boolean =>
   artsOf(h, flags).some((a) => {
     const { adds }: ArtDef = ARTS[a];
-    return adds?.gives.status === s && h.slots.some((id) => id === adds.to || (adds.to === 'flame' && SKILLS[id].blow?.fire));
+    return adds?.gives.status === s && h.slots.some((id) => id === adds.to || (adds.to === 'flame' && SKILLS[id].blow?.elem === 'fire'));
   });
 /** 이 일행이 지금 짜임으로 터뜨릴 수 있는 연계. 거는 사람과 터뜨리는 사람이 모두 있어야 한다 */
 export const linksOf = (party: readonly Worn[], flags: Flags): LinkDef[] =>

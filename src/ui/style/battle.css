@@ -139,6 +139,21 @@
   flex: 0 1000 auto;
   min-width: 0;
 }
+/* 껍데기가 막아 줄 남은 수 */
+.boss-shell {
+  display: flex;
+  flex: none;
+  gap: calc(3 * var(--u));
+}
+.boss-shell:empty {
+  display: none;
+}
+.boss-shell i {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  background: #e0c890;
+  box-shadow: 0 0 0 var(--u) var(--ink);
+}
 /* 상태 그림 위에 겹쳐 뜬다. 주인의 이름과 숫자는 가리지 않고, 자리가 모자라면 덧붙인 말이 아랫줄로 밀려나 보이지 않는다 */
 .boss-call {
   display: flex;
@@ -822,7 +837,7 @@
 /* 눕힌 휴대폰과 PC. 일행은 왼쪽에 두 줄로, 자세와 명령은 한 줄에 나란히 둔다 */
 @media (orientation: landscape) and (min-width: 560px) {
   .board {
-    grid-template: auto / minmax(min-content, calc(150 * var(--pic))) minmax(min-content, 1fr);
+    grid-template: auto / minmax(min-content, min(calc(150 * var(--pic)), 26vw)) minmax(min-content, 1fr);
     gap: calc(8 * var(--u));
   }
   .board .party {
@@ -865,9 +880,23 @@
     justify-content: center;
     min-height: var(--tap-s);
     padding: 0 calc(3 * var(--u));
+  }
+  /* 고른 단추는 밝은 바탕을 그대로 둔다. 글자가 어두운 색이다 */
+  .fight .tile:not([aria-pressed='true']) {
     background: rgb(0 0 0 / 34%);
   }
   .fight .tile .icon {
     --s: calc(0.6 * var(--pic));
+  }
+}
+/* 폭이 좁은 눕힌 화면. 설명이 서너 줄로 늘어 싸움터를 줄이지 않게 다른 명령은 그림만 둔다 */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 739.98px) {
+  .fight {
+    grid-template-columns: minmax(min-content, 5fr) minmax(min-content, 6fr) min-content;
+  }
+  .fight .tile,
+  .boss-bar:not([hidden]) ~ .modes .tile {
+    min-width: var(--tap-s);
+    font-size: 0;
   }
 }

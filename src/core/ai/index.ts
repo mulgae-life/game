@@ -1,4 +1,6 @@
+import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
+import { TRAITS } from '../../data/traits';
 import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterPower, countersOf, dueling, has, living, plainDamage, poised, skillTargets, struckBack, unitOf } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
 import { comboIdeas, ideasOf, partners, restIdea, type Idea } from './ideas';
@@ -33,11 +35,14 @@ const heavies = (v: View): Unit[] =>
     return (reach === 'all' && power >= HEAVY) || (brace === true && markOf(v.b, f)?.uid === v.me.uid);
   });
 
+/** 이 자세로 때릴 때의 배율. 선공으로 칠 때 더 아픈 노리개가 있다 */
+const dealOf = (u: Unit, stance: StanceId): number => STANCES[stance].deal * (stance === 'first' ? 1 + (charmOf(u)?.firsts ?? 0) : 1);
+
 /** 이 적이 움직이기 전에 확실히 쓰러뜨리거나, 기대는 것을 없애거나, 싸움을 끝내는지 */
 function fells(v: View, i: Idea, stance: StanceId, f: Unit): boolean {
   if (i.later || sooner(v, stance, i.cmd, f) < 1) return false;
   // 나보다 늦게 움직이는 사람이 깎을 몫은 아직 남아 있다
-  const down = i.hits.filter((h) => h.n * STANCES[stance].deal * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
+  const down = i.hits.filter((h) => h.n * dealOf(v.me, stance) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
   return down.some((x) => x.uid === f.uid || x.mob === v.b.boss || leans(f, x));
 }
 
@@ -53,7 +58,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 반격 자세로는 기본 공격 대신 기다렸다가 되받아친다. 칼에 바른 독도 묻지 않고, 되받아 맞을 것도 없다
   const i = stance === 'counter' && idea.cmd.kind === 'attack' ? { ...idea, hits: [], gain: 0, draws: 0 } : idea;
   // 턴 끝에 떨어지는 것은 자세와 상관없이 들어간다
-  const deal = i.later ? 1 : STANCES[stance].deal;
+  const deal = i.later ? 1 : dealOf(v.me, stance);
   let n = i.gain;
   let dealt = 0;
   /** 먼저 쓰러뜨려 이번 턴에 때리지 못하게 될 적과 그 확률 */
@@ -62,7 +67,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   for (const h of i.hits) {
     const amount = h.n * deal + (h.burst ?? 0);
     dealt += Math.min(h.to.hp, h.n * deal);
-    n += blowWorth(v, h.to, amount);
+    n += blowWorth(v, h.to, amount, h.burns);
     // 움직이기 전에 쓰러뜨리면 이번 턴에 맞을 것도 없어진다
     if (!i.later && amount >= h.to.hp) for (const { than, worth } of spared(v, h.to)) {
       const odds = sooner(v, stance, i.cmd, than);
@@ -74,8 +79,10 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 버티는 것은 이번 턴에 받을 것까지 모두 받은 몸으로 셈한다
   const hp = unitOf(v.b, v.me.uid).hp - i.paid;
   if (dealt > 0 && i.back > 0) n += hpWorth(v, v.me, hp, Math.min(v.me.maxHp, hp + dealt * i.back));
-  const take = braceOf(v.me, stance);
+  const take = braceOf(v.me, stance) * (i.still ? 1 - (charmOf(v.me)?.still ?? 0) : 1);
   n -= hpWorth(v, v.me, hp - Math.max(0, incoming(v, v.me.uid) + i.draws) * take, hp);
+  // 수비로 넘기면 껍데기가 생기는 노리개는 다음 턴의 한 대를 막아 준다. 이번 턴에 나를 노리는 가장 큰 한 대로 어림한다
+  if (stance === 'guard' && charmOf(v.me)?.guards && !v.me.mem.shell) n += hpWorth(v, v.me, v.me.maxHp - (1 - TRAITS.shell.by) * Math.max(0, ...v.threats.filter((t) => t.to === v.me.uid).map((t) => t.amount)), v.me.maxHp);
   // 버티지 못할지도 모르면 크게 꺼린다
   return n - lifeWorth(v, 0.3) * peril(v, v.me.uid, hp, { take, more: i.draws, keep: (t) => 1 - (spare.get(t.from) ?? 0) });
 }
@@ -92,7 +99,7 @@ function riposte(v: View, pulls: boolean): number {
     // 노릴 사람이 여럿이면 나에게 올 몫만 친다
     const odds = Math.min(1, left, t.odds);
     left -= odds;
-    for (const x of struckBack(v.b, me, f)) n += blowWorth(v, x, plainDamage(me, x, counterPower(me), { kind: 'hit' }, 'counter')) * odds;
+    for (const x of struckBack(v.b, me, f)) n += blowWorth(v, x, plainDamage(v.b, me, x, counterPower(me), { kind: 'hit' }, 'counter')) * odds;
   }
   return n;
 }
@@ -118,8 +125,8 @@ function decide(b: Battle, u: Unit, given: Orders, lead: boolean): Order {
   if (hushed(b, u)) return quiet(b, u);
   if (!canAct(u) || has(u, 'charm') || living(b, 'enemy').length === 0) return REST;
   const v = survey(b, u, given);
-  // 합격기의 짝은 함께 나서므로 자세만 고른다
-  const list = weigh(v, partnerIn(given) === u.uid ? [restIdea(v)] : ideasOf(v, lead));
+  // 합격기의 짝은 함께 나서므로 자세만 고른다. 명령은 쉬기로 채우지만 쉬는 것은 아니다
+  const list = weigh(v, partnerIn(given) === u.uid ? [{ ...restIdea(v), still: false }] : ideasOf(v, lead));
   // 데려간 사람이 하려던 일은 벌어지지 않고, 합격기는 다른 사람들보다 먼저 나간다. 짝마다 그에 맞게 다시 내다본다
   if (lead) for (const mate of partners(b, u)) {
     const both = survey(b, u, without(given, mate.uid), { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid } });

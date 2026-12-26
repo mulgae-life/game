@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { ATLAS, assetUrl, BACKDROP, type Piece } from '../assets';
+import { ATLAS, assetUrl, BACKDROP, denSheets, type Piece } from '../assets';
+import type { DenId } from '../core/types';
+import { DEN_IDS } from '../data/dens';
 import { PROP_LOOKS } from './props';
 
 const sheetsOf = (kind: 'tiles' | 'props' | 'icons' | 'fx'): string[] => [...new Set(Object.values(ATLAS[kind]).map((p: Piece) => p.sheet))];
@@ -7,10 +9,14 @@ const sheetsOf = (kind: 'tiles' | 'props' | 'icons' | 'fx'): string[] => [...new
 /** 받지 못한 그림을 다시 부탁하기까지 쉬는 시간(ms). 연결이 돌아오면 바로 부탁한다 */
 const RETRY_MS = 3000;
 
-/** 그림을 한 번에 불러오고 프레임과 애니메이션을 등록한다 */
+/** 그림을 받아 프레임과 애니메이션을 등록한다. 다 받은 뒤에도 남아 있다가 곁 사냥터의 그림을 받아 온다 */
 export class BootScene extends Phaser.Scene {
-  /** 받아야 할 그림과 그것을 부탁하는 일 */
-  private readonly wants = new Map<string, () => void>();
+  /** 그림마다 그것을 부탁하는 일 */
+  private readonly asks = new Map<string, () => void>();
+  /** 지금 받는 묶음 */
+  private batch: string[] = [];
+  /** 맨 나중에 부탁한 묶음. 한 묶음을 다 받아야 다음 것을 받는다 */
+  private last: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly onProgress: (share: number, cut: boolean) => void,
@@ -20,12 +26,27 @@ export class BootScene extends Phaser.Scene {
     super('boot');
   }
 
-  preload(): void {
+  create(): void {
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.tell(false));
-    const image = (n: string): unknown => this.wants.set(n, () => this.load.image(n, assetUrl(`${n}.png`)));
+    this.list();
+    const later = new Set(DEN_IDS.flatMap(denSheets));
+    this.fetch([...this.asks.keys()].filter((n) => !later.has(n))).then(() => {
+      this.glow();
+      this.ready();
+    }).catch(this.fail);
+  }
+
+  /** 곁 사냥터의 그림을 받는다. 이미 받았으면 곧바로 끝난다 */
+  bring(id: DenId): Promise<void> {
+    return this.fetch(denSheets(id));
+  }
+
+  /** 받을 수 있는 그림을 모두 적어 둔다 */
+  private list(): void {
+    const image = (n: string): unknown => this.asks.set(n, () => this.load.image(n, assetUrl(`${n}.png`)));
     for (const kind of ['tiles', 'props', 'icons', 'fx'] as const) for (const n of sheetsOf(kind)) image(n);
     for (const n of [...Object.values(BACKDROP), 'bg_town']) image(n);
-    const sheet = (n: string, frameWidth: number, frameHeight: number): unknown => this.wants.set(n, () => this.load.spritesheet(n, assetUrl(`${n}.png`), { frameWidth, frameHeight }));
+    const sheet = (n: string, frameWidth: number, frameHeight: number): unknown => this.asks.set(n, () => this.load.spritesheet(n, assetUrl(`${n}.png`), { frameWidth, frameHeight }));
     for (const tail of ['', '2', '3']) {
       sheet(`heroes_field${tail}`, 48, 48);
       sheet(`heroes_battle${tail}`, 64, 64);
@@ -34,27 +55,35 @@ export class BootScene extends Phaser.Scene {
     // 먼저 그린 몹 일곱은 한 장에 모여 있어 한 번만 받는다
     for (const m of new Map(Object.values(ATLAS.mobs).map((x) => [x.sheet, x])).values()) sheet(m.sheet, m.fw, m.fh);
     for (const b of Object.values(ATLAS.bosses)) sheet(b.sheet, b.fw, b.fh);
-    for (const ask of this.wants.values()) ask();
   }
 
-  create(): void {
-    this.fill().then(() => {
-      this.register();
-      this.ready();
-    }).catch(this.fail);
+  private fetch(names: string[]): Promise<void> {
+    const job = this.last.then(() => this.fill(names));
+    this.last = job.catch(() => undefined);
+    return job;
   }
 
   private missing(): string[] {
-    return [...this.wants.keys()].filter((n) => !this.textures.exists(n));
+    return this.batch.filter((n) => !this.textures.exists(n));
   }
 
   private tell(cut: boolean): void {
-    this.onProgress(1 - this.missing().length / this.wants.size, cut);
+    this.onProgress(1 - this.missing().length / this.batch.length, cut);
   }
 
   /** 지하철처럼 잠깐 끊긴 회선에서 멈추지 않게, 빠진 그림이 없을 때까지 다시 받는다 */
-  private async fill(): Promise<void> {
-    for (let left = this.missing(); left.length > 0; left = this.missing()) {
+  private async fill(names: string[]): Promise<void> {
+    this.batch = names.filter((n) => !this.textures.exists(n));
+    if (this.batch.length === 0) return;
+    for (let left = this.batch; left.length > 0; ) {
+      this.tell(false);
+      await new Promise<void>((ok) => {
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => ok());
+        for (const n of left) this.asks.get(n)!();
+        this.load.start();
+      });
+      left = this.missing();
+      if (left.length === 0) break;
       this.tell(true);
       await new Promise<void>((ok) => {
         const timer = setTimeout(ok, RETRY_MS);
@@ -63,17 +92,15 @@ export class BootScene extends Phaser.Scene {
           ok();
         }, { once: true });
       });
-      await new Promise<void>((ok) => {
-        this.load.once(Phaser.Loader.Events.COMPLETE, () => ok());
-        for (const n of left) this.wants.get(n)!();
-        this.load.start();
-      });
     }
+    this.register(new Set(this.batch));
   }
 
-  private register(): void {
-    for (const kind of ['props', 'icons'] as const) for (const [name, r] of Object.entries(ATLAS[kind])) this.textures.get(r.sheet).add(name, 0, r.x, r.y, r.w, r.h);
+  /** 새로 받은 그림에서 오려 쓸 자리와 움직임을 적어 둔다 */
+  private register(fresh: ReadonlySet<string>): void {
+    for (const kind of ['props', 'icons'] as const) for (const [name, r] of Object.entries(ATLAS[kind])) if (fresh.has(r.sheet)) this.textures.get(r.sheet).add(name, 0, r.x, r.y, r.w, r.h);
     for (const [name, r] of Object.entries(ATLAS.fx)) {
+      if (!fresh.has(r.sheet)) continue;
       const t = this.textures.get(r.sheet);
       const frames = Array.from({ length: r.frames }, (_, i) => {
         t.add(`${name}:${i}`, 0, r.x + r.w * i, r.y, r.w, r.h);
@@ -81,13 +108,14 @@ export class BootScene extends Phaser.Scene {
       });
       this.anims.create({ key: `fx:${name}`, frames, frameRate: r.fps });
     }
-    for (const [name, { moves }] of Object.entries(PROP_LOOKS)) {
+    for (const [name, look] of Object.entries(PROP_LOOKS)) {
+      const moves = look?.moves;
       if (!moves) continue;
       const first = ATLAS.props[`${name}0`];
       if (!first) throw new Error(`움직이는 소품의 그림이 없습니다: ${name}`);
+      if (!fresh.has(first.sheet)) continue;
       this.anims.create({ key: name, frames: moves.order.map((i) => ({ key: first.sheet, frame: `${name}${i}` })), frameRate: moves.fps, repeat: -1, repeatDelay: moves.rest ?? 0 });
     }
-    this.glow();
   }
 
   /** 등불과 불빛이 번지는 동그라미. 도트답게 세 겹으로 나눈다 */

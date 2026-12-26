@@ -1,8 +1,12 @@
 import { DIFFICULTIES } from '../../data/difficulty';
-import { CURVE, LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
+import { curveAt } from '../../data/curve';
+import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
 import { MOB_SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
-import type { Battle, BattleEvent, MobId, StatusId, Unit } from '../types';
+import { MIRROR, type Trait } from '../../data/traits';
+import { josa } from '../korean';
+import { int } from '../rng';
+import type { Battle, BattleEvent, MobId, StanceId, StatusId, Unit } from '../types';
 
 // 전투 상태를 들여다보고 상태 이상과 자리를 다루는 바탕 함수들
 
@@ -11,6 +15,9 @@ export const MAX_FOES = 5;
 export const other = (side: Unit['side']): Unit['side'] => (side === 'ally' ? 'enemy' : 'ally');
 export const living = (b: Battle, side: Unit['side']): Unit[] => b.units.filter((u) => u.side === side && u.hp > 0 && !u.gone);
 export const fallen = (b: Battle, side: Unit['side']): Unit[] => b.units.filter((u) => u.side === side && u.hp <= 0 && !u.gone);
+
+/** 손이 닿는 같은 편. 산 채로 삼켜진 사람은 뺀다 */
+export const around = (b: Battle, side: Unit['side']): Unit[] => living(b, side).filter((u) => !has(u, 'gulped'));
 
 export function unitOf(b: Battle, uid: string): Unit {
   const u = b.units.find((x) => x.uid === uid);
@@ -21,7 +28,9 @@ export function unitOf(b: Battle, uid: string): Unit {
 export const bossUnit = (b: Battle): Unit | null => b.units.find((u) => u.mob !== undefined && u.mob === b.boss) ?? null;
 
 export const has = (u: Unit, s: StatusId): boolean => (u.status[s] ?? 0) > 0;
-export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun');
+export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun') && !has(u, 'gulped');
+/** 몹이 타고난 성질 */
+export const traitOf = (u: Unit): Trait | undefined => (u.mob ? MOBS[u.mob].trait : undefined);
 /** 뒤를 잡힌 적들이 쉬는 첫 턴인지 */
 export const caught = (b: Battle): boolean => b.ambush && b.round === 1;
 /** 자세를 골라 잡을 수 있는지 */
@@ -30,6 +39,8 @@ export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[
 const veiled = (u: Unit): boolean => u.mob !== undefined && MOBS[u.mob].faceless === true && !has(u, 'stun');
 /** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
 export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
+/** 머리 위에 내건 자세. 거꾸로 움직이는 적은 반대로 내건다. 예상 피해는 이 말에 속지 않는다 */
+export const posture = (u: Unit): StanceId => (traitOf(u)?.id === 'bluff' ? MIRROR[u.stance] : seen(u).stance);
 export const ratio = (u: Unit): number => u.hp / u.maxHp;
 /** 체력이 가장 적은 비율로 남은 쪽 */
 export const weakest = (list: readonly Unit[]): Unit | null => list.reduce<Unit | null>((a, x) => (a === null || ratio(x) < ratio(a) ? x : a), null);
@@ -45,13 +56,28 @@ export function spend(u: Unit, key: string): boolean {
   return true;
 }
 
-/** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다 */
+/** 숨거나 삼켜져 아무것도 닿지 않는 사람과 적을 뺀 상대편 */
+const open = (b: Battle, from: Unit): Unit[] => living(b, other(from.side)).filter((u) => !has(u, 'hide') && !has(u, 'gulped'));
+const inFront = (list: Unit[]): Unit[] => list.filter((u) => u.row === 0);
+
+/** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다. 떠 있는 적에게도 닿지 않는다 */
 export function reachable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
-  const foes = living(b, other(from.side)).filter((u) => !has(u, 'hide') && !has(u, 'under'));
+  const foes = open(b, from).filter((u) => !has(u, 'under'));
   if (reach === 'any') return foes;
-  const front = foes.filter((u) => u.row === 0);
-  return front.length > 0 ? front : foes;
+  const low = foes.filter((u) => !has(u, 'aloft'));
+  const front = inFront(low);
+  return front.length > 0 ? front : low;
 }
+
+/** 하나만 골라 칠 때 겨눌 수 있는 적. 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
+export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
+  const foes = reachable(b, from, reach);
+  const front = inFront(foes);
+  return front.some((u) => traitOf(u)?.id === 'guard' && canAct(u)) ? front : foes;
+}
+
+/** 땅을 흔들면 닿는 적. 땅속에 숨은 것까지 닿고, 떠 있는 것에는 닿지 않는다 */
+export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u) => !has(u, 'aloft') && (!has(u, 'under') || traitOf(u)?.id === 'burrow'));
 
 // ───────── 상태 ─────────
 
@@ -89,14 +115,14 @@ export function sting(ev: BattleEvent[], u: Unit, s: 'burn' | 'poison', turns: n
 
 // ───────── 자리 ─────────
 
-/** 한 줄에 설 수 있는 자리. 뒷줄 둘이 끌려 나오면 앞줄에 넷이 선다 */
-const LANES = 4;
+/** 한 줄에 설 수 있는 자리. 우리는 뒷줄 둘이 끌려 나오면 앞줄에 넷이 서고, 적은 모두 한 줄에 설 수도 있다 */
+const LANES = { ally: 4, enemy: MAX_FOES };
 
 /** 같은 줄에서 from부터 찾은 빈자리. 쓰러진 아군은 다시 일어날 수 있어 자리를 비운 것으로 치지 않는다 */
 export function freeLane(b: Battle, side: Unit['side'], row: 0 | 1, from = 0): number {
   const used = new Set(b.units.filter((u) => u.side === side && u.row === row && !u.gone && (u.hp > 0 || side === 'ally')).map((u) => u.lane));
-  for (let i = from; i < LANES; i++) if (!used.has(i)) return i;
-  return LANES - 1;
+  for (let i = from; i < LANES[side]; i++) if (!used.has(i)) return i;
+  return LANES[side] - 1;
 }
 
 /** 뒷줄에 선 사람을 앞줄로 끌어낸다 */
@@ -118,14 +144,13 @@ function goHome(b: Battle, ev: BattleEvent[], u: Unit): void {
 
 // ───────── 적 만들기 ─────────
 
-/** 이 레벨의 몹이 대체로 지니는 체력과 공격 */
-function curve(level: number): { hp: number; atk: number } {
-  const i = Math.max(1, CURVE.findIndex(([lv]) => lv >= level));
-  // 표를 벗어난 레벨은 마지막 두 점의 기울기로 잇는다
-  const at = level > CURVE[CURVE.length - 1]![0] ? CURVE.length - 1 : i;
-  const [a, c] = [CURVE[at - 1]!, CURVE[at]!];
-  const t = (level - a[0]) / (c[0] - a[0]);
-  return { hp: a[1] + (c[1] - a[1]) * t, atk: a[2] + (c[2] - a[2]) * t };
+/** 성질마다 싸움에 들어설 때 기억해 두는 것 */
+function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
+  if (trait?.id === 'hatch') return { hatch: trait.turns };
+  if (trait?.id === 'shell') return { shell: trait.hits };
+  // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
+  if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };
+  return {};
 }
 
 export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
@@ -134,7 +159,7 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const level = m.level + lift;
   /** 오른 레벨을 바퀴 수로 친 것 */
   const loops = lift / LOOP_LEVELS;
-  const [now, then] = [curve(m.level), curve(level)];
+  const [now, then] = [curveAt(m.level), curveAt(level)];
   const hard = DIFFICULTIES[b.difficulty];
   // 여의주는 정해진 턴 안에 깨야 하는 것이라 더 단단하게 하지 않는다
   const lord = b.loop > 0 && isBoss(mob) ? { hp: LOOP_LORD.hp, atk: LOOP_LORD.atk * (LOOP_EASE[mob] ?? 1) } : { hp: 1, atk: 1 };
@@ -144,18 +169,43 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
     uid: `e${b.nextUid++}`, side: 'enemy', name: m.name, mob, form: 0, look: null, level, exp: 0,
     hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * loops)), spd: Math.round(m.spd + loops * 12),
     crit: 5, leech: 0, power: 0, evade: m.evade ?? 0.03, row, lane, stance: 'normal', status: {}, sting: {}, slots: [], cooldown: {}, mastery: {},
-    arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: {}, gone: false,
+    arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: primed(b, m.trait), gone: false,
   };
 }
 
-/** 싸움 도중에 적을 더 부른다. 자리가 없으면 부르지 못한다 */
-export function summon(b: Battle, ev: BattleEvent[], mobs: MobId[]): void {
+/** 싸움에 끼어든다. 자리가 없으면 false */
+export function joins(b: Battle, ev: BattleEvent[], u: Unit): boolean {
+  if (living(b, 'enemy').length >= MAX_FOES) return false;
+  b.units.push(u);
+  ev.push({ t: 'join', unit: structuredClone(u) });
+  return true;
+}
+
+/** 싸움 도중에 적을 더 부른다. 자리가 없으면 부르지 못한다. hollow면 쓰러뜨려도 얻을 것이 없다. 끝없이 불려 오는 것을 잡아 자라는 일을 막는다 */
+export function summon(b: Battle, ev: BattleEvent[], mobs: MobId[], hollow = false): void {
   for (const mob of mobs) {
-    if (living(b, 'enemy').length >= MAX_FOES) return;
     const row = MOBS[mob].row;
-    // 가운데는 주인의 자리라 비켜 선다
-    const u = mobUnit(b, mob, row, freeLane(b, 'enemy', row, b.boss ? 1 : 0));
-    b.units.push(u);
-    ev.push({ t: 'join', unit: structuredClone(u) });
+    // 앞줄의 첫 자리는 주인의 것이라 비켜 선다
+    const u = mobUnit(b, mob, row, freeLane(b, 'enemy', row, b.boss && row === 0 ? 1 : 0));
+    if (hollow) u.mem.hollow = 1;
+    // 불려 온 턴은 세지 않는다
+    if (u.mem.hatch) u.mem.hatch += 1;
+    if (!joins(b, ev, u)) return;
   }
+}
+
+/** 알이나 애벌레가 깨어나 다른 것이 된다. 자리와 다친 만큼은 그대로다 */
+export function become(b: Battle, ev: BattleEvent[], u: Unit, into: MobId): void {
+  const [was, { hollow }] = [u.name, u.mem];
+  const n = mobUnit(b, into, u.row, u.lane);
+  Object.assign(u, n, { uid: u.uid, hp: Math.max(1, Math.round(n.maxHp * ratio(u))), mem: { ...n.mem, ...(hollow ? { hollow } : {}) } });
+  ev.push({ t: 'become', uid: u.uid, unit: structuredClone(u) }, { t: 'log', text: `${josa(was, '이', '가')} 깨어나 ${josa(u.name, '이', '가')} 되었다`, tone: 'bad' });
+}
+
+/** 땅속에 숨은 적을 끌어낸다. 놀라서 이번 턴을 쉰다 */
+export function unearth(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (!has(u, 'under')) return;
+  clearStatus(b, ev, u, 'under');
+  Object.assign(u, { plan: { kind: 'idle' }, tell: null });
+  ev.push({ t: 'log', text: `${u.name}, 땅 위로 튀어나왔다!`, tone: 'good' });
 }

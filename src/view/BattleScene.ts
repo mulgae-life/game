@@ -1,19 +1,19 @@
 import Phaser from 'phaser';
 import { BACKDROP } from '../assets';
-import { called } from '../core/battle';
+import { called, has, posture } from '../core/battle';
 import type { Battle, BattleEvent, Rank, StatusId, Unit } from '../core/types';
-import { FLOORS } from '../data/floors';
+import { ALL_FLOORS } from '../data/floors';
 import { MOBS } from '../data/mobs';
-import { STANCES } from '../data/skills';
+import { MOB_SKILLS, STANCES } from '../data/skills';
 import type { Emote, Speaker } from '../data/story/step';
 import { stack } from '../fonts';
 import type { Plate } from '../scale';
-import { flairOf } from './battle/acts';
+import { flairOf, MOB_ACTS } from './battle/acts';
 import { Effects } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
-import { bodyOf, Fighter, HUGE, type Body, type Pose, type Spot } from './battle/Fighter';
+import { bodyOf, Fighter, type Body, type Pose, type Spot } from './battle/Fighter';
 import { Replay, type PlayHooks } from './battle/Replay';
-import { FRONT, stand, yardOf, type Ground } from './battle/stand';
+import { FRONT, beside, stand, yardOf, type Ground } from './battle/stand';
 import { glide } from './glide';
 import { LOOKS } from './ground';
 import type { Cue } from './Stage';
@@ -44,6 +44,8 @@ const HEEL = 16;
 const ARROW = 16;
 /** 머리 위 글이 비켜 볼 자리(도트). 옆으로 미는 쪽이 위로 올리는 쪽보다 임자를 알아보기 쉽다 */
 const NUDGES = [0, 6, 12, 18, 24, -6, -12];
+/** 몸집이 큰 주인의 글은 더 밀어도 임자를 알아본다. 화면 오른쪽 위의 단추를 비켜 간다 */
+const BOSS_NUDGES = [...NUDGES, -18, -24, -32, -40];
 const LIFTS = [0, 15, 30];
 /** 나란한 글 사이에 두려는 틈. 맞닿으면 한 낱말로 읽힌다 */
 const APART = 4;
@@ -123,7 +125,7 @@ export class BattleScene extends Phaser.Scene {
     this.clear();
     this.battle = b;
     this.ranks = Object.fromEntries(b.units.filter((u) => u.cls).map((u) => [u.cls!, u.arts.length as Rank]));
-    const { region } = FLOORS.find((f) => f.id === b.floor)!;
+    const { region } = ALL_FLOORS.find((f) => f.id === b.floor)!;
     const key = BACKDROP[region];
     // 옆으로 아주 넓은 화면에서는 뒤집은 그림을 양옆에 잇는다
     this.bg = [0, -1, 1].map((side) => this.add.image(0, 0, key).setOrigin(0.5, 1).setDepth(-1).setFlipX(side !== 0));
@@ -172,7 +174,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   addView(u: Unit): Fighter {
-    const v = new Fighter(this, u, this.bodyOf(u), (x) => this.ceiling(x));
+    const v = new Fighter(this, u, this.bodyOf(u), (from, to) => this.roof(from, to));
     // 저마다 다른 때에, 큰 몸은 더 천천히 숨 쉰다
     const nth = this.views.size;
     const delay = v.boss ? 760 : 430 + ((nth * 97) % 170);
@@ -191,7 +193,7 @@ export class BattleScene extends Phaser.Scene {
 
   dim(v: Fighter, on: boolean): void {
     v.shade = on ? 0.45 : 1;
-    v.sprite.setAlpha(v.shade);
+    if (!v.hidden) v.sprite.setAlpha(v.shade);
   }
 
   // ───────── 자리 ─────────
@@ -202,7 +204,7 @@ export class BattleScene extends Phaser.Scene {
     const side = this.bg[0]!.width;
     const above = h - this.bg[0]!.height;
     // 낮은 화면에서는 볼거리가 있는 위쪽이 보이게 배경을 내린다. 맨 뒷사람의 발은 땅 위에 남긴다
-    const back = Math.min(...[...this.views.values()].filter((v) => v.mob !== 'orb').map((v) => this.slot(v).y));
+    const back = Math.min(...[...this.views.values()].filter((v) => v.body.hover === 0).map((v) => this.slot(v).y));
     const drop = Phaser.Math.Clamp(back - 6 - (above + HORIZON), 0, Math.max(0, -above));
     const over = Math.max(0, above + drop) + LOOKUP;
     this.bg.forEach((b, i) => {
@@ -269,25 +271,23 @@ export class BattleScene extends Phaser.Scene {
     const h = this.scale.height - Math.max(0, Math.round(this.foot() / this.scale.zoom) + HEEL - FRONT);
     const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: h, roof: (from, to) => this.roof(from, to) };
     const yard = yardOf(v.side, ground);
-    const { mid, spread, top, bottom, roof } = yard;
+    const { mid, spread, roof } = yard;
     const at = (x: number, y: number): Spot => ({ x: Math.round(x), y: Math.round(y) });
     if (v.boss) {
       // 화면이 낮아 온몸이 다 보이지 않으면 발보다 머리가 보이게 내려세운다
-      const foot = Math.max(h - (HUGE.includes(v.mob) ? 24 : 32), Math.min(roof + v.tall, h + v.tall * 0.4));
+      const foot = Math.max(h - (v.rooted ? 24 : 32), Math.min(roof + v.tall, h + v.tall * 0.4));
       const want = mid + 58 * spread;
       /** 온몸이 보이는 맨 오른쪽 */
       const whole = w - v.body.wide[1];
       // 몸이 큰 주인은 화면 오른쪽 끝에 조금 걸치게 세운다
-      if (!HUGE.includes(v.mob)) return at(Math.min(want, whole + 8), foot);
+      if (!v.rooted) return at(Math.min(want, whole + 8), foot);
       return at(want - whole < GRAZE ? Math.min(want, whole) : Math.max(want, whole + TUCK), foot);
     }
     const lord = this.battle.boss !== null && v.side === 'enemy' ? [...this.views.values()].find((x) => x.boss) : undefined;
     if (lord) {
       const c = this.slot(lord);
-      if (v.mob === 'orb') return at(c.x - 58 * Math.min(1.1, spread), c.y - 66);
-      // 곁의 졸개는 주인의 앞과 뒤에 비켜 선다
-      if (v.row === 0) return at(mid + (v.lane <= 1 ? 14 : 2) * spread, v.lane <= 1 ? bottom : top + 26);
-      return at(Math.min(w - 20, mid + (v.lane <= 1 ? 100 : 108) * spread), v.lane <= 1 ? top + 2 : bottom - 4);
+      if (v.body.hover > 0) return at(c.x - 58 * Math.min(1.1, spread), c.y - 66);
+      return beside(yard, w, { x: c.x, wide: lord.body.wide }, v.row, v.lane);
     }
     /** 이 편의 한 줄에 몇이 서는지 */
     const lanes = (row: 0 | 1): number => Math.max(0, ...[...this.views.values()].filter((x) => x === v || (x.side === v.side && (!x.down || x.side === 'ally'))).filter((x) => x.row === row).map((x) => x.lane + 1));
@@ -306,7 +306,8 @@ export class BattleScene extends Phaser.Scene {
       if (u.hp <= 0 || u.gone) v.tell('');
       else if (faceless && u.status.stun === undefined) v.tell('?', '#b084c8');
       else {
-        const stance = u.stance !== 'normal' ? u.stance : null;
+        const shown = posture(u);
+        const stance = shown !== 'normal' ? shown : null;
         const text = u.tell?.text ?? (stance ? STANCES[stance].name : '');
         v.tell(text, u.tell?.tone === 'warn' ? '#f0a048' : u.tell ? '#98d0b8' : '#ccc4b4', stance);
       }
@@ -337,9 +338,9 @@ export class BattleScene extends Phaser.Scene {
       const close = set.map((r) => new Phaser.Geom.Rectangle(r.x - APART, r.y, r.width + APART * 2, r.height));
       let best = { lift: 0, nudge: 0, cost: Infinity };
       for (const lift of LIFTS) {
-        for (const nudge of NUDGES) {
-          Object.assign(v, { lift, nudge }).placeTag();
-          const cost = over(set) * 9 + over(close) + over(bulk) + lift + Math.abs(nudge) / 2;
+        for (const nudge of v.boss ? BOSS_NUDGES : NUDGES) {
+          const drop = Object.assign(v, { lift, nudge }).placeTag();
+          const cost = over(set) * 9 + over(close) + over(bulk) + lift + drop + Math.abs(nudge) / 2;
           if (cost < best.cost) best = { lift, nudge, cost };
         }
       }
@@ -352,12 +353,10 @@ export class BattleScene extends Phaser.Scene {
 
   /** 가만히 있을 때의 자세. 예고가 몸으로도 보이게 한다 */
   private restOf(u: Unit): Pose {
-    if (((u.status.stun ?? 0) > 0 || (u.status.broken ?? 0) > 0) && u.side === 'enemy') return flairOf(u).broken?.pose ?? 'stun';
+    if ((has(u, 'stun') || has(u, 'broken')) && u.side === 'enemy') return flairOf(u).broken?.pose ?? 'stun';
     const p = u.plan;
-    if (p?.kind === 'skill' && p.skill === 'wrestle') return (['ready', 'lean', 'back'] as const)[u.mem.lean ?? 1] ?? 'lean';
-    if (p?.kind === 'skill' && p.skill === 'rush') return 'ready';
-    if (u.charging) return u.mob === 'onefoot' ? 'ready' : 'cast';
-    return 'idle';
+    if (p?.kind === 'skill' && MOB_SKILLS[p.skill].duel) return (['ready', 'lean', 'back'] as const)[u.mem.lean ?? 1] ?? 'lean';
+    return u.charging ? (MOB_ACTS[u.charging.skill].brew ?? 'cast') : 'idle';
   }
 
   /** 노려지는 사람과 이름이 불린 사람의 머리 위에 붉은 표시를 단다 */

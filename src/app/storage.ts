@@ -2,10 +2,10 @@ import { SAVE_VERSION, type Run } from '../core/run';
 import type { MobId } from '../core/types';
 import { CLASS_IDS, SLOTS } from '../data/classes';
 import { DIFFICULTY_IDS } from '../data/difficulty';
-import { FLOORS } from '../data/floors';
+import { ALL_FLOORS, FLOORS } from '../data/floors';
 import { CHARMS } from '../data/gear';
 import { ITEM_IDS } from '../data/items';
-import { BOSS_IDS, MOBS } from '../data/mobs';
+import { BOSS_IDS, KING_IDS, MOBS } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { NOTES } from '../data/story/notes';
 import { read, write } from '../store';
@@ -56,14 +56,14 @@ function field(f: unknown, pos: unknown): boolean {
 export function isRun(x: unknown): x is Run {
   if (!obj(x) || x.version !== SAVE_VERSION) return false;
   const { party, bag, loot, rng, depth, reached } = x;
-  if (!num(depth) || !FLOORS[depth] || !num(reached) || !FLOORS[reached] || !num(x.loop) || !num(x.coins) || !num(x.momentum) || !num(x.seconds)) return false;
+  if (!num(depth) || !ALL_FLOORS[depth] || !num(reached) || !FLOORS[reached] || !num(x.loop) || !num(x.coins) || !num(x.momentum) || !num(x.seconds)) return false;
   if (!within(x.place, ['town', 'field']) || !within(x.difficulty, DIFFICULTY_IDS)) return false;
   if (!Array.isArray(party) || party.length < 1 || party.length > CLASS_IDS.length || !party.every(hero)) return false;
   if (new Set(party.map((h: { cls: string }) => h.cls)).size !== party.length) return false;
   if (!obj(bag) || !num(bag.acorn) || !ITEM_IDS.every((id) => num(bag[id])) || !obj(rng) || !num(rng.s)) return false;
   // 쓸 사람이 없는 장비가 남아 있으면 이어할 때마다 전리품 창에서 멈춘다
   if (!Array.isArray(loot) || !loot.every((g) => gear(g) && party.some((h: { cls: string }) => h.cls === g.cls))) return false;
-  if (!texts(x.beaten) || !x.beaten.every((b) => within(b, BOSS_IDS)) || !texts(x.charms) || !x.charms.every((c) => within(c, Object.keys(CHARMS)))) return false;
+  if (!texts(x.beaten) || !x.beaten.every((b) => within(b, [...BOSS_IDS, ...KING_IDS])) || !texts(x.charms) || !x.charms.every((c) => within(c, Object.keys(CHARMS)))) return false;
   if (!texts(x.notes) || !texts(x.replied) || ![...x.notes, ...x.replied].every((n) => KNOWN_NOTES.includes(n))) return false;
   if (!texts(x.feats) || !texts(x.flags) || !obj(x.quests) || !allNums(x.tally)) return false;
   if (x.wish !== null && !(obj(x.wish) && within(x.wish.kind, ['atk', 'def', 'exp']) && num(x.wish.left))) return false;

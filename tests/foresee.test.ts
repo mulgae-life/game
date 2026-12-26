@@ -7,13 +7,13 @@ import { heroAct } from '../src/core/battle/heroes';
 import { dragOut } from '../src/core/battle/state';
 import { makeHero, planOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { BOSS_IDS } from '../src/data/mobs';
+import { BOSS_IDS, KING_IDS } from '../src/data/mobs';
 import { ARTS, CLASSES, CLASS_IDS } from '../src/data/classes';
 import { ITEMS, ITEM_IDS } from '../src/data/items';
 import { LINKS } from '../src/data/links';
 import { COMBOS, SKILLS, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
-import type { ArtId, Battle, ClassId, ItemId, Order, SkillId, StatusId, Unit } from '../src/core/types';
+import type { ArtId, Battle, ClassId, ItemId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
 import { calm, cast, does, foe, foes, hero, hit, near, stage, still, sum, damage } from './kit';
 
 // 뒷사람은 앞사람이 고른 일이 벌어진 뒤를 그려 보고 명령을 고른다. 그린 것이 실제 규칙과 어긋나면 연계와 예상치가 틀린다
@@ -22,8 +22,8 @@ const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 const artsOf = (cls: ClassId): ArtId[] => CLASSES[cls].ranks.flat().map((r) => r.art);
 
 /** 네 사람과, 막고 있거나 기를 모으는 적 셋. 적은 쓰러지지 않는다. 명령하는 사람은 때린 만큼 조금 되찾고, 나머지 셋은 저마다 다르게 다치고 지쳤다. 모두 겁을 먹었고 이름에 획이 하나 그어져 있다 */
-function scene(cls: ClassId, arts: ArtId[]): Battle {
-  const b = stage({ heroes: CLASS_IDS, mobs: ['lostwarrior', 'lostrogue', 'lostmage'] });
+function scene(cls: ClassId, arts: ArtId[], mobs: MobId[] = ['lostwarrior', 'lostrogue', 'lostmage']): Battle {
+  const b = stage({ heroes: CLASS_IDS, mobs });
   calm(b);
   Object.assign(foe(b, 0), { stance: 'guard' });
   Object.assign(foe(b, 1), { charging: { skill: 'stomp' }, plan: { kind: 'skill', skill: 'stomp' } });
@@ -33,12 +33,12 @@ function scene(cls: ClassId, arts: ArtId[]): Battle {
   living(b, 'ally').filter((x) => x !== u).forEach((x, i) => Object.assign(x, { hp: Math.round(x.maxHp * [0.3, 0.5, 0.7][i]!), mp: Math.round(x.maxMp * [0.5, 0.3, 0.1][i]!) }));
   return b;
 }
-const marks = (b: Battle): object => Object.fromEntries(b.units.map((u) => [u.uid, { status: u.status, sting: u.sting, stance: u.side === 'enemy' ? u.stance : null, charging: u.charging !== null, named: u.mem.named }]));
+const marks = (b: Battle): object => Object.fromEntries(b.units.map((u) => [u.uid, { status: u.status, sting: u.sting, stance: u.side === 'enemy' ? u.stance : null, charging: u.charging !== null, named: u.mem.named, shell: u.mem.shell }]));
 
 /** 명령하기 전의 싸움과, 그린 싸움과, 치른 싸움. make는 그릴 판과 치를 판에서 똑같이 명령을 만든다 */
 type Trio = [before: Battle, drawn: Battle, real: Battle];
-function both(cls: ClassId, arts: ArtId[], make: (b: Battle, u: Unit) => Order, act: (b: Battle, u: Unit, o: Order) => void = (b, u, o) => heroAct(b, [], u, o.cmd as never)): Trio {
-  const [plan, real] = [scene(cls, arts), scene(cls, arts)];
+function both(cls: ClassId, arts: ArtId[], make: (b: Battle, u: Unit) => Order, act: (b: Battle, u: Unit, o: Order) => void = (b, u, o) => heroAct(b, [], u, o.cmd as never), mobs?: MobId[]): Trio {
+  const [plan, real] = [scene(cls, arts, mobs), scene(cls, arts, mobs)];
   const next = CLASS_IDS.find((c) => c !== cls)!;
   const drawn = look(plan, hero(plan, next), { [cls]: make(plan, hero(plan, cls)) }).b;
   act(real, hero(real, cls), make(real, hero(real, cls)));
@@ -86,6 +86,24 @@ describe('앞사람의 일을 미리 그린 것', () => {
     }
   });
 
+  it.each(SKILL_IDS.filter((id) => !SKILLS[id].feasts && (SKILLS[id].blow || SKILLS[id].follows)).map((id) => [SKILLS[id].name, id] as const))('%s: 껍데기가 깎이고, 성을 내고, 숨은 것이 튀어나오는 것까지 그린다', (_, id) => {
+    const { cls } = SKILLS[id];
+    for (const shell of [1, 2, 3]) {
+      for (const at of [0, 1]) {
+        const trio = both(cls, [], (b, u) => {
+          const [diver, wasp, lion] = foes(b) as [Unit, Unit, Unit];
+          diver.mem.shell = shell;
+          // 한 대만 맞아도 성을 낼 만큼 다쳐 있다
+          Object.assign(wasp, { hp: wasp.maxHp / 2 + 1, row: 0 });
+          Object.assign(lion, { status: { under: 2 }, plan: { kind: 'skill', skill: 'pitbite' } });
+          return cast(u, id, foe(b, at), 1);
+        }, undefined, ['diver', 'wasp', 'antlion']);
+        alike(trio, `껍데기 ${shell}겹, ${at}번 적`);
+        expect(foe(trio[1], 2).plan, '숨은 적의 다음 일').toEqual(foe(trio[2], 2).plan);
+      }
+    }
+  });
+
   it('독을 바른 칼로 치면 독이 묻는 것까지 그린다', () => {
     for (const arts of [[], ['contagion']] as ArtId[][]) {
       for (const echo of [false, true]) {
@@ -129,6 +147,23 @@ describe('앞사람의 일을 미리 그린 것', () => {
       if (ITEMS[id].raise) hero(b, 'mage').hp = 0;
       return does({ kind: 'item', item: id, target: 'mage' });
     }));
+  });
+
+  it('산 채로 삼켜진 사람에게는 연계의 회복이 닿지 않는 것까지 그린다', () => {
+    alike(both('rogue', [], (b, u) => {
+      const prey = hero(b, 'warrior');
+      Object.assign(prey, { hp: 1 });
+      prey.status.gulped = 3;
+      foe(b).status[LINKS.sharing.mark] = 3;
+      return cast(u, 'dance', foe(b));
+    }), '십시일반');
+  });
+
+  it('노리개를 달고 쉬는 사람이 모두를 고치는 것까지 그린다', () => {
+    alike(both('warrior', [], (_, u) => {
+      u.charm = 'honeypot';
+      return does({ kind: 'rest' });
+    }), '꿀단지');
   });
 
   it('터진 연계로 사라질 것과 부적으로 씻길 것은 남기지 않는다', () => {
@@ -393,7 +428,7 @@ describe('내가 하려는 일에 따라 달라지는 차례', () => {
 });
 
 describe('고르는 동안의 싸움', () => {
-  it.each(BOSS_IDS)('%s: 명령을 고르기만 해서는 아무것도 달라지지 않는다', (boss) => {
+  it.each([...BOSS_IDS, ...KING_IDS])('%s: 명령을 고르기만 해서는 아무것도 달라지지 않는다', (boss) => {
     for (const build of [0, 1, 2]) {
       const heroes = CLASS_IDS.map((c) => ({ ...makeHero(c, c === 'warrior' ? 'me' : c, 24), slots: planOf(c, 24, build) }));
       const b = startBattle({ rng: makeRng(11 + build), floor: 'void1', heroes, mobs: [boss], boss, bag: { meat: 5, wine: 5, ginseng: 3, talisman: 3, acorn: 0 }, helpers: 10 });
@@ -545,6 +580,23 @@ describe('고르는 동안의 싸움', () => {
     }
     expect(dealt).toBeGreaterThan(0);
     expect(near(guess, dealt, 0.2), `어림 ${Math.round(guess)}, 실제 ${Math.round(dealt)}`).toBe(true);
+  });
+
+  it('달팽이집의 껍데기는 한 대만 막는 것으로 본다', () => {
+    const make = (seed: number): Battle => {
+      const b = stage({ heroes: ['warrior'], mobs: ['ant', 'ant', 'ant', 'ant'], level: 12, seed });
+      for (const f of foes(b)) Object.assign(f, { crit: 0, stance: 'normal', plan: { kind: 'attack' }, tell: null });
+      Object.assign(hero(b, 'warrior'), { evade: 0, hp: 1e6, maxHp: 1e6 });
+      hero(b, 'warrior').mem.shell = 1;
+      return b;
+    };
+    const real = sum(Array.from({ length: 40 }, (_, i) => {
+      const b = make(i + 1);
+      return sum(damage(resolveRound(b, { warrior: does({ kind: 'rest' }) }), hero(b, 'warrior')));
+    })) / 40;
+    const b = make(1);
+    // 예고하지 않은 적은 기술을 쓸 수도 있어 조금 세게 본다
+    expect(near(incoming(look(b, hero(b, 'warrior'), {}), 'warrior') / real, 1.05, 0.15)).toBe(true);
   });
 
   it('두 번 움직이는 적은 두 번 때리는 것으로 본다', () => {

@@ -1,8 +1,8 @@
 import { Sound } from '../audio/Sound';
 import { carve } from '../core/deeds';
-import { flagged, followPlans, leader, newRun, placeOf, resettle, type Run } from '../core/run';
+import { flagged, followPlans, leader, newRun, placeOf, regionOf, resettle, type Run } from '../core/run';
 import { clockOf, goalOf, onlineOf } from '../core/story';
-import type { Dir } from '../core/types';
+import type { Dir, RegionId } from '../core/types';
 import { FEATS } from '../data/feats';
 import { fontsFor } from '../fonts';
 import { isCalm, loadSettings, onStill, saveSettings } from '../settings';
@@ -12,7 +12,7 @@ import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { guideWindow } from '../ui/guideWindow';
 import { heroWindow } from '../ui/heroWindow';
 import { journalWindow } from '../ui/journalWindow';
-import { characterWindow, connecting, nameWindow, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
+import { characterWindow, connecting, fetching, nameWindow, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
 import { menuWindow, tuneWindow, type Desk } from '../ui/menuWindow';
 import { noticeWindow } from '../ui/oldWindows';
 import { heroVital } from '../ui/PartyBar';
@@ -197,7 +197,7 @@ export class Game implements Host {
     markRecent(slot);
     this.sound.music(null);
     const { name } = leader(run);
-    const ready = Promise.all([this.stage.ready, fontsFor(name)]).then(() => undefined);
+    const ready = Promise.all([run.place === 'field' ? this.stage.prepare(regionOf(run).id) : this.stage.ready, fontsFor(name)]).then(() => undefined);
     const lift = await connecting(this.shell.root, { name, long: hero !== null, ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
     this.title.close();
     this.title = null;
@@ -231,6 +231,10 @@ export class Game implements Host {
 
   show(): void {
     this.walk.show();
+  }
+
+  prepare(region: RegionId): Promise<void> {
+    return fetching(this.shell.root, this.stage.prepare(region), () => this.loaded);
   }
 
   /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */

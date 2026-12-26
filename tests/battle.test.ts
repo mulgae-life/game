@@ -126,7 +126,7 @@ describe('줄과 자세', () => {
     const w = ally(b, 'warrior');
     Object.assign(w, { evade: 0, hp: 1e6, maxHp: 1e6 });
     for (const f of living(b, 'enemy')) Object.assign(f, { atk: 10, row: 0 });
-    const blow = plainDamage({ ...w, stance: 'counter' }, foe(b), counterPower(w), { kind: 'hit' });
+    const blow = plainDamage(b, { ...w, stance: 'counter' }, foe(b), counterPower(w), { kind: 'hit' });
     const ev = resolveRound(b, { warrior: order({ kind: 'attack', target: foe(b).uid }, 'counter') });
     expect(ev.filter((e) => e.t === 'melee' && e.uid !== 'warrior')).toHaveLength(4);
     expect(ev.filter((e) => e.t === 'melee' && e.uid === 'warrior').every((e) => e.t === 'melee' && e.counter)).toBe(true);
@@ -301,6 +301,13 @@ describe('상태와 보조', () => {
     const b = setup(['rogue'], ['rat']);
     ally(b, 'rogue').slots = ['drain'];
     expect(blockedBy(b, ally(b, 'rogue'), 'drain')).toMatch(/약해진 적/);
+    // 약해진 적이 있어도 다른 적이 앞을 막아서면 닿지 않는다
+    const walled = setup(['rogue'], ['bumble', 'wasp']);
+    ally(walled, 'rogue').slots = ['drain'];
+    foe(walled, 1).hp = 1;
+    expect(blockedBy(walled, ally(walled, 'rogue'), 'drain')).toMatch(/닿는 적/);
+    foe(walled).hp = 0;
+    expect(blockedBy(walled, ally(walled, 'rogue'), 'drain')).toBeNull();
   });
 });
 

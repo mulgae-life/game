@@ -1,4 +1,5 @@
-import type { CharmId, ClassId, Rarity } from '../core/types';
+import type { CharmId, ClassId, Rarity, StatusId } from '../core/types';
+import { DEN_CHARMS } from './dens';
 import { fill } from './fill';
 
 /** 사냥터 순서대로. 뒤로 갈수록 좋다 */
@@ -52,12 +53,24 @@ export interface CharmDef {
   /** 세기와 턴. 뜻은 desc에 적는다 */
   by?: number;
   turns?: number;
+  /** 단 사람이 쉬면 모두가 되찾는 체력의 몫 */
+  resting?: number;
+  /** 싸움이 시작될 때 적 모두에게 거는 상태 */
+  opens?: { status: StatusId; turns: number };
+  /** 이번 턴에 다른 사람이 친 적을 더 아프게 때리는 몫 */
+  joins?: number;
+  /** 수비 자세로 턴을 넘기면 껍데기가 생긴다 */
+  guards?: true;
+  /** 선공 자세로 칠 때 더 아프게 때리는 몫 */
+  firsts?: number;
+  /** 쉬거나 물건을 쓰는 턴에 덜 다치는 몫 */
+  still?: number;
   desc: string;
 }
 
 const H = <D extends Omit<CharmDef, 'id' | 'icon'>>(id: CharmId, d: D): D & { id: CharmId; icon: string } => ({ ...d, id, icon: `ch_${id}`, desc: fill(d.desc, d) });
 
-/** 사냥터의 주인이 하나씩 주는 노리개. 누구나 하나 달 수 있다 */
+/** 사냥터의 주인과 왕이 하나씩 주는 노리개. 누구나 하나 달 수 있다 */
 export const CHARMS = {
   tusk: H('tusk', { name: '부러진 엄니', by: 0.8, desc: '수비나 반격 자세로 맞으면 받은 피해의 {by%}를 되돌려 준다' }),
   gat: H('gat', { name: '서생원의 갓', desc: '전투마다 한 번, 쓰러질 공격을 피한다' }),
@@ -66,7 +79,10 @@ export const CHARMS = {
   deathcoin: H('deathcoin', { name: '저승 노잣돈', by: 0.3, desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 체력 {by%}로 일어난다' }),
   pearl: H('pearl', { name: '여의주 조각', by: 1.4, desc: '기세가 {by}배로 찬다' }),
   ironscale: H('ironscale', { name: '불가살이 비늘', by: 0.15, desc: '받는 피해가 {by%} 줄어든다' }),
+  ...DEN_CHARMS(H),
 } satisfies Record<CharmId, CharmDef>;
+
+export const charmOf = (u: { charm: CharmId | null }): CharmDef | null => (u.charm ? CHARMS[u.charm] : null);
 
 /** 대장간에서 한 단계 벼릴 때마다 능력치가 느는 비율. 무기는 공격과 마력, 옷은 체력과 방어 */
 export const FORGE_STEP = 0.04;

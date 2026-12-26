@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import type { RegionId } from '../core/types';
+import { isDen } from '../data/floors';
 import { fitBattle, fitField, type Fit } from '../scale';
 import { BattleScene } from './BattleScene';
 import { BootScene } from './BootScene';
@@ -29,6 +31,7 @@ export class Stage {
   readonly field: FieldScene;
   readonly battle: BattleScene;
   readonly ready: Promise<void>;
+  private readonly boot: BootScene;
   private readonly game: Phaser.Game;
   /** 지금 보이는 화면에 맞는 배율. 지도는 넓게, 전투는 인물이 크게 보이게 한다 */
   private fit: (w: number, h: number, dpr: number) => Fit = fitField;
@@ -41,6 +44,7 @@ export class Stage {
     this.battle = new BattleScene(o.sfx);
     let boot!: BootScene;
     const loaded = new Promise<void>((ok, fail) => (boot = new BootScene(o.onProgress, ok, fail)));
+    this.boot = boot;
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       pixelArt: true,
@@ -73,6 +77,12 @@ export class Stage {
       timer = window.setTimeout(lost, 4000);
     });
     canvas.addEventListener('webglcontextrestored', () => clearTimeout(timer));
+  }
+
+  /** 그 사냥터를 그릴 그림이 모두 올 때까지 기다린다 */
+  async prepare(region: RegionId): Promise<void> {
+    await this.ready;
+    if (isDen(region)) await this.boot.bring(region);
   }
 
   set calm(on: boolean) {

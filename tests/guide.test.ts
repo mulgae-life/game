@@ -8,16 +8,18 @@ import { openYard, rivalsOf } from '../src/core/yard';
 import type { MobId, StanceId, StatusId } from '../src/core/types';
 import { BESTIARY_IDS } from '../src/data/bestiary';
 import { ARTS, BUILDS, CLASSES, CLASS_IDS, type ArtDef } from '../src/data/classes';
+import { DEN_IDS } from '../src/data/dens';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { AFFIX, CHARMS, RARITY } from '../src/data/gear';
 import { ITEMS } from '../src/data/items';
 import { LINKS } from '../src/data/links';
 import { MOBS, isBoss } from '../src/data/mobs';
-import { COMBOS, SKILLS, STANCES, thrift } from '../src/data/skills';
+import { COMBOS, MOB_SKILLS, SKILLS, STANCES, thrift } from '../src/data/skills';
 import { STATUSES, statusOf } from '../src/data/status';
 import { PLACES } from '../src/data/town';
 import { CHAPTERS } from '../src/ui/guide';
+import { folkOf } from '../src/ui/guide/beasts';
 import type { Block, Entry, Pic, Reader } from '../src/ui/guide/block';
 import { infoBlocks } from '../src/ui/infoWindow';
 import { costText, skillNotes } from '../src/ui/skillText';
@@ -102,9 +104,16 @@ describe('설명서의 글', () => {
     const doors = [...files.matchAll(/guide\('([^']+)'\)/g)].map((m) => m[1]!);
     const crowds = REGION_IDS.flatMap((region) => flat(book(reader(veteran(), { region })))).flatMap((b) => (b.kind === 'crowd' ? [b.to] : []));
     expect(doors.length).toBeGreaterThan(0);
-    expect(new Set(crowds).size).toBe(REGION_IDS.length);
+    // 곁 사냥터의 쪽에는 단추가 없어, 딸린 큰 사냥터의 쪽에서 건너간다
+    expect(new Set(crowds)).toEqual(new Set([...REGION_IDS, ...DEN_IDS].map((id) => `beast/${id}`)));
+    for (const c of CHAPTERS) for (const l of c.leaves) if (l.under) expect(c.leaves.some((x) => x.id === l.under && !x.under), l.id).toBe(true);
     for (const to of [...doors, ...crowds]) expect(have, to).toContain(to);
     for (const c of CHAPTERS) for (const [who, r] of READERS) if (c.home) expect(c.leaves.map((l) => l.id), who).toContain(c.home(r));
+  });
+
+  it('도감에 적힌 것은 모두 한 사냥터에만 있다', () => {
+    const all = [...REGION_IDS, ...DEN_IDS].flatMap(folkOf);
+    expect([...all].sort()).toEqual([...BESTIARY_IDS].sort());
   });
 
   const leaf = (at: string, r: Reader): string => said(pages(r).find((p) => p.at === at)!.blocks!).join('\n');
@@ -174,6 +183,8 @@ describe('설명서의 글', () => {
         seen[u.stance] = (seen[u.stance] ?? 0) + 1 / N;
         // 기를 모으기로 했으면 다음 턴에 터뜨린다
         u.charging = u.plan?.kind === 'charge' ? { skill: u.plan.skill, target: u.plan.target } : null;
+        // 땅속으로 숨기로 했으면 다음 턴에 솟구친다
+        u.status.under = u.plan?.kind === 'skill' && MOB_SKILLS[u.plan.skill].buries ? 1 : 0;
       }
       const want = habitsOf(id as MobId);
       for (const s of Object.keys(STANCES) as StanceId[]) expect(Math.abs((want[s] ?? 0) - (seen[s] ?? 0)), `${id} ${s}`).toBeLessThan(0.04);

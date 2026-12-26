@@ -1,6 +1,5 @@
 import { titleOf } from '../core/party';
-import type { Run } from '../core/run';
-import { FLOORS, REGIONS } from '../data/floors';
+import { regionOf, type Run } from '../core/run';
 import { button, el } from './dom';
 import { playTime } from './journalWindow';
 import { heroSprite } from './sprite';
@@ -11,7 +10,7 @@ const TOGETHER = ['혼자', '둘이서', '셋이서', '넷이서'];
 /** 캐릭터 하나를 세 줄로 */
 export function saveLine(run: Run): HTMLElement {
   const h = run.party[0]!;
-  const where = run.place === 'town' ? '버들골' : REGIONS[FLOORS[run.depth]!.region].name;
+  const where = run.place === 'town' ? '버들골' : regionOf(run).name;
   return el('div', 'save-line', el('p', '', el('b', '', h.name)), el('p', 'gear-sub', `${titleOf(h, run.flags)} ${h.level}레벨, ${where}`), el('p', 'gear-sub', `${run.loop > 0 ? `${run.loop + 1}일째, ` : ''}${playTime(run.seconds)}, ${TOGETHER[run.party.length - 1]}`));
 }
 

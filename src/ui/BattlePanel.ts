@@ -1,14 +1,14 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, blockedBy, called, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, tainted, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, around, blockedBy, called, canAct, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, bolt, breaks, chain, COWED, dueFoe, readStance, urge } from './advice';
+import { advice, bolt, breaks, chain, COWED, dueFoe, readNature, readStance, urge } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -277,22 +277,26 @@ export class BattlePanel {
   private refuse(uid: string): string | null {
     const { b, u } = this.turn!;
     const a = this.action;
+    const foe = unitOf(b, uid);
+    if (has(foe, 'under')) return traitOf(foe)?.id === 'burrow' ? '땅속이다' : '물속이다';
     if (a.kind !== 'attack' && (a.kind !== 'skill' || SKILLS[a.skill].target !== 'enemy')) {
-      if (!reachable(b, u, 'near').some((x) => x.uid === uid)) return null;
+      if (!reachable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : null;
       this.lastTarget.set(u.uid, uid);
       this.page = 'skills';
       this.choose({ kind: 'attack' }, true);
       return '한 번 더 누르면 때린다';
     }
-    const foe = unitOf(b, uid);
-    if (has(foe, 'under')) return '물속이다';
     const prey = a.kind === 'skill' ? SKILLS[a.skill].prey : undefined;
-    if (prey) {
-      const never = undrained(b, foe);
+    const never = undrained(b, foe);
+    if (prey && (never || foe.hp > foe.maxHp * prey)) {
       this.describe(a, null, never ? `${josa(foe.name, '은', '는')} 빨아들일 수 없다` : `체력이 ${percent(prey)} 이하로 떨어진 적만 빨아들인다`);
       return never ? '안 통한다' : '아직 이르다';
     }
-    this.describe(a, null, '앞줄이 막고 있다. 앞줄을 먼저 쓰러뜨리거나, 어디든 닿는 기술로 때린다');
+    const wall = living(b, 'enemy').find((x) => x.row === 0 && traitOf(x)?.id === 'guard' && canAct(x));
+    const why = has(foe, 'aloft') ? '하늘에 떠 있다. 어디든 닿는 기술로 때린다'
+      : wall && a.kind === 'skill' && SKILLS[a.skill].reach === 'any' ? `${josa(wall.name, '이', '가')} 앞을 막아선다. 먼저 쓰러뜨리거나 마비시킨다`
+      : '앞줄이 막고 있다. 앞줄을 먼저 쓰러뜨리거나, 어디든 닿는 기술로 때린다';
+    this.describe(a, null, why);
     return '닿지 않는다';
   }
 
@@ -320,8 +324,8 @@ export class BattlePanel {
   private candidates(a: Action): Unit[] {
     const { b, u } = this.turn!;
     if (a.kind === 'attack') return reachable(b, u, 'near');
-    if (a.kind === 'skill') return SKILLS[a.skill].target === 'allies' ? living(b, 'ally') : skillTargets(b, u, a.skill);
-    if (a.kind === 'combo') return COMBOS[a.combo].target === 'allies' ? living(b, 'ally') : reachable(b, u, 'any');
+    if (a.kind === 'skill') return skillTargets(b, u, a.skill);
+    if (a.kind === 'combo') return COMBOS[a.combo].target === 'allies' ? around(b, u.side) : reachable(b, u, 'any');
     if (a.kind === 'item') return itemTargets(b, u, a.item);
     return [u];
   }
@@ -432,7 +436,7 @@ export class BattlePanel {
     const { b, combo } = this.turn!;
     const all = this.combos();
     if (all.some((a) => this.blocked(a) === null)) return null;
-    if (all.length > 0) return ['닿는 적이 없다', '적이 모두 물속에 있다. 떠오를 때까지 기다린다'];
+    if (all.length > 0) return ['닿는 적이 없다', '적이 모두 숨어 있다. 나올 때까지 기다린다'];
     if (b.momentum < FULL) return ['기세가 모자라다', '때리고 맞으며 기세를 가득 채우면 두 사람이 함께 나선다'];
     return combo ? ['함께할 사람이 없다', '둘 다 움직일 수 있어야 함께 나선다'] : ['이미 골랐다', '합격기는 한 턴에 한 번만 쓴다'];
   }
@@ -561,8 +565,8 @@ export class BattlePanel {
     }
     const links = this.linksAt(id);
     if (links.length > 0) return links.map((l) => `${l.name}! ${l.then}`).join('. ');
-    const cut = s.cuts ? breaks(soon.b, s.target === 'enemy' ? to : null, (f) => leads(b, u, this.stance, { kind: 'skill', skill: id, target: f.uid }, f)) : null;
-    return cut ?? (stuns && this.lordly(this.aimed) ? '주인은 이번 턴만 묶인다. 선공으로 먼저 걸어야 덕을 본다' : s.tell(masteryLv(u, id)));
+    const cut = s.cuts ? breaks(soon.b, s.target === 'enemy' ? to : null, (f) => leads(b, u, this.stance, { kind: 'skill', skill: id, target: f.uid }, f), skillTargets(soon.b, soon.me, id)) : null;
+    return cut ?? (stuns && to && to.mob === b.boss && b.boss !== null ? `${josa(to.name, '은', '는')} 이번 턴만 묶인다. 선공으로 먼저 걸어야 덕을 본다` : s.tell(masteryLv(u, id)));
   }
 
   /** why는 못 쓰는 까닭, desc는 원래 설명 대신 보여 줄 글 */
@@ -602,19 +606,14 @@ export class BattlePanel {
     return advice(soon.b, u, this.switches.command) ?? this.hint ?? chain(b, u, links);
   }
 
-  /** 사냥터의 주인을 겨누고 있는지 */
-  private lordly(uid: string | null): boolean {
-    const { b } = this.turn!;
-    return b.boss !== null && b.units.some((x) => x.uid === uid && x.mob === b.boss);
-  }
-
   private attackDesc(): string {
     const { u, soon } = this.turn!;
     const lead = this.guide();
     if (lead) return lead;
     if (this.stance === 'counter') return '기다렸다가 맞는 순간 되받아친다';
     if (has(u, 'hide')) return `숨어 있어 이번 공격은 ${STATUSES.hide.by}배로 들어간다`;
-    return (this.aimed && readStance(soon.turn, u, unitOf(soon.turn, this.aimed))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
+    const foe = this.aimed ? unitOf(soon.turn, this.aimed) : null;
+    return (foe && (readStance(soon.turn, u, foe) ?? readNature(foe))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
   }
 
   /** 턴이 끝나면 정보 창이 열린다고 단추에 불을 켜 둔다 */

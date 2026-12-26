@@ -1,4 +1,5 @@
 import { ARTS } from '../../data/classes';
+import { charmOf } from '../../data/gear';
 import type { LinkDef } from '../../data/links';
 import { SKILLS, MASTERY_NAMES, givenTurns, masteryBoost, raisedAt, type SkillDef } from '../../data/skills';
 import { STATUSES } from '../../data/status';
@@ -10,7 +11,7 @@ import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../typ
 import { hurt, lasting, lose, mend, raise, refill, rouse } from './damage';
 import { linksOn, timesOf } from './links';
 import { behind, blockedBy, burstOf, counterPower, emberTick, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings } from './skills';
-import { canAct, clearStatus, cleanse, has, living, ratio, reachable, setStatus, sting, weakest } from './state';
+import { around, bossUnit, canAct, clearStatus, cleanse, has, ratio, reachable, setStatus, sting, unearth, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -21,15 +22,15 @@ export const SWING_GAIN = 0.04;
 export function heroAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { kind: 'combo' }>): void {
   if (u.stance === 'counter' && cmd.kind === 'attack') return; // 맞을 때까지 기다린다
   ev.push({ t: 'act', uid: u.uid });
-  const slain = b.slain.length;
+  const { downs } = b;
   perform(b, ev, u, cmd);
-  vanish(b, ev, u, slain);
+  vanish(b, ev, u, downs);
 }
 
 /** 감쪽같이를 익힌 도적은 적을 쓰러뜨리면 다시 숨는다. before는 치기 전까지 쓰러뜨린 수다 */
 export function vanish(b: Battle, ev: BattleEvent[], u: Unit, before: number): void {
   const { gives } = ARTS.vanish.adds;
-  if (b.slain.length > before && u.hp > 0 && u.arts.includes('vanish')) setStatus(ev, u, gives.status, gives.turns);
+  if (b.downs > before && u.hp > 0 && u.arts.includes('vanish')) setStatus(ev, u, gives.status, gives.turns);
 }
 
 function perform(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { kind: 'combo' }>): void {
@@ -46,8 +47,23 @@ function perform(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { 
     case 'rest':
       refill(ev, u, u.maxMp * REST_GAIN);
       ev.push({ t: 'log', text: `${u.name}, 숨을 고른다`, tone: 'plain' });
+      share(b, ev, u);
       return;
   }
+}
+
+/** 쉬는 김에 모두와 나눠 먹는 노리개 */
+function share(b: Battle, ev: BattleEvent[], u: Unit): void {
+  const { resting } = charmOf(u) ?? {};
+  if (resting) for (const x of around(b, u.side)) mend(ev, x, x.maxHp * resting, { by: u.uid });
+}
+
+/** 산 채로 삼켜진 사람이 배 속에서 때린다 */
+export function struggle(b: Battle, ev: BattleEvent[], u: Unit): void {
+  const boss = bossUnit(b);
+  if (!boss) return;
+  ev.push({ t: 'act', uid: u.uid }, { t: 'log', text: `${u.name}, 배 속에서 발버둥 친다`, tone: 'plain' });
+  hurt(b, ev, u, boss, u.atk, { kind: 'hit', sure: true });
 }
 
 /** 고른 상대가 이미 쓰러졌으면 닿는 상대 가운데 하나로 바꾼다 */
@@ -90,7 +106,7 @@ export function kindle(ev: BattleEvent[], u: Unit, to: Unit): void {
 /** 기술 한 대가 맞은 적에게 묻히는 독과 불 */
 export function smear(ev: BattleEvent[], u: Unit, id: SkillId, to: Unit): void {
   if (SKILLS[id].coats) coat(ev, u, to);
-  if (SKILLS[id].blow?.fire) kindle(ev, u, to);
+  if (SKILLS[id].blow?.elem === 'fire') kindle(ev, u, to);
 }
 
 /** 한 턴에 되받아치는 수. 되갚기를 익히면 는다 */
@@ -104,9 +120,9 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
   if (to.stance !== 'counter' || !canAct(to) || to.counters >= countersOf(to) || from.hp <= 0) return;
   to.counters += 1;
   ev.push({ t: 'melee', uid: to.uid, target: from.uid, counter: true });
-  const slain = b.slain.length;
+  const { downs } = b;
   for (const x of struckBack(b, to, from)) hurt(b, ev, to, x, counterPower(to), { kind: 'hit' });
-  vanish(b, ev, to, slain);
+  vanish(b, ev, to, downs);
   if (to.side === 'ally') rouse(b, 2);
 }
 
@@ -172,6 +188,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   for (const l of eased) ev.push({ t: 'link', link: l.id, by: u.uid, uid: u.uid });
 
   if (s.own === 'first') bestow(ev, u, id, lv, u);
+  if (s.shakes) for (const x of targets) unearth(b, ev, x);
   if (s.coats) ev.push({ t: 'melee', uid: u.uid, target: to.uid, behind: true });
   if (s.later) {
     b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost });
@@ -213,13 +230,13 @@ function pay({ b, ev, u, id, s, to }: Cast, up: boolean): LinkDef[] {
 /** 자료에 적힌 힘으로 때린다. share는 분신이 따라 하는 몫이다 */
 function strike(c: Cast, share = 1): void {
   const { b, ev, u, id, s, to, targets, boost } = c;
-  const { raw, fire, crit } = s.blow!;
+  const { raw, elem, crit } = s.blow!;
   const hit = (x: Unit, base: number): void => {
     if (x.hp <= 0) return;
     const links = linksOn(b, u, id, x).filter((l) => !l.thrift);
     if (share === 1) for (const l of links) ev.push({ t: 'link', link: l.id, by: u.uid, uid: x.uid });
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
-    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, fire, crit });
+    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit });
     links.forEach((l, i) => release(c, l, x, dealt, extras[i]!));
     if (dealt === 0 || x.hp <= 0) return;
     smear(ev, u, id, x);
@@ -235,7 +252,7 @@ function strike(c: Cast, share = 1): void {
 function release(c: Cast, link: LinkDef, x: Unit, dealt: number, extra: number): void {
   const { b, ev, u } = c;
   if (extra > 0) lose(b, ev, x, extra);
-  if (link.share && dealt > 0) mend(ev, weakest(living(b, u.side))!, dealt * link.share);
+  if (link.share && dealt > 0) mend(ev, weakest(around(b, u.side))!, dealt * link.share);
   if (link.longer) c.longer = link.longer;
   if (link.spent && x.hp > 0) clearStatus(b, ev, x, link.mark);
 }
@@ -335,7 +352,7 @@ function useItem(b: Battle, ev: BattleEvent[], u: Unit, item: ItemId, target: st
 
 /** 홀리면 넋을 놓거나 동료를 친다 */
 export function charmed(b: Battle, ev: BattleEvent[], u: Unit): void {
-  const mates = living(b, 'ally').filter((x) => x.uid !== u.uid);
+  const mates = around(b, 'ally').filter((x) => x.uid !== u.uid);
   ev.push({ t: 'act', uid: u.uid });
   if (mates.length === 0 || chance(b.rng, 0.4)) {
     ev.push({ t: 'log', text: `${u.name}, 넋을 놓고 서 있다`, tone: 'bad' });

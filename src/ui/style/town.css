@@ -406,6 +406,32 @@
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
+/* 큰 사냥터에 딸린 곳 */
+.dens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(4 * var(--u));
+}
+.den {
+  position: relative;
+  display: grid;
+  gap: calc(2 * var(--u));
+  padding: calc(5 * var(--u)) calc(6 * var(--u));
+}
+.den .map-done {
+  transform: translate(20%, -30%);
+}
+/* 왕이 남은 다른 땅으로 건너가는 단추 */
+.wild {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.wild small {
+  margin-left: calc(5 * var(--u));
+  color: var(--ink-soft);
+}
 
 /* ───────── 돌탑, 우물, 비석 ───────── */
 
@@ -439,9 +465,42 @@
   min-width: 0;
 }
 .map-wide .window-body {
-  grid-template: 1fr auto / auto calc(150 * var(--u));
+  grid-template: 1fr auto / auto minmax(calc(150 * var(--u)), calc(400 * var(--u)));
   column-gap: calc(14 * var(--u));
 }
 .map-wide .worldmap {
   grid-row: 1 / 3;
+}
+.map-short .worldmap {
+  grid-row: 1;
+}
+.map-short .stack {
+  grid-area: 1 / 2 / 3;
+}
+.map-short .window-foot {
+  grid-area: 2 / 1;
+}
+/* 낮은 화면에서도 한눈에 들어오게 이름과 주인과 권장 레벨을 한 줄에 두고, 단추를 옆으로 늘어놓는다 */
+.map-wide .stack {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: calc(8 * var(--u));
+}
+.map-wide .stack > * {
+  grid-column: 1 / -1;
+}
+.map-wide .map-name {
+  display: contents;
+}
+.map-wide .map-name > b {
+  grid-area: 1 / 1;
+}
+.map-wide .map-name + .gear-sub {
+  grid-area: 1 / 2;
+}
+.map-wide .map-name > span {
+  grid-area: 1 / 3;
+}
+.map-wide :is(.roads, .dens) {
+  grid-template-columns: repeat(auto-fit, minmax(calc(114 * var(--u)), 1fr));
 }

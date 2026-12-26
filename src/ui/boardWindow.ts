@@ -1,5 +1,5 @@
 import { accept, finish, finished, fulfilled, posted, progress, underway } from '../core/deeds';
-import { openRegions, type Run } from '../core/run';
+import { lordsDown, openRegions, type Run } from '../core/run';
 import { REGIONS, REGION_IDS } from '../data/floors';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { BOSS_IDS } from '../data/mobs';
@@ -15,7 +15,7 @@ const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.f
 export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string): void }): Promise<void> {
   // 다음 날에는 열린 곳이 풀밭뿐이지만 붙어 있던 부탁까지 떼지는 않는다
   const tier = run.loop > 0 ? REGION_IDS.length - 1 : Math.max(...openRegions(run).map((r) => REGIONS[r].tier));
-  const fallen = run.loop > 0 ? BOSS_IDS.length : run.beaten.length;
+  const fallen = run.loop > 0 ? BOSS_IDS.length : lordsDown(run);
   /** 마지막 날에 올라온 글은 다음 날부터 '그날 밤'의 글이다 */
   const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
   return openWindow<void>({

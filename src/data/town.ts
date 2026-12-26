@@ -1,4 +1,4 @@
-import type { BossId, Pt } from '../core/types';
+import type { LordId, Pt } from '../core/types';
 import type { PropKind } from './floors';
 
 // 버들골의 지도. 사냥터와 달리 손으로 놓는다
@@ -127,6 +127,6 @@ export const BENCH: Pt[] = [
 ];
 
 /** 결말 뒤에 놀러 온 주인들이 서는 자리 */
-export const TOWN_LORDS: Record<BossId, Pt> = {
+export const TOWN_LORDS: Record<LordId, Pt> = {
   tusk: { x: 25, y: 17 }, ratlord: { x: 13, y: 9 }, gumiho: { x: 20, y: 18 }, dokkaebi: { x: 7, y: 10 }, reaper: { x: 22, y: 12 }, imugi: { x: 24, y: 19 }, bulgasari: { x: 21, y: 9 },
 };

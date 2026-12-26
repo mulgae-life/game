@@ -1753,6 +1753,61 @@ def heart() -> list[Fx]:
     return fs
 
 
+def mound() -> list[Fx]:
+    """땅속에 숨은 것이 들썩이는 흙더미. 되풀이해서 튼다"""
+    n = 8
+    fs = frames(48, 24, n)
+    cx, gy = 24, 19
+    for k, f in enumerate(fs):
+        up = (0, 1, 2, 1, 0, 0, 1, 0)[k]
+        g = Fx(48, 24)
+        tall = 8 + up
+        dx, dy = (g.X - cx) / 16, (gy - g.Y) / tall
+        heap = 1 - np.abs(dx) ** 1.7 - np.abs(dy) ** 1.5
+        foot = 1 - ((g.X - cx) / 18) ** 2 - ((g.Y - gy) / 2.6) ** 2
+        on = ((heap > 0) & (g.Y <= gy)) | (foot > 0)
+        lit = 0.42 - dx * 0.34 + dy * 0.42 + (noise(g, 611, 4.2, 3) - 0.5) * 0.7
+        for c, th in zip([P["dirt"][1], P["dirt"][2], P["dirt"][3], P["dirt"][4], P["dirt"][5]], (-9, 0.18, 0.42, 0.68, 0.94)):
+            g.fill(on & (lit > th), c)
+        lay(f, g)
+        # 갈라진 금. 들썩일 때 벌어진다
+        top = gy - tall + 2
+        for x, y in ((0, 0), (-1, 1), (-1, 2), (0, 3), (1, 4), (0, 5), (3, 2), (4, 3), (-5, 3), (-6, 4)):
+            f.px(cx + x, top + y, P["lacquer"][0])
+            if up == 2 and y < 4:
+                f.px(cx + x + 1, top + y, P["dirt"][0])
+    # 튀어 오르는 흙 부스러기 (시작하는 때, 처음 자리, 빠르기)
+    for born, x0, vx, vy in ((0, -4, -1.7, -4.2), (1, 5, 1.5, -4.8), (1, 1, 0.5, -5.4), (5, -7, -1.4, -3.6), (5, 8, 1.8, -3.8)):
+        for i in range(5):
+            x, y = cx + x0 + vx * i, gy - 9 + vy * i + 1.25 * i * i
+            if y > gy + 1:
+                break
+            f = fs[(born + i) % n]
+            f.px(x, y, P["dirt"][4])
+            f.px(x + 1, y, P["dirt"][3])
+            f.px(x, y + 1, P["dirt"][1])
+            f.px(x + 1, y + 1, P["dirt"][0])
+    return fs
+
+
+def ripple() -> list[Fx]:
+    """물속에 숨은 것이 일으키는 물결. 되풀이해서 튼다"""
+    n = 8
+    fs = frames(128, 32, n)
+    for k, f in enumerate(fs):
+        for i in range(3):
+            u = (k / n + i / 3) % 1
+            r = 12 + 46 * u
+            v = 2.6 * (1 - u * 0.55)
+            ring(f, 64, 17, r, r * 0.21, v, WATER[: 6 - int(u * 3)], WTH)
+        # 떠오르는 거품
+        for j, (x, late) in enumerate(((-9, 0), (4, 3), (13, 5), (-2, 6))):
+            u = ((k + late) % n) / n
+            if u < 0.62:
+                f.spark(64 + x, 18 - u * 9, 2 if j % 2 else 1, WATER[2:])
+    return fs
+
+
 def alert() -> list[Fx]:
     fs = frames(24, 24, 6)
     for f, rows, x, y in ((fs[0], BANG_S, 10, 15), (fs[1], BANG_L, 9, 3), (fs[2], BANG_L, 9, 1), (fs[3], BANG_M, 9, 6), (fs[4], BANG_W, 8, 12), (fs[5], BANG_M, 9, 10)):
@@ -1807,6 +1862,7 @@ EFFECTS: list[tuple[str, Callable[[], list[Fx]], int, tuple[int, int]]] = [
     ("coil", coil, 12, (88, 80)), ("tidal", tidal, 11, (192, 112)), ("orbglow", orbglow, 12, (64, 64)), ("devour", devour, 13, (88, 72)),
     ("ironrain", ironrain, 14, (144, 112)), ("inferno", inferno, 13, (176, 112)), ("delete", delete, 12, (64, 64)), ("levelup", levelup, 12, (80, 112)),
     ("heart", heart, 8, (24, 24)), ("alert", alert, 10, (24, 24)), ("dots", dots, 6, (24, 16)), ("note", note, 8, (24, 24)),
+    ("mound", mound, 7, (48, 24)), ("ripple", ripple, 7, (128, 32)),
 ]
 EMOTES = {"heart", "alert", "dots", "note"}
 

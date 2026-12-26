@@ -4,6 +4,8 @@ import { LINK_IDS } from '../data/links';
 import { QUESTS, QUEST_LIMIT, questOf, type QuestDef, type QuestId } from '../data/quests';
 import { ITEM_IDS } from '../data/items';
 import { CLASSES } from '../data/classes';
+import { denOf } from '../data/dens';
+import { densIn } from '../data/floors';
 import { COMBOS } from '../data/skills';
 import { bossUnit } from './battle';
 import { count, flagged, leader, tally, type Run } from './run';
@@ -17,7 +19,7 @@ export function tallyRound(run: Run, b: Battle, ev: BattleEvent[]): void {
   for (const e of ev) {
     if (e.t === 'melee' && e.counter && ally(e.uid)) tally(run, 'counter');
     else if (e.t === 'mastery' && e.lv === 4) tally(run, 'mastery4');
-    else if (e.t === 'mobskill' && e.note === 'stuck') tally(run, 'stuck');
+    else if (e.t === 'mobskill' && e.note === 'stuck' && b.boss === 'tusk') tally(run, 'stuck');
     else if (e.t === 'mobskill' && e.note === 'win') tally(run, 'wrestle');
     else if (e.t === 'down' && b.units.some((u) => u.uid === e.uid && u.mob === 'orb')) tally(run, 'orb');
     else if (e.t === 'combo') {
@@ -90,6 +92,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   quests: (r) => QUESTS.every((q) => r.quests[q.id]?.done),
   level: (r) => leader(r).level >= 25,
   spicy: (r) => count(r, 'spicy') >= 1,
+  meadowkings: (r) => densIn('meadow').every((id) => count(r, `kill:${denOf(id).king}`) > 0),
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */

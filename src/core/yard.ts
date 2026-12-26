@@ -1,12 +1,12 @@
 import { BESTIARY } from '../data/bestiary';
-import { FLOORS, REGIONS } from '../data/floors';
-import { BOSS_IDS, BOSS_SIDE, MOBS } from '../data/mobs';
+import { ALL_FLOORS, REGIONS } from '../data/floors';
+import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { DUMMIES, YARD_FLOOR } from '../data/yard';
 import { FULL, startBattle } from './battle';
 import { statsOf } from './party';
 import { makeRng } from './rng';
-import { leader, type Run } from './run';
+import { count, leader, type Run } from './run';
 import type { Battle, BattleEvent, BattleResult, BossId, ClassId, FloorId, LinkId, MobId } from './types';
 
 // 서당의 연습장. 판에는 손대지 않고 싸워 보고, 저마다 한 일을 센다
@@ -26,12 +26,15 @@ export interface Rival {
 
 /** 마지막 주인은 와 준 사람들과 함께 싸우는 이야기라 부르지 않는다 */
 const LORDS = BOSS_IDS.filter((id) => id !== 'bulgasari');
-const lairOf = (id: BossId): FloorId => FLOORS.find((f) => f.last && REGIONS[f.region].boss === id)!.id;
+const lairOf = (id: BossId): FloorId => ALL_FLOORS.find((f) => f.last && REGIONS[f.region].boss === id)!.id;
 
-/** 허수아비와, 한 번이라도 이긴 주인 */
+/** 한 번이라도 이긴 주인과 왕 */
+const humbled = (run: Run): BossId[] => [...LORDS.filter((id) => run.loop > 0 || run.beaten.includes(id)), ...KING_IDS.filter((id) => count(run, `kill:${id}`) > 0)];
+
+/** 허수아비와, 이긴 적이 있는 상대 */
 export const rivalsOf = (run: Run): Rival[] => [
   ...DUMMIES.map((d) => ({ id: d.id, name: d.name, desc: d.desc, mobs: d.rows.map(() => d.mob), rows: d.rows, tough: d.tough, lordly: d.lordly, floor: YARD_FLOOR, boss: null })),
-  ...LORDS.filter((id) => run.loop > 0 || run.beaten.includes(id)).map((id) => ({ id, name: MOBS[id].name, desc: BESTIARY[id]![1], mobs: [id, ...(BOSS_SIDE[id] ?? [])], tough: 1, floor: lairOf(id), boss: id })),
+  ...humbled(run).map((id) => ({ id, name: MOBS[id].name, desc: BESTIARY[id]![1], mobs: [id, ...escortOf(id)], tough: 1, floor: lairOf(id), boss: id })),
 ];
 
 /** 모두 기운이 가득한 채, 기세까지 채우고 시작한다. 적은 주인공의 레벨에 맞춰 세진다 */
@@ -105,6 +108,9 @@ export class Ledger {
           break;
         case 'join':
           this.enter(e.unit.uid, e.unit.side, e.unit.hp);
+          break;
+        case 'become':
+          hp.set(e.uid, e.unit.hp);
           break;
         case 'damage': {
           const lost = Math.max(0, (hp.get(e.uid) ?? 0) - e.hp);

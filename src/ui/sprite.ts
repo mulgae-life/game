@@ -1,6 +1,7 @@
 import { ATLAS, assetUrl, bossSheet, costume, HERO_ROW, MOB_POSES, mobSheet, POSE } from '../assets';
 import type { BossId, ClassId, MobId, Rank } from '../core/types';
 import { CLASS_IDS } from '../data/classes';
+import { KING_IDS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { NOTE_LOOK } from '../data/story/notes';
 import type { Speaker } from '../data/story/step';
@@ -39,8 +40,8 @@ export function lordFigure(id: BossId | 'dragon'): HTMLElement {
   return figure(b.sheet, cols * b.fw, b.fw, b.fh, 0, 0);
 }
 
-/** 몹 그림에 내주는 자리(도트). 바둑판의 칸, 주인만 모은 바둑판의 칸, 한 줄에 하나씩 놓은 목록, 풀어 쓴 글의 옆 */
-export const SEAT = { cell: { w: 48, h: 60 }, lord: { w: 72, h: 74 }, row: { w: 42, h: 34 }, entry: { w: 108, h: 96 } } as const;
+/** 몹 그림에 내주는 자리(도트). 바둑판의 칸, 네 칸을 쓰는 주인, 한 줄에 하나씩 놓은 목록, 풀어 쓴 글의 옆 */
+export const SEAT = { cell: { w: 48, h: 60 }, lord: { w: 100, h: 124 }, row: { w: 42, h: 34 }, entry: { w: 108, h: 96 } } as const;
 
 /** 몹과 주인의 서 있는 몸. 아직 못 만난 것은 그림자로 보인다. 자리(도트)를 주면 창틀의 도트로 그리되 자리보다 크면 줄이고, 주지 않으면 옆에 선 사람과 같은 도트로 그린다 */
 export function portrait(mob: MobId, known: boolean, room?: Room): HTMLElement {
@@ -56,15 +57,21 @@ export function portrait(mob: MobId, known: boolean, room?: Room): HTMLElement {
 const bustUrl = (who: Exclude<Speaker, 'me'>, rank: Rank): string => assetUrl(`face_${who}${rank > 0 ? rank + 1 : ''}.png`);
 
 /** 창과 대화에서 처음 쓰는 그림이 빈 칸으로 보이지 않게 미리 받아 붙들어 둔다 */
-const kept: HTMLImageElement[] = [];
-export function warmPictures(): void {
-  const dressed = CLASS_IDS.flatMap((c) => ([1, 2] as const).map((rank) => bustUrl(c, rank)));
-  const faces = Object.keys(ATLAS.faces).map((who) => assetUrl(`face_${who}.png`));
-  for (const url of [...faces, ...dressed, assetUrl('worldmap.png')]) {
+const kept = new Map<string, HTMLImageElement>();
+function keep(...urls: string[]): void {
+  for (const url of urls) {
+    if (kept.has(url)) continue;
     const img = new Image();
     img.src = url;
-    kept.push(img);
+    kept.set(url, img);
   }
+}
+/** 왕의 얼굴은 그 사냥터에 들어설 때 받는다 */
+export const warmBust = (who: Exclude<Speaker, 'me'>): void => keep(bustUrl(who, 0));
+export function warmPictures(): void {
+  const kings = new Set<string>(KING_IDS);
+  const dressed = CLASS_IDS.flatMap((c) => ([1, 2] as const).map((rank) => bustUrl(c, rank)));
+  keep(...Object.keys(ATLAS.faces).flatMap((who) => (kings.has(who) ? [] : [assetUrl(`face_${who}.png`)])), ...dressed, assetUrl('worldmap.png'));
 }
 
 /** 대화에 나오는 큰 얼굴. 없는 표정이면 첫 표정을 쓴다 */

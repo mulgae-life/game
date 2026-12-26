@@ -1,24 +1,25 @@
 import { STANCES, SKILLS } from '../../data/skills';
 import { ARTS } from '../../data/classes';
-import { CHARMS } from '../../data/gear';
+import { CHARMS, charmOf } from '../../data/gear';
 import { MOBS } from '../../data/mobs';
+import { TRAITS } from '../../data/traits';
 import { heroUnit, type Flags } from '../party';
 import { chance, next, type Rng } from '../rng';
 import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StanceId, StatusId, Unit, WishKind } from '../types';
 import { ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
 import { hurt, lose, mend, raise, refill, tickOf, wishedAtk } from './damage';
-import { foeAct, planFoe, takeStance } from './foes';
-import { attack, charmed, heroAct, kindle, vanish } from './heroes';
-import { bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, spend, unitOf, weakest } from './state';
+import { foeAct, planFoe, ripen, takeStance } from './foes';
+import { attack, charmed, heroAct, kindle, struggle, vanish } from './heroes';
+import { around, bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, spend, traitOf, unitOf, weakest } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
 const FLEE = { base: 0.65, perSpeed: 0.03, least: 0.35, most: 0.95 };
 /** 차례를 가르는 한 단. 자세가 벌리는 폭보다 넓어, 단이 다르면 무슨 자세를 잡아도 뒤집히지 않는다 */
 const TIER = 4000;
-/** 먼저 걸리는 기술과 합격기는 느려진 사람이 써도 먼저 나간다 */
-const RUSH = { swift: 3 * TIER, combo: 2 * TIER, quickfoot: TIER, frost: -TIER };
+/** 먼저 걸리는 기술과 합격기는 느려진 사람이 써도 먼저 나간다. 훔친 돈을 든 도둑은 무거워 맨 나중에 달아난다 */
+const RUSH = { swift: 3 * TIER, combo: 2 * TIER, quickfoot: TIER, frost: -TIER, laden: -TIER };
 
 export interface BattleSetup {
   rng: Rng;
@@ -49,7 +50,7 @@ export interface BattleSetup {
 export function startBattle(s: BattleSetup): Battle {
   const b: Battle = {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
-    round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [],
+    round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [], downs: 0, struck: {},
     wish: s.wish ?? null, growth: {}, yard: s.yard ?? null,
   };
   for (const h of s.heroes) {
@@ -71,6 +72,10 @@ export function startBattle(s: BattleSetup): Battle {
     b.units.push(u);
     ruleOf(u)?.begin?.(b, u);
   }
+  for (const u of living(b, 'ally')) {
+    const { opens } = charmOf(u) ?? {};
+    if (opens) for (const x of living(b, 'enemy')) x.status[opens.status] = Math.max(x.status[opens.status] ?? 0, opens.turns);
+  }
   // 처음의 예고는 화면이 열릴 때 그대로 그려지므로 사건으로 알리지 않는다
   beginRound(b, []);
   return b;
@@ -79,6 +84,8 @@ export function startBattle(s: BattleSetup): Battle {
 /** 적이 자세와 행동을 정한다. 플레이어는 이 예고를 보고 고른다 */
 function beginRound(b: Battle, ev: BattleEvent[]): void {
   b.round += 1;
+  b.struck = {};
+  for (const u of living(b, 'ally')) delete u.mem.still;
   // 주인이 다른 적의 머리 위에 예고를 띄우기도 하므로 먼저 모두 비운다
   for (const u of living(b, 'enemy')) Object.assign(u, { counters: 0, tell: null });
   for (const u of living(b, 'enemy')) {
@@ -125,6 +132,12 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     }
     cmds.set(u.uid, cmd);
   }
+  /** 쉬거나 물건을 쓰는 턴에 덜 다치는 노리개가 있다. 홀렸거나 합격기에 나서는 사람은 쉬는 것이 아니다 */
+  const calm = (u: Unit): void => {
+    const { kind } = cmds.get(u.uid)!;
+    u.mem.still = charmOf(u)?.still && u.uid !== partner && !has(u, 'charm') && (kind === 'rest' || kind === 'item') ? 1 : 0;
+  };
+  for (const uid of cmds.keys()) calm(unitOf(b, uid));
 
   const speed = new Map(b.units.map((u) => [u.uid, turnOf(b, u, u.stance, cmds.get(u.uid)) + u.spd * SWAY * (2 * next(b.rng) - 1)]));
   const line = b.units.filter((u) => u.hp > 0 && !u.gone).sort((a, c) => speed.get(c.uid)! - speed.get(a.uid)!);
@@ -138,7 +151,8 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
       continue;
     }
     let done: Command | null = null;
-    if (u.side === 'enemy') {
+    if (has(u, 'gulped')) struggle(b, ev, u);
+    else if (u.side === 'enemy') {
       const rule = ruleOf(u);
       if (rule) rule.act(b, ev, u);
       else foeAct(b, ev, u);
@@ -147,7 +161,10 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
       const cmd = cmds.get(u.uid)!;
       done = allyAct(b, ev, u, cmd);
       // 함께 나서지 못했으면 짝은 제 할 일을 한다
-      if (cmd.kind === 'combo' && done.kind !== 'combo') partner = null;
+      if (cmd.kind === 'combo' && done.kind !== 'combo') {
+        partner = null;
+        calm(unitOf(b, cmd.mate));
+      }
     }
     const boss = bossUnit(b);
     if (boss && !b.over) ruleOf(boss)?.after?.(b, ev, boss, u, done);
@@ -173,6 +190,7 @@ function rush(b: Battle, u: Unit, cmd: Command | undefined): number {
   if (cmd?.kind === 'skill' && SKILLS[cmd.skill].swift && !has(u, 'stun')) return RUSH.swift;
   if (cmd?.kind === 'combo') return RUSH.combo;
   if (has(u, 'frost')) return RUSH.frost;
+  if (u.mem.loot) return RUSH.laden;
   return b.round === 1 && u.arts.includes('quickfoot') ? RUSH.quickfoot : 0;
 }
 
@@ -190,9 +208,9 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command {
   ev.push({ t: 'act', uid: u.uid });
   const mate = unitOf(b, cmd.mate);
   if (ready(b, u, mate)) {
-    const slain = b.slain.length;
+    const { downs } = b;
     if (castCombo(b, ev, u, mate, cmd.combo, cmd.target)) {
-      for (const x of [u, mate]) vanish(b, ev, x, slain);
+      for (const x of [u, mate]) vanish(b, ev, x, downs);
       return cmd;
     }
     ev.push({ t: 'log', text: '칠 상대가 보이지 않는다. 기세를 거두었다.', tone: 'plain' });
@@ -253,6 +271,8 @@ function coin(b: Battle, ev: BattleEvent[]): boolean {
 
 function finish(b: Battle, ev: BattleEvent[], result: BattleResult): void {
   b.over = result;
+  // 삼킨 것이 독이나 화상에 쓰러져도 배 속에서 나온다
+  for (const u of living(b, 'ally')) clearStatus(b, ev, u, 'gulped');
   if (result === 'win') {
     for (const u of living(b, 'enemy')) {
       u.gone = true;
@@ -278,7 +298,12 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
     }
     if (u.hp <= 0) continue;
     if (u.side === 'ally' && u.mp < u.maxMp) refill(ev, u, Math.max(1, u.maxMp * (SEEP + (u.arts.includes('manaflow') ? ARTS.manaflow.by : 0))));
-    fade(b, ev, u);
+    if (charmOf(u)?.guards && u.stance === 'guard' && !u.mem.shell) {
+      u.mem.shell = 1;
+      ev.push({ t: 'shell', uid: u.uid, left: 1 });
+    }
+    knit(b, ev, u);
+    if (!ripen(b, ev, u)) fade(b, ev, u);
   }
   care(b, ev);
   coin(b, ev);
@@ -291,6 +316,11 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
   settle(b, ev);
 }
 
+/** 저절로 아무는 적. 이번 턴에 불에 데었으면 아물지 않는다 */
+function knit(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (traitOf(u)?.id === 'regen' && !has(u, 'burn') && u.mem.scorched !== b.round) mend(ev, u, u.maxHp * TRAITS.regen.by, { by: u.uid });
+}
+
 /** 한 턴 전에 부른 별이 떨어진다 */
 function fallStars(b: Battle, ev: BattleEvent[]): void {
   const due = b.pending.filter((p) => p.round <= b.round);
@@ -300,10 +330,10 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
     const targets = living(b, 'enemy').filter((x) => !has(x, 'under'));
     if (targets.length === 0) continue;
     ev.push({ t: 'skill', uid: from.uid, skill: p.skill, targets: targets.map((x) => x.uid), lv: 1, echo: true });
-    const { raw, fire } = SKILLS[p.skill].blow!;
+    const { raw, elem } = SKILLS[p.skill].blow!;
     for (const x of targets) {
-      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, fire });
-      if (dealt > 0 && fire) kindle(ev, from, x);
+      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem });
+      if (dealt > 0 && elem === 'fire') kindle(ev, from, x);
     }
   }
 }
@@ -312,7 +342,7 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
 function care(b: Battle, ev: BattleEvent[]): void {
   const by = living(b, 'ally').find((u) => u.arts.includes('care'));
   if (!by) return;
-  const low = weakest(living(b, 'ally'))!;
+  const low = weakest(around(b, 'ally'))!;
   mend(ev, low, low.maxHp * ARTS.care.by, { by: by.uid });
 }
 

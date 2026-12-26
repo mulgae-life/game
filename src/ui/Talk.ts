@@ -49,6 +49,7 @@ const VOICE: Partial<Record<Speaker, [string, number]>> = {
   warrior: ['type_low', 1], rogue: ['type_mid', 0.94], mage: ['type_high', 1.08], taoist: ['type_mid', 1.06], gm: ['type_mid', 1.15],
   guard: ['type_low', 0.95], jumo: ['type_high', 0.95], smith: ['type_low', 0.88], teacher: ['type_low', 1.05],
   tusk: ['type_low', 0.75], ratlord: ['type_high', 1.25], gumiho: ['type_high', 0.92], dokkaebi: ['type_low', 0.85], reaper: ['type_low', 0.8], imugi: ['type_low', 0.72], dragon: ['type_low', 0.68], bulgasari: ['type_low', 0.62],
+  beequeen: ['type_high', 1.02], bullfrog: ['type_low', 0.7], antqueen: ['type_mid', 0.9], snailking: ['type_low', 0.82], stork: ['type_mid', 0.8], moleking: ['type_low', 0.98],
 };
 
 export function speakerName(who: Speaker, me: Hero): string {

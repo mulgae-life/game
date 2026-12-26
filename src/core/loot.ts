@@ -6,7 +6,7 @@ import { derive } from './party';
 import type { ClassId, Gear, Hero, Rarity } from './types';
 
 export interface RollOptions {
-  /** 사냥터의 순서. 0이 첫 사냥터 */
+  /** 사냥터의 순서. 0이 첫 사냥터. 곁 사냥터는 큰 사냥터 사이의 값이고, 이름은 앞의 것을 따른다 */
   tier: number;
   loop: number;
   /** 지금 파티에 있는 직업 */
@@ -54,7 +54,7 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
     if (a === 'crit') g.crit += int(r, 4, 7) + rarity;
     if (a === 'leech') g.leech += int(r, 3, 5) + rarity;
   }
-  const base = (slot === 'weapon' ? WEAPONS : ARMORS)[cls][o.tier];
+  const base = (slot === 'weapon' ? WEAPONS : ARMORS)[cls][Math.floor(o.tier)];
   if (!base) throw new Error(`장비 이름이 없는 사냥터입니다: ${o.tier}`);
   const day = DAYS[o.loop] ?? `${o.loop + 1}일째의`;
   g.name = [day, chosen.length > 0 && AFFIX[chosen[0]!].prefix, base].filter(Boolean).join(' ');

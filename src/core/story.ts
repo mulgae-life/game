@@ -1,6 +1,7 @@
+import { denOf, denWith } from '../data/dens';
 import { FEATS } from '../data/feats';
-import { REGIONS } from '../data/floors';
-import { MOBS } from '../data/mobs';
+import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
+import { MOBS, isLord } from '../data/mobs';
 import { FIRST, SECOND, STAY, THIRD } from '../data/story/mates';
 import { noteOf, NOTES } from '../data/story/notes';
 import * as road from '../data/story/road';
@@ -13,8 +14,8 @@ import { fulfilled, underway } from './deeds';
 import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
 import { canRank } from './market';
-import { beaten, cleared, count, flagged, floorOf, leader, raiseFlag, regionOf, returned, type Run } from './run';
-import type { BossId, ClassId } from './types';
+import { beaten, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
+import type { BossId, ClassId, LordId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
 
@@ -37,10 +38,10 @@ export interface Scene {
   steps: Step[];
 }
 
-const BEFORE: Record<BossId, Step[]> = {
+const BEFORE: Record<LordId, Step[]> = {
   tusk: road.TUSK_BEFORE, ratlord: road.RATLORD_BEFORE, gumiho: road.GUMIHO_BEFORE, dokkaebi: road.DOKKAEBI_BEFORE, reaper: road.REAPER_BEFORE, imugi: road.IMUGI_BEFORE, bulgasari: summit.BULGASARI_BEFORE,
 };
-const AFTER: Record<BossId, Step[]> = {
+const AFTER: Record<LordId, Step[]> = {
   tusk: road.TUSK_AFTER, ratlord: road.RATLORD_AFTER, gumiho: road.GUMIHO_AFTER, dokkaebi: road.DOKKAEBI_AFTER, reaper: road.REAPER_AFTER, imugi: road.IMUGI_AFTER, bulgasari: summit.BULGASARI_AFTER,
 };
 const FLOOR: Partial<Record<string, Step[]>> = {
@@ -67,21 +68,24 @@ function find(run: Run, m: Moment): Scene | null {
   switch (m.at) {
     case 'town': {
       if (!first) return run.loop === 1 ? { id: 'day2', steps: village.DAY2 } : null;
-      const n = run.beaten.length;
+      const n = lordsDown(run);
       const main = `town${n}`;
       if (!flagged(run, `scene:${main}`) && TOWN[n]) return { id: main, steps: n === 1 ? [...TOWN[1]!, ...STAY[leader(run).cls], ...village.TOWN1_END] : TOWN[n] };
       return returned(run).length > 0 ? { id: 'back', steps: village.FIRST_BACK } : null;
     }
     case 'floor': {
       const d = floorOf(run);
-      const steps = first ? FLOOR[d.id] : undefined;
+      const steps = isDen(d.region) ? denOf(d.region).enter : first ? FLOOR[d.id] : undefined;
       return steps ? { id: `floor-${d.id}`, steps } : null;
     }
     case 'mate':
       return { id: `mate-${m.cls}`, steps: meeting(run, m.cls) };
     case 'before':
+      // 왕의 장면은 몇 바퀴째든 처음 만났을 때 한 번 나온다
+      if (!isLord(m.boss)) return { id: `before-${m.boss}`, steps: denWith(m.boss).lord.before };
       return first ? { id: `before-${m.boss}`, steps: BEFORE[m.boss] } : { id: `again-${m.boss}-${run.loop}`, steps: road.AGAIN[m.boss] ?? [] };
     case 'after':
+      if (!isLord(m.boss)) return { id: `after-${m.boss}`, steps: denWith(m.boss).lord.after };
       if (first) return { id: `after-${m.boss}`, steps: AFTER[m.boss] };
       return m.boss === 'imugi' && !flagged(run, 'dragon') ? { id: `call-dragon-${run.loop}`, steps: road.IMUGI_AGAIN } : null;
     case 'battle': {
@@ -113,7 +117,7 @@ function meeting(run: Run, cls: ClassId): Step[] {
 // ───────── 대본 추리기 ─────────
 
 /** 주인공과 같은 직업이라 마을에 남은 사람이 와 있는지. 하늘문에는 다 함께 간다 */
-const stays = (run: Run): boolean => run.beaten.length > 0 && (run.place === 'town' || regionOf(run).id === 'void');
+const stays = (run: Run): boolean => lordsDown(run) > 0 && (run.place === 'town' || regionOf(run).id === 'void');
 
 /** 그 자리에서 말할 수 있는지. 네 이용자 말고는 대본에 적힌 대로 나온다 */
 export function present(run: Run, who: Speaker): boolean {
@@ -174,7 +178,7 @@ const TIMELINE: { clock: string; online: number }[] = [
   { clock: '18:05', online: 5 }, { clock: '19:10', online: 9 }, { clock: '20:05', online: 17 }, { clock: '21:00', online: 31 },
   { clock: '21:50', online: 64 }, { clock: '22:40', online: 118 }, { clock: '23:25', online: 207 }, { clock: '23:59', online: 1204 },
 ];
-const now = (run: Run): (typeof TIMELINE)[number] => TIMELINE[Math.min(run.beaten.length, TIMELINE.length - 1)]!;
+const now = (run: Run): (typeof TIMELINE)[number] => TIMELINE[Math.min(lordsDown(run), TIMELINE.length - 1)]!;
 
 /** 자정이 지나 다시 접속한 뒤인지 */
 const morning = (run: Run): boolean => run.loop === 0 && flagged(run, 'scene:silence');
@@ -188,18 +192,21 @@ export function onlineOf(run: Run): number {
 export function clockOf(run: Run): string {
   if (run.loop > 0) return `${run.loop + 1}일째`;
   if (morning(run)) return '08:30';
-  return run.place === 'town' ? now(run).clock : regionOf(run).clock;
+  return (run.place === 'field' && regionOf(run).clock) || now(run).clock;
 }
 
 /** 밤이 깊은 정도. 0은 해 질 녘, 1은 한밤. 다음 날부터는 낮이다 */
-export const nightOf = (run: Run): number => (run.loop > 0 || morning(run) ? -1 : Math.min(1, run.beaten.length / 4));
+export const nightOf = (run: Run): number => (run.loop > 0 || morning(run) ? -1 : Math.min(1, lordsDown(run) / 4));
 
-/** 지금 깔아 둘 배경 음악. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 자정까지 한 곡이 이어진다 */
+/** 지금 깔아 둘 배경 음악. 곁 사냥터에는 딸린 큰 사냥터의 곡이 흐른다. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 자정까지 한 곡이 이어진다 */
 export function songOf(run: Run): string {
   if (cleared(run) && run.loop === 0 && !morning(run)) return 'ending';
-  if (run.place === 'field') return regionOf(run).id;
-  return run.loop > 0 || morning(run) || returned(run).length >= 6 || run.beaten.length >= 5 ? 'town_full' : 'town';
+  if (run.place === 'field') return landOf(regionOf(run).id);
+  return run.loop > 0 || morning(run) || returned(run).length >= 6 || lordsDown(run) >= 5 ? 'town_full' : 'town';
 }
+
+/** 이야기가 기다리는 큰 사냥터 */
+const nextLand = (run: Run): RegionDef | undefined => REGION_IDS.map((id) => REGIONS[id]).find((r) => !beaten(run, r.id));
 
 /** 마을에서 먼저 들를 곳과 거기서 할 일. 답장은 사람을 불러오므로 맨 앞에 둔다 */
 export function errandOf(run: Run): { at: PlaceId; text: string } | null {
@@ -208,7 +215,7 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   if (run.notes.some((id) => !run.replied.includes(id))) return { at: 'willow', text: '버드나무에 답장을 매단다' };
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };
   if (run.party.some(canRank)) return { at: 'school', text: '서당에서 승급한다' };
-  const next = Object.values(REGIONS).find((r) => !beaten(run, r.id));
+  const next = nextLand(run);
   return next && !cleared(run) ? { at: 'gate', text: `성문을 나가 ${josa(next.name, '으로', '로')} 간다` } : null;
 }
 
@@ -234,11 +241,9 @@ export function lordAhead(run: Run): MobGroup | null {
 /** 화면 위에 한 줄로 적는 다음 할 일 */
 export function goalOf(run: Run): string {
   if (run.place === 'town') return errandOf(run)?.text ?? '';
-  const next = Object.values(REGIONS).find((r) => !beaten(run, r.id));
-  if (!next || cleared(run)) return '';
-  const boss = MOBS[next.boss].name;
   const here = regionOf(run);
-  if (beaten(run, here.id)) return '서낭당에서 마을로 돌아간다';
+  if (beaten(run, here.id)) return cleared(run) ? '' : '서낭당에서 마을로 돌아간다';
+  const boss = MOBS[here.boss].name;
   if (run.field.mate) return '근처에 누가 있다';
   const prey = quarryOf(run);
   if (prey) return run.depth === 0 && count(run, 'kill') === 0 ? `${MOBS[prey.mobs[0]!].name}부터 잡아 본다` : '무리를 잡아 힘을 기른다';
@@ -247,4 +252,4 @@ export function goalOf(run: Run): string {
 }
 
 /** 마을에 남은 이용자. 첫 주인을 잡고 돌아오면 버드나무 아래에 와 있다 */
-export const stayer = (run: Run): ClassId | null => (run.beaten.length > 0 || run.loop > 0 ? leader(run).cls : null);
+export const stayer = (run: Run): ClassId | null => (lordsDown(run) > 0 || run.loop > 0 ? leader(run).cls : null);

@@ -10,6 +10,8 @@ export class BossBar {
   private readonly fill = el('i', 'fill');
   private readonly ghost = el('i', 'fill ghost');
   private readonly marks = el('span', 'boss-marks');
+  /** 껍데기가 막아 줄 남은 수 */
+  private readonly plates = el('span', 'boss-shell');
   private readonly call = el('span', { class: 'boss-call', attrs: { 'aria-hidden': 'true' } });
   private readonly job = el('p', { class: 'boss-mend', attrs: { hidden: '' } });
   private readonly jobShare = el('b');
@@ -20,7 +22,7 @@ export class BossBar {
 
   constructor() {
     this.job.append('운영자가 고치는 중', el('span', 'bar', this.jobFill), this.jobShare);
-    this.root.append(el('p', 'boss-top', this.name, this.marks, this.call, this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
+    this.root.append(el('p', 'boss-top', this.name, this.plates, this.marks, this.call, this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
   }
 
   /** 운영자가 0을 고친 만큼. 다 고쳤거나 고칠 일이 없으면 null */
@@ -35,6 +37,7 @@ export class BossBar {
     this.name.textContent = name;
     this.root.hidden = false;
     this.status([]);
+    this.shell(0);
     this.mend(null);
     this.ghost.style.width = '100%';
     this.set(hp, maxHp);
@@ -58,6 +61,12 @@ export class BossBar {
     this.call.replaceChildren(el('b', '', text), ...(sub ? [el('span', '', sub)] : []));
     for (const a of this.call.getAnimations()) a.cancel();
     this.call.animate([{ opacity: 1, filter: 'brightness(1.8)' }, { opacity: 1, filter: 'none', offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+  }
+
+  shell(left: number): void {
+    this.plates.replaceChildren(...Array.from({ length: left }, () => el('i')));
+    if (left > 0) this.plates.setAttribute('aria-label', `껍데기 ${left}겹`);
+    else this.plates.removeAttribute('aria-label');
   }
 
   mark(s: StatusId, on: boolean): void {

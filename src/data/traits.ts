@@ -1,0 +1,49 @@
+import type { MobId, MobSkillId, StanceId, TraitId } from '../core/types';
+import { fill } from './fill';
+
+/** 몹의 성질. 규칙과 예상 피해와 동료의 판단과 설명서가 이 표를 함께 읽는다 */
+export interface TraitDef {
+  name: string;
+  /** 세기. 뜻은 desc에 적는다 */
+  by?: number;
+  /** 이 비율 아래로 다치면 나타난다 */
+  at?: number;
+  desc: string;
+  /** 어떻게 맞서는지 */
+  tip: string;
+}
+
+const T = <D extends TraitDef>(d: D): D => ({ ...d, desc: fill(d.desc, d), tip: fill(d.tip, d) });
+
+export const TRAITS = {
+  swarm: T({ name: '떼', by: 0.25, desc: '같은 것이 곁에 하나 있을 때마다 {by%} 더 아프게 때린다', tip: '한꺼번에 때리거나 하나씩 빨리 줄인다' }),
+  guard: T({ name: '대신 맞기', desc: '움직일 수 있는 동안 뒷줄을 따로 겨누지 못하게 막아선다', tip: '먼저 잡거나 마비시킨다. 모두를 때리는 기술은 뒷줄에도 닿는다.' }),
+  chief: T({ name: '우두머리', by: 0.25, desc: '서 있는 동안 곁의 적이 {by%} 더 아프게 때린다', tip: '먼저 잡는다' }),
+  enrage: T({ name: '성남', by: 1.4, at: 0.5, desc: '체력이 {at%} 아래로 내려가면 {by}배로 때린다', tip: '조금씩 깎지 말고 단숨에 쓰러뜨린다' }),
+  hatch: T({ name: '깨어남', desc: '몇 턴 뒤 다른 것이 된다', tip: '깨어나기 전에 쓰러뜨린다. 마비되거나 얼면 깨어나지 못한다.' }),
+  bluff: T({ name: '거꾸로', desc: '보이는 자세와 반대로 움직인다. 맹공은 수비이고, 선공은 반격이다.', tip: '거꾸로 읽는다. 예상 피해는 속지 않는다.' }),
+  shell: T({ name: '껍데기', by: 0.15, desc: '껍데기가 남아 있는 동안에는 맞아도 {by%}만 다친다', tip: '여러 번 때려서 깬다. 깨지면 그 턴 동안 무너진다. 독과 화상은 그대로 듣는다.' }),
+  burrow: T({ name: '숨기', desc: '땅속에 숨었다가 다음 턴에 솟구쳐 세게 때린다. 숨은 동안에는 닿지 않는다.', tip: '숨은 턴에 고치고 막는다. 땅울림을 쓰면 튀어나온다.' }),
+  regen: T({ name: '아묾', by: 0.12, desc: '턴이 끝날 때마다 체력의 {by%}를 되찾는다', tip: '불에 맞거나 타고 있으면 아물지 않는다' }),
+  slippery: T({ name: '미끈거림', by: 0.55, desc: '기본 공격의 {by%}가 미끄러진다', tip: '기술은 피하지 못한다. 얼거나 마비되면 기본 공격도 피하지 못한다.' }),
+  thief: T({ name: '도둑', by: 2, desc: '돈을 훔치고 다음 턴에 달아난다', tip: '달아나기 전에 잡으면 {by}배로 돌려받는다' }),
+  split: T({ name: '갈라짐', by: 0.4, desc: '쓰러지면 체력이 {by%}인 반쪽 둘로 갈라진다', tip: '불로 쓰러뜨리면 갈라지지 않는다' }),
+} satisfies Record<TraitId, TraitDef>;
+
+export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
+export const traitDef = (id: TraitId): TraitDef => TRAITS[id];
+
+/** 몹이 지닌 성질과 그 몹만의 값 */
+export type Trait =
+  | { id: 'swarm' | 'guard' | 'chief' | 'enrage' | 'bluff' | 'regen' | 'slippery' | 'split' }
+  /** 이만큼의 턴이 지나면 into가 된다 */
+  | { id: 'hatch'; into: MobId; turns: number }
+  /** 막아 주는 수 */
+  | { id: 'shell'; hits: number }
+  /** 솟구치며 쓰는 기술 */
+  | { id: 'burrow'; strike: MobSkillId }
+  /** 훔치는 기술 */
+  | { id: 'thief'; snatch: MobSkillId };
+
+/** 거꾸로 움직이는 몹이 머리 위에 내거는 자세 */
+export const MIRROR: Record<StanceId, StanceId> = { normal: 'normal', assault: 'guard', guard: 'assault', first: 'counter', counter: 'first' };

@@ -1,0 +1,68 @@
+{
+ "frogpond_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 124,
+  "h": 118
+ },
+ "frogpond_cattail0": {
+  "x": 125,
+  "y": 0,
+  "w": 24,
+  "h": 40
+ },
+ "frogpond_cattail1": {
+  "x": 0,
+  "y": 119,
+  "w": 24,
+  "h": 40
+ },
+ "frogpond_stump": {
+  "x": 25,
+  "y": 119,
+  "w": 36,
+  "h": 40
+ },
+ "frogpond_toadstone": {
+  "x": 62,
+  "y": 119,
+  "w": 32,
+  "h": 36
+ },
+ "frogpond_mossrock": {
+  "x": 95,
+  "y": 119,
+  "w": 36,
+  "h": 28
+ },
+ "frogpond_lily0": {
+  "x": 132,
+  "y": 119,
+  "w": 28,
+  "h": 16
+ },
+ "frogpond_lily1": {
+  "x": 0,
+  "y": 160,
+  "w": 28,
+  "h": 16
+ },
+ "frogpond_ripple0": {
+  "x": 29,
+  "y": 160,
+  "w": 16,
+  "h": 16
+ },
+ "frogpond_ripple1": {
+  "x": 46,
+  "y": 160,
+  "w": 16,
+  "h": 16
+ },
+ "frogpond_ripple2": {
+  "x": 63,
+  "y": 160,
+  "w": 16,
+  "h": 16
+ }
+}

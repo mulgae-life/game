@@ -17,7 +17,7 @@ last-updated: 2026-12-26
 | **프로젝트** | 금수강산 (레포 `game`). 첫 이야기의 제목은 섭종전야 |
 | **목적** | 2000년 앞뒤 한국 온라인 게임의 정서와 옆 시점 턴제 전투를 휴대폰과 PC 브라우저에서 즐기게 한다 |
 | **기술 스택** | TypeScript, Phaser 4, Vite, Vitest, GitHub Pages |
-| **MVP 기능** | 네 직업과 동료, 턴제 전투와 합격기와 연계, 두 갈래 승급, 사냥터 7곳과 보스, 장비, 연습장, 설명서, 이야기와 결말, 저장 (모두 구현) |
+| **MVP 기능** | 네 직업과 동료, 턴제 전투와 합격기와 연계, 두 갈래 승급, 이야기의 사냥터 7곳과 둘레의 작은 사냥터, 장비, 연습장, 설명서, 이야기와 결말, 저장 (모두 구현) |
 | **공개 범위** | 정식 공개 전. 주소는 열려 있고 검색은 막아 두었다. 광고와 결제 없음. 붙이려면 게임물 등급분류 대상인지 먼저 확인 |
 | **작업 관리** | [SESSION.md](SESSION.md)의 "다음 작업" 표 |
 
@@ -34,9 +34,9 @@ game/
 │   ├── *.ts            # 여러 층이 함께 쓰는 것. 도트 배율, 그림 좌표, 글꼴, 저장소, 설정
 │   ├── app/            # 흐름과 저장본
 │   ├── core/           # 규칙. 화면을 모른다
-│   │   ├── battle/     # 턴 진행, 피해, 기술, 합격기, 연계, 주인별 규칙(bosses/)
+│   │   ├── battle/     # 턴 진행, 피해, 기술, 합격기, 연계, 주인과 왕의 규칙(bosses/)
 │   │   └── ai/         # 동료와 자동 전투의 판단
-│   ├── data/           # 수치, 이름, 대본(story/)
+│   ├── data/           # 수치, 이름, 대본(story/), 곁 사냥터(dens/)
 │   ├── view/           # 지도와 전투 화면(Phaser)
 │   ├── ui/             # 창과 단추(DOM), 설명서의 쪽(guide/), 모양(style/)
 │   ├── audio/          # 음악과 효과음
@@ -75,6 +75,9 @@ game/
 - 싸움은 `resolveRound`가 한 턴의 사건(`BattleEvent[]`)을 돌려주면 `view/battle/Replay.ts`가 화면으로 옮긴다
 - 창은 `ui`의 함수가 띄우고 고른 값을 Promise로 돌려준다
 - 기술, 상태, 연계, 물건, 갈래의 수치는 `data`의 표에 한 번만 적는다. 규칙, 예상 피해(`forecast`), 동료의 판단, 설명 글, 설명서가 모두 그 표를 읽는다. `tests/texts.test.ts`와 `tests/forecast.test.ts`가 어긋남을 잡는다
+- 곁 사냥터는 `data/dens/`에 땅마다 한 파일로 적는다. 몹과 그 기술, 왕, 노리개, 장면, 지형과 소품, 게시판의 부탁까지 한곳에 있고, 몹·층·장비·도감·부탁의 표가 거기서 읽어 간다
+- 몹의 성질과 왕의 규칙은 종류마다 코드가 하나씩 있고, 수치는 `data/traits.ts`와 `data/kings.ts`의 표에서 읽는다
+- 곁 사냥터의 그림은 들어설 때 받는다. `Game.prepare`가 다 받을 때까지 기다린다
 - 동료는 같은 턴에 앞사람이 할 일을 미리 그려 보고 고른다. 규칙과 같은 함수를 부르고, `tests/foresee.test.ts`가 실제 결과와 견준다
 - 크기는 기기마다 나누지 않는다. `scale.ts`의 표가 폭, 높이, 화소 밀도에서 도트와 글자의 크기를 정하고, `ui/dress.ts`가 CSS 변수로 넣고, 스타일은 그 변수와 grid로 자리를 잡는다
 
@@ -89,7 +92,7 @@ game/
 | 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
 | 전투 규칙 | `src/core/battle/{state,damage,skills,heroes,foes,combos,links}.ts` | 상태와 대상, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기, 연계 | 영역 |
-| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙. 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
 | 전투 규칙 | `src/core/ai/{foresee,view,ideas,index}.ts` | 동료와 자동 전투의 판단. 앞사람이 할 일을 그려 보기, 이번 턴의 전망, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
 | 전투 규칙 | `src/core/yard.ts`, `src/data/yard.ts`, `src/ui/yardWindow.ts` | 연습장. 기술과 갈래를 잃는 것 없이 시험하기 | 영역 |
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
@@ -107,7 +110,8 @@ game/
 | 설명서 | `src/ui/{infoWindow,skillText,worldMap}.ts` | 싸우는 동안의 정보 창, 기술 설명, 사냥터 지도 그림 | 영역 |
 | 저장 | `src/app/{storage,transfer}.ts`, `src/{store,settings}.ts` | 저장본 검사, 글로 옮기기, 브라우저 저장소, 설정 | 영역 |
 | 소리 | `src/audio/Sound.ts` | 곡과 효과음 | 영역 |
-| 자료 | `src/data/*.ts` | 직업과 갈래와 짜임, 기술, 상태, 연계, 몹, 층, 장비, 물건, 의뢰의 이름과 수치. `fill.ts`가 설명 글에 수치를 채운다 | 영역 |
+| 자료 | `src/data/*.ts` | 직업과 갈래와 짜임, 기술, 상태, 연계, 몹, 층, 장비, 물건, 의뢰의 이름과 수치. `curve.ts`는 레벨에 따른 몹의 힘, `fill.ts`는 설명 글에 수치 채우기 | 영역 |
+| 자료 | `src/data/dens/`, `src/data/{traits,kings}.ts` | 곁 사냥터. `def.ts`가 자료의 모양, `index.ts`가 모으기, 나머지는 땅마다 한 파일. 성질과 왕의 규칙의 수치 | 영역 |
 | 바탕 | `src/{scale,assets,fonts}.ts`, `src/atlas.json` | 도트와 글자의 크기, 그림 좌표, 글꼴 | 영역 |
 
 ---

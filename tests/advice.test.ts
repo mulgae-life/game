@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
-import { LEANS, ORB_FULL, living, reachable, readyLinks } from '../src/core/battle';
-import { advice, breaks, chain, dueFoe, hindsight, readStance, shatter, urge } from '../src/ui/advice';
+import { LEANS, ORB_FULL, has, living, posture, reachable, readyLinks, resolveRound, skillTargets } from '../src/core/battle';
+import { advice, breaks, chain, dueFoe, hindsight, readNature, readStance, shatter, tastes, urge } from '../src/ui/advice';
+import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
-import type { Battle, Order, SkillId, Unit } from '../src/core/types';
-import { SKILLS, STANCES } from '../src/data/skills';
+import type { Battle, KingId, Order, SkillId, Unit } from '../src/core/types';
+import { MOBS, escortOf } from '../src/data/mobs';
+import { ELEMS, SKILLS, STANCES } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, stage, turn } from './kit';
 
 describe('주인에게 졌을 때 짚어 주는 것', () => {
@@ -305,5 +308,181 @@ describe('명령판의 귀띔', () => {
       expect(living(b, 'enemy').length).toBe(1);
       expect(readStance(b, u, foe(b))).not.toContain('다른 적');
     });
+  });
+});
+
+describe('곁 사냥터의 왕과 맞설 때', () => {
+  /** 왕이 그 일을 하려 할 때까지 보낸 싸움. 주술사는 기를 끊을 기술이 없다 */
+  const until = (king: KingId, want: (f: Unit) => boolean): { b: Battle; f: Unit; u: Unit } => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: [king], boss: king });
+    const [f, u] = [foe(b), hero(b, 'mage')];
+    for (const x of b.units) Object.assign(x, x.side === 'ally' ? { hp: 99_999, maxHp: 99_999, evade: 0 } : { hp: 1_000_000, maxHp: 1_000_000, def: 0, evade: 0 });
+    u.slots = ['fire'];
+    for (let i = 0; !want(f); i++) {
+      if (i > 30) throw new Error('기다리던 때가 오지 않는다');
+      turn(b);
+    }
+    return { b, f, u };
+  };
+  const doing = (skill: string, kind: string) => (f: Unit): boolean => f.plan?.kind === kind && 'skill' in f.plan && f.plan.skill === skill;
+
+  it('삼키려 하면 끊거나 수비로 받으라고 한다', () => {
+    const { b, f, u } = until('bullfrog', doing('gulp', 'charge'));
+    expect(advice(b, u, false)).toMatch(/볼을 부풀린다.*삼킨다.*수비로 받는다/);
+    u.slots = ['shock'];
+    expect(advice(b, u, false)).toMatch(/볼을 부풀린다.*아껴 두었다가/);
+    turn(b);
+    expect(doing('gulp', 'skill')(f)).toBe(true);
+    expect(advice(b, u, false)).toMatch(/삼키려 한다.*쓰면 끊긴다/);
+    u.slots = ['fire'];
+    expect(advice(b, u, false)).toMatch(/삼키려 한다.*수비로 받으면 턱이 빠진다/);
+  });
+
+  it('배를 얼마나 더 때려야 뱉는지 그대로 알려 준다', () => {
+    const { b, f } = until('bullfrog', (x) => x.form === 1);
+    const free = living(b, 'ally').find((x) => !has(x, 'gulped'))!;
+    Object.assign(free, { atk: 1, crit: 0 });
+    const need = Number(/배를 (\d+)만큼/.exec(advice(b, free, false)!)![1]);
+    /** 배를 미리 hurt만큼 때려 둔 채 한 턴을 보낸다. 이번 턴에 더 때린 만큼과 왕의 모습을 돌려준다 */
+    const pass = (hurt: number): [dealt: number, form: number] => {
+      const c = structuredClone(b);
+      const lord = foe(c);
+      lord.hp -= hurt;
+      const before = lord.hp;
+      resolveRound(c, Object.fromEntries(living(c, 'ally').map((x) => [x.uid, does(x.uid === free.uid ? { kind: 'attack', target: lord.uid } : { kind: 'rest' })])));
+      return [before - lord.hp, lord.form];
+    };
+    const [dealt, form] = pass(0);
+    expect([dealt < need, form, f.form]).toEqual([true, 1, 1]);
+    expect(pass(need - dealt - 1)).toEqual([dealt, 1]);
+    expect(pass(need - dealt)).toEqual([dealt, 0]);
+  });
+
+  it('내리꽂으려 하면 끊거나 수비로 받으라고 하고, 떠 있으면 닿는 법을 안다', () => {
+    const { b, u } = until('stork', doing('plunge', 'skill'));
+    expect(advice(b, u, false)).toMatch(/에게 내리꽂는다.*수비로 받으면 부리가 땅에 박힌다/);
+    u.slots = ['shock'];
+    expect(advice(b, u, false)).toMatch(/에게 내리꽂는다.*쓰면 떨어진다/);
+  });
+
+  it('떠 있는 적에게 닿지 않는 기술로 끊으라고 하지 않는다', () => {
+    const { b, f } = until('stork', doing('soar', 'skill'));
+    const w = hero(b, 'warrior');
+    w.slots = ['quake'];
+    expect(advice(b, w, false)).toMatch(/날아오르려 한다.*수비로 받는다/);
+    turn(b);
+    expect(has(f, 'aloft')).toBe(true);
+    expect(breaks(b, null, () => 1, skillTargets(b, w, 'quake'))).toBeNull();
+    // 땅에 선 적의 기는 끊는다
+    const frog = until('bullfrog', doing('gulp', 'charge')).b;
+    hero(frog, 'warrior').slots = ['quake'];
+    expect(advice(frog, hero(frog, 'warrior'), false)).toMatch(/땅울림.*아껴 두었다가/);
+  });
+
+  it('배 속에 있는 사람을 고치라고 하지 않는다', () => {
+    const b = stage({ heroes: ['warrior', 'taoist'], mobs: ['bullfrog'], boss: 'bullfrog' });
+    const [w, t, f] = [hero(b, 'warrior'), hero(b, 'taoist'), foe(b)];
+    t.slots = ['heal'];
+    Object.assign(w, { hp: 1 });
+    expect(urge(b, t)).toBe('heal');
+    w.status.gulped = 3;
+    Object.assign(f, { form: 1, plan: { kind: 'idle' } });
+    f.mem.belly = f.hp;
+    expect(urge(b, t)).toBeNull();
+    expect(advice(b, t, false)).toMatch(/배 속에 있다.*더 때리면 뱉는다/);
+  });
+
+  it('돌부처 모습이어도 반격 자세를 잡은 턴에만 되받아친다고 한다', () => {
+    const { b, f, u } = until('moleking', (x) => x.form === 4);
+    const said = new Map<boolean, number>();
+    for (let i = 0; i < 40; i++) {
+      if (f.form === 4) {
+        const back = f.stance === 'counter';
+        expect(advice(b, u, false)!.includes('되받아친다')).toBe(back);
+        said.set(back, (said.get(back) ?? 0) + 1);
+      }
+      turn(b);
+    }
+    expect([...said.keys()].sort()).toEqual([false, true]);
+  });
+
+  it('껍데기의 수와 맨몸을 읽어 준다', () => {
+    const { b, f, u } = until('snailking', () => true);
+    expect(advice(b, u, false)).toContain(`껍데기가 ${f.mem.shell}겹 남았다`);
+    Object.assign(f, { form: 1, plan: { kind: 'idle' } });
+    expect(advice(b, u, false)).toContain('맨몸이다');
+  });
+
+  it('둔갑한 모습마다 잘 듣는 것을 말한다', () => {
+    const seen = new Set<string>();
+    const { b, f, u } = until('moleking', (x) => x.form === 1);
+    for (let i = 0; i < 12; i++) {
+      const bane = MOBS.moleking.bane![f.form]!;
+      const said = advice(b, u, false);
+      if (f.form > 0) {
+        seen.add(said!);
+        if (tastes(bane)) expect(said).toContain(tastes(bane)!);
+      }
+      turn(b);
+    }
+    expect(seen.size).toBeGreaterThan(3);
+    expect(tastes({ fire: 0.5, ice: 1.5, bolt: 1.2 })).toBe(`${ELEMS.ice}, ${ELEMS.bolt}가 잘 듣고 ${ELEMS.fire}은 덜 듣는다`);
+    expect(tastes({})).toBeNull();
+  });
+
+  it('거꾸로 움직이는 적은 보이는 자세에 속지 말라고 한다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['treefrog', 'frog'] });
+    const [f, u] = [foes(b).find((x) => MOBS[x.mob!].trait?.id === 'bluff')!, hero(b, 'warrior')];
+    f.stance = 'guard';
+    expect(posture(f)).toBe('assault');
+    expect(readStance(b, u, f)).toMatch(/^맹공처럼 보이지만 거꾸로 움직인다. 수비다. /);
+  });
+
+  it('곧 깨어나거나 달아나는 적을 알린다', () => {
+    const egg = stage({ heroes: ['warrior'], mobs: ['antegg'] });
+    const u = hero(egg, 'warrior');
+    foe(egg).mem.hatch = 2;
+    expect(advice(egg, u, false)).toBeNull();
+    foe(egg).mem.hatch = 1;
+    expect(advice(egg, u, false)).toMatch(/곧 .* 된다/);
+    const thief = stage({ heroes: ['warrior'], mobs: ['magpie'] });
+    foe(thief).mem.loot = 10;
+    expect(advice(thief, hero(thief, 'warrior'), false)).toMatch(/달아난다.*2배/);
+  });
+
+  it('닿지 않는 적을 잡으라고 하지 않고, 걸어서 멎게 할 기술이 있으면 알린다', () => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: ['bee', 'grub'] });
+    const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
+    foes(b).find((x) => x.mob === 'grub')!.mem.hatch = 1;
+    w.slots = [];
+    expect(advice(b, w, false) ?? '').not.toContain('된다');
+    m.slots = ['fire'];
+    expect(advice(b, m, false)).toMatch(/곧 .* 된다. 그 전에 쓰러뜨린다$/);
+    m.slots = ['fire', 'shock'];
+    expect(advice(b, m, false)).toMatch(/걸어도 멎는다/);
+  });
+
+  it('갈라진 반쪽은 다시 갈라진다고 하지 않는다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['worm'] });
+    expect(readNature(foe(b))).toContain('갈라');
+    foe(b).mem.half = 1;
+    expect(readNature(foe(b))).toBeNull();
+  });
+
+  it('어느 싸움에서든 글이 온전하다', () => {
+    const said = new Set<string>();
+    const groups = DEN_IDS.flatMap((id) => [...denOf(id).floor.groups, [denOf(id).king, ...escortOf(denOf(id).king)]]);
+    for (const [seed, mobs] of groups.entries()) {
+      const king = DEN_IDS.map((id) => denOf(id).king).find((k) => k === mobs[0]);
+      const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs, boss: king, level: 9, seed: seed + 1 });
+      for (let i = 0; i < 14 && !b.over; i++) {
+        for (const u of living(b, 'ally')) {
+          for (const text of [advice(b, u, true), ...living(b, 'enemy').flatMap((f) => [readStance(b, u, f), readNature(f)])]) if (text) said.add(text);
+        }
+        resolveRound(b, chooseOrders(b, living(b, 'ally')));
+      }
+    }
+    expect(said.size).toBeGreaterThan(50);
+    for (const text of said) expect(text).not.toMatch(/undefined|null|NaN|\.\.|\s{2}|^\s|\s$|\[object/);
   });
 });

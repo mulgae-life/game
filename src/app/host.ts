@@ -1,5 +1,6 @@
 import type { Sound } from '../audio/Sound';
 import type { Run } from '../core/run';
+import type { RegionId } from '../core/types';
 import type { Settings } from '../settings';
 import type { Shell } from '../ui/Shell';
 import type { Stage } from '../view/Stage';
@@ -18,6 +19,8 @@ export interface Host {
   refresh(): void;
   /** 저장했는지를 돌려준다 */
   save(): boolean;
+  /** 이 사냥터를 그릴 그림이 올 때까지 기다린다 */
+  prepare(region: RegionId): Promise<void>;
   /** 설명서를 편다. at은 곧장 펼 쪽이다 */
   guide(at?: string): Promise<void>;
   /** 싸우는 동안의 설정 창을 연다 */

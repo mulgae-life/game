@@ -1,4 +1,5 @@
-import { REGIONS, type FloorDef, type PropKind } from '../data/floors';
+import { DEN_PROPS, type ShapeId } from '../data/dens';
+import { FLOORS, REGIONS, type FloorDef, type PropKind } from '../data/floors';
 import { chance, int, pick, shuffle, type Rng } from './rng';
 import type { ClassId, Dir, MobId, Pt } from './types';
 
@@ -38,7 +39,7 @@ export interface Field {
   wall: number[];
   /** 1이면 소품이 막고 있음 */
   block: number[];
-  /** 1이면 물. 지나가지 못한다 */
+  /** 1이면 물. block이 0이면 디딤이 놓여 건너갈 수 있다 */
   water: number[];
   start: Pt;
   exit: Pt | null;
@@ -56,6 +57,9 @@ export const at = (f: Pick<Field, 'w'>, x: number, y: number): number => y * f.w
 export const inside = (f: Pick<Field, 'w' | 'h'>, x: number, y: number): boolean => x >= 0 && y >= 0 && x < f.w && y < f.h;
 export const walkable = (f: Field, x: number, y: number): boolean => inside(f, x, y) && !f.wall[at(f, x, y)] && !f.block[at(f, x, y)];
 export const dist = (a: Pt, b: Pt): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** 물 위에 놓인 디딤인지 */
+export const isFord = (f: Field, x: number, y: number): boolean => inside(f, x, y) && f.water[at(f, x, y)] === 1 && f.block[at(f, x, y)] === 0;
 
 /** 시작점에서 각 칸까지의 걸음 수. 갈 수 없으면 -1 */
 export function flood(f: Field, from: Pt): number[] {
@@ -157,7 +161,8 @@ function scatter(r: Rng, f: Field, kinds: PropKind[], count: number, keep: Pt[])
   }
 }
 
-function openField(r: Rng, d: FloorDef): Field {
+/** 둘레만 벽인 땅 */
+function framed(d: FloorDef): Field {
   const f = blank(d.w, d.h, 0);
   for (let y = 0; y < d.h; y++) {
     for (let x = 0; x < d.w; x++) {
@@ -165,6 +170,39 @@ function openField(r: Rng, d: FloorDef): Field {
       if (edge === 0 || (edge === 1 && y <= 1)) f.wall[at(f, x, y)] = 1;
     }
   }
+  return f;
+}
+
+/** 물을 채우거나(wet) 다시 뭍으로 만든다. 벽은 그대로 둔다 */
+function drown(f: Field, x0: number, y0: number, w: number, h: number, wet = 1): void {
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (!inside(f, x, y) || f.wall[at(f, x, y)]) continue;
+      f.water[at(f, x, y)] = wet;
+      f.block[at(f, x, y)] = wet;
+    }
+  }
+}
+
+interface Room { x: number; y: number; w: number; h: number }
+const mid = (o: Room): Pt => ({ x: Math.floor(o.x + o.w / 2), y: Math.floor(o.y + o.h / 2) });
+
+/** 서로 떨어진 네모를 위에서부터 차례대로 늘어놓는다. gap은 사이에 띄우는 칸 */
+function roomsIn(r: Rng, d: FloorDef, wide: [number, number], tall: [number, number], gap: Pt): Room[] {
+  const rooms: Room[] = [];
+  for (let tries = 0; tries < 160 && rooms.length < 8; tries++) {
+    const w = int(r, ...wide);
+    const h = int(r, ...tall);
+    const x = int(r, 1, d.w - w - 2);
+    const y = int(r, 3, d.h - h - 2);
+    if (rooms.some((o) => x < o.x + o.w + gap.x && o.x < x + w + gap.x && y < o.y + o.h + gap.y && o.y < y + h + gap.y)) continue;
+    rooms.push({ x, y, w, h });
+  }
+  return rooms.sort((a, b) => a.y + a.x * 0.4 - (b.y + b.x * 0.4));
+}
+
+function openField(r: Rng, d: FloorDef): Field {
+  const f = framed(d);
   // 위쪽과 옆에 절벽을 들쭉날쭉하게 내민다
   for (let i = 0; i < 7; i++) {
     const w = int(r, 2, 5);
@@ -179,23 +217,12 @@ function openField(r: Rng, d: FloorDef): Field {
 
 function caveField(r: Rng, d: FloorDef): Field {
   const f = blank(d.w, d.h, 1);
-  interface Room { x: number; y: number; w: number; h: number }
-  const rooms: Room[] = [];
   const dig = (x0: number, y0: number, w: number, h: number): void => {
     for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x > 0 && y > 2 && x < d.w - 1 && y < d.h - 1) f.wall[at(f, x, y)] = 0;
   };
-  for (let tries = 0; tries < 160 && rooms.length < 8; tries++) {
-    const w = int(r, 5, 8);
-    const h = int(r, 4, 6);
-    const x = int(r, 1, d.w - w - 2);
-    const y = int(r, 3, d.h - h - 2);
-    // 벽 앞면이 두 칸 높이라 위아래 방 사이를 넉넉히 띄운다
-    if (rooms.some((o) => x < o.x + o.w + 2 && o.x < x + w + 2 && y < o.y + o.h + 4 && o.y < y + h + 4)) continue;
-    rooms.push({ x, y, w, h });
-    dig(x, y, w, h);
-  }
-  rooms.sort((a, b) => a.y + a.x * 0.4 - (b.y + b.x * 0.4));
-  const mid = (o: Room): Pt => ({ x: Math.floor(o.x + o.w / 2), y: Math.floor(o.y + o.h / 2) });
+  // 벽 앞면이 두 칸 높이라 위아래 방 사이를 넉넉히 띄운다
+  const rooms = roomsIn(r, d, [5, 8], [4, 6], { x: 2, y: 4 });
+  for (const o of rooms) dig(o.x, o.y, o.w, o.h);
   const link = (a: Pt, b: Pt): void => {
     const x0 = Math.min(a.x, b.x);
     const y0 = Math.min(a.y, b.y);
@@ -218,6 +245,54 @@ function caveField(r: Rng, d: FloorDef): Field {
   return f;
 }
 
+/** 물 위에 섬이 떠 있고 디딤이 섬을 잇는다 */
+function isleField(r: Rng, d: FloorDef): Field {
+  const f = framed(d);
+  drown(f, 0, 0, d.w, d.h);
+  const rooms = roomsIn(r, d, [7, 10], [6, 8], { x: 2, y: 2 });
+  for (const o of rooms) {
+    drown(f, o.x, o.y, o.w, o.h, 0);
+    // 모서리를 깎아 둥글게 만든다
+    for (const [x, y, dx, dy] of [[o.x, o.y, 1, 1], [o.x + o.w - 1, o.y, -1, 1], [o.x, o.y + o.h - 1, 1, -1], [o.x + o.w - 1, o.y + o.h - 1, -1, -1]] as const) {
+      drown(f, x, y, 1, 1);
+      if (chance(r, 0.6)) drown(f, x + dx, y, 1, 1);
+      if (chance(r, 0.6)) drown(f, x, y + dy, 1, 1);
+    }
+  }
+  const step = (x: number, y: number): void => {
+    if (inside(f, x, y) && f.water[at(f, x, y)]) f.block[at(f, x, y)] = 0;
+  };
+  const link = (a: Pt, b: Pt): void => {
+    for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) step(x, a.y);
+    for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) step(b.x, y);
+  };
+  // 저마다 앞서 놓인 섬 가운데 가까운 것과 잇는다. 마지막 섬에는 길이 둘이다
+  rooms.forEach((o, i) => {
+    const near = rooms.slice(0, i).sort((a, b) => dist(mid(a), mid(o)) - dist(mid(b), mid(o)));
+    for (const to of near.slice(0, i === rooms.length - 1 ? 2 : 1)) link(mid(to), mid(o));
+  });
+  return f;
+}
+
+/** 논두렁이 바둑판처럼 이어지고 그 사이마다 물을 댄 논이 있다 */
+function paddyField(r: Rng, d: FloorDef): Field {
+  const f = framed(d);
+  for (let y = 5; y <= d.h - 7; ) {
+    const h = int(r, 3, 4);
+    for (let x = int(r, 2, 4); x <= d.w - 6; ) {
+      const w = Math.min(int(r, 4, 7), d.w - 3 - x);
+      // 물을 대지 않은 논은 마당이 되고, 넓은 논에는 가운데로 발판이 놓인다
+      if (chance(r, 0.76)) {
+        drown(f, x, y, w, h);
+        if (w >= 5 && chance(r, 0.4)) for (let i = 0; i < h; i++) f.block[at(f, x + Math.floor(w / 2), y + i)] = 0;
+      }
+      x += w + int(r, 2, 3);
+    }
+    y += h + int(r, 2, 3);
+  }
+  return f;
+}
+
 /** 늪에 못을 판다. 둘레가 모두 트인 자리에만 놓아 길을 막지 않는다 */
 function flooded(r: Rng, f: Field, count: number, keep: Pt[]): void {
   const dry = (x0: number, y0: number, w: number, h: number): boolean => {
@@ -231,12 +306,7 @@ function flooded(r: Rng, f: Field, count: number, keep: Pt[]): void {
     const x0 = int(r, 2, f.w - w - 3);
     const y0 = int(r, 4, f.h - h - 3);
     if (!dry(x0, y0, w, h)) continue;
-    for (let y = y0; y < y0 + h; y++) {
-      for (let x = x0; x < x0 + w; x++) {
-        f.water[at(f, x, y)] = 1;
-        f.block[at(f, x, y)] = 1;
-      }
-    }
+    drown(f, x0, y0, w, h);
     left--;
   }
 }
@@ -266,12 +336,14 @@ export interface FieldOptions {
   note?: string | null;
 }
 
-/** 물 위에만 놓는 것 */
-const WET = new Set<PropKind>(['lotus0', 'lotus1', 'bubble']);
+/** 물 위에만 놓는 것과, 물 한 칸마다 놓일 확률 */
+const WET: Partial<Record<PropKind, number>> = { lotus0: 0.16, lotus1: 0.16, bubble: 0.16, ...Object.fromEntries(Object.entries(DEN_PROPS).flatMap(([kind, d]) => (d?.wet ? [[kind, d.wet]] : []))) };
 
-function afloat(r: Rng, f: Field, kind: PropKind): void {
-  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.water[at(f, x, y)] && !f.props.some((p) => p.x === x && p.y === y) && chance(r, 0.16)) f.props.push({ kind, x, y });
+function afloat(r: Rng, f: Field, kind: PropKind, odds: number): void {
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.water[at(f, x, y)] && !isFord(f, x, y) && !f.props.some((p) => p.x === x && p.y === y) && chance(r, odds)) f.props.push({ kind, x, y });
 }
+
+const SHAPES: Record<ShapeId, (r: Rng, d: FloorDef) => Field> = { open: openField, cave: caveField, isle: isleField, paddy: paddyField };
 
 const SPOT_ODDS = { spring: 0.55, cairn: 0.5, peddler: 0.3 };
 
@@ -286,31 +358,38 @@ export function makeField(r: Rng, d: FloorDef, o: FieldOptions): Field {
 function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   const region = REGIONS[d.region];
   const { shape } = region;
-  const f = shape === 'open' ? openField(r, d) : caveField(r, d);
+  const f = SHAPES[shape](r, d);
   const open: Pt[] = [];
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (walkable(f, x, y)) open.push({ x, y });
   if (open.length < 120) return null;
 
-  // 소품이 위 칸에 걸쳐 그려지므로 위쪽 두 칸이 트인 자리에서 시작한다
-  const roomy = (p: Pt): boolean => [-1, 0, 1].every((i) => walkable(f, p.x + i, p.y) && walkable(f, p.x + i, p.y + 1) && walkable(f, p.x + i, p.y - 1));
+  // 소품이 위 칸에 걸쳐 그려지므로 둘레가 트인 뭍에서 시작한다
+  const roomy = (p: Pt, side = 1, back = 1): boolean => {
+    for (let y = p.y - back; y <= p.y + 1; y++) for (let x = p.x - side; x <= p.x + side; x++) if (!walkable(f, x, y) || isFord(f, x, y)) return false;
+    return true;
+  };
   const starts = open.filter((p) => roomy(p) && (shape === 'open' ? p.y > f.h - 6 : true));
   if (starts.length === 0) return null;
   f.start = pick(r, starts);
   // 가장 먼 두 점을 잡으면 지도를 고루 지나게 된다
-  if (shape === 'cave') f.start = farthest(f, f.start, (x, y) => roomy({ x, y })) ?? f.start;
+  if (shape !== 'open') f.start = farthest(f, f.start, (x, y) => roomy({ x, y })) ?? f.start;
 
   const reach = flood(f, f.start);
   const connected = open.filter((p) => reach[at(f, p.x, p.y)]! >= 0);
   if (connected.length < open.length * 0.9) return null;
 
-  const goal = farthest(f, f.start, (x, y) => roomy({ x, y }) && (shape === 'open' ? y < 9 : true));
+  const { side, back } = region.seat ?? { side: 0, back: 1 };
+  const goal = farthest(f, f.start, (x, y) => roomy({ x, y }, Math.max(1, side), back) && (shape === 'open' ? y < 9 : true));
   if (!goal || reach[at(f, goal.x, goal.y)]! < 14) return null;
 
   put(f, 'shrine0', f.start.x, f.start.y - 1);
   const keep = [f.start, goal];
   if (d.last) {
-    // 주인은 제단 앞에서 기다린다
-    put(f, region.altar ?? 'altar0', goal.x, goal.y - 1);
+    // 주인은 제단 앞에서 기다린다. 넓은 자리는 양옆과, 주인과의 사이도 막는다
+    put(f, region.altar ?? 'altar0', goal.x, goal.y - back);
+    for (let x = goal.x - side; x <= goal.x + side; x++) f.block[at(f, x, goal.y - back)] = 1;
+    for (let y = goal.y - back + 1; y < goal.y; y++) f.block[at(f, goal.x, y)] = 1;
+    if (side > 0) keep.push({ x: goal.x - side, y: goal.y - back }, { x: goal.x + side, y: goal.y - back });
     if (o.boss.length > 0) f.groups.push({ id: 0, x: goal.x, y: goal.y, mobs: [...o.boss], boss: true, dir: 'down', chasing: false, calm: 0 });
   } else {
     f.exit = goal;
@@ -320,12 +399,12 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   }
 
   if (region.pools) flooded(r, f, region.pools, keep);
-  scatter(r, f, region.props.filter((k) => !WET.has(k)), region.scatter, keep);
-  for (const kind of region.props) if (WET.has(kind)) afloat(r, f, kind);
+  scatter(r, f, region.props.filter((k) => !WET[k]), region.scatter, keep);
+  for (const kind of region.props) if (WET[kind]) afloat(r, f, kind, WET[kind]);
 
   const steps = flood(f, f.start);
   if (steps[at(f, goal.x, goal.y)]! < 0) return null;
-  const spots = shuffle(r, connected.filter((p) => walkable(f, p.x, p.y) && steps[at(f, p.x, p.y)]! >= 6 && dist(p, goal) >= 4));
+  const spots = shuffle(r, connected.filter((p) => walkable(f, p.x, p.y) && !isFord(f, p.x, p.y) && steps[at(f, p.x, p.y)]! >= 6 && dist(p, goal) >= 4));
   const taken: Pt[] = [];
   /** plain이면 큰 소품에 가리지 않는 자리를 먼저 찾는다 */
   const claim = (gap: number, plain = false, want: (s: Pt) => boolean = () => true): Pt | null => {
@@ -335,7 +414,7 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
     return p ?? null;
   };
   // 맨 처음 들어서는 층에서는 무엇을 줍기 전에 한 번 싸워 보게 한다
-  const debut = region.tier === 0 && d.stage === 0;
+  const debut = d.id === FLOORS[0]!.id;
   const walk = (s: Pt): number => steps[at(f, s.x, s.y)]!;
   const later = (s: Pt): boolean => !debut || walk(s) >= 12;
   for (let i = 0; i < d.count; i++) {
@@ -369,7 +448,7 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   if (o.mate) {
     // 가까우면서 나무나 서낭당에 가리지 않는 자리에 세운다
     const cost = (q: Pt): number => steps[at(f, q.x, q.y)]! + (covered(f, q) ? 50 : 0);
-    const p = connected.filter((q) => walkable(f, q.x, q.y) && steps[at(f, q.x, q.y)]! >= 3 && steps[at(f, q.x, q.y)]! <= 7 && taken.every((t) => dist(t, q) > 1)).sort((a, b) => cost(a) - cost(b))[0];
+    const p = connected.filter((q) => walkable(f, q.x, q.y) && !isFord(f, q.x, q.y) && steps[at(f, q.x, q.y)]! >= 3 && steps[at(f, q.x, q.y)]! <= 7 && taken.every((t) => dist(t, q) > 1)).sort((a, b) => cost(a) - cost(b))[0];
     if (p) f.mate = { ...p, cls: o.mate };
   }
   return sound(f) ? f : null;
@@ -388,6 +467,7 @@ const SHADE: Partial<Record<PropKind, [number, number]>> = {
   pinenight0: [1, 3], jangseung0: [0, 2], jangseung1: [0, 2], reed0: [0, 1], reed1: [0, 1], mooncart0: [1, 1],
   statue0: [1, 1], bell0: [1, 1], talisman0: [0, 2], lantern: [0, 1], drum0: [1, 1], web1: [1, 1],
   pillar0: [0, 2], coral0: [0, 1], wreck0: [1, 1], lostsign0: [0, 1], savestone0: [1, 2], floating0: [1, 1], floating1: [1, 1],
+  ...Object.fromEntries(Object.entries(DEN_PROPS).flatMap(([kind, d]) => (d?.shade ? [[kind, d.shade]] : []))),
 };
 
 /** 앞에 선 소품에 가려지는 칸인지 */

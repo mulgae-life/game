@@ -1,7 +1,8 @@
 import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
-import { FLOORS, REGIONS, REGION_IDS, firstFloor, type FloorDef, type RegionDef } from '../data/floors';
+import { DEN_IDS, KING_CHARMS, denOf } from '../data/dens';
+import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
-import { BOSS_IDS, BOSS_SIDE, MOBS, isBoss } from '../data/mobs';
+import { BOSS_IDS, BOSS_SIDE, MOBS, escortOf, isBoss, isLord } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
@@ -14,7 +15,7 @@ import { gearStep, rollGear, stepOf } from './loot';
 import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
-import type { Bag, Battle, BossId, CharmId, ClassId, Difficulty, Dir, Gear, Hero, ItemId, MobId, Pt, RegionId, SkillId, WishKind } from './types';
+import type { Bag, Battle, BossId, CharmId, ClassId, DenId, Difficulty, Dir, Gear, Hero, ItemId, LordId, MobId, Pt, RegionId, SkillId, StoryRegion, WishKind } from './types';
 
 export const SAVE_VERSION = 2;
 
@@ -35,11 +36,11 @@ export interface Run {
   difficulty: Difficulty;
   loop: number;
   place: 'town' | 'field';
-  /** 지금 있거나 마지막으로 들어간 층 */
+  /** 지금 있거나 마지막으로 들어간 층. ALL_FLOORS의 번호다 */
   depth: number;
-  /** 갈 수 있는 가장 깊은 층 */
+  /** 이야기를 따라 갈 수 있는 가장 깊은 층. FLOORS의 번호다 */
   reached: number;
-  /** 이번 바퀴에 잡은 주인 */
+  /** 이번 바퀴에 잡은 주인과 왕 */
   beaten: BossId[];
   party: Hero[];
   coins: number;
@@ -67,14 +68,14 @@ export interface Run {
   seconds: number;
 }
 
-export const floorOf = (run: Run): FloorDef => FLOORS[run.depth]!;
+export const floorOf = (run: Run): FloorDef => ALL_FLOORS[run.depth]!;
 export const regionOf = (run: Run): RegionDef => REGIONS[floorOf(run).region];
 export const leader = (run: Run): Hero => run.party[0]!;
 /** 지금 있는 곳의 이름. 한 층뿐인 사냥터에는 층을 적지 않는다 */
 export function placeOf(run: Run): string {
   if (run.place === 'town') return '버들골';
   const { region, stage } = floorOf(run);
-  return `${REGIONS[region].name}${FLOORS.filter((f) => f.region === region).length > 1 ? ` ${stage + 1}층` : ''}`;
+  return `${REGIONS[region].name}${floorsOf(region).length > 1 ? ` ${stage + 1}층` : ''}`;
 }
 export const flagged = (run: Run, flag: string): boolean => run.flags.includes(flag);
 export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
@@ -92,24 +93,28 @@ export function tally(run: Run, key: string, n = 1): void {
 
 /** 이 사냥터의 주인을 이번 바퀴에 잡았는지 */
 export const beaten = (run: Run, region: RegionId): boolean => run.beaten.includes(REGIONS[region].boss);
+/** 이번 바퀴에 잡은 큰 사냥터의 주인 수. 이야기는 이 수를 따라 흐른다 */
+export const lordsDown = (run: Run): number => run.beaten.filter(isLord).length;
 /** 첫 바퀴에 하늘문만 남은 밤인지. 마을 사람들이 평소와 다르다 */
-export const lastNight = (run: Run): boolean => run.loop === 0 && run.beaten.length === BOSS_IDS.length - 1;
+export const lastNight = (run: Run): boolean => run.loop === 0 && lordsDown(run) === BOSS_IDS.length - 1;
 /** 마지막 주인까지 잡아 이 바퀴가 끝났는지 */
 export const cleared = (run: Run): boolean => run.beaten.includes('bulgasari');
-/** 층의 문턱을 넘어 들어갈 수 있는 사냥터 */
-export const openRegions = (run: Run): RegionId[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
+/** 층의 문턱을 넘어 들어갈 수 있는 큰 사냥터 */
+export const openRegions = (run: Run): StoryRegion[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
+/** 들어갈 수 있는 곁 사냥터. 딸린 큰 사냥터의 주인을 이번 바퀴에 이기면 열린다 */
+export const openDens = (run: Run): DenId[] => DEN_IDS.filter((id) => beaten(run, denOf(id).land));
 /** 이름을 아는 사냥터. 한 바퀴를 돌았으면 모두 안다 */
-export const knownRegions = (run: Run): RegionId[] => (run.loop > 0 ? REGION_IDS : openRegions(run));
-/** 싸워 본 적이 있는 적. 주인 곁에 있던 것은 주인과 함께 안다. meet를 적기 전의 저장본은 물리친 것과 진 것으로 안다 */
+export const knownRegions = (run: Run): RegionId[] => (run.loop > 0 ? [...REGION_IDS, ...DEN_IDS] : [...openRegions(run), ...openDens(run)]);
+/** 싸워 본 적이 있는 적. 주인과 한 몸인 것은 주인과 함께 안다. meet를 적기 전의 저장본은 물리친 것과 진 것으로 안다 */
 export function met(run: Run, mob: MobId): boolean {
   if (['meet', 'kill', 'lose'].some((k) => count(run, `${k}:${mob}`) > 0)) return true;
   const lord = BOSS_IDS.find((b) => BOSS_SIDE[b]?.includes(mob));
   return lord !== undefined && met(run, lord);
 }
 
-/** 사냥터의 차례에 맞춰 한 사람씩 합류한다 */
+/** 사냥터의 차례에 맞춰 한 사람씩 합류한다. 만나는 이야기가 큰 사냥터마다 있으므로 곁 사냥터에서는 만나지 않는다 */
 function mateFor(run: Run, d: FloorDef): ClassId | null {
-  if (d.stage !== 0 || REGIONS[d.region].tier + 2 <= run.party.length) return null;
+  if (d.stage !== 0 || isDen(d.region) || REGIONS[d.region].tier + 2 <= run.party.length) return null;
   return CLASSES[leader(run).cls].mates.find((c) => !run.party.some((h) => h.cls === c)) ?? null;
 }
 
@@ -138,7 +143,7 @@ function crowdOf(run: Run): Crowd {
   // 이야기가 끝나면 운영자와 마지막 싸움에 온 사람들도 마을에 있다. 자리가 모자라면 뒤쪽부터 빠진다
   const users = over ? [...new Set([GM_NOTE, 'dad', 'son', ...LATE, ...returned(run), ...GUESTS.map((g) => g.id)])] : returned(run);
   return {
-    stay: run.beaten.length > 0 || run.loop > 0 ? { cls, name: CLASSES[cls].nick } : null,
+    stay: lordsDown(run) > 0 || run.loop > 0 ? { cls, name: CLASSES[cls].nick } : null,
     users: users.map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
     lords: over ? BOSS_IDS.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })) : [],
   };
@@ -163,15 +168,15 @@ export function goTown(run: Run): Run {
 
 /** 사냥터의 층에 들어간다. 지도와 몹이 새로 정해진다 */
 export function enter(run: Run, depth: number): Run {
-  const d = FLOORS[depth];
+  const d = ALL_FLOORS[depth];
   if (!d) throw new Error(`없는 층입니다: ${depth}`);
   const { boss } = REGIONS[d.region];
   run.place = 'field';
   run.depth = depth;
-  run.reached = Math.max(run.reached, depth);
+  if (!isDen(d.region)) run.reached = Math.max(run.reached, depth);
   run.field = makeField(run.rng, d, {
     mate: mateFor(run, d),
-    boss: d.last && !run.beaten.includes(boss) ? [boss, ...(BOSS_SIDE[boss] ?? [])] : [],
+    boss: d.last && !run.beaten.includes(boss) ? [boss, ...escortOf(boss)] : [],
     note: looseNote(run, d.region),
   });
   run.pos = { ...run.field.start };
@@ -296,6 +301,8 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   }
   followPlans(run);
   run.momentum = Math.floor(b.momentum);
+  // 도둑이 벌어들인 것보다 많이 들고 달아났으면 가진 돈이 준다
+  run.coins = Math.max(0, run.coins + Math.min(0, b.coins));
   if (b.over === 'flee') {
     g.calm = 8;
     run.party.forEach((h) => (h.hp = Math.max(h.hp, 1)));
@@ -311,7 +318,7 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     tally(run, `kill:${mob}`);
   }
   run.field.groups = run.field.groups.filter((x) => x.id !== g.id);
-  const got: Spoils = { coins: b.coins, acorn: 0, items: {} };
+  const got: Spoils = { coins: Math.max(0, b.coins), acorn: 0, items: {} };
   for (const mob of b.slain) {
     const m = MOBS[mob];
     if (chance(run.rng, m.drop?.acorn ?? 0)) got.acorn += int(run.rng, 1, 3);
@@ -333,12 +340,13 @@ function beatBoss(run: Run, b: Battle, got: Spoils): void {
   if (!run.beaten.includes(b.boss)) run.beaten.push(b.boss);
   run.tally[`lose:${b.boss}`] = 0;
   run.loot.push(roll(run, true));
-  got.items.ginseng = (got.items.ginseng ?? 0) + 1;
-  const charm = CHARM_OF[b.boss];
+  const charm = charmFrom(b.boss);
   if (!run.charms.includes(charm)) {
     run.charms.push(charm);
     raiseFlag(run, `owe:${charm}`);
   }
+  if (!isLord(b.boss)) return;
+  got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   // 한 번 훑어서는 두 장까지만 줍는다. 다 끝낸 사냥터에 숙제로 남지 않게 주인 자리에서 한 장을 더 준다
   const note = b.boss === 'bulgasari' ? null : looseNote(run, regionOf(run).id);
   if (note) {
@@ -348,10 +356,12 @@ function beatBoss(run: Run, b: Battle, got: Spoils): void {
   run.reached = Math.max(run.reached, Math.min(run.depth + 1, FLOORS.length - 1));
 }
 
-/** 주인마다 주는 노리개 */
-export const CHARM_OF: Record<BossId, CharmId> = {
+/** 큰 사냥터의 주인마다 주는 노리개 */
+export const CHARM_OF: Record<LordId, CharmId> = {
   tusk: 'tusk', ratlord: 'gat', gumiho: 'foxbead', dokkaebi: 'gamtu', reaper: 'deathcoin', imugi: 'pearl', bulgasari: 'ironscale',
 };
+/** 이 주인이나 왕이 주는 노리개 */
+export const charmFrom = (id: BossId): CharmId => (isLord(id) ? CHARM_OF[id] : KING_CHARMS[id]);
 
 /** 비어 있거나 오래된 자리일수록 새 장비가 잘 나온다. 운이 나빠 한 사람만 맨몸으로 남지 않게 한다 */
 function roll(run: Run, boss: boolean): Gear {
@@ -392,7 +402,7 @@ export function openChest(run: Run, i: number): Spoils | null {
   tally(run, 'chest');
   const tier = gearStep(regionOf(run).tier, run.loop);
   run.loot.push(roll(run, false));
-  return pocket(run, { coins: int(run.rng, 12, 26) * (1 + tier), acorn: 0, items: { meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1), talisman: chance(run.rng, 0.35) ? 1 : 0 } });
+  return pocket(run, { coins: Math.round(int(run.rng, 12, 26) * (1 + tier)), acorn: 0, items: { meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1), talisman: chance(run.rng, 0.35) ? 1 : 0 } });
 }
 
 /** 상자 속에 숨어 있던 것이 덤빈다. 이기면 상자를 열 수 있다 */

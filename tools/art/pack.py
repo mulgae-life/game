@@ -17,7 +17,9 @@ ART = ROOT / "public" / "assets"
 SHEETS = Path(__file__).resolve().parent / "sheets"
 OUT = ROOT / "src" / "atlas.json"
 
-REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots")
+# 곁 사냥터
+DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill")
+REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots", *(f"_{den}" for den in DENS))
 # 먼저 그린 그림이라 이름에 boss_가 붙지 않고, 좌표도 여기에 적는다
 GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 82, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}
 
@@ -85,11 +87,11 @@ def main() -> None:
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),
-        "icons": merge("icons", ("", "2")),
+        "icons": merge("icons", ("", "2", "3")),
         "fx": fx,
         "mobs": mobs(),
         "bosses": bosses(),
-        "faces": {**read("faces_heroes"), **read("faces_folk"), **read("faces_boss")},
+        "faces": {who: moods for name in ("heroes", "folk", "boss", *DENS) for who, moods in read(f"faces_{name}").items()},
         "npcs": read("npcs"),
         "users": read("users"),
         "worldmap": read("worldmap"),

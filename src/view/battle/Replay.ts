@@ -1,17 +1,16 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
 import { REST_GAIN } from '../../core/battle';
-import type { Battle, BattleEvent, BossId, ClassId, LinkId, MobSkillId, StatusId, Unit } from '../../core/types';
+import type { Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, Unit } from '../../core/types';
 import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
 import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, flairOf, strikeOf, type Act, type Weight } from './acts';
+import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, changeOf, flairOf, strikeOf, type Act, type Weight } from './acts';
 import type { Effects } from './Effects';
 import type { Body, Fighter, Spot } from './Fighter';
-import { HUGE } from './Fighter';
 import { arrange, isHit, partOf } from './order';
 
 export interface PlayHooks {
@@ -58,6 +57,11 @@ const STOP: Record<Weight, number> = { 0: 30, 1: 50, 2: 90, 3: 150 };
 const AURA: Record<ClassId | 'foe', number> = { warrior: 0xff9878, rogue: 0xa8f0dc, mage: 0xffb060, taoist: 0xfff4c0, foe: 0xff7860 };
 const auraOf = (v: Fighter): number => (v.cls ? AURA[v.cls] : (flairOf(v).aura ?? AURA.foe));
 
+/** 피해가 덜 들어간 까닭 */
+const DULLED = new Set<Edge>(['guard', 'dull', 'shell', 'cover']);
+/** 숫자 곁에 함께 띄우는 까닭. 수비는 스스로 고른 것이라 적지 않는다 */
+const EDGES: Partial<Record<Edge, string>> = { weak: '약점!', broken: '빈틈!', shell: '껍데기', cover: '가려졌다', dull: '덜 듣는다' };
+
 /** 규칙이 돌려준 사건을 몸짓, 효과, 소리로 보여 준다 */
 export class Replay {
   /** 싸움 도중의 이야기를 듣는 동안 */
@@ -97,7 +101,7 @@ export class Replay {
   private move(v: Fighter, x: number, y: number, ms: number, ease = 'Cubic.easeOut'): Promise<void> {
     v.stop?.();
     return new Promise((ok) => {
-      const tween = this.board.tweens.add({ targets: v.sprite, x, y, duration: this.fx.ms(ms), ease, onUpdate: () => v.shadow.setPosition(v.sprite.x, v.mob === 'orb' ? v.sprite.y + 40 : v.sprite.y), onComplete: () => v.stop?.() });
+      const tween = this.board.tweens.add({ targets: v.sprite, x, y, duration: this.fx.ms(ms), ease, onUpdate: () => v.shadow.setPosition(v.sprite.x, v.sprite.y + v.body.hover), onComplete: () => v.stop?.() });
       v.stop = () => {
         v.stop = null;
         tween.stop();
@@ -235,8 +239,7 @@ export class Replay {
 
   /** 때리고 돌아오던 사람이 제자리에 설 때까지 기다린다 */
   private async gather(): Promise<void> {
-    const away = (v: Fighter): boolean => !v.down && Math.hypot(v.sprite.x - v.home.x, v.sprite.y - v.home.y) > 2;
-    for (let i = 0; i < 12 && [...this.board.views.values()].some(away); i++) await this.fx.wait(40);
+    for (let i = 0; i < 12 && [...this.board.views.values()].some((v) => v.astray); i++) await this.fx.wait(40);
   }
 
   private async show(e: BattleEvent, hooks: PlayHooks, next?: BattleEvent): Promise<void> {
@@ -314,6 +317,11 @@ export class Replay {
         return v ? this.showInterrupt(v) : undefined;
       case 'form':
         return v ? this.showForm(v, e.form, hooks) : undefined;
+      case 'become':
+        return v ? this.showBecome(v, e.unit) : undefined;
+      case 'shell':
+        if (v) this.showShell(v, e.left);
+        return;
       case 'look':
         return v ? this.showLook(v, e.look) : undefined;
       case 'named':
@@ -383,13 +391,18 @@ export class Replay {
     });
   }
 
+  /** 달려들어 디딜 높이. 덩치가 큰 주인은 윗줄로 다 올라가면 머리가 화면 밖으로 나가 절반만 올라간다 */
+  private footing(v: Fighter, y: number): number {
+    return v.boss && y < v.home.y ? Math.round((y + v.home.y) / 2) : y;
+  }
+
   /** 때리러 달려든다. behind면 등 뒤로 돌아간다. ram이면 뒤로 당겼다가 들이받는다 */
   private async dash(v: Fighter, to: Fighter, how: 'front' | 'behind' | 'ram' = 'front'): Promise<void> {
     const dir = v.side === 'ally' ? 1 : -1;
     this.engage(v);
     v.away = true;
     v.drawBar();
-    if (HUGE.includes(v.mob)) {
+    if (v.rooted) {
       v.pose('ready');
       await this.move(v, v.home.x + dir * 22, v.home.y, DASH, 'Quad.easeIn');
       return;
@@ -397,7 +410,7 @@ export class Replay {
     const reach = to.boss ? to.sprite.width * 0.4 : 30;
     const gap = Math.max(reach, v.boss ? v.sprite.width * 0.42 : 0) * (how === 'behind' ? -1 : 1);
     v.sprite.setDepth(to.home.y + 1);
-    const y = to.mob === 'orb' ? to.home.y + 24 : to.home.y;
+    const y = this.footing(v, to.home.y + Math.round(to.body.hover * 0.6));
     if (how === 'behind') {
       v.stop?.();
       void this.fx.strip('smoke', v.sprite.x, v.sprite.y - 24);
@@ -410,6 +423,17 @@ export class Replay {
     }
     v.pose('ready');
     await this.move(v, to.home.x - dir * gap, y, how === 'ram' ? RAM : DASH, how === 'ram' ? 'Expo.easeIn' : 'Quad.easeIn');
+  }
+
+  /** 뛰어올라 덮친다. 한 사람이면 그 앞에, 여럿이면 한가운데에 떨어진다 */
+  private async pounce(v: Fighter, targets: Fighter[]): Promise<void> {
+    const dir = v.side === 'ally' ? 1 : -1;
+    const to = targets.length > 1 ? this.midst(targets) : targets[0]!.home;
+    v.away = true;
+    v.drawBar();
+    v.pose('strike');
+    v.sprite.setDepth(Math.max(...targets.map((t) => t.home.y)) + 1);
+    await this.leap(v, to.x - dir * (v.boss ? v.sprite.width * 0.3 : 22), this.footing(v, to.y), v.boss ? 64 : 40, LEAP);
   }
 
   /** 손에서 던진 것이 날아가 닿는다 */
@@ -696,15 +720,15 @@ export class Replay {
     v.tell('');
     v.rest = 'idle';
     this.engage(v);
-    v.pose(act.pose ?? (act.how === 'close' ? 'ready' : 'cast'));
-    if (e.skill === 'surge') this.surface(v);
+    v.pose(act.pose ?? (act.how === 'close' || act.how === 'leap' ? 'ready' : 'cast'));
+    if (act.veil === 'up') this.surface(v);
     const heavy = this.weight >= 2;
     const ready = heavy ? BREATH : v.boss ? 240 : 120;
     if (heavy) this.brace(v);
     this.linger = heavy ? (v.boss ? 420 : 240) : 0;
     const at = this.impact(s.fx);
-    const ram = e.skill === 'rush';
-    const travel = act.how === 'close' ? (ram ? RAM : DASH) : act.how === 'bolt' ? FLIGHT : 0;
+    const { ram = false } = act;
+    const travel = act.how === 'close' ? (ram ? RAM : DASH) : act.how === 'leap' ? LEAP : act.how === 'bolt' ? FLIGHT : 0;
     // 들이받은 다음에 씨름과 버티기의 결판이 난다
     if (hits || e.note) this.cue(act.sfx, { at: ready + travel + at });
     if (ram) void this.move(v, v.home.x + (v.side === 'ally' ? -14 : 14), v.home.y, ready);
@@ -718,17 +742,23 @@ export class Replay {
       await this.fx.wait(at);
       v.pose('strike');
       if (e.note) await this.showNote(v, lead, e.note);
+    } else if (act.how === 'leap' && lead) {
+      await this.pounce(v, targets);
+      if (targets.length > 1) void this.fxAmid(s.fx, targets);
+      else void this.fxOn(s.fx, lead);
+      await this.fx.wait(at);
+      if (e.note) await this.showNote(v, lead, e.note);
     } else {
       if (act.how !== 'self' && !act.pose) v.pose(v.boss ? 'cast' : 'strike');
-      if (e.skill === 'dive') this.submerge(v);
+      if (act.veil === 'down') this.submerge(v);
       await this.strew(act.how, s.fx, v, act.how === 'self' ? [v] : targets, at);
       if (!hits) this.land();
     }
     this.later(v, 240, () => this.home(v));
   }
 
-  /** 돌진을 받아 냈거나 씨름에서 이기고 졌을 때 */
-  private async showNote(v: Fighter, to: Fighter, note: 'win' | 'lose' | 'stuck'): Promise<void> {
+  /** 큰 한 방을 받아 냈거나 씨름에서 이기고 졌을 때 */
+  private async showNote(v: Fighter, to: Fighter, note: 'win' | 'lose' | 'stuck' | 'held'): Promise<void> {
     if (note === 'lose') {
       this.fx.pop(to, '넘어갔다', '#e87848', 1);
       return this.fx.wait(160);
@@ -736,7 +766,7 @@ export class Replay {
     this.fx.pop(to, note === 'win' ? '되치기!' : '버텼다!', '#f0d870', 1);
     this.cue('interrupt');
     this.cue('block', { rate: 0.8 });
-    v.rest = note === 'win' ? 'fall' : 'stun';
+    v.rest = note === 'win' ? 'fall' : (flairOf(v).broken?.pose ?? 'stun');
     v.pose(v.rest);
     this.fx.shake(300, 0.012);
     void this.fxOn('bash', to);
@@ -747,16 +777,61 @@ export class Replay {
   private submerge(v: Fighter): void {
     v.hidden = true;
     v.rest = 'idle';
-    this.board.tweens.add({ targets: v.sprite, alpha: 0, y: v.home.y + 40, duration: this.fx.ms(320) });
+    this.board.tweens.add({ targets: v.sprite, alpha: 0, y: v.home.y + Math.min(40, Math.round(v.tall / 2)), duration: this.fx.ms(320) });
     v.shadow.setVisible(false);
+    v.leaveTrace(flairOf(v).trace ?? 'mound');
+    v.drawBar();
   }
 
   private surface(v: Fighter): void {
+    if (!v.hidden) return;
     v.hidden = false;
+    v.leaveTrace(null);
     v.stop?.();
-    v.sprite.setPosition(v.home.x, v.home.y).setAlpha(1);
+    this.board.tweens.killTweensOf(v.sprite);
+    v.sprite.setPosition(v.home.x, v.home.y).setAlpha(v.shade);
+    v.shadow.setVisible(v.body.shadow > 0);
+    v.drawBar();
+    void this.fxOn(flairOf(v).emerge ?? 'broomdust', v);
+  }
+
+  /** 사람을 삼킨 왕과 그 입의 자리 */
+  private maw(): { lord: Fighter; at: Spot } {
+    const lord = [...this.board.views.values()].find((x) => x.boss)!;
+    return { lord, at: { x: lord.sprite.x - lord.body.wide[0] * 0.55, y: lord.sprite.y - lord.tall * 0.5 } };
+  }
+
+  /** 산 채로 삼켜진다 */
+  private async showGulped(v: Fighter): Promise<void> {
+    const { at } = this.maw();
+    this.engage(v);
+    v.stop?.();
+    this.board.tweens.killTweensOf(v.sprite);
+    v.hidden = true;
+    v.shadow.setVisible(false);
+    this.cue('drink');
+    await new Promise<void>((ok) => this.board.tweens.add({ targets: v.sprite, x: at.x, y: at.y + v.tall * 0.4, alpha: 0, duration: this.fx.ms(200), ease: 'Quad.easeIn', onComplete: () => ok() }));
+    v.busy = false;
+  }
+
+  /** 입에서 튀어나와 제자리에 떨어진다 */
+  private async showSpat(v: Fighter): Promise<void> {
+    const { lord, at } = this.maw();
+    // 배가 꺼진 모습으로 바뀔 때까지 입을 벌리고 있는다
+    if (!lord.down) {
+      this.engage(lord);
+      lord.pose('spit');
+    }
+    this.cue('wave', { rate: 1.4, volume: 0.7 });
+    this.engage(v);
+    v.hidden = false;
+    v.sprite.setPosition(at.x, at.y + v.tall * 0.4).setAlpha(v.shade);
+    v.pose('hurt');
     v.shadow.setVisible(true);
-    void this.fxOn('splash', v);
+    await this.leap(v, v.home.x, v.home.y, 30, 300);
+    v.busy = false;
+    v.pose(v.rest);
+    v.settle();
   }
 
   /** 기술에 걸린 흔들림과 번쩍임을 한 번 터뜨린다 */
@@ -815,18 +890,21 @@ export class Replay {
   private number(v: Fighter, e: Extract<BattleEvent, { t: 'damage' }>, force: Weight, many: boolean): void {
     const size = force === 3 ? (many ? 1 : 2) : force === 2 || e.crit ? 1 : 0;
     const ally = v.side === 'ally';
+    const dulled = e.edge !== undefined && DULLED.has(e.edge);
     const color =
-      e.edge === 'guard' ? '#a8b4c0'
+      dulled ? '#a8b4c0'
       : e.edge ? '#ff7a3c'
       : e.crit || force === 3 ? '#fcc038'
       : ally ? '#e87848'
       : force === 1 ? '#fff0a0' : '#ffffff';
     this.fx.pop(v, `${e.amount}`, color, size);
-    if (e.edge === 'broken' || e.edge === 'weak') this.fx.pop(v, e.edge === 'broken' ? '빈틈!' : '약점!', '#ff7a3c', 0, -size * 12);
+    const why = e.edge && EDGES[e.edge];
+    // 한꺼번에 여럿이 덜 다칠 때는 까닭을 한 번만 띄운다
+    if (why && !(dulled && many)) this.fx.pop(v, why, color, 0, -size * 12);
   }
 
   private strikeSound(v: Fighter, e: Extract<BattleEvent, { t: 'damage' }>, force: Weight, first: boolean): void {
-    if (e.edge === 'guard') return this.cue('block', { volume: 0.5 });
+    if (e.edge === 'guard' || e.edge === 'shell') return this.cue('block', { volume: 0.5 });
     if (!first) return this.cue('hurt', { rate: 1.15, volume: 0.4 });
     if (force === 3) {
       this.cue('crit', { rate: 0.7 });
@@ -844,7 +922,7 @@ export class Replay {
     v.busy = true;
     v.pose('hurt');
     v.stop?.();
-    const back = (HUGE.includes(v.mob) ? [3, 5, 8, 10] : [6, 10, 16, 22])[force]!;
+    const back = (v.rooted ? [3, 5, 8, 10] : [6, 10, 16, 22])[force]!;
     this.board.tweens.add({ targets: v.sprite, x: v.home.x + (v.side === 'ally' ? -back : back), duration: this.fx.ms(60), ease: 'Quad.easeOut' });
     if (force >= 2) void this.fx.strip('smoke', v.home.x, v.home.y - 8, { depth: v.home.y - 0.5, scale: 0.75 });
     if (!dying) this.later(v, 220 + force * 40, () => this.home(v));
@@ -897,9 +975,14 @@ export class Replay {
       if (on) void this.fxOn('smoke', v);
     }
     if (s === 'under') {
-      if (!on && v.hidden) this.surface(v);
+      if (!on) this.surface(v);
       return;
     }
+    if (s === 'aloft') {
+      v.rest = on ? 'fly' : 'idle';
+      return;
+    }
+    if (s === 'gulped') return on ? this.showGulped(v) : this.showSpat(v);
     const t = statusOf(s);
     if (!on || !t.icon) return;
     const word = t.shout ?? t.name;
@@ -983,9 +1066,10 @@ export class Replay {
     v.shadow.setVisible(false);
     if (v.boss) return this.showBossDown(v);
     v.pose('hurt');
-    if (v.mob === 'orb') {
+    const { shards } = flairOf(v);
+    if (shards !== undefined) {
       this.cue('orb_break');
-      void this.fxOn('shatter', v, { tint: 0x90d8f0 });
+      void this.fxOn('shatter', v, { tint: shards });
       this.fx.shake(360, 0.012);
       v.sprite.setAlpha(0);
       return this.fx.wait(260);
@@ -1055,7 +1139,7 @@ export class Replay {
     this.engage(v);
     // 방금 맞고 밀려나 있었으면 제자리로 돌아오면서 기를 모은다
     void this.move(v, v.home.x, v.home.y, 130);
-    v.rest = skill === 'rush' || skill === 'stomp' ? 'ready' : 'cast';
+    v.rest = MOB_ACTS[skill].brew ?? 'cast';
     v.pose(v.rest);
     const c = this.body(v);
     const { spark, growl = 'charge' } = flairOf(v);
@@ -1085,36 +1169,22 @@ export class Replay {
   private async showForm(v: Fighter, form: number, hooks: PlayHooks): Promise<void> {
     const u = this.board.battle.units.find((x) => x.uid === v.uid)!;
     const next = this.board.bodyOf({ ...u, look: null, form });
-    const from = v.form;
+    const { fx, sfx, rate, shake, flash, reveal, wait } = changeOf(v, form, v.form);
     v.form = form;
-    if (v.mob === 'orb') {
-      v.wear(next);
-      if (form > from) {
-        void this.fxOn('orbglow', v);
-        this.cue('orb', { rate: 0.8 + form * 0.12 });
-      }
-      return this.fx.wait(180);
-    }
-    if (v.mob === 'shade') {
-      v.wear(next);
-      this.cue('shadow');
-      void this.fxOn('smoke', v);
-      return this.fx.wait(220);
-    }
-    if (v.mob === 'bulgasari') {
-      v.wear(next);
-      if (form === 2) {
-        void this.fxOn('ember', v);
-        this.fx.flash(260, [240, 120, 40]);
-      }
-      this.cue(form === 2 ? 'bigfire' : 'iron');
-      return this.fx.wait(200);
-    }
-    // 구미호와 서생원은 본모습을 드러낸다
-    const lord = v.mob as BossId;
-    hooks.onBanner(MOBS[lord].name, lord === 'gumiho' ? '본모습' : '둔갑이 풀렸다');
+    if (sfx) this.cue(sfx, { rate });
+    if (reveal) return this.reveal(v, next, reveal, wait, hooks);
+    v.wear(next);
+    this.home(v);
+    if (fx) void this.fxOn(fx, v);
+    if (shake) this.fx.shake(...shake);
+    if (flash) this.fx.flash(260, flash);
+    await this.fx.wait(wait);
+  }
+
+  /** 둔갑이 풀려 본모습을 드러낸다. 옛 모습과 새 모습이 번갈아 비친다 */
+  private async reveal(v: Fighter, next: Body, text: string, wait: number, hooks: PlayHooks): Promise<void> {
+    hooks.onBanner(MOBS[v.mob!].name, text);
     this.engage(v);
-    this.cue(lord === 'gumiho' ? 'foxcry' : 'squeak');
     this.fx.shake(700, 0.01);
     const old = v.body;
     for (let i = 0; i < 5; i++) {
@@ -1126,8 +1196,31 @@ export class Replay {
     this.fx.flash(380, [200, 248, 240]);
     void this.fxOn('poof', v);
     v.pose('strike');
-    await this.fx.wait(620);
+    await this.fx.wait(wait);
     this.home(v);
+  }
+
+  /** 알이나 애벌레가 깨어나 다른 것이 된다 */
+  private async showBecome(v: Fighter, u: Unit): Promise<void> {
+    this.engage(v);
+    v.stop?.();
+    void this.fxOn('poof', v);
+    this.cue('smoke', { rate: 1.2 });
+    await this.fx.wait(140);
+    v.turnInto(u, this.board.bodyOf(u));
+    v.busy = false;
+    v.settle();
+    await this.fx.wait(240);
+  }
+
+  /** 껍데기가 한 겹 벗겨지거나 새로 선다 */
+  private showShell(v: Fighter, left: number): void {
+    const was = v.shell;
+    v.shell = left;
+    v.drawBar();
+    if (left === 0 && was > 0) void this.fxOn('shatter', v, { tint: 0xe0c890 });
+    // 왕의 껍데기는 모습이 바뀌는 연출이 보여 준다
+    else if (left > was && !v.boss) void this.fxOn('vajra', v);
   }
 }
 

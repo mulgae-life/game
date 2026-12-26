@@ -1,8 +1,9 @@
 import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP } from '../../core/market';
-import { CHARM_OF, knownRegions } from '../../core/run';
-import type { CharmId, Rarity } from '../../core/types';
+import { charmFrom, knownRegions } from '../../core/run';
+import type { Rarity, RegionId } from '../../core/types';
 import { CLASS_IDS } from '../../data/classes';
-import { REGIONS, REGION_IDS } from '../../data/floors';
+import { DEN_IDS } from '../../data/dens';
+import { REGIONS, REGION_IDS, isDen } from '../../data/floors';
 import { AFFIX, ARMORS, CHARMS, FORGE_MAX, FORGE_STEP, RARITY, WEAPONS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
@@ -32,9 +33,10 @@ const gear = ({ run }: Reader): Block[] => [
   head('덧붙는 힘', '이름 앞에는 하나만 적힌다'),
   { kind: 'terms', of: Object.values(AFFIX).map((a) => [a.prefix, a.label]) },
   head('사냥터마다 나오는 것', '깊은 곳일수록 좋다'),
+  ...(run && knownRegions(run).some(isDen) ? [say('둘레의 사냥터에서는 그 땅의 것이 나오되 조금 더 좋다.')] : []),
   {
     kind: 'terms',
-    of: (run ? knownRegions(run) : REGION_IDS.slice(0, 1)).map((id) => {
+    of: (run ? knownRegions(run).filter((id) => !isDen(id)) : REGION_IDS.slice(0, 1)).map((id) => {
       const names = (from: typeof WEAPONS): string => [...new Set(CLASS_IDS.map((c) => from[c][REGIONS[id].tier]!))].join(', ');
       return [REGIONS[id].name, `무기는 ${names(WEAPONS)}. 옷은 ${names(ARMORS)}.`];
     }),
@@ -48,19 +50,24 @@ const forging = (): Block[] => [
 ];
 
 /** 얻은 노리개만 풀어 쓴다. 나머지는 누가 갖고 있는지만 적는다 */
-const charms = ({ run }: Reader): Block[] => [
-  say('사냥터의 주인을 이기면 하나씩 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
-  {
-    kind: 'list',
-    of: REGION_IDS.map((r): Entry => {
-      const { boss, name } = REGIONS[r];
-      const id: CharmId = CHARM_OF[boss];
-      if (run?.charms.includes(id)) return { pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, tag: MOBS[boss].name, notes: [{ text: CHARMS[id].desc }] };
-      const known = run && knownRegions(run).includes(r);
-      return { pic: { icon: 'ui_lock' }, name: '아직 얻지 못한 것', notes: [{ text: known ? `${name}의 ${josa(MOBS[boss].name, '이', '가')} 갖고 있다.` : '아직 모르는 곳에 있다.' }] };
-    }),
-  },
-];
+function charms({ run }: Reader): Block[] {
+  const known = run ? knownRegions(run) : [];
+  const entry = (r: RegionId): Entry => {
+    const { boss, name } = REGIONS[r];
+    const id = charmFrom(boss);
+    if (run?.charms.includes(id)) return { pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, tag: MOBS[boss].name, notes: [{ text: CHARMS[id].desc }] };
+    return { pic: { icon: 'ui_lock' }, name: '아직 얻지 못한 것', notes: [{ text: known.includes(r) ? `${name}의 ${josa(MOBS[boss].name, '이', '가')} 갖고 있다.` : '아직 모르는 곳에 있다.' }] };
+  };
+  const dens = DEN_IDS.filter((id) => known.includes(id));
+  const left = DEN_IDS.length - dens.length;
+  return [
+    say('사냥터의 주인과 왕을 이기면 하나씩 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
+    { kind: 'list', of: REGION_IDS.map(entry) },
+    head('왕의 노리개', '둘레의 사냥터마다 하나씩'),
+    ...(dens.length > 0 ? [{ kind: 'list', of: dens.map(entry) } satisfies Block] : []),
+    ...(left > 0 ? [say(`아직 가 보지 못한 곳에 ${left}개${dens.length > 0 ? '가 더' : '가'} 있다.`)] : []),
+  ];
+}
 
 export const GOODS: Chapter = {
   id: 'goods',

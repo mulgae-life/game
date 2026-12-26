@@ -129,7 +129,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
       };
 
       const charmPage = (h: Hero): HTMLElement[] => {
-        if (run.charms.length === 0) return [el('p', '', '아직 노리개가 없다. 사냥터의 주인이 하나씩 갖고 있다.')];
+        if (run.charms.length === 0) return [el('p', '', '아직 노리개가 없다. 사냥터의 주인과 왕이 하나씩 갖고 있다.')];
         const row = (id: CharmId): HTMLElement => {
           const c = CHARMS[id];
           const who = run.party.find((x) => x.charm === id);

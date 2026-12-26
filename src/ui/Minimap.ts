@@ -1,5 +1,5 @@
 import type { Run } from '../core/run';
-import { at } from '../core/field';
+import { at, isFord } from '../core/field';
 import { errandOf } from '../core/story';
 import type { Pt } from '../core/types';
 import { PLACES } from '../data/town';
@@ -10,7 +10,7 @@ export const MARKS = {
   me: { name: '나', color: '#ffffff', size: 2 },
   goal: { name: '다음에 갈 곳', color: '#ffd040', size: 3, rim: '#181010' },
   mob: { name: '몹', color: '#c83c2c', size: 2 },
-  lord: { name: '사냥터의 주인', color: '#c83c2c', size: 4 },
+  lord: { name: '사냥터의 주인이나 왕', color: '#c83c2c', size: 4 },
   chest: { name: '상자', color: '#f0d870', size: 2 },
   note: { name: '쪽지', color: '#f8a8e0', size: 1 },
   shrine: { name: '서낭당', color: '#98d0b8', size: 2 },
@@ -47,7 +47,7 @@ export class Minimap {
         const i = at(f, x, y);
         if (f.wall[i]) continue;
         // 마을의 집은 어둡게 칠한다. 사냥터에서는 나무 한 그루까지 찍혀 어수선하므로 땅으로 둔다
-        g.fillStyle = f.water[i] ? '#4878a8c0' : town && f.block[i] ? '#50382888' : '#d8c09088';
+        g.fillStyle = isFord(f, x, y) ? '#b8c890b0' : f.water[i] ? '#4878a8c0' : town && f.block[i] ? '#50382888' : '#d8c09088';
         g.fillRect(x, y, 1, 1);
       }
     }

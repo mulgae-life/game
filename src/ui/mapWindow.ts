@@ -1,18 +1,18 @@
 import { adviseOf } from '../core/market';
-import { beaten, openRegions, type Run } from '../core/run';
-import type { RegionId } from '../core/types';
-import { FLOORS, REGIONS, firstFloor } from '../data/floors';
+import { beaten, openDens, openRegions, type Run } from '../core/run';
+import type { DenId, RegionId } from '../core/types';
+import { ALL_FLOORS, REGIONS, densIn, firstFloor, floorsOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import type { Room } from '../scale';
-import { button, el } from './dom';
+import { button, el, icon } from './dom';
 import { dots } from './dress';
 import { closeFoot, openWindow } from './window';
 import { josa } from './words';
 import { worldMap, type WorldMap } from './worldMap';
 
-/** 지도 둘레에서 창이 쓰는 자리. edge는 화면 가장자리에 비우는 폭(px), w와 h는 창틀과 여백(도트), side는 옆에 세운 글과 그 사이(도트). town.css의 .map-wide와 맞춘다 */
-const FRAME = { edge: 16, w: 30, h: 76, side: 164 };
+/** 지도 둘레에서 창이 쓰는 자리. edge는 화면 가장자리에 비우는 폭(px), w와 h는 창틀과 여백(도트), side는 옆에 세운 글과 그 사이, foot는 맨 아래의 단추(도트). town.css의 .map-wide와 맞춘다 */
+const FRAME = { edge: 16, w: 30, h: 76, side: 164, foot: 44 };
 /** 지도를 글 위에 두면 화면의 높이에서 이만큼을 쓴다 */
 const SHARE = 0.62;
 /** 지도가 이보다 작으면(px) 옆의 사냥터를 잘못 짚는다. 낮은 화면에서 넘치면 굴려서 본다 */
@@ -33,8 +33,11 @@ export function mapWindow(run: Run): Promise<number | null> {
   const fit = (): void => {
     if (!map) return;
     const { wide, room } = roomFor(window);
-    map.root.closest('.map-window')?.classList.toggle('map-wide', wide);
+    const box = map.root.closest('.map-window');
+    box?.classList.toggle('map-wide', wide);
     map.fit(room);
+    // 지도 아래에 자리가 남으면 단추를 그리로 내려 옆의 글을 한눈에 보인다
+    box?.classList.toggle('map-short', wide && map.root.offsetHeight + dots(FRAME.foot) <= room.h);
   };
   // 펴 둔 채로 휴대폰을 돌려도 지도가 화면에 맞는다
   window.addEventListener('resize', fit);
@@ -55,24 +58,51 @@ export function mapWindow(run: Run): Promise<number | null> {
         },
       });
 
+      const den = (id: DenId): HTMLElement => {
+        const { name, boss } = REGIONS[id];
+        const done = beaten(run, id);
+        const level = adviseOf(run, id);
+        const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done')], () => close(firstFloor(id)), 'btn den');
+        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `왕 ${MOBS[boss].name}`}`);
+        b.dataset.sound = 'gate';
+        return b;
+      };
+
+      /** 큰 사냥터의 둘레에 열린 곳 */
+      const densOf = (r: RegionId): DenId[] => densIn(r).filter((id) => openDens(run).includes(id));
+      const downs = (ids: DenId[]): string => `${ids.filter((id) => beaten(run, id)).length}/${ids.length}`;
+
       const draw = (): void => {
         sheet.mark(at);
         const r = REGIONS[at];
-        const first = firstFloor(at);
-        const floors = FLOORS.filter((f) => f.region === at).map((f) => FLOORS.indexOf(f));
+        const all = floorsOf(at);
+        const floors = all.map((f) => ALL_FLOORS.indexOf(f)).filter((d) => d <= run.reached);
         const notes = NOTES.filter((n) => n.region === at);
         const got = notes.filter((n) => run.notes.includes(n.id)).length;
-        const roads = floors.filter((d) => d <= run.reached).map((d) => {
-          const f = FLOORS[d]!;
-          const name = floors.length === 1 ? `${josa(r.name, '으로', '로')} 들어간다` : `${f.stage + 1}층으로`;
-          const b = button([el('span', '', name), f.last && !beaten(run, at) && el('small', '', '주인이 있다')], () => close(d), d === (floors.filter((x) => x <= run.reached).at(-1) ?? first) ? 'btn main' : 'btn');
+        const roads = floors.map((d) => {
+          const f = ALL_FLOORS[d]!;
+          const name = all.length === 1 ? `${josa(r.name, '으로', '로')} 들어간다` : `${f.stage + 1}층으로`;
+          const b = button([el('span', '', name), f.last && !beaten(run, at) && el('small', '', '주인이 있다')], () => close(d), d === floors.at(-1) ? 'btn main' : 'btn');
           b.dataset.sound = 'gate';
           return b;
         });
+        const around = densIn(at);
+        const dens = densOf(at);
+        // 다른 큰 사냥터의 둘레에 왕이 남아 있으면 그리로 건너가게 한다
+        const wild = open.filter((id) => id !== at && densOf(id).some((d) => !beaten(run, d)));
         info.replaceChildren(
           el('p', 'map-name', el('b', '', r.name), el('span', '', `권장 ${adviseOf(run, at)}레벨`)),
           el('p', 'gear-sub', `${beaten(run, at) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${MOBS[r.boss].name}`}. 쪽지 ${got}/${notes.length}`),
           el('div', 'roads', ...roads),
+          ...(dens.length > 0
+            ? [el('h3', 'sub-title', '둘레의 사냥터', el('small', '', `이긴 왕 ${downs(dens)}`)), el('div', 'dens', ...dens.map(den))]
+            : around.length > 0 ? [el('p', 'gear-sub', `주인을 이기면 둘레의 사냥터 ${around.length}곳이 열린다.`)] : []),
+          ...(wild.length > 0 ? [el('div', 'wild', el('span', 'gear-sub', '둘레에 왕이 남은 곳'), ...wild.map((id) => button([REGIONS[id].name, el('small', '', downs(densOf(id)))], () => {
+            at = id;
+            draw();
+            // 누른 단추가 사라지므로 새로 고른 땅으로 초점을 옮긴다
+            sheet.root.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true });
+          }, 'leaf')))] : []),
         );
       };
       draw();

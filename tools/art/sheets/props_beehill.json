@@ -1,0 +1,44 @@
+{
+ "beehill_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 96,
+  "h": 92
+ },
+ "beehill_combtree": {
+  "x": 97,
+  "y": 0,
+  "w": 56,
+  "h": 76
+ },
+ "beehill_hive": {
+  "x": 0,
+  "y": 93,
+  "w": 28,
+  "h": 40
+ },
+ "beehill_bloom0": {
+  "x": 29,
+  "y": 93,
+  "w": 28,
+  "h": 32
+ },
+ "beehill_bloom1": {
+  "x": 58,
+  "y": 93,
+  "w": 28,
+  "h": 32
+ },
+ "beehill_honeypot": {
+  "x": 87,
+  "y": 93,
+  "w": 28,
+  "h": 28
+ },
+ "beehill_waxrock": {
+  "x": 116,
+  "y": 93,
+  "w": 36,
+  "h": 28
+ }
+}

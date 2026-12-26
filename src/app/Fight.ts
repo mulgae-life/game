@@ -1,13 +1,13 @@
 import { chooseOrders } from '../core/ai';
-import { bossUnit, canAct, FULL, has, living, resolveRound } from '../core/battle';
+import { bossUnit, canAct, FULL, has, living, posture, resolveRound, skillTargets, unitOf } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
 import { closeBattle, count, flagged, leader, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
 import { quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
-import type { Battle, BattleEvent, BattleResult, LinkId, MobId, Order, Rank, StatusId, Unit } from '../core/types';
+import type { Battle, BattleEvent, BattleResult, FloorId, LinkId, MobId, Order, Rank, RegionId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
-import { FLOORS, REGIONS } from '../data/floors';
+import { ALL_FLOORS, REGIONS } from '../data/floors';
 import { WIN_LINES } from '../data/lines';
 import { MOBS } from '../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCES } from '../data/skills';
@@ -35,8 +35,8 @@ const LESSONS: { id: string; text(b: Battle, me: Unit): string | null }[] = [
   {
     id: 'omen',
     text: (b) => {
-      const f = living(b, 'enemy').find((x) => x.stance !== 'normal' && !MOBS[x.mob!].faceless);
-      return f ? `${f.name} 머리 위에 ${josa(STANCES[f.stance].name, '이', '가')} 떴다. 이번 턴에 할 일이다. 보고 자세를 고른다` : null;
+      const f = living(b, 'enemy').find((x) => posture(x) !== 'normal' && !MOBS[x.mob!].faceless);
+      return f ? `${f.name} 머리 위에 ${josa(STANCES[posture(f)].name, '이', '가')} 떴다. 이번 턴에 할 일이다. 보고 자세를 고른다` : null;
     },
   },
   { id: 'combo', text: (b) => (b.momentum >= FULL && living(b, 'ally').length > 1 ? '기세가 가득 찼다. 합격기를 누르고 한 번 더 누르면 둘이 함께 나선다' : null) },
@@ -67,7 +67,7 @@ export class Fight {
   private gained = 0;
   /** 방금 쓴 기술에서 기록에 적은 연계 */
   private readonly linked = new Set<LinkId>();
-  /** 이번 싸움에서 적이 끊을 만한 기를 모은 적이 있다 */
+  /** 이번 싸움에서 적이 주인공이 끊을 만한 기를 모은 적이 있다 */
   private charged = false;
   private now: Battle | null = null;
   /** 싸우는 모습이 나오는 사이에 정보를 눌러 두었다 */
@@ -90,6 +90,8 @@ export class Fight {
   /** 연습장에서 겨룬다. 판에는 아무것도 남기지 않는다 */
   async spar(r: Rival): Promise<Drill> {
     const { run, shell, stage, sound, settings } = this.h;
+    // 그림을 다 받은 뒤에 덮는다. 덮은 것은 곧 걷히므로 먼저 덮으면 받는 동안 마을이 다시 드러난다
+    await this.h.prepare(regionAt(r.floor));
     await stage.field.swallow();
     const b = openYard(run, r, (Math.random() * 0xffffffff) >>> 0);
     const ledger = new Ledger(b);
@@ -144,7 +146,7 @@ export class Fight {
     }
     if (boss) {
       sound.play('bossname');
-      const { bossTitle, bossAgain } = REGIONS[FLOORS.find((f) => f.id === b.floor)!.region];
+      const { bossTitle, bossAgain } = REGIONS[regionAt(b.floor)];
       await shell.cutin.lord(boss.name, (run.loop > 0 && bossAgain) || bossTitle);
       shell.root.classList.remove('entering');
     }
@@ -353,7 +355,14 @@ export class Fight {
     if (!boss) return;
     if (bar.root.hidden) bar.show(boss.name, boss.hp, boss.maxHp);
     else bar.set(boss.hp, boss.maxHp);
+    bar.shell(boss.mem.shell ?? 0);
     bar.status(Object.keys(boss.status) as StatusId[]);
+  }
+
+  /** 주인공이 끼운 기술로 끊을 수 있는 적인지. 닿지 않는 적의 기는 끊지 못한다 */
+  private cuttable(b: Battle, uid: string): boolean {
+    const me = unitOf(b, leader(this.h.run).uid);
+    return me.slots.some((id) => SKILLS[id].cuts && skillTargets(b, me, id).some((f) => f.uid === uid));
   }
 
   /** 재생 중인 사건을 일행의 상태와 기록에 옮긴다 */
@@ -399,12 +408,15 @@ export class Fight {
       case 'named':
         party.patch(e.uid, { named: e.count });
         return;
+      case 'shell':
+        if (lord) bar.shell(e.left);
+        return;
       case 'cheer':
         this.h.shell.cheers.add(e.text, e.name);
         log.add(`${e.name}: ${e.text}`, 'chat');
         return;
       case 'charge':
-        if (!MOB_SKILLS[e.skill].duel) this.charged = true;
+        if (!MOB_SKILLS[e.skill].duel && this.cuttable(b, e.uid)) this.charged = true;
         return;
       case 'mend':
         bar.mend(e.share);
@@ -441,6 +453,8 @@ export class Fight {
     }
   }
 }
+
+const regionAt = (floor: FloorId): RegionId => ALL_FLOORS.find((f) => f.id === floor)!.region;
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 

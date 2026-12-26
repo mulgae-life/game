@@ -175,16 +175,57 @@ export interface Loading {
 
 /** 받는 정도가 이만큼(ms) 그대로면 다시 여는 단추를 내놓는다 */
 const STUCK = 15_000;
+/** 이만큼(ms) 안에 다 받으면 받는다는 말을 띄우지 않는다 */
+const QUICK = 500;
+const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+
+/** 그림을 받는 정도를 적는 줄과, 오래 멈춰 있을 때 나오는 단추. until은 다 받으면 끝난다 */
+function gauge(ready: Promise<void>, progress: () => Loading): { parts: HTMLElement[]; until(): Promise<void> } {
+  const wait = el('p', 'connect-wait');
+  const again = button('다시 연다', () => location.reload());
+  again.hidden = true;
+  const until = async (): Promise<void> => {
+    let loading = true;
+    void ready.then(() => (loading = false));
+    await Promise.resolve();
+    let share = -1;
+    let moved = 0;
+    while (loading) {
+      const now = progress();
+      if (now.share !== share) {
+        share = now.share;
+        moved = performance.now();
+      }
+      wait.textContent = `${now.cut ? '연결이 끊겼다. 이어지면 마저 받는다' : '그림을 받는 중'} ${Math.round(share * 100)}%`;
+      again.hidden = performance.now() - moved < STUCK;
+      await sleep(120);
+    }
+    await ready;
+    wait.textContent = '';
+    again.hidden = true;
+  };
+  return { parts: [wait, again], until };
+}
+
+/** 처음 가는 곳의 그림을 받는 동안 화면을 가리고 얼마나 받았는지 적는다. 금세 끝나면 아무것도 띄우지 않는다 */
+export async function fetching(parent: HTMLElement, ready: Promise<void>, progress: () => Loading): Promise<void> {
+  if (await Promise.race([ready.then(() => true), sleep(QUICK).then(() => false)])) return;
+  const { parts, until } = gauge(ready, progress);
+  const root = el('section', { class: 'connect', attrs: { 'aria-label': '그림을 받는 중' } }, ...parts);
+  parent.append(root);
+  try {
+    await until();
+  } finally {
+    root.remove();
+  }
+}
 
 /** 검은 화면에 뜨는 접속 글. ready가 끝날 때까지 기다렸다가 걷힌다 */
 export async function connecting(parent: HTMLElement, o: { name: string; long: boolean; ready: Promise<void>; progress(): Loading; sfx(name: string, rate?: number): void }): Promise<() => Promise<void>> {
   const lines = el('div', 'connect-lines');
-  const wait = el('p', 'connect-wait');
-  const again = button('다시 연다', () => location.reload());
-  again.hidden = true;
-  const root = el('section', { class: 'connect', attrs: { 'aria-label': '접속 중' } }, lines, wait, again);
+  const { parts, until } = gauge(o.ready, o.progress);
+  const root = el('section', { class: 'connect', attrs: { 'aria-label': '접속 중' } }, lines, ...parts);
   parent.append(root);
-  const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
   let hurry = false;
   root.addEventListener('pointerdown', () => (hurry = true));
   const type = async (label: string, text: string, pace: number): Promise<void> => {
@@ -208,24 +249,7 @@ export async function connecting(parent: HTMLElement, o: { name: string; long: b
     await sleep(hurry ? 200 : 900);
   } else await type('', '버들 서버에 접속합니다.', 16);
 
-  let loading = true;
-  void o.ready.then(() => (loading = false));
-  await Promise.resolve();
-  let share = -1;
-  let moved = 0;
-  while (loading) {
-    const now = o.progress();
-    if (now.share !== share) {
-      share = now.share;
-      moved = performance.now();
-    }
-    wait.textContent = `${now.cut ? '연결이 끊겼다. 이어지면 마저 받는다' : '그림을 받는 중'} ${Math.round(share * 100)}%`;
-    again.hidden = performance.now() - moved < STUCK;
-    await sleep(120);
-  }
-  await o.ready;
-  wait.textContent = '';
-  again.hidden = true;
+  await until();
   o.sfx('login');
   return async () => {
     await root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).finished;

@@ -8,7 +8,7 @@ import { equip, makeHero, statsOf } from '../src/core/party';
 import { closeBattle, drinkSpring, goTown, joinMate, newRun, openBattle, openChest, pickNote, pray, raiseFlag, replyNote, revive, stackCairn, stepRegen, takeLoot, wakeMimic, wearCharm, wearer, type Run } from '../src/core/run';
 import type { Battle, ClassId, Command, Difficulty, MobId, Order, Unit } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
-import { BOSS_IDS } from '../src/data/mobs';
+import { isBoss } from '../src/data/mobs';
 import { comboOf, SKILLS } from '../src/data/skills';
 
 // 여러 테스트가 함께 쓰는 놀이꾼. 화면 대신 규칙을 차례로 부른다
@@ -53,7 +53,7 @@ export function noviceAll(b: Battle): Orders {
 
 /** 원하는 무리를 지금 층에 세운다 */
 export function place(run: Run, mobs: MobId[]): MobGroup {
-  const boss = mobs.some((m) => (BOSS_IDS as MobId[]).includes(m));
+  const boss = mobs.some(isBoss);
   const g: MobGroup = { id: 5000 + run.field.groups.length, x: run.pos.x, y: run.pos.y, mobs, boss, dir: 'down', chasing: false, calm: 0 };
   run.field.groups.push(g);
   return g;

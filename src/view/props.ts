@@ -1,3 +1,4 @@
+import { DEN_PROPS } from '../data/dens';
 import type { PropKind } from '../data/floors';
 
 // 지도에 놓인 것 가운데 그냥 서 있는 그림이 아닌 것
@@ -50,4 +51,6 @@ export const PROP_LOOKS: Partial<Record<PropKind | 'spring' | 'note', PropLook>>
   wall1: { wall: true },
   wall2: { wall: true },
   wallv: { wall: true },
+  // 곁 사냥터의 것은 그곳의 자료에 함께 적혀 있다
+  ...Object.fromEntries(Object.entries(DEN_PROPS).map(([name, d]) => [name, { moves: d!.moves, light: d!.light, flat: d!.wet !== undefined }])),
 };

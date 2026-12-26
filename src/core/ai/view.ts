@@ -2,7 +2,8 @@ import { CLASSES } from '../../data/classes';
 import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, type MobSkillDef } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { caught, critMean, encore, evadeOf, forecast, has, living, plainDamage, reachable, seen, unitOf } from '../battle';
+import { TRAITS } from '../../data/traits';
+import { around, backing, caught, critMean, encore, evadeOf, forecast, has, living, plainDamage, reachable, seen, splits, traitOf, unitOf } from '../battle';
 import type { Battle, Command, Order, SkillId, StanceId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -81,7 +82,7 @@ export function markOf(b: Battle, f: Unit): Unit | undefined {
   return open.find((m) => has(m, 'taunt')) ?? open.find((m) => m.uid === told);
 }
 
-/** 이 적이 이번 턴에 누구를 얼마나 때릴지. chance는 쓰러지기 전에 움직일 확률이다 */
+/** 이 적이 이번 턴에 누구를 얼마나 때릴지. chance는 쓰러지기 전에 움직일 확률이다. 껍데기를 두른 사람은 shelled로 따로 깎는다 */
 function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number): Threat[] {
   if (f.atk <= 0 || has(f, 'stun')) return [];
   const veiled = f.mob !== undefined && MOBS[f.mob].faceless === true;
@@ -92,7 +93,7 @@ function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number): Threat[] 
     const wide = s?.reach === 'all' || s?.reach === 'front';
     const blow = (to: Unit, share: number): Threat => {
       const [odds, lands] = [share * chance, has(to, 'vajra') ? 0 : 1 - evadeOf(to)];
-      const n = plainDamage(seen(f), to, f.atk * power, { kind: s ? 'skill' : 'hit' }) * critMean(f);
+      const n = plainDamage(b, seen(f), { ...to, mem: { ...to.mem, shell: 0 } }, f.atk * power, { kind: s ? 'skill' : 'hit' }) * critMean(f);
       return { from: f.uid, to: to.uid, odds, lands, blow: n, amount: n * odds * lands, wide, near: !s || s.reach === 'near' };
     };
     if (s?.reach === 'all') return mates.map((m) => blow(m, 1));
@@ -108,6 +109,14 @@ function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number): Threat[] 
   const hits = s ? s.power > 0 : (!plan || plan.kind === 'attack') && seen(f).stance !== 'counter';
   const more = veiled ? 0 : encore(f);
   return [...(hits ? blows(s, s?.power ?? BLIND) : []), ...(more > 0 ? blows(null, more) : [])];
+}
+/** 사람이 두른 껍데기는 남은 수만큼의 타격만 막는다. 누가 먼저 때릴지 모르므로 맞을 것으로 보이는 수로 나눠 깎는다 */
+function shelled(list: Threat[], mates: readonly Unit[]): Threat[] {
+  const rates = new Map(mates.filter((m) => m.mem.shell).map((m) => {
+    const hits = list.reduce((n, t) => n + (t.to === m.uid ? t.odds * t.lands : 0), 0);
+    return [m.uid, 1 - (1 - TRAITS.shell.by) * Math.min(1, m.mem.shell! / Math.max(hits, 0.01))];
+  }));
+  return list.map((t) => ({ ...t, blow: t.blow * (rates.get(t.to) ?? 1), amount: t.amount * (rates.get(t.to) ?? 1) }));
 }
 /** 때리는 줄만 알 때의 세기. 예고하지 않은 적은 기술을 쓸 수도 있어 기본 공격보다 조금 세게 본다 */
 const BLIND = 1.1;
@@ -148,7 +157,7 @@ const PLAIN: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 /** given은 앞사람이 정한 명령이고, mine은 내가 하려는 일이다 */
 export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN): View {
   const { turn, b, onTurn, slip } = foresee(real, u, given, mine);
-  const [foes, mates] = [living(b, 'enemy'), living(b, 'ally')];
+  const [foes, mates] = [living(b, 'enemy'), around(b, 'ally')];
   /** 이번 턴에 움직일 확률 */
   const chance = (f: Unit): number => (f.hp > 0 ? 1 : slip.get(f.uid)!);
   const acting = caught(real) ? [] : living(real, 'enemy').map((x) => unitOf(b, x.uid)).filter((f) => chance(f) > 0);
@@ -158,7 +167,7 @@ export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN): View {
   const left = foes.filter(main).reduce((n, f) => n + f.hp, 0);
   // 끝이 보이지 않게 단단한 상대라도 눈앞의 몇 턴을 기준으로 잰다
   const foeHp = Math.max(1, Math.min(pace * FAR, b.units.filter(main).reduce((n, f) => n + f.maxHp, 0)));
-  return { now: real, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: acting.flatMap((f) => threatsOf(b, f, mates, chance(f))), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates };
+  return { now: real, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shelled(acting.flatMap((f) => threatsOf(b, f, mates, chance(f))), mates), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates };
 }
 /** 이 턴을 넘기면 결판을 내려 든다 */
 const PATIENCE = 25;
@@ -193,21 +202,35 @@ export function spared(v: View, to: Unit): { than: Unit; worth: number }[] {
   const plain = (f: Unit): Threat[] => threatsOf(v.b, { ...f, plan: { kind: 'attack' }, tell: null }, v.mates, 1);
   return [{ than: to, worth: menace(v, to) }, ...v.acting.filter((f) => leans(f, to)).map((f) => ({ than: f, worth: menace(v, f) - wound(v, plain(f)) }))];
 }
+/** 이 적이 앞으로 때릴 힘. 깨어날 것은 깨어난 뒤의 힘으로 본다 */
+function might(b: Battle, f: Unit): number {
+  const trait = traitOf(f);
+  return (trait?.id === 'hatch' ? (MOBS[trait.into].atk * f.maxHp) / MOBS[f.mob!].hp : f.atk) * backing(b, f);
+}
+/** 곁의 적에게 보태 주는 힘. 쓰러뜨리면 함께 사라진다 */
+const lends = (b: Battle, f: Unit): number => living(b, 'enemy').reduce((n, x) => n + (x.uid === f.uid ? 0 : x.atk * (backing(b, x) - backing(b, x, f))), 0);
 /** 그 적이 앞으로 한 턴마다 입힐 상처의 어림. 이번 턴에 무엇을 하는지는 보지 않는다 */
-export const danger = (v: View, f: Unit): number => (W.hp * 0.9 * f.atk) / (v.mates.reduce((n, m) => n + m.maxHp, 1) / v.mates.length) / v.party;
+export const danger = (v: View, f: Unit): number => (W.hp * 0.9 * (might(v.b, f) + lends(v.b, f))) / (v.mates.reduce((n, m) => n + m.maxHp, 1) / v.mates.length) / v.party;
 
 /** 이번 턴에 그 사람보다 먼저 움직일 확률 */
 export const sooner = (v: View, stance: StanceId, cmd: Command, than: Unit): number => leads(v.now, v.me, stance, cmd, than);
 
-/** 적 하나를 이만큼 때리는 값어치. 쓰러뜨리면 앞으로 덜 맞는 몫까지 친다 */
-export function blowWorth(v: View, f: Unit, amount: number): number {
+/** 왕을 가려 주던 부하를 없애면 왕에게 더 들어갈 피해. 마지막 하나까지 치워야 하므로 부하 수로 나눈다 */
+function uncovers(v: View): number {
+  const cover = v.b.boss ? (MOBS[v.b.boss].cover ?? 0) : 0;
+  return cover > 0 ? harmWorth(v, v.pace * Math.min(v.long, 3) * cover) / Math.max(1, v.foes.length - 1) : 0;
+}
+
+/** 적 하나를 이만큼 때리는 값어치. 쓰러뜨리면 앞으로 덜 맞는 몫까지 친다. burns는 불로 때리는 것이다 */
+export function blowWorth(v: View, f: Unit, amount: number, burns = false): number {
   const main = !v.b.boss || f.mob === v.b.boss;
-  const kill = Math.max(0, Math.min(1, (amount / f.hp - 0.9) / 0.2));
+  // 갈라질 적은 불이 아니면 쓰러뜨려도 때리는 수가 줄지 않는다
+  const kill = splits(v.b, f) && !burns ? 0 : Math.max(0, Math.min(1, (amount / f.hp - 0.9) / 0.2));
   const dealt = Math.min(f.hp, amount);
   if (main) return harmWorth(v, dealt) + kill * (v.b.boss ? W.win : W.body / v.foes.length + danger(v, f));
   // 빛이 차오르는 여의주는 다 차기 전에 깨야 한다
   const lit = f.mob === 'orb' ? (0.1 * (f.mem.light ?? 0) * dealt) / f.maxHp + kill * 0.3 : 0;
-  return W.minion * ((0.6 * dealt) / f.maxHp + 0.4 * kill) + kill * danger(v, f) + lit;
+  return W.minion * ((0.6 * dealt) / f.maxHp + 0.4 * kill) + kill * (danger(v, f) + uncovers(v)) + lit;
 }
 
 /** 이 사람이 숨었다가 치면 더 들어가는 몫. 숨은 덕을 가장 크게 보는 공격으로 셈한다 */

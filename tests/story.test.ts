@@ -7,6 +7,7 @@ import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, t
 import { errandOf, goalOf, lordAhead, markSeen, quarryOf, sceneFor } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
+import { DENS } from '../src/data/dens';
 import { firstFloor } from '../src/data/floors';
 import { BOSS_IDS } from '../src/data/mobs';
 import { questOf } from '../src/data/quests';
@@ -35,7 +36,7 @@ function gather(v: unknown): Step[] {
   if (isScript(v)) return flat(v).flatMap((s): Step[] => (s.t === 'either' ? [s, ...s.lines] : [s]));
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.values(v).flatMap(gather) : [];
 }
-const RAW = [mates, road, summit, village].flatMap((m) => gather({ ...m }));
+const RAW = [mates, road, summit, village, DENS].flatMap((m) => gather({ ...m }));
 
 describe('네 직업으로 처음부터 다음 날까지', () => {
   it.each(CLASS_IDS)('%s: 장면이 비는 곳이 없다', (cls) => {

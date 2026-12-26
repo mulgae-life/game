@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitBattle } from '../src/scale';
 import type { Spot } from '../src/view/battle/Fighter';
-import { stand, yardOf, type Ground } from '../src/view/battle/stand';
+import { beside, stand, yardOf, type Ground } from '../src/view/battle/stand';
 
 // 싸움터의 크기(px). 세워 든 휴대폰, 눕힌 휴대폰, 나눠 쓰는 창, 태블릿, 책상 위의 화면까지 모두 섞는다
 const WIDTHS = [280, 320, 360, 390, 412, 480, 568, 640, 740, 844, 932, 1024, 1280, 1920, 2560];
@@ -82,6 +82,28 @@ describe('싸움터에 서는 자리', () => {
       const y = yardOf('enemy', { left: 0, right: f.width, height: f.height, roof: () => roof / f.zoom });
       const at = [0, 1, 2].map((lane) => stand(y, 0, lane, [3, 0]));
       for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), `${w}×${h}, 화소 밀도 ${dpr}, 판 ${roof}`).toBeGreaterThanOrEqual(22);
+    }
+  });
+
+  it('주인의 졸개는 넷까지 늘어도 서로 겹치지 않고 화면 안에 선다', () => {
+    // 몸집이 다른 주인 셋. 가운데에서 왼쪽 끝과 오른쪽 끝까지(도트)
+    for (const wide of [[30, 34], [56, 56], [64, 80]] as const) {
+      for (const { w, h, dpr, roof } of FIELDS) {
+        const f = fitBattle(w, h, dpr);
+        const y = yardOf('enemy', { left: 0, right: f.width, height: f.height, roof: () => roof / f.zoom });
+        // 땅의 깊이가 사람 키의 절반보다 얕으면 앞뒤로 비킬 자리가 없다
+        const least = y.bottom - y.top < TALL / 2 ? 12 : 16;
+        const lord = { x: Math.min(y.mid + 58 * y.spread, f.width - wide[1] + 8), wide };
+        // 앞줄의 첫 자리는 주인이 선다
+        const at = [...[1, 2, 3].map((lane) => beside(y, f.width, lord, 0, lane)), ...[0, 1, 2].map((lane) => beside(y, f.width, lord, 1, lane))];
+        const name = `${w}×${h}, 화소 밀도 ${dpr}, 판 ${roof}: ${JSON.stringify(at)}`;
+        for (const [i, a] of at.entries()) {
+          expect(a.x, name).toBeGreaterThanOrEqual(12);
+          expect(a.x, name).toBeLessThanOrEqual(f.width - 12);
+          expect(a.y, name).toBeLessThanOrEqual(f.height - 12);
+          for (const b of at.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), name).toBeGreaterThanOrEqual(least);
+        }
+      }
     }
   });
 });

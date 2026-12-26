@@ -7,9 +7,10 @@ import { slotSkill } from '../src/core/party';
 import { count, drinkSpring, enter, healAll, leader, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
 import { sceneFor } from '../src/core/story';
 import type { Difficulty, MobId } from '../src/core/types';
+import { denOf } from '../src/data/dens';
 import { FEATS, type FeatId } from '../src/data/feats';
 import { LINKS, LINK_IDS } from '../src/data/links';
-import { firstFloor, FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
+import { ALL_FLOORS, densIn, firstFloor, FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { QUEST_LIMIT, QUESTS, questOf, type QuestId } from '../src/data/quests';
 import { comboOf } from '../src/data/skills';
 import { chooseOrder } from './kit';
@@ -150,7 +151,7 @@ describe('의뢰', () => {
 
   it('잡아 달라는 몹은 부탁이 붙을 때 이미 갈 수 있는 사냥터에 산다', () => {
     for (const q of QUESTS.filter((x) => x.need.key.startsWith('kill:'))) {
-      const homes = FLOORS.filter((d) => d.groups.flat().includes(q.need.key.slice(5) as MobId)).map((d) => REGIONS[d.region].tier);
+      const homes = ALL_FLOORS.filter((d) => d.groups.flat().includes(q.need.key.slice(5) as MobId)).map((d) => REGIONS[d.region].tier);
       expect(Math.min(...homes), q.title).toBeLessThanOrEqual(q.tier);
     }
   });
@@ -212,6 +213,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   link6: { tier: 6, act: weave },
   level: { tier: 5, act: (r) => hunt(r, ['drowned', 'drowned']) },
   spicy: { tier: 6, spicy: true, act: (r) => hunt(r, ['bulgasari']) },
+  meadowkings: { tier: 2, act: (r) => densIn('meadow').forEach((id) => hunt(r, [denOf(id).king])) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */

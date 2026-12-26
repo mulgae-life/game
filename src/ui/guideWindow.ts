@@ -48,8 +48,8 @@ export function guideWindow({ run, inside, at }: Opening): Promise<void> {
         const now = wanted.map((id) => pages.find((p) => p.leaf.id === id && p.blocks)).find((x) => x) ?? pages.find((p) => p.blocks)!;
         tabs.replaceChildren(...CHAPTERS.map((x) => tab(x.name, x === c, () => open(x.id))));
         leaves.replaceChildren(
-          ...pages.map(({ leaf, blocks }) => {
-            const b = tab(blocks ? leaf.name : icon('ui_lock'), leaf === now.leaf, () => open(c.id, leaf.id), { cls: 'leaf', name: blocks ? undefined : '아직 모르는 쪽' });
+          ...pages.filter(({ leaf }) => !leaf.under).map(({ leaf, blocks }) => {
+            const b = tab(blocks ? leaf.name : icon('ui_lock'), leaf === now.leaf || leaf.id === now.leaf.under, () => open(c.id, leaf.id), { cls: 'leaf', name: blocks ? undefined : '아직 모르는 쪽' });
             b.disabled = blocks === null;
             return b;
           }),

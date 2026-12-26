@@ -1,6 +1,6 @@
 import { BENCH, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, type NpcId, type Place } from '../data/town';
 import type { Field } from './field';
-import type { BossId, ClassId, Pt } from './types';
+import type { ClassId, LordId, Pt } from './types';
 
 export { TOWN_START };
 
@@ -12,7 +12,7 @@ export type Folk = Pt & { name: string } & (
   /** 쪽지에 답장을 받고 돌아온 이용자. id는 쪽지 번호 */
   | { kind: 'user'; id: string }
   /** 놀러 온 사냥터의 주인 */
-  | { kind: 'lord'; id: BossId | 'dragon' }
+  | { kind: 'lord'; id: LordId | 'dragon' }
 );
 
 /** 마을에 누가 있는지를 정하는 것 */
@@ -21,7 +21,7 @@ export interface Crowd {
   /** 돌아온 차례대로. 쪽지 번호와 별명 */
   users: { id: string; name: string }[];
   /** 주인들이 놀러 와 있는지. 용이 되었으면 이무기 대신 용이 온다 */
-  lords: { id: BossId | 'dragon'; name: string }[];
+  lords: { id: LordId | 'dragon'; name: string }[];
 }
 
 export const NOBODY: Crowd = { stay: null, users: [], lords: [] };

@@ -1,7 +1,7 @@
 import { ATLAS, bossSheet, costume, fieldFrame, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet } from '../assets';
 import type { BossId, ClassId, Dir, MobId, Rank } from '../core/types';
 import type { Folk } from '../core/town';
-import { isBoss } from '../data/mobs';
+import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { NOTE_LOOK } from '../data/story/notes';
 import type { Look } from './Actor';
@@ -48,7 +48,7 @@ export function folkLook(f: Folk): Guise {
 }
 
 export function mobLook(mob: MobId): { look: Look; tall: number } {
-  if (isBoss(mob) || mob === 'orb') return { look: beastLook(mob), tall: bossSheet(mob).tall };
+  if (mob in ATLAS.bosses) return { look: beastLook(mob as BossId | 'orb'), tall: bossSheet(mob).tall };
   const m = mobSheet(mob);
-  return { look: { sheet: m.sheet, frame: m.row * MOB_POSES, oy: m.oy / m.fh, shadow: mob === 'drowned' ? 0 : 18, breath: MOB_POSE.breathe }, tall: m.tall };
+  return { look: { sheet: m.sheet, frame: m.row * MOB_POSES, oy: m.oy / m.fh, shadow: MOBS[mob].sunk ? 0 : 18, breath: MOB_POSE.breathe }, tall: m.tall };
 }

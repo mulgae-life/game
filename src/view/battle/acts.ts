@@ -1,12 +1,14 @@
-import type { ClassId, ComboId, MobId, MobSkillId, SkillId } from '../../core/types';
+import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId } from '../../core/types';
+import { DEN_SKILLS } from '../../data/dens';
 import { MOBS, type Strike } from '../../data/mobs';
+import type { MobSkillDef } from '../../data/skills';
 import type { Rgb } from './Effects';
 import type { Pose } from './Fighter';
 
 // 기술마다 어떻게 움직이고 무슨 소리를 내는지
 
 /**
- * close 다가가서 치기, leap 한가운데로 뛰어올라 내려찍기, bolt 날려 보내기,
+ * close 다가가서 치기, leap 뛰어올라 내려찍기, bolt 날려 보내기,
  * each 대상마다 효과, wide 무리 한가운데에 큰 효과 하나, self 제자리에서 자기에게
  */
 export type How = 'close' | 'leap' | 'bolt' | 'each' | 'wide' | 'self';
@@ -26,6 +28,12 @@ export interface Act {
   rise?: string;
   /** 치는 자세 */
   pose?: Pose;
+  /** 이 기술을 쓰려고 기를 모으는 동안의 자세. 적지 않으면 cast */
+  brew?: Pose;
+  /** 뒤로 당겼다가 들이받는다 */
+  ram?: true;
+  /** 몸을 물속이나 땅속에 감추거나(down) 드러낸다(up) */
+  veil?: 'down' | 'up';
   /** 화면 흔들림의 길이와 세기 */
   shake?: [number, number];
   /** 화면이 번쩍이는 빛깔 */
@@ -52,19 +60,41 @@ export const COMBO_ACTS: Record<ComboId, { fx: string; at: 'target' | 'foes' | '
   stormcall: { fx: 'combo_storm', at: 'foes', sfx: 'thunder', shake: [700, 0.014], flash: [220, 230, 255] },
 };
 
+/** 그림마다 어울리는 소리 */
+const VOICE: Record<string, string> = {
+  nick: 'stab', vital: 'stab', slash: 'slash', claw: 'claw', bite: 'bite', bash: 'blunt', slam: 'quake', gust: 'wind', roar: 'roar', devour: 'bite', drain: 'drain',
+  venom: 'venom', splash: 'water', healrain: 'water', hellfire: 'bigfire', curse: 'curse', mpup: 'buff', gather: 'buff', poof: 'smoke',
+};
+const HOW: Record<MobSkillDef['reach'], How> = { near: 'close', any: 'each', mates: 'each', front: 'wide', all: 'wide', self: 'self' };
+/** 기술의 자료에서 몸짓을 정한다. 닿는 거리가 움직임을, 그림이 소리를 정하고, 한 사람을 노리는 큰 한 방은 무겁다 */
+function usual({ reach, fx, brace }: MobSkillDef): Act {
+  const sfx = VOICE[fx];
+  if (!sfx) throw new Error(`소리가 정해지지 않은 그림입니다: ${fx}`);
+  return A(HOW[reach], sfx, brace ? { weight: 2, shake: [360, 0.012] } : {});
+}
+type DenSkill = Dens[DenId]['skill'];
+
 export const MOB_ACTS: Record<MobSkillId, Act> = {
+  ...(Object.fromEntries(Object.entries(DEN_SKILLS).map(([id, s]) => [id, usual(s)])) as Record<DenSkill, Act>),
   kick: A('close', 'blunt'), gust: A('close', 'wind'), leech: A('close', 'drain'), venom: A('close', 'bite'), gnaw: A('close', 'bite'),
   wisp: A('bolt', 'fire'), scratch: A('close', 'claw'), charm: A('each', 'curse'), liver: A('close', 'drain'), sweep: A('each', 'claw'), foxstorm: A('wide', 'bigfire', { weight: 2, shake: [620, 0.014], flash: [120, 230, 230] }), callfox: A('self', 'foxcry'), foxrain: A('each', 'heal'),
-  catchfire: A('each', 'fire'), broomsweep: A('wide', 'wind'), merry: A('each', 'buff'), stomp: A('close', 'quake', { weight: 2, shake: [360, 0.012] }),
+  catchfire: A('each', 'fire'), broomsweep: A('wide', 'wind'), merry: A('each', 'buff'), stomp: A('close', 'quake', { weight: 2, brew: 'ready', shake: [360, 0.012] }),
   facesteal: A('each', 'curse'), wail: A('wide', 'wail'), hairbind: A('each', 'debuff'), shadowclaw: A('close', 'claw'),
   drag: A('each', 'water'), pinch: A('close', 'claw'), latch: A('close', 'bite'),
   lostblow: A('close', 'bigslash', { shake: [200, 0.008] }), loststep: A('close', 'stab'), lostfire: A('bolt', 'fire'), lostheal: A('each', 'heal'),
-  gore: A('close', 'blunt', { shake: [160, 0.006] }), rush: A('close', 'rush', { weight: 2, shake: [420, 0.016] }), howl: A('wide', 'roar'),
+  gore: A('close', 'blunt', { shake: [160, 0.006] }), rush: A('close', 'rush', { weight: 2, brew: 'ready', ram: true, shake: [420, 0.016] }), howl: A('wide', 'roar'),
   nail: A('self', 'smoke'), callrat: A('self', 'squeak'), ratblow: A('close', 'bigslash', { weight: 2, shake: [200, 0.008] }), ratstep: A('close', 'stab'), ratfire: A('bolt', 'fire'), ratheal: A('self', 'heal'),
   club: A('close', 'blunt', { shake: [200, 0.008] }), wrestle: A('close', 'wrestle', { weight: 2, shake: [420, 0.014] }), gold: A('wide', 'coins', { shake: [420, 0.008] }), calldokbul: A('self', 'laugh'),
   rope: A('each', 'chain'), deathwind: A('wide', 'wind', { first: 'wail', shake: [600, 0.008] }), callname: A('each', 'name'),
-  waterbite: A('close', 'bite', { shake: [180, 0.008] }), coil: A('each', 'hiss', { shake: [300, 0.008] }), tailswipe: A('wide', 'water', { pose: 'tail', shake: [260, 0.008] }), tidal: A('wide', 'wave', { weight: 2, pose: 'cast', shake: [820, 0.016], flash: [150, 220, 220] }), dive: A('self', 'water'), surge: A('wide', 'wave', { weight: 2, shake: [620, 0.014] }), neworb: A('self', 'orb', { pose: 'cast' }),
+  waterbite: A('close', 'bite', { shake: [180, 0.008] }), coil: A('each', 'hiss', { shake: [300, 0.008] }), tailswipe: A('wide', 'water', { pose: 'tail', shake: [260, 0.008] }), tidal: A('wide', 'wave', { weight: 2, pose: 'cast', shake: [820, 0.016], flash: [150, 220, 220] }), dive: A('self', 'water', { veil: 'down' }), surge: A('wide', 'wave', { weight: 2, veil: 'up', shake: [620, 0.014] }), neworb: A('self', 'orb', { pose: 'cast' }),
   devour: A('each', 'iron', { pose: 'eat' }), needles: A('wide', 'iron', { pose: 'cast', shake: [420, 0.008] }), trample: A('close', 'quake', { weight: 2, shake: [420, 0.014] }), inferno: A('wide', 'bigfire', { weight: 2, pose: 'cast', shake: [820, 0.016], flash: [240, 120, 40] }),
+
+  // 곁 사냥터의 기술 가운데 움직임이 남다른 것
+  burrow: A('self', 'stone', { veil: 'down' }), pitbite: A('close', 'bite', { veil: 'up', first: 'stone' }), digout: A('close', 'claw', { veil: 'up', first: 'stone' }),
+  waspdive: A('leap', 'slash2'), callbee: A('self', 'wind'), royalsting: A('close', 'stab', { shake: [200, 0.008] }),
+  frogleap: A('leap', 'quake', { weight: 2, shake: [360, 0.012] }), tongue: A('close', 'slash2'), gulp: A('close', 'bite', { weight: 2, shake: [260, 0.01] }), bellyflop: A('leap', 'quake', { shake: [420, 0.012] }), croak: A('wide', 'roar', { shake: [360, 0.006] }),
+  roofcrush: A('leap', 'quake', { shake: [420, 0.012] }), rebuild: A('self', 'forge_ok'),
+  snatch: A('leap', 'coin'), soar: A('self', 'wind', { pose: 'fly' }), plunge: A('leap', 'quake', { weight: 2, pose: 'fly', brew: 'fly', shake: [520, 0.016] }),
 };
 
 /** 효과가 실제로 닿는 때(ms). 숫자, 흔들림, 번쩍임, 멈춤, 소리의 가장 큰 순간을 여기에 맞춘다 */
@@ -98,7 +128,21 @@ const HERO_BLOWS: Record<ClassId, Blow> = {
   mage: { how: 'bolt', fx: 'firebolt', sfx: 'fire', volume: 0.6, stop: 30 },
   taoist: { how: 'cast', fx: 'amulet', sfx: 'holy', rate: 1.4, volume: 0.45, stop: 30 },
 };
-/** 주인과 여의주마다 다른 연출. 적지 않은 것은 누구나 같은 것을 쓴다 */
+/** 모습이 바뀌는 순간의 연출 */
+export interface Change {
+  /** 몸에 피어오르는 그림과 소리 */
+  fx?: string;
+  sfx?: string;
+  rate?: number;
+  shake?: [number, number];
+  flash?: Rgb;
+  /** 띠에 적는 말. 적으면 옛 모습과 새 모습이 번갈아 비치다가 드러난다 */
+  reveal?: string;
+  /** 쉬어 가는 시간(ms) */
+  wait: number;
+}
+
+/** 저마다 다른 연출. 적지 않은 것은 누구나 같은 것을 쓴다 */
 export interface Flair {
   /** 큰 기술을 쓸 때 모이는 기운의 빛깔 */
   aura?: number;
@@ -111,18 +155,38 @@ export interface Flair {
   /** 쓰러지며 터지는 빛깔과 그 뒤의 그림 */
   burst?: number;
   last?: string;
+  /** 유리처럼 깨지며 사라질 때 흩어지는 조각의 빛깔 */
+  shards?: number;
+  /** 숨었다가 드러날 때 튀는 그림. 적지 않으면 흙먼지다 */
+  emerge?: string;
+  /** 숨어 있는 자리에 되풀이해서 트는 그림. 적지 않으면 들썩이는 흙더미다 */
+  trace?: string;
+  /** 모습이 form으로 바뀔 때. 적지 않으면 연기가 오른다 */
+  change?(form: number, from: number): Change;
+  /** 모습마다 쓰는 그림의 줄. 적지 않으면 모습의 번호와 같다 */
+  row?(form: number): number;
 }
 export const FLAIR: Partial<Record<MobId, Flair>> = {
   tusk: { growl: 'snort', last: 'slam' },
-  ratlord: { last: 'smokescreen' },
-  gumiho: { aura: 0x88f0f0, spark: 'foxfire', burst: 0xa8f4f4, last: 'foxstorm' },
+  ratlord: { last: 'smokescreen', change: () => ({ reveal: '둔갑이 풀렸다', sfx: 'squeak', wait: 620 }) },
+  gumiho: { aura: 0x88f0f0, spark: 'foxfire', burst: 0xa8f4f4, last: 'foxstorm', change: () => ({ reveal: '본모습', sfx: 'foxcry', wait: 620 }) },
   dokkaebi: { broken: { pose: 'fall' }, last: 'coins' },
   reaper: { aura: 0xd0b0f0, broken: { word: '붓을 놓았다!' }, last: 'deathwind' },
-  imugi: { aura: 0x90c8ff, burst: 0xa8d0ff, last: 'splash' },
-  orb: { aura: 0x90c8ff },
-  bulgasari: { spark: 'ember', last: 'coins' },
+  imugi: { aura: 0x90c8ff, burst: 0xa8d0ff, last: 'splash', emerge: 'splash', trace: 'ripple' },
+  orb: { aura: 0x90c8ff, shards: 0x90d8f0, change: (form, from) => (form > from ? { fx: 'orbglow', sfx: 'orb', rate: 0.8 + form * 0.12, wait: 180 } : { wait: 180 }) },
+  // 0과 1이 쇠빛, 2가 달궈진 몸이다
+  bulgasari: { spark: 'ember', last: 'coins', row: (form) => (form === 2 ? 1 : 0), change: (form) => (form === 2 ? { fx: 'ember', sfx: 'bigfire', flash: [240, 120, 40], wait: 200 } : { sfx: 'iron', wait: 200 }) },
+  shade: { change: () => ({ fx: 'smoke', sfx: 'shadow', wait: 220 }) },
+  beequeen: { aura: 0xffd860, last: 'poof' },
+  bullfrog: { aura: 0x90e0a0, last: 'splash', change: (form) => (form === 1 ? { sfx: 'drink', shake: [240, 0.008], wait: 300 } : { wait: 60 }) },
+  antqueen: { aura: 0xffb088, last: 'broomdust' },
+  // 0이 집을 쓴 몸, 1이 맨몸이다
+  snailking: { aura: 0xb0d8ff, last: 'slam', change: (form) => (form === 1 ? { fx: 'slam', sfx: 'quake', shake: [420, 0.012], wait: 420 } : { fx: 'poof', sfx: 'stone', wait: 260 }) },
+  stork: { broken: { word: '처박혔다!', pose: 'crash' }, last: 'gust' },
+  moleking: { last: 'broomdust', change: () => ({ fx: 'poof', sfx: 'smoke', wait: 260 }) },
 };
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
+export const changeOf = (v: { mob?: MobId }, form: number, from: number): Change => flairOf(v).change?.(form, from) ?? { fx: 'smoke', wait: 200 };
 
 /** 몹이 기본 공격으로 치는 모양마다의 그림과 소리 */
 const MOB_BLOWS: Record<Strike, Blow> = {

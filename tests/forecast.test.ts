@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { forecast } from '../src/core/battle';
 import { CLASS_IDS } from '../src/data/classes';
+import { MOBS } from '../src/data/mobs';
 import { STATUSES } from '../src/data/status';
 import { COMBOS, SKILLS, STANCE_IDS, type SkillDef } from '../src/data/skills';
-import type { ArtId, Battle, StanceId, Unit } from '../src/core/types';
+import type { ArtId, Battle, MobId, StanceId, Unit } from '../src/core/types';
 import { all, calm, cast, damage, does, foe, freeze, hero, near, stage, still, sum } from './kit';
 
 // 명령판의 예상치와 동료의 판단은 같은 셈을 쓴다. 기술을 더하거나 고쳐도 실제와 맞는지 표를 돌며 본다
@@ -14,6 +15,8 @@ const HARMFUL = LIST.filter((s) => s.blow || s.follows);
 const LUCK = 0.08;
 
 interface Case {
+  /** 겨루는 적. 적지 않으면 아무 성질도 없는 적이다 */
+  mob?: MobId;
   stance?: StanceId;
   lv?: number;
   arts?: ArtId[];
@@ -22,7 +25,7 @@ interface Case {
 }
 
 function scene(s: SkillDef, c: Case): { b: Battle; u: Unit } {
-  const b = stage({ heroes: [s.cls], mobs: ['lostwarrior'] });
+  const b = stage({ heroes: [s.cls], mobs: [c.mob ?? 'lostwarrior'] });
   calm(b);
   const u = hero(b, s.cls);
   Object.assign(u, { arts: c.arts ?? [] });
@@ -70,6 +73,20 @@ describe('모든 기술의 예상치', () => {
     for (const s of HARMFUL) for (const [why, ready] of Object.entries(cases)) agree(s, { ready }, why);
     // 분신은 제 몸에만 거는 기술이라 그 직업만 지닌다
     for (const s of HARMFUL.filter((x) => x.cls === SKILLS.shadow.cls)) agree(s, { ready: (u) => (u.status.echo = 6) }, '분신');
+  });
+
+  it('껍데기가 깨지는 것까지 한 대씩 셈한다', () => {
+    for (const s of HARMFUL) {
+      // 껍데기가 막 깨진 턴에는 불씨가 한 번 더 아프게 탄다. 예상치에는 넣지 않는다
+      for (const shell of s.sting ? [2, 3] : [1, 2, 3]) {
+        agree(s, { mob: 'diver', ready: (_, f) => (f.mem.shell = shell) }, `껍데기 ${shell}겹`);
+        if (s.cls === SKILLS.shadow.cls) agree(s, { mob: 'diver', ready: (u, f) => ((f.mem.shell = shell), (u.status.echo = 6)) }, `분신, 껍데기 ${shell}겹`);
+      }
+    }
+  });
+
+  it('잘 듣는 성질과 안 듣는 성질까지 셈한다', () => {
+    for (const mob of ['fireant', 'frog', 'worm'] as const) for (const s of HARMFUL) agree(s, { mob }, MOBS[mob].name);
   });
 
   it('나중에 떨어지는 기술은 그때까지 남아 있을 상태만 셈한다', () => {

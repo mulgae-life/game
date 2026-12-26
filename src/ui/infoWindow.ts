@@ -2,7 +2,7 @@ import { NAMED_MAX, living } from '../core/battle';
 import { met, regionOf, type Run } from '../core/run';
 import type { Battle, MobId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
-import { isBoss } from '../data/mobs';
+import { isBoss, isLord } from '../data/mobs';
 import { STATUS_IDS, statusOf } from '../data/status';
 import { button, el } from './dom';
 import { beastEntry } from './guide/beasts';
@@ -11,8 +11,8 @@ import { draw, type Turn } from './guide/draw';
 import { openWindow } from './window';
 import { WASHERS, josa } from './words';
 
-/** 처음 맞서는 주인은 요령을 미리 풀어 주지 않는다 */
-const stranger = (id: MobId, level: number): Entry => ({ ...beastEntry(id, level, { fighting: true }), notes: [{ text: '처음 맞서는 주인이다. 머리 위에 뜨는 예고를 보고 자세를 고른다.' }] });
+/** 처음 맞서는 주인과 왕은 요령을 미리 풀어 주지 않는다 */
+const stranger = (id: MobId, level: number): Entry => ({ ...beastEntry(id, level, { fighting: true }), notes: [{ text: `처음 맞서는 ${isLord(id) ? '주인이다' : '왕이다'}. 머리 위에 뜨는 예고를 보고 자세를 고른다.` }] });
 
 /** 저승 명부에 그어진 획. 상태는 아니지만 얼굴 옆에 함께 뜬다 */
 function strokes(who: Unit[]): Entry[] {

@@ -9,6 +9,7 @@ import { makeRng } from '../src/core/rng';
 import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, knownRegions, leader, met, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, placeOf, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
 import { markSeen, sceneFor } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
+import { DEN_IDS } from '../src/data/dens';
 import { firstFloor, FLOORS, REGION_IDS, REGIONS } from '../src/data/floors';
 import { NOTES, noteOf } from '../src/data/story/notes';
 import { chooseOrder } from './kit';
@@ -289,7 +290,7 @@ describe('사냥터에서 들르는 곳', () => {
       const i = findSpot(run, 1, 'cairn');
       if (wish) stackCairn(run, i, 'def');
       const b = openBattle(run, place(run, ['squirrel']), false);
-      return plainDamage(b.units.find((u) => u.side === 'enemy')!, b.units[0]!, 1000, { kind: 'hit' });
+      return plainDamage(b, b.units.find((u) => u.side === 'enemy')!, b.units[0]!, 1000, { kind: 'hit' });
     };
     expect(hurt(true) / hurt(false)).toBeCloseTo(0.85, 2);
   });
@@ -437,7 +438,7 @@ describe('지거나 달아났을 때', () => {
     expect(knownRegions(run)).toEqual(openRegions(run));
     nextLoop(run);
     expect(openRegions(run)).toHaveLength(1);
-    expect(knownRegions(run)).toEqual(REGION_IDS);
+    expect(knownRegions(run)).toEqual([...REGION_IDS, ...DEN_IDS]);
   });
 
   it('한 층뿐인 사냥터에는 층을 적지 않는다', () => {
