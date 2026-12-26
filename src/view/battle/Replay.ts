@@ -8,7 +8,7 @@ import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, changeOf, flairOf, strikeOf, type Act, type Weight } from './acts';
+import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type Weight } from './acts';
 import type { Effects } from './Effects';
 import type { Body, Fighter, Spot } from './Fighter';
 import { arrange, isHit, partOf } from './order';
@@ -51,6 +51,8 @@ const RAM = 90;
 const LEAP = 260;
 const FLIGHT = 170;
 const BREATH = 380;
+/** 내던져진 사람이 떠오르는 높이(도트)와, 떨어질 때까지의 시간(ms) */
+const HURL = { up: 60, ms: 440 };
 /** 무게마다 맞는 순간에 멈추는 시간(ms) */
 const STOP: Record<Weight, number> = { 0: 30, 1: 50, 2: 90, 3: 150 };
 /** 큰 기술을 쓸 때 모이는 기운의 빛깔 */
@@ -71,7 +73,9 @@ export class Replay {
   telling = false;
   private weight: Weight = 0;
   /** 첫 타격에 걸 흔들림과 번쩍임. 터뜨리고 나면 비운다 */
-  private blow: Pick<Act, 'shake' | 'flash'> | null = null;
+  private blow: Pick<Act, 'shake' | 'flash' | 'hurl'> | null = null;
+  /** 이 기술에 맞은 사람이 공중에 뜨는지 */
+  private hurls = false;
   /** 첫 타격이 지나갔는지 */
   private struck = false;
   /** 기본 공격이 맞는 순간에 멈추는 시간(ms) */
@@ -222,9 +226,10 @@ export class Replay {
   }
 
   /** 새 동작을 시작한다. blow는 첫 타격에 걸 흔들림과 번쩍임이다 */
-  private begin(weight: Weight, blow: Pick<Act, 'shake' | 'flash'> | null = null): void {
+  private begin(weight: Weight, blow: Pick<Act, 'shake' | 'flash' | 'hurl'> | null = null): void {
     this.weight = weight;
     this.blow = blow;
+    this.hurls = blow?.hurl === true;
     this.struck = false;
     this.spark = null;
     this.voiced = false;
@@ -275,10 +280,7 @@ export class Replay {
       case 'item':
         return v ? this.showItem(v, e) : undefined;
       case 'block':
-        if (v) this.fx.pop(v, '막음', '#f0d870');
-        this.cue('block');
-        this.land(0.5);
-        return this.fx.wait(together ? 45 : 90);
+        return this.showBlock(v, e.read === true, together);
       case 'miss':
         if (v) this.fx.pop(v, '빗나감', '#ccc4b4');
         this.cue('miss');
@@ -322,6 +324,12 @@ export class Replay {
         return v ? this.showInterrupt(v) : undefined;
       case 'form':
         return v ? this.showForm(v, e.form, hooks) : undefined;
+      case 'gauge':
+        return v ? this.showGauge(v, e.now, e.up) : undefined;
+      case 'beat':
+        return v ? this.showBeat(v, e.nth) : undefined;
+      case 'trip':
+        return v ? this.showTrip(v, together) : undefined;
       case 'become':
         return v ? this.showBecome(v, e.unit) : undefined;
       case 'shell':
@@ -910,7 +918,8 @@ export class Replay {
       : e.crit || force === 3 ? '#fcc038'
       : ally ? '#e87848'
       : force === 1 ? '#fff0a0' : '#ffffff';
-    this.fx.pop(v, `${e.amount}`, color, size);
+    // 1만 남았던 사람이 이를 악물고 버티면 깎인 것이 없다
+    if (e.amount > 0) this.fx.pop(v, `${e.amount}`, color, size);
     const why = e.edge && EDGES[e.edge];
     // 한꺼번에 여럿이 덜 다칠 때는 까닭을 한 번만 띄운다
     if (why && !(dulled && many)) this.fx.pop(v, why, color, 0, -size * 12);
@@ -936,9 +945,11 @@ export class Replay {
     v.pose('hurt');
     v.stop?.();
     const back = (v.rooted ? [3, 5, 8, 10] : [6, 10, 16, 22])[force]!;
-    this.board.tweens.add({ targets: v.sprite, x: v.home.x + (v.side === 'ally' ? -back : back), duration: this.fx.ms(60), ease: 'Quad.easeOut' });
+    const x = v.home.x + (v.side === 'ally' ? -back : back);
+    if (this.hurls) void this.leap(v, x, v.home.y, HURL.up, HURL.ms).then(() => this.cue('blunt', { rate: 0.8, volume: 0.5 }));
+    else this.board.tweens.add({ targets: v.sprite, x, duration: this.fx.ms(60), ease: 'Quad.easeOut' });
     if (force >= 2) void this.fx.strip('smoke', v.home.x, v.home.y - 8, { depth: v.depth - 0.5, scale: 0.75 });
-    if (!dying) this.later(v, 220 + force * 40, () => this.home(v));
+    if (!dying) this.later(v, (this.hurls ? HURL.ms : 220) + force * 40, () => this.home(v));
   }
 
   /** 빼앗은 기운이 맞은 쪽에서 때린 쪽으로 날아든다. 많이 빼앗았을 때만 다 날아올 때까지 기다린다 */
@@ -1000,6 +1011,8 @@ export class Replay {
     const t = statusOf(s);
     if (!on || !t.icon) return;
     const word = t.shout ?? t.name;
+    const own = STATUS_ACTS[s];
+    if (own) void this.fxOn(own.fx, v);
     if (s === 'broken') {
       const { broken } = flairOf(v);
       this.fx.pop(v, broken?.word ?? word, '#f0d870', 1, -10);
@@ -1013,8 +1026,73 @@ export class Replay {
       return this.fx.wait(220);
     }
     this.fx.pop(v, word, t.good ? '#98d0b8' : '#b084c8', 0, -10);
-    if (!this.voiced) this.cue(t.good ? 'buff' : 'debuff', { volume: 0.6 });
-    await this.fx.wait(together ? 40 : 140);
+    if (!this.voiced) this.cue(own?.sfx ?? (t.good ? 'buff' : 'debuff'), { volume: 0.6 });
+    await this.fx.wait(together ? 40 : own ? 320 : 140);
+  }
+
+  /** 막아 낸다. 수를 읽고 흘려 낼 때는 받아 내는 몸짓이 따로 있다 */
+  private async showBlock(v: Fighter | undefined, read: boolean, together: boolean): Promise<void> {
+    if (v) this.fx.pop(v, read ? '흘려 냈다!' : '막음', '#f0d870');
+    this.cue('block', read ? { rate: 1.35 } : {});
+    this.land(0.5);
+    if (v && read) {
+      this.engage(v);
+      v.pose('parry');
+      const { wards } = flairOf(v);
+      const c = this.body(v);
+      if (wards) void this.fx.strip(wards, c.x - Math.round(v.body.wide[0] * 0.6), c.y);
+      this.later(v, 360, () => this.home(v));
+    }
+    await this.fx.wait(together ? 45 : read ? 220 : 90);
+  }
+
+  /** 왕의 눈금이 바뀐다. 모래판에서는 한 걸음 다가오거나 밀려난다 */
+  private async showGauge(v: Fighter, now: number, up: boolean): Promise<void> {
+    const { stride = 0, dials } = flairOf(v);
+    const sign = up ? dials?.up : dials?.down;
+    if (sign) {
+      // 말을 띄우며 거둘 마지막 한 방의 숫자를 읽을 틈을 준다
+      if (sign.word) await this.fx.wait(280);
+      this.cue(sign.sfx, { volume: 0.6 });
+      if (sign.fx) void this.fxOn(sign.fx, v);
+      if (sign.word) {
+        this.fx.sweep(v);
+        this.fx.pop(v, sign.word, '#f0d870', 1);
+      }
+      await this.fx.wait(200);
+    }
+    if (v.near === now * stride) return;
+    v.near = now * stride;
+    v.home = this.board.slot(v);
+    this.engage(v);
+    this.cue('stone', { volume: 0.7 });
+    void this.fx.strip('smoke', v.home.x, v.home.y - 8, { depth: v.depth - 0.5, scale: 0.75 });
+    await this.move(v, v.home.x, v.home.y, 260);
+    v.busy = false;
+    v.settle();
+  }
+
+  /** 노래하는 왕의 고수가 박자를 친다 */
+  private async showBeat(v: Fighter, nth: number): Promise<void> {
+    const { rule } = MOBS[v.mob!];
+    if (rule?.kind !== 'song') return;
+    const { word, sfx } = rule.beats[nth]!;
+    const { drums } = flairOf(v);
+    this.cue(sfx);
+    this.fx.pop(v, `${word}!`, '#f0d870', 1);
+    if (drums) void this.fxOn(drums, v);
+    await this.fx.wait(240);
+  }
+
+  /** 앞의 것이 멈추자 걸려 넘어진다 */
+  private async showTrip(v: Fighter, together: boolean): Promise<void> {
+    v.tell('');
+    this.engage(v);
+    v.pose('hurt');
+    this.cue('blunt', { rate: 1.3, volume: 0.6 });
+    void this.leap(v, v.home.x - 6, v.home.y, 14, 200);
+    this.later(v, 460, () => this.home(v));
+    await this.fx.wait(together ? 90 : 260);
   }
 
   /** 옆으로 나동그라진다 */
@@ -1063,7 +1141,11 @@ export class Replay {
     v.lane = lane;
     for (const x of this.board.views.values()) if (x.side === v.side) x.home = this.board.slot(x);
     this.engage(v);
-    await this.move(v, v.home.x, v.home.y, 220);
+    // 적은 끌려 나오지 않고 제 날개로 줄을 옮긴다
+    if (v.side === 'enemy') {
+      this.cue('wind', { rate: 1.3, volume: 0.5 });
+      await this.leap(v, v.home.x, v.home.y, 24, 300);
+    } else await this.move(v, v.home.x, v.home.y, 220);
     v.busy = false;
     for (const x of this.board.views.values()) if (x.side === v.side && !x.busy && !x.down) x.settle();
   }
@@ -1155,8 +1237,7 @@ export class Replay {
     this.cue('smoke');
     this.cue('quake', { volume: 0.6 });
     this.fx.shake(260, 0.01);
-    void this.fxOn('smoke', v, { scale: 1.5 });
-    void this.fxOn('venom', v, { scale: 1.4 });
+    for (const name of flairOf(v).pops ?? SPORES) void this.fxOn(name, v, { scale: 1.5 });
     await this.fx.wait(160);
   }
 

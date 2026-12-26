@@ -152,7 +152,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   skysplit: S('skysplit', { cls: 'warrior', name: '하늘베기', learn: 23, target: 'enemy', reach: 'near', mp: 28, wait: 6, blow: { maxHp: 1, atk: 2.5, raw: true }, fx: 'skysplit', desc: '체력을 깎지 않고 하늘을 가르듯 크게 벤다' }),
 
   backstab: S('backstab', { cls: 'rogue', name: '월영보', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 1, blow: { atk: 1.8, hidden: 6 }, coats: true, shows: true, fx: 'slash', desc: '뒷줄까지 넘어가 등 뒤에서 {atk}배로 벤다. 숨어 있었으면 그 {hidden}배다.' }),
-  hide: S('hide', { cls: 'rogue', name: '매복', learn: 5, target: 'enemy', reach: 'near', mp: 12, wait: 4, swift: true, blow: { atk: 2.5 }, gives: { status: 'hide', turns: 2 }, own: 'last', coats: true, fx: 'smoke', desc: '먼저 움직여 적을 베고 숨는다. {turns}턴 동안 적이 따로 노리지 못하고, 다음에 치는 기본 공격과 월영보, 급소베기가 훨씬 세진다.' }),
+  hide: S('hide', { cls: 'rogue', name: '매복', learn: 5, target: 'enemy', reach: 'near', mp: 12, wait: 4, swift: true, blow: { atk: 2.5 }, gives: { status: 'hide', turns: 2 }, own: 'last', coats: true, fx: 'smoke', desc: '먼저 베고 {turns}턴 숨는다. 적이 따로 노리지 못하고, 다음 기본 공격과 월영보, 급소베기가 훨씬 세다.' }),
   dance: S('dance', { cls: 'rogue', name: '회심검무', learn: 7, target: 'enemy', reach: 'near', mp: 20, mpShare: 0.5, hpCost: 0.3, wait: 4, blow: { hp: 1.3, mp: 1.3, raw: true }, shows: true, fx: 'dance', desc: '체력 {cost%}와 마력 {mpShare%}를 써서, 지금 체력과 마력을 더한 것의 {hp}배로 벤다' }),
   drain: S('drain', { cls: 'rogue', name: '흡기공', learn: 9, target: 'enemy', reach: 'any', mp: 14, wait: 4, prey: 0.4, feasts: 2, fx: 'drain', desc: '체력 {prey%} 이하인 적을 빨아들여 내 체력을 {feasts}배까지 불린다. 주인과 왕에게는 통하지 않는다.' }),
   venom: S('venom', { cls: 'rogue', name: '독칼', learn: 12, target: 'enemy', reach: 'near', mp: 10, wait: 5, gives: { status: 'venom', turns: 3, ripe: 1 }, coat: { status: 'poison', turns: 3, blow: { atk: 1.8 } }, own: 'first', follows: true, fx: 'venom', desc: '독을 바른 칼로 벤다. {turns}턴 동안 기본 공격과 월영보, 매복에 독이 묻는다.' }),
@@ -162,7 +162,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
 
   fire: S('fire', { cls: 'mage', name: '화염부', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 0, blow: { spell: 1.8, raw: true, elem: 'fire' }, fx: 'firebolt', desc: '어느 줄이든 적 하나를 태운다' }),
   shock: S('shock', { cls: 'mage', name: '마비', learn: 5, target: 'enemy', reach: 'any', mp: 16, wait: 5, gives: { status: 'stun', turns: 1 }, cuts: true, fx: 'shock', desc: '적 하나를 다음 턴까지 묶고, 모으던 기를 끊는다. 주인과 왕은 이번 턴만 묶인다.' }),
-  mana: S('mana', { cls: 'mage', name: '운기', learn: 7, target: 'enemy', reach: 'any', mp: 0, hpCost: 0.12, wait: 4, blow: { spell: 1.9, raw: true }, refills: 1, gives: { status: 'might', turns: 1 }, own: 'first', fx: 'foxfire', desc: '체력 {cost%}를 태워 마력을 가득 채우고, 넘치는 기운으로 적을 친다. 다음 턴까지 {deals%} 더 세게 때린다.' }),
+  mana: S('mana', { cls: 'mage', name: '운기', learn: 7, target: 'enemy', reach: 'any', mp: 0, hpCost: 0.12, wait: 4, blow: { spell: 1.9, raw: true }, refills: 1, gives: { status: 'might', turns: 1 }, own: 'first', fx: 'foxfire', desc: '체력 {cost%}를 태워 마력을 가득 채우며 적을 친다. 다음 턴까지 {deals%} 더 세게 때린다.' }),
   hell: S('hell', { cls: 'mage', name: '지옥업화', learn: 9, target: 'enemy', reach: 'any', mp: 40, mpShare: 1, wait: 3, blow: { mp: 1.3, raw: true, elem: 'fire' }, fx: 'hellfire', desc: '마력을 모두 태워 그 {mp}배로 때린다' }),
   thunder: S('thunder', { cls: 'mage', name: '벼락', learn: 12, target: 'foes', reach: 'any', mp: 26, wait: 2, blow: { spell: 1.6, raw: true, elem: 'bolt' }, fx: 'thunder', desc: '적 모두에게 벼락을 떨어뜨린다' }),
   frost: S('frost', { cls: 'mage', name: '서릿발', learn: 15, target: 'enemy', reach: 'any', mp: 16, wait: 2, blow: { spell: 2.3, raw: true, elem: 'ice' }, gives: { status: 'frost', turns: 2, ripe: 1 }, fx: 'frost', desc: '적을 얼려 {turns}턴 동안 맨 나중에 움직이고 피하지 못하게 한다' }),
@@ -178,6 +178,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   might: S('might', { cls: 'taoist', name: '강신', learn: 19, target: 'ally', reach: 'any', mp: 18, wait: 3, mend: { base: 35, level: 7 }, gives: { status: 'might', turns: 3, ripe: 1 }, fx: 'might', desc: '한 사람에게 신을 내려 체력을 조금 채우고, {turns}턴 동안 {deals%} 더 세게 때리게 한다' }),
   judge: S('judge', { cls: 'taoist', name: '천벌', learn: 23, target: 'enemy', reach: 'any', mp: 36, wait: 4, blow: { spell: 3.6, raw: true, elem: 'bolt' }, gives: { status: 'broken', turns: 1 }, cuts: true, fx: 'judgement', desc: '하늘의 빛으로 때려 적의 자세를 무너뜨리고, 모으던 기를 끊는다' }),
 };
+
+export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 
 export const MASTERY_NAMES = ['', '', '숙련', '통달', '극의'] as const;
 
@@ -257,8 +259,12 @@ export interface MobSkillDef {
   buries?: true;
   /** 왕이 제 규칙대로 몸을 숨기는 곳. 이 기술을 쓰고 나면 닿지 않는다 */
   hides?: 'under' | 'aloft';
-  /** 맞은 사람의 돈을 훔친다 */
+  /** 맞은 사람의 돈이나 가방의 물건을 훔친다 */
   steals?: true;
+  /** 맞은 사람의 마력을 최대치의 이만큼 떠 간다 */
+  sips?: number;
+  /** 치고 나서 곁에 떨구는 것과, 한 싸움에 떨구는 수 */
+  drops?: { mob: MobId; most: number };
 }
 
 export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {

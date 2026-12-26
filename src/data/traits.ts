@@ -1,4 +1,4 @@
-import type { MobId, MobSkillId, StanceId, TraitId } from '../core/types';
+import type { ItemId, MobId, MobSkillId, StanceId, TraitId } from '../core/types';
 import { fill } from './fill';
 
 /** 몹의 성질. 규칙과 예상 피해와 동료의 판단과 설명서가 이 표를 함께 읽는다 */
@@ -48,10 +48,24 @@ export const TRAITS = {
   rash: T({ name: '옻', turns: 2, desc: '가까이서 때린 사람은 옻이 올라 {turns}턴 동안 쇠약해진다', tip: '멀리서 치는 기술을 쓴다. 정화하면 가라앉는다.' }),
   grow: T({ name: '자람', by: 0.28, desc: '턴마다 자라서 {by%}씩 더 아프게 때린다', tip: '자라기 전에 잡는다. 얼거나 마비되면 그 턴에는 자라지 않는다.' }),
   runner: T({ name: '달아남', desc: '몇 턴 뒤 달아난다', tip: '다른 것을 두고 이것부터 잡는다' }),
-  bloom: T({ name: '꽃봉오리', desc: '몇 턴 뒤 활짝 피어 저마다 다른 일을 하고 진다', tip: '무엇부터 꺾을지 고른다. 얼거나 마비되면 피지 못한다.' }),
+  bloom: T({ name: '꽃봉오리', desc: '몇 턴 뒤 활짝 피어 저마다 다른 일을 하고 진다', tip: '무엇부터 꺾을지 고른다. 얼거나 마비되면 멎는다.' }),
   wrap: T({ name: '실뭉치', desc: '안에 사람이 감겨 있다. 깨뜨리면 풀려난다.', tip: '왕을 두고 실뭉치부터 친다. 불에 잘 탄다.' }),
   kin: T({ name: '형제', turns: 2, by: 0.45, desc: '형제가 하나라도 서 있으면, 쓰러져도 {turns}턴 뒤 체력 {by%}로 다시 일어난다', tip: '셋을 고르게 깎아 함께 쓰러뜨린다' }),
   bait: T({ name: '산삼 잎', desc: '하나만 진짜다. 가짜를 건드리면 옻이 오른다.', tip: '떨고 있는 것을 뽑는다' }),
+  seer: T({ name: '밤눈', desc: '숨은 사람도 찾아내고, 호령해도 이끌려 오지 않는다', tip: '숨거나 끌어오려 하지 말고 먼저 잡는다' }),
+  glide: T({ name: '활강', desc: '맞을 때마다 앞줄과 뒷줄을 오간다', tip: '앞에 내려왔을 때 가까이서 치고, 뒤로 갔으면 멀리서 친다. 얼거나 마비되면 옮겨 가지 못한다.' }),
+  lurk: T({ name: '위장', desc: '처음 움직일 때까지 따로 겨눌 수 없다. 튀어나오면서 크게 한 방 친다.', tip: '첫 턴은 막는다. 모두를 때리는 기술에 맞으면 들통난다.' }),
+  filch: T({ name: '손버릇', by: 2, turns: 2, desc: '가방에서 물건 하나를 훔치고 {turns}턴 뒤 달아난다', tip: '달아나기 전에 잡으면 {by}개로 돌려받는다' }),
+  twin: T({ name: '짝', by: 0.35, desc: '짝이 곁에 서 있으면 {by%} 덜 다친다. 짝을 잃으면 성이 난다.', tip: '둘을 고르게 깎아 함께 쓰러뜨린다' }),
+  train: T({ name: '줄줄이', by: 0.3, desc: '맨 앞의 것이 문 사람을 모두 따라 문다. 뒤로 갈수록 {by%}씩 더 아프다.', tip: '맨 앞의 것부터 쓰러뜨리거나 마비시키면, 뒤의 것까지 걸려 넘어져 그 턴을 쉰다' }),
+  lazy: T({ name: '느긋함', desc: '맞기 전에는 아무것도 하지 않는다. 맞으면 성을 낸다.', tip: '건드리지 말고 나머지부터 잡는다. 혼자 남으면 먹던 것을 두고 떠난다.' }),
+  tinder: T({ name: '불쏘시개', by: 0.7, desc: '불에 맞으면 터져, 제 체력의 {by%}만큼 곁의 적이 모두 다친다', tip: '일부러 불을 붙인다' }),
+  peck: T({ name: '쪼기', turns: 3, desc: '때릴 때마다 갑옷에 금이 간다. 겹겹이 쌓여 맞을수록 더 아프다.', tip: '먼저 잡는다. 정화하면 금이 모두 메워진다.' }),
+  din: T({ name: '시끄러움', desc: '서 있는 동안 기세가 차지 않는다', tip: '합격기를 쓰려면 먼저 잡는다. 겁을 주거나 마비시키면 조용해진다.' }),
+  mayfly: T({ name: '하루살이', desc: '아주 세지만 몇 턴이 지나면 스스로 진다. 그러면 얻을 것이 없다.', tip: '얼른 잡거나, 막으면서 보낸다' }),
+  choir: T({ name: '합창', by: 0.06, desc: '우는 벌레가 곁에 또 있으면, 턴이 끝날 때마다 적이 모두 체력의 {by%}를 되찾는다', tip: '우는 벌레를 하나만 남긴다. 겁을 주거나 마비시키면 입을 다문다.' }),
+  ignite: T({ name: '불가죽', turns: 2, desc: '가까이서 때린 사람에게 불이 옮아 {turns}턴 동안 화상을 입는다', tip: '멀리서 치는 기술이나 얼음을 쓴다' }),
+  rise: T({ name: '불씨', by: 0.5, desc: '쓰러져도 한 번은 불씨로 남았다가, 턴이 끝날 때 체력 {by%}로 되살아난다', tip: '그 턴이 끝나기 전에 한 번 더 친다. 얼려 두거나 얼음, 독, 화상으로 끝내면 남지 않는다.' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -75,8 +89,16 @@ export type Trait =
   | { id: 'grow'; steps: number; how: string }
   /** 이만큼의 턴이 지나면 달아난다 */
   | { id: 'runner'; turns: number }
-  /** 이만큼의 턴이 지나면 이 기술을 쓰고 진다 */
-  | { id: 'bloom'; skill: MobSkillId; turns: number };
+  /** 이만큼의 턴이 지나면 이 기술을 쓰고 진다. 하루살이는 그동안에도 싸운다 */
+  | { id: 'bloom'; skill: MobSkillId; turns: number }
+  | { id: 'mayfly'; skill: MobSkillId; turns: number }
+  | { id: 'seer' | 'glide' | 'twin' | 'train' | 'tinder' | 'peck' | 'din' | 'choir' | 'ignite' | 'rise' }
+  /** 숨어 있는 동안 머리 위에 띄우는 말과, 튀어나오며 쓰는 기술과, 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
+  | { id: 'lurk'; hint: string; pounce: MobSkillId; leaps: string }
+  /** 훔치는 기술 */
+  | { id: 'filch'; snatch: MobSkillId }
+  /** 쉬는 동안 머리 위에 띄우는 말과, 성을 낼 때 적는 말, 떠나며 두고 가는 것과 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
+  | { id: 'lazy'; hint: string; wakes: string; leaves: { item: ItemId; how: string } };
 
 /** 거꾸로 움직이는 몹이 머리 위에 내거는 자세 */
 export const MIRROR: Record<StanceId, StanceId> = { normal: 'normal', assault: 'guard', guard: 'assault', first: 'counter', counter: 'first' };

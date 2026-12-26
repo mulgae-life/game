@@ -8,7 +8,7 @@ import type { Emote, Speaker } from '../data/story/step';
 import { stack } from '../fonts';
 import type { Plate } from '../scale';
 import { flairOf, MOB_ACTS } from './battle/acts';
-import { Effects } from './battle/Effects';
+import { Effects, SWAY } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
 import { bodyOf, Fighter, type Body, type Pose, type Spot } from './battle/Fighter';
 import { Replay, type PlayHooks } from './battle/Replay';
@@ -199,8 +199,8 @@ export class BattleScene extends Phaser.Scene {
       // 맨 윗줄에는 별이 있어 둘째 줄을 늘인다
       this.topping[i]!.setPosition(b.x, above + drop - over * 2).setScale(1, over);
     });
-    // 겹칠수록 어두워지게 위에서부터 길이를 다르게 깐다
-    this.shades.forEach((s, i) => s.setSize(w, Math.round((above * (i + 1)) / (SHADES + 1))).setVisible(above > 0));
+    // 겹칠수록 어두워지게 위에서부터 길이를 다르게 깐다. 와 준 사람들을 돌아보고 올려다볼 때 보이는 데까지 덮는다
+    this.shades.forEach((s, i) => s.setPosition(-w, -LOOKUP).setSize(w * 2 + SWAY, LOOKUP + Math.round((above * (i + 1)) / (SHADES + 1))).setVisible(above > 0));
     this.shadeSides();
     this.sprinkle(above + drop);
     this.fx.fit();
@@ -221,11 +221,11 @@ export class BattleScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const w = Math.floor(width / 2) - this.bg[0]!.width / 2;
     if (!g || w <= 0) return;
-    const [ink, dark] = [0x08060c, 0.72];
-    g.fillGradientStyle(ink, ink, ink, ink, dark, 0, dark, 0).fillRect(0, 0, w, height);
-    g.fillGradientStyle(ink, ink, ink, ink, 0, dark, 0, dark).fillRect(width - w, 0, w, height);
-    // 와 준 사람들 쪽을 돌아볼 때 보이는 왼쪽까지 잇는다
-    g.fillStyle(ink, dark).fillRect(-width, 0, width, height);
+    const [ink, dark, tall] = [0x08060c, 0.72, height + LOOKUP + SWAY];
+    g.fillGradientStyle(ink, ink, ink, ink, dark, 0, dark, 0).fillRect(0, -LOOKUP, w, tall);
+    g.fillGradientStyle(ink, ink, ink, ink, 0, dark, 0, dark).fillRect(width - w, -LOOKUP, w, tall);
+    // 와 준 사람들 쪽을 돌아볼 때 보이는 왼쪽까지 잇고, 화면이 흔들릴 때 드러나는 오른쪽 끝도 덮는다
+    g.fillStyle(ink, dark).fillRect(-width, -LOOKUP, width, tall).fillRect(width, -LOOKUP, SWAY, tall);
   }
 
   /** 배경 그림의 위쪽 끝(top)보다 높은 하늘에 별을 뿌린다. 와 준 사람들을 올려다볼 때 보이는 왼쪽까지 덮는다 */
@@ -258,7 +258,10 @@ export class BattleScene extends Phaser.Scene {
     const floor = this.scale.height - Math.round(this.foot() / this.scale.zoom);
     const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: Math.min(this.scale.height, floor + FRONT - HEEL), floor, roof: (from, to) => this.roof(from, to) };
     const yard = yardOf(v.side, ground);
-    if (v.boss) return throne(yard, ground, { wide: v.body.wide, tall: v.tall, rooted: v.rooted });
+    if (v.boss) {
+      const seat = throne(yard, ground, { wide: v.body.wide, tall: v.tall, rooted: v.rooted });
+      return { ...seat, x: seat.x - v.near };
+    }
     const lord = this.battle.boss !== null && v.side === 'enemy' ? [...this.views.values()].find((x) => x.boss) : undefined;
     if (lord) {
       const c = this.slot(lord);
@@ -309,7 +312,8 @@ export class BattleScene extends Phaser.Scene {
   /** 가만히 있을 때의 자세. 예고가 몸으로도 보이게 한다 */
   private restOf(u: Unit): Pose {
     if (has(u, 'sprawled')) return 'down';
-    if ((has(u, 'stun') || has(u, 'broken')) && u.side === 'enemy') return flairOf(u).broken?.pose ?? 'stun';
+    if (has(u, 'broken') && u.side === 'enemy') return flairOf(u).broken?.pose ?? 'stun';
+    if (has(u, 'stun') && u.side === 'enemy') return 'stun';
     const p = u.plan;
     if (p?.kind === 'skill' && MOB_SKILLS[p.skill].duel) return (['ready', 'lean', 'back'] as const)[u.mem.lean ?? 1] ?? 'lean';
     return u.charging ? (MOB_ACTS[u.charging.skill].brew ?? 'cast') : 'idle';

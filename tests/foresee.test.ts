@@ -4,7 +4,8 @@ import { incoming, look, sooner } from '../src/core/ai/view';
 import { NAMED_MAX, ORB_FULL, forecast, has, linksOn, living, react, readyLinks, resolveRound, slips, startBattle, unitOf } from '../src/core/battle';
 import { castCombo } from '../src/core/battle/combos';
 import { heroAct } from '../src/core/battle/heroes';
-import { dragOut } from '../src/core/battle/state';
+import { regroup } from '../src/core/battle/foes';
+import { dragOut, moveNo } from '../src/core/battle/state';
 import { makeHero, planOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
 import { BOSS_IDS, KING_IDS } from '../src/data/mobs';
@@ -251,12 +252,25 @@ describe('앞사람의 일을 미리 그린 것', () => {
     }
   });
 
+  /** 왕의 반응까지 치른다 */
+  const whole = (b: Battle, u: Unit, o: Order): void => {
+    u.mem.move = moveNo(o.cmd, o.stance);
+    heroAct(b, [], u, o.cmd as never);
+    react(b, [], u, o.cmd);
+  };
+  /** 왕과 맞선 자리를 꾸미고 그린 것과 치른 것을 견준다. 남아 있는지와 모습까지 본다 */
+  const against = (king: KingId, mobs: MobId[], cls: ClassId, set: (b: Battle, u: Unit) => Order): Trio => {
+    const trio = both(cls, [], (b, u) => {
+      b.boss = king;
+      return set(b, u);
+    }, whole, [king, ...mobs]);
+    alike(trio, `${king}, ${cls}`);
+    const looks = (b: Battle): object[] => b.units.map((u) => ({ uid: u.uid, gone: u.gone, form: u.form }));
+    expect(looks(trio[1]), king).toEqual(looks(trio[2]));
+    return trio;
+  };
+
   describe('여우굴 둘레의 성질과 왕', () => {
-    /** 왕의 반응까지 치른다 */
-    const whole = (b: Battle, u: Unit, o: Order): void => {
-      heroAct(b, [], u, o.cmd as never);
-      react(b, [], u, o.cmd);
-    };
     /** 저마다의 기본 공격, 하나를 치는 기술, 모두를 치는 기술 */
     const ways: [ClassId, (u: Unit, to: Unit) => Order][] = [
       ...CLASS_IDS.map((cls): [ClassId, (u: Unit, to: Unit) => Order] => [cls, (_, to) => hit(to)]),
@@ -291,18 +305,6 @@ describe('앞사람의 일을 미리 그린 것', () => {
         }
       }
     });
-
-    /** 왕과 맞선 자리를 꾸미고 그린 것과 치른 것을 견준다. 남아 있는지와 모습까지 본다 */
-    const against = (king: KingId, mobs: MobId[], cls: ClassId, set: (b: Battle, u: Unit) => Order): Trio => {
-      const trio = both(cls, [], (b, u) => {
-        b.boss = king;
-        return set(b, u);
-      }, whole, [king, ...mobs]);
-      alike(trio, `${king}, ${cls}`);
-      const looks = (b: Battle): object[] => b.units.map((u) => ({ uid: u.uid, gone: u.gone, form: u.form }));
-      expect(looks(trio[1]), king).toEqual(looks(trio[2]));
-      return trio;
-    };
 
     it('산삼 잎을 건드리면 왕이 끌려 나오거나 옻이 오르는 것까지 그린다', () => {
       for (const cls of ['warrior', 'mage'] as const) {
@@ -354,6 +356,47 @@ describe('앞사람의 일을 미리 그린 것', () => {
         hero(b, 'mage').hp = 0;
         return does({ kind: 'item', item: 'ginseng', target: 'mage' });
       }), '산삼 뿌리');
+    });
+  });
+
+  describe('반달 고개 둘레의 성질과 왕', () => {
+    it('되풀이한 수가 읽혀 되받아 맞는 것까지 그린다', () => {
+      for (const [cls, order] of [['warrior', (_: Unit, to: Unit) => hit(to)], ['mage', (u: Unit, to: Unit) => cast(u, 'fire', to)]] as const) {
+        for (const again of [true, false]) {
+          const [before, , after] = against('mantisking', ['lostrogue'], cls, (b, u) => {
+            const o = order(u, foe(b));
+            u.mem.last = again ? moveNo(o.cmd, o.stance) : 0;
+            Object.assign(foe(b), { atk: 60, stance: 'normal' });
+            return o;
+          });
+          expect(hero(after, cls).hp < hero(before, cls).hp, `${cls}, ${again}`).toBe(again);
+        }
+      }
+    });
+
+    it('맞은 날다람쥐가 줄을 옮기는 것까지 그린다', () => {
+      const [before, drawn, real] = both('mage', [], (b, u) => cast(u, 'fire', foe(b)), (b, u, o) => {
+        whole(b, u, o);
+        regroup(b, []);
+      }, ['flyingsq', 'lostrogue', 'lostmage']);
+      const lines = (b: Battle): number[] => foes(b).map((x) => x.row);
+      expect(lines(drawn)).toEqual(lines(real));
+      expect(lines(real)).not.toEqual(lines(before));
+    });
+
+    it('맨 앞의 땃쥐가 물기 전에 쓰러지면 뒤의 것이 물지 못하는 것까지 그린다', () => {
+      for (const early of [true, false]) {
+        const b = stage({ heroes: ['mage', 'warrior'], mobs: ['shrew', 'shrew', 'shrew'] });
+        const [head, ...rest] = foes(b) as [Unit, ...Unit[]];
+        const m = hero(b, 'mage');
+        head.hp = 1;
+        for (const x of foes(b)) x.spd = 500;
+        m.spd = early ? 5_000 : 1;
+        const v = look(b, hero(b, 'warrior'), { mage: cast(m, 'fire', head) });
+        expect(rest.map((x) => unitOf(v.b, x.uid).plan?.kind), `${early}`).toEqual(rest.map(() => (early ? 'idle' : 'attack')));
+        const ev = resolveRound(b, { mage: cast(m, 'fire', head), warrior: does({ kind: 'rest' }) });
+        expect(ev.filter((e) => e.t === 'trip')).toHaveLength(early ? rest.length : 0);
+      }
     });
   });
 
@@ -524,6 +567,17 @@ describe('앞사람의 일을 미리 그린 것', () => {
     const [, drawn, real] = both('rogue', [], (b, u) => (Object.assign(foe(b), { hp: 1000 }), Object.assign(u, { hp: 50, leech: 0 }), cast(u, 'drain', foe(b))), undefined, ['lizard', 'lostrogue', 'lostmage']);
     expect([foe(real).hp, hero(real, 'rogue').hp]).toEqual([1, 50]);
     expect([foe(drawn).hp, hero(drawn, 'rogue').hp]).toEqual([1, 50]);
+  });
+
+  it('버틴 적에게서 나눠 받을 것과, 솔방울에 휩쓸려 쓰러진 적에게서 되찾을 것을 부풀리지 않는다', () => {
+    const [held, drawn, real] = both('rogue', [], (b, u) => (Object.assign(foe(b), { hp: 3 }), Object.assign(foe(b).status, { curse: 3 }), cast(u, 'dance', foe(b))), undefined, ['roach', 'lostrogue', 'lostmage']);
+    const healed = (b: Battle): number => sum(living(b, 'ally').map((u) => u.hp)) - sum(living(held, 'ally').map((u) => u.hp));
+    expect(foe(real).hp).toBe(1);
+    expect(Math.abs(healed(drawn) - healed(real))).toBeLessThan(2);
+    const combo = both('warrior', [], (b) => (Object.assign(b, { momentum: 100 }), foes(b).slice(0, 2).forEach((f) => (f.hp = 3)), does({ kind: 'combo', combo: 'flamesword', mate: 'mage', target: foe(b).uid })), (b, u) => castCombo(b, [], u, hero(b, 'mage'), 'flamesword', foe(b).uid), ['pinecone', 'pinecat', 'lostmage']);
+    const [mine, theirs] = combo.slice(1).map((b) => hero(b, 'warrior').hp - hero(combo[0], 'warrior').hp) as [number, number];
+    expect(theirs).toBeGreaterThan(0);
+    expect(near(mine, theirs, 0.08), `${mine}로 보았는데 ${theirs}`).toBe(true);
   });
 });
 

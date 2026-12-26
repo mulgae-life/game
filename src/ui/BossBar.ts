@@ -1,6 +1,34 @@
-import type { StatusId } from '../core/types';
+import type { StatusId, Unit } from '../core/types';
+import { MOBS } from '../data/mobs';
 import { statusOf } from '../data/status';
 import { el, icon } from './dom';
+
+/** 왕마다 다른 것을 겨루는 눈금 */
+export interface Dial {
+  name: string;
+  now: number;
+  most: number;
+  /** 가운데에서 시작해 이쪽과 저쪽으로 밀고 밀린다 */
+  tug?: true;
+  /** 차오를수록 위험하다 */
+  hot?: true;
+}
+export function dialOf({ mob, mem }: Unit): Dial | null {
+  const rule = mob && MOBS[mob].rule;
+  const now = mem.gauge ?? 0;
+  switch (rule?.kind) {
+    case 'duel':
+      return { name: '칼끝', now, most: rule.sways };
+    case 'shove':
+      return { name: '모래판', now, most: rule.steps, tug: true, hot: true };
+    case 'song':
+      return { name: '흥', now, most: rule.joy };
+    case 'blaze':
+      return { name: '불길', now, most: rule.bursts, hot: true };
+    default:
+      return null;
+  }
+}
 
 /** 주인의 체력. 숫자까지 보여 주어 마지막 싸움에서 0 하나가 지워지는 것을 볼 수 있다 */
 export class BossBar {
@@ -12,6 +40,7 @@ export class BossBar {
   private readonly marks = el('span', 'boss-marks');
   /** 껍데기가 막아 줄 남은 수 */
   private readonly plates = el('span', 'boss-shell');
+  private readonly scale = el('span', 'boss-dial');
   private readonly call = el('span', { class: 'boss-call', attrs: { 'aria-hidden': 'true' } });
   private readonly job = el('p', { class: 'boss-mend', attrs: { hidden: '' } });
   private readonly jobShare = el('b');
@@ -22,7 +51,7 @@ export class BossBar {
 
   constructor() {
     this.job.append('운영자가 고치는 중', el('span', 'bar', this.jobFill), this.jobShare);
-    this.root.append(el('p', 'boss-top', this.name, this.plates, this.marks, this.call, this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
+    this.root.append(el('p', 'boss-top', this.name, this.plates, this.scale, this.marks, this.call, this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
   }
 
   /** 운영자가 0을 고친 만큼. 다 고쳤거나 고칠 일이 없으면 null */
@@ -43,6 +72,7 @@ export class BossBar {
     this.root.hidden = false;
     this.status([]);
     this.shell(0);
+    this.dial(null);
     this.mend(null);
     this.ghost.style.width = '100%';
     this.set(hp, maxHp);
@@ -72,6 +102,18 @@ export class BossBar {
     this.plates.replaceChildren(...Array.from({ length: left }, () => el('i')));
     if (left > 0) this.plates.setAttribute('aria-label', `껍데기 ${left}겹`);
     else this.plates.removeAttribute('aria-label');
+  }
+
+  dial(d: Dial | null): void {
+    this.scale.replaceChildren();
+    if (!d) return;
+    const { name, now, most, tug, hot } = d;
+    // 왕은 오른쪽에 서서 왼쪽으로 다가온다
+    const on = (i: number): boolean => (tug ? i === most - now : i < now);
+    const pips = Array.from({ length: tug ? most * 2 + 1 : most }, (_, i) => el('i', [on(i) && 'on', tug && i === most && 'mid'].filter(Boolean).join(' ')));
+    const says = tug ? (now === 0 ? '한가운데' : `${Math.abs(now)}걸음 ${now > 0 ? '다가옴' : '밀려남'}`) : `${most}칸 가운데 ${now}칸`;
+    this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...pips, el('span', 'aloud', `${name} ${says}`));
+    this.scale.classList.toggle('hot', hot === true && now >= most - 1);
   }
 
   mark(s: StatusId, on: boolean): void {

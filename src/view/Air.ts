@@ -59,6 +59,12 @@ const DENS: Partial<Record<DenId, Kind>> = {
   flowerbed: { ...POLLEN, count: 26, colors: [0xf0d870, 0xf0a0c0], vy: [-7, 2], blink: 0.9 },
   cliffnest: { count: 12, colors: [0xe8e0f0, 0xc0b0d8], size: [2, 5], vx: [12, 26], vy: [-1, 1], sway: 2, blink: 0.4, alpha: 0.4, streak: 'mist' },
   ginsengvale: FIREFLY,
+  // 깃털, 댓잎, 송홧가루, 반딧불이, 불티
+  owlwood: { count: 14, colors: [0xe0e8f8, 0xa8b8d8], size: [1, 2], vx: [-5, 5], vy: [4, 10], sway: 14, blink: 0, alpha: 0.85 },
+  bamboo: { count: 14, colors: [0x98d0b8, 0x64a878], size: [1, 2], vx: [-16, -4], vy: [10, 20], sway: 12, blink: 0, alpha: 0.9 },
+  pinepass: { ...POLLEN, count: 24, colors: [0xf0d870, 0xe8c050], vx: [10, 22], vy: [-2, 4] },
+  cicadavale: FIREFLY,
+  burntpass: { count: 22, colors: [0xfcc038, 0xf07c18, 0xc83c10], size: [1, 2], vx: [-4, 8], vy: [-26, -10], sway: 6, blink: 1.8, alpha: 0.9 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

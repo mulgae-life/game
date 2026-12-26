@@ -268,7 +268,7 @@ export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   if (boss === 'bulgasari' && !flagged(run, 'void-fixed')) run.flags = run.flags.filter((f) => !VOID_SCENES.includes(f));
   return startBattle({
     rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: run.loop, difficulty: run.difficulty,
-    momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, mended: run.loop > 0 || flagged(run, 'void-fixed'), flags: run.flags,
+    momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, purse: run.coins, mended: run.loop > 0 || flagged(run, 'void-fixed'), flags: run.flags,
   });
 }
 

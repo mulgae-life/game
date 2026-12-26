@@ -90,6 +90,18 @@ export interface CharmDef {
   afar?: number;
   /** 산삼을 쓰면 모두가 되찾는 체력의 몫 */
   broth?: number;
+  /** 공격이 빗나가지 않고, 가려진 예고도 보인다 */
+  trues?: true;
+  /** 쓰러질 공격을 이만큼의 돈으로 막는다. 레벨에 곱한다. times는 한 싸움에 막는 수다 */
+  owes?: { fee: number; times: number };
+  /** 지난 턴과 다른 자세를 잡으면 더 아프게 때리는 몫 */
+  shifts?: number;
+  /** 수비 자세와 껍데기가 막는 피해에서 뚫고 들어가는 몫 */
+  bores?: number;
+  /** 합격기를 쓰고도 남는 기세 */
+  keeps?: number;
+  /** 불이 더 아픈 몫과, 화상이 더 가는 턴 */
+  fires?: { by: number; turns: number };
   desc: string;
 }
 

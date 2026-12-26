@@ -75,6 +75,11 @@ const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
   flowerbed: { backdrop: '#0c2830', footing: 'step_grass' },
   cliffnest: { backdrop: '#1c3020', footing: 'step_stone' },
   ginsengvale: { backdrop: '#181010', footing: 'step_grass' },
+  owlwood: { backdrop: '#182044', footing: 'step_grass' },
+  bamboo: { backdrop: '#184840', footing: 'step_grass' },
+  pinepass: { backdrop: '#241c1c', footing: 'step_grass' },
+  cicadavale: { backdrop: '#1c3020', footing: 'step_grass' },
+  burntpass: { backdrop: '#241c1c', footing: 'step_grass' },
 };
 
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */

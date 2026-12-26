@@ -16,7 +16,7 @@ import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/ski
 import { STATUSES } from '../src/data/status';
 import { TOWN_ROWS } from '../src/data/town';
 import { GEAR_ICON } from '../src/ui/words';
-import { COMBO_ACTS, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, strikeOf } from '../src/view/battle/acts';
+import { COMBO_ACTS, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, strikeOf } from '../src/view/battle/acts';
 import { fieldTile, roadOf, townTile, type Tile } from '../src/view/ground';
 
 // 이름이 틀리면 그 순간이 와야 드러나는 것(그림, 효과, 소리)을 미리 찾는다
@@ -28,6 +28,13 @@ const written = (...patterns: RegExp[]): string[] => [...new Set(patterns.flatMa
 const missing = (names: Iterable<string>, have: object): string[] => [...new Set(names)].filter((n) => !(n in have));
 /** 모습이 바뀔 때마다의 연출. 모습은 많아야 다섯이다 */
 const CHANGES = Object.values(FLAIR).flatMap((f) => (f.change ? [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].filter((c) => c !== a).map((c) => f.change!(a, c))) : []));
+/** 이 몹의 연출이 트는 그림 */
+const flair = (id: string): (string | undefined)[] => {
+  const f = FLAIR[id as keyof typeof FLAIR];
+  if (!f) return [];
+  const changes = f.change ? [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].map((c) => (a === c ? undefined : f.change!(a, c).fx))) : [];
+  return [f.spark, f.last, f.emerge, f.trace, f.wards, f.drums, f.dials?.up?.fx, f.dials?.down?.fx, ...(f.pops ?? []), ...changes];
+};
 
 describe('소리', () => {
   it('화면이 부르는 효과음이 모두 있다', () => {
@@ -38,8 +45,8 @@ describe('소리', () => {
 
   it('기술마다 정한 효과음이 모두 있다', () => {
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined)), ...CLASS_IDS.map((c) => strikeOf(undefined, c))];
-    const growls = Object.values(FLAIR).flatMap((f) => f.growl ?? []);
-    expect(missing([...growls, ...CHANGES.flatMap((c) => c.sfx ?? []), ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
+    const growls = Object.values(FLAIR).flatMap((f) => [f.growl, f.dials?.up?.sfx, f.dials?.down?.sfx].filter((n) => n !== undefined));
+    expect(missing([...growls, ...Object.values(STATUS_ACTS).map((a) => a.sfx), ...CHANGES.flatMap((c) => c.sfx ?? []), ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
   });
 
   it('부르는 곡이 모두 있다', () => {
@@ -65,7 +72,7 @@ describe('그림', () => {
   it('효과가 모두 있다', () => {
     const skills = [...Object.values(SKILLS), ...Object.values(MOB_SKILLS)].map((s) => s.fx).filter((f): f is string => typeof f === 'string' && f !== '');
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx)];
-    const flairs = [...Object.values(FLAIR).flatMap((f) => [f.spark, f.last, f.emerge]), ...CHANGES.map((c) => c.fx)].filter((n) => n !== undefined);
+    const flairs = [...Object.keys(FLAIR).flatMap(flair), ...SPORES, ...Object.values(STATUS_ACTS).map((a) => a.fx)].filter((n) => n !== undefined);
     expect(missing([...skills, ...strikes, ...flairs, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
   });
 
@@ -105,10 +112,6 @@ describe('그림', () => {
     /** 이 효과를 받아 두는 땅. 어디서나 쓰는 것이면 없다 */
     const kept = (names: (string | undefined)[]): string[] => [...new Set(names.flatMap((n) => (n && sheets.get(ATLAS.fx[n]!.sheet)) || []))];
     const dens = DEN_IDS.map(denOf);
-    const flair = (id: string): (string | undefined)[] => {
-      const f = FLAIR[id as keyof typeof FLAIR];
-      return f ? [f.spark, f.last, f.emerge, ...(f.change ? [0, 1, 2, 3, 4].flatMap((a) => [0, 1, 2, 3, 4].map((c) => (a === c ? undefined : f.change!(a, c).fx))) : [])] : [];
-    };
     for (const d of dens) {
       const own = [...Object.keys(d.mobs), d.king].map((m) => strikeOf(m as Parameters<typeof strikeOf>[0], undefined).fx);
       const used = kept([...own, ...Object.values(d.skills).map((s) => s.fx), ...flair(d.king)]);

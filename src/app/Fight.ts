@@ -14,6 +14,7 @@ import { COMBOS, MOB_SKILLS, SKILLS, STANCES } from '../data/skills';
 import { LINKS } from '../data/links';
 import type { Switches } from '../ui/BattlePanel';
 import { bolt, chain, hindsight } from '../ui/advice';
+import { dialOf } from '../ui/BossBar';
 import type { Star } from '../ui/CutIn';
 import { unitVital } from '../ui/PartyBar';
 import { infoWindow } from '../ui/infoWindow';
@@ -357,6 +358,7 @@ export class Fight {
     else bar.set(boss.hp, boss.maxHp);
     bar.title(boss.name);
     bar.shell(boss.mem.shell ?? 0);
+    bar.dial(dialOf(boss));
     bar.status(Object.keys(boss.status) as StatusId[]);
   }
 
@@ -412,6 +414,11 @@ export class Fight {
       case 'shell':
         if (lord) bar.shell(e.left);
         return;
+      case 'gauge': {
+        const dial = dialOf(unit(e.uid)!);
+        if (dial) bar.dial({ ...dial, now: e.now });
+        return;
+      }
       case 'cheer':
         this.h.shell.cheers.add(e.text, e.name);
         log.add(`${e.name}: ${e.text}`, 'chat');

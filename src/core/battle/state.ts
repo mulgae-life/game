@@ -2,12 +2,12 @@ import { DIFFICULTIES } from '../../data/difficulty';
 import { curveAt } from '../../data/curve';
 import { charmOf } from '../../data/gear';
 import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
-import { MOB_SKILLS } from '../../data/skills';
+import { MOB_SKILLS, SKILL_IDS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { MIRROR, type Trait } from '../../data/traits';
 import { josa } from '../korean';
 import { int } from '../rng';
-import type { Battle, BattleEvent, MobId, StanceId, StatusId, Unit } from '../types';
+import type { Battle, BattleEvent, Command, MobId, SkillId, StanceId, StatusId, Unit } from '../types';
 
 // 전투 상태를 들여다보고 상태 이상과 자리를 다루는 바탕 함수들
 
@@ -34,12 +34,22 @@ export const has = (u: Unit, s: StatusId): boolean => (u.status[s] ?? 0) > 0;
 export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun') && !has(u, 'sprawled') && !held(u);
 /** 몹이 타고난 성질 */
 export const traitOf = (u: Unit): Trait | undefined => (u.mob ? MOBS[u.mob].trait : undefined);
+/** 건드리기 전에는 아무것도 하지 않는 적이 아직 쉬고 있는지 */
+export const dozes = (u: Unit): boolean => traitOf(u)?.id === 'lazy' && !u.mem.stirred;
+/** 소리를 내고 있는지. 굳거나 겁을 먹거나 홀리면 입을 다문다 */
+export const sings = (u: Unit): boolean => canAct(u) && !has(u, 'fear') && !has(u, 'charm');
+/** 수마다 매긴 번호. 반격은 기본 공격과 다른 수로 친다. 합격기와, 치지 않는 것은 0이라 읽히지 않는다 */
+export const moveNo = (cmd: Command, stance: StanceId): number => (cmd.kind === 'attack' ? (stance === 'counter' ? 1 : 2) : cmd.kind === 'skill' ? 3 + SKILL_IDS.indexOf(cmd.skill) : 0);
+/** 그 번호의 수로 쓴 기술. 기본 공격과 반격이면 없다 */
+export const skillNo = (n: number): SkillId | undefined => SKILL_IDS[n - 3];
+/** 지난 턴과 같은 수라서 적이 읽고 흘려 내는지 */
+export const foretold = (u: Unit, to: Unit, move = 0): boolean => to.mem.reads === 1 && move > 0 && move === u.mem.last && canAct(to) && !has(to, 'broken');
 /** 뒤를 잡힌 적들이 쉬는 첫 턴인지 */
 export const caught = (b: Battle): boolean => b.ambush && b.round === 1;
 /** 자세를 골라 잡을 수 있는지 */
 export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[]).some((s) => has(u, s) && statusOf(s).pose);
 /** 얼굴을 가렸거나 어둠에 숨어, 자세와 하려는 일이 화면에 보이지 않는 적 */
-export const veiled = (u: Unit): boolean => u.mob !== undefined && (MOBS[u.mob].faceless === true || u.mem.gloom === 1) && !has(u, 'stun');
+export const veiled = (u: Unit): boolean => u.mob !== undefined && (MOBS[u.mob].faceless === true || u.mem.gloom === 1) && !u.mem.bared && !has(u, 'stun');
 /** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
 export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
 /** 머리 위에 내건 자세. 거꾸로 움직이는 적은 반대로 내건다. 예상 피해는 이 말에 속지 않는다 */
@@ -62,30 +72,39 @@ export function spend(u: Unit, key: string): boolean {
 /** 물속이나 땅속에 숨었거나 뻗어 있어 아무것도 닿지 않는 적인지 */
 export const buried = (u: Unit): boolean => has(u, 'under') || has(u, 'sprawled');
 /** 숨거나 붙들려 아무것도 닿지 않는 사람과 적을 뺀 상대편 */
-const open = (b: Battle, from: Unit): Unit[] => living(b, other(from.side)).filter((u) => !has(u, 'hide') && !has(u, 'sprawled') && !held(u));
+const open = (b: Battle, from: Unit): Unit[] => living(b, other(from.side)).filter((u) => (!has(u, 'hide') || has(u, 'moonlit') || traitOf(from)?.id === 'seer') && !has(u, 'sprawled') && !held(u));
 const inFront = (list: Unit[]): Unit[] => list.filter((u) => u.row === 0);
+/** 덤불인 척 숨어 있어 따로 겨눌 수 없는 것을 뺀 나머지. 그것만 남았으면 그대로다 */
+const unmasked = (list: Unit[]): Unit[] => {
+  const plain = list.filter((u) => !u.mem.lurk);
+  return plain.length > 0 ? plain : list;
+};
 
 /** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다. 떠 있는 적에게도 닿지 않는다 */
 export function reachable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   const foes = open(b, from).filter((u) => !has(u, 'under'));
   if (reach === 'any') return foes;
-  const low = foes.filter((u) => !has(u, 'aloft'));
+  const low = unmasked(foes.filter((u) => !has(u, 'aloft')));
   const front = inFront(low);
   return front.length > 0 ? front : low;
 }
 
 /** 하나만 골라 칠 때 겨눌 수 있는 적. 대신 맞는 허물이 있으면 그것뿐이고, 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
 export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
-  const foes = reachable(b, from, reach);
+  const foes = unmasked(reachable(b, from, reach));
   const husks = foes.filter((u) => traitOf(u)?.id === 'decoy');
   if (husks.length > 0) return husks;
   const front = inFront(foes);
   return front.some((u) => traitOf(u)?.id === 'guard' && canAct(u)) ? front : foes;
 }
 
-/** 적이 노릴 수 있는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노린다 */
+/** 적이 노릴 수 있는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노린다. 달빛을 따라가는 왕은 비친 사람이 뒷줄에 있어도 날아가 덮친다 */
 export function quarry(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const trait = traitOf(u)?.id;
+  if (u.mob && MOBS[u.mob].rule?.kind === 'moon') {
+    const lit = reachable(b, u, 'any').filter((x) => has(x, 'moonlit'));
+    if (lit.length > 0) return lit;
+  }
   if (trait === 'leap') {
     const back = reachable(b, u, 'any').filter((x) => x.row === 1);
     if (back.length > 0) return back;
@@ -104,7 +123,7 @@ export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u
 // ───────── 상태 ─────────
 
 /** 정화와 부적으로 씻기는 것 */
-export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked'];
+export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked', 'cracked', 'sooty'];
 
 /** 허물을 단 사람은 전투마다 한 번, 처음 걸리는 나쁜 것을 벗어 버린다 */
 function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
@@ -116,6 +135,8 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
   // 뻗어 있는 것에는 아무것도 닿지 않는다
   if ((has(u, 'sprawled') && BAD.includes(s)) || molts(ev, u, s)) return;
+  const { stacks } = statusOf(s);
+  if (stacks) u.mem[s] = has(u, s) ? Math.min(stacks, (u.mem[s] ?? 1) + 1) : 1;
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
   u.status[s] = Math.max(u.status[s] ?? 0, turns + 1);
   if (statusOf(s).pose === 'drop') u.stance = 'normal';
@@ -156,6 +177,21 @@ export function freeLane(b: Battle, side: Unit['side'], row: 0 | 1, from = 0): n
   return LANES[side] - 1;
 }
 
+/** 적이 새로 설 자리. 앞줄의 첫 자리는 주인의 것이라 비켜 선다 */
+const berth = (b: Battle, row: 0 | 1): number => freeLane(b, 'enemy', row, b.boss && row === 0 ? 1 : 0);
+
+/** 활강하는 적은 맞고 나면 앞줄과 뒷줄을 오간다. 얼거나 굳으면 옮겨 가지 못한다 */
+export function flit(b: Battle, ev: BattleEvent[]): void {
+  for (const u of living(b, 'enemy')) {
+    if (!u.mem.glided) continue;
+    delete u.mem.glided;
+    if (has(u, 'stun') || has(u, 'frost')) continue;
+    const row = u.row === 0 ? 1 : 0;
+    Object.assign(u, { row, lane: berth(b, row) });
+    ev.push({ t: 'row', uid: u.uid, row, lane: u.lane });
+  }
+}
+
 /** 뒷줄에 선 사람을 앞줄로 끌어낸다 */
 export function dragOut(b: Battle, ev: BattleEvent[], u: Unit, turns: number): void {
   if (u.row === 0 || has(u, 'vajra') || molts(ev, u, 'dragged')) return;
@@ -179,7 +215,8 @@ function goHome(b: Battle, ev: BattleEvent[], u: Unit): void {
 function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   if (trait?.id === 'hatch') return { hatch: trait.turns };
   if (trait?.id === 'shell') return { shell: trait.hits };
-  if (trait?.id === 'runner' || trait?.id === 'bloom') return { left: trait.turns };
+  if (trait?.id === 'runner' || trait?.id === 'bloom' || trait?.id === 'mayfly') return { left: trait.turns };
+  if (trait?.id === 'lurk') return { lurk: 1 };
   // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
   if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };
   return {};
@@ -187,6 +224,8 @@ function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
 
 export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const m = MOBS[mob];
+  /** 가려진 예고를 꿰뚫어 보는 노리개를 단 사람이 있는지 */
+  const bared = living(b, 'ally').some((x) => charmOf(x)?.trues);
   const lift = b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
   const level = m.level + lift;
   /** 오른 레벨을 바퀴 수로 친 것 */
@@ -201,7 +240,7 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
     uid: `e${b.nextUid++}`, side: 'enemy', name: m.name, mob, form: 0, look: null, level, exp: 0,
     hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * loops)), spd: Math.round(m.spd + loops * 12),
     crit: 5, leech: 0, power: 0, evade: m.evade ?? 0.03, row, lane, stance: 'normal', status: {}, sting: {}, slots: [], cooldown: {}, mastery: {},
-    arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: primed(b, m.trait), gone: false,
+    arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: { ...primed(b, m.trait), ...(bared ? { bared: 1 } : {}) }, gone: false,
   };
 }
 
@@ -217,8 +256,7 @@ export function joins(b: Battle, ev: BattleEvent[], u: Unit): boolean {
 export function summon(b: Battle, ev: BattleEvent[], mobs: readonly MobId[], hollow = false, frail = 1): void {
   for (const mob of mobs) {
     const row = MOBS[mob].row;
-    // 앞줄의 첫 자리는 주인의 것이라 비켜 선다
-    const u = mobUnit(b, mob, row, freeLane(b, 'enemy', row, b.boss && row === 0 ? 1 : 0));
+    const u = mobUnit(b, mob, row, berth(b, row));
     if (hollow) u.mem.hollow = 1;
     // 불려 온 턴은 세지 않는다
     if (u.mem.hatch) u.mem.hatch += 1;

@@ -1,8 +1,9 @@
 import { HURT_LINES } from '../../data/lines';
 import { CHARMS, charmOf, type CharmDef } from '../../data/gear';
+import { ITEMS, ITEM_IDS } from '../../data/items';
 import { MOBS, isBoss, planted } from '../../data/mobs';
 import { ARTS, SLOTS, type ArtDef } from '../../data/classes';
-import { SKILLS, STANCES } from '../../data/skills';
+import { SKILLS, STANCES, STANCE_IDS } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import { WISH } from '../../data/wishes';
@@ -10,7 +11,7 @@ import { jeon, josa } from '../korean';
 import { derive, knownSkills } from '../party';
 import { chance, int, next, pick } from '../rng';
 import type { Battle, BattleEvent, Edge, Elem, StanceId, StatusId, Unit } from '../types';
-import { buried, cleanse, clearStatus, freeLane, has, held, joins, living, mobUnit, ratio, setStatus, spend, sting, traitOf } from './state';
+import { buried, cleanse, clearStatus, dozes, foretold, freeLane, has, held, joins, living, mobUnit, ratio, setStatus, sings, spend, sting, traitOf } from './state';
 
 // 피해와 회복, 쓰러짐과 성장
 
@@ -35,6 +36,10 @@ export interface Hit {
   near?: boolean;
   /** 여럿을 함께 덮치는 타격. 날쌘 적도 피하지 못한다 */
   wide?: boolean;
+  /** 합격기에 함께 나선 짝이 달빛을 받고 있다 */
+  lit?: boolean;
+  /** 고치면서 덤으로 들어가는 것. 치는 수가 아니라 읽히지 않는다 */
+  bonus?: boolean;
 }
 
 export const wishedAtk = (b: Battle, atk: number): number => (b.wish === 'atk' ? Math.round(atk * (1 + WISH.by)) : atk);
@@ -45,8 +50,9 @@ export function baneOf(u: Unit, elem: Elem | undefined): number {
   return (elem && bane && bane[Math.min(u.form, bane.length - 1)]?.[elem]) ?? 1;
 }
 
-/** 일행이 함께 쌓는 기세 */
+/** 일행이 함께 쌓는 기세. 곁에서 시끄럽게 굴면 차지 않는다 */
 export function rouse(b: Battle, amount: number): void {
+  if (living(b, 'enemy').some((u) => traitOf(u)?.id === 'din' && sings(u))) return;
   const pearl = living(b, 'ally').some((u) => u.charm === 'pearl') ? CHARMS.pearl.by : 1;
   b.momentum = Math.max(0, Math.min(100, b.momentum + amount * pearl * (b.boss || b.yard?.lordly ? ROUSE.boss : 1)));
 }
@@ -58,11 +64,16 @@ export const critMean = (u: Unit): number => 1 + (u.crit / 100) * (critRate(u) -
 
 /** 처음 오는 공격을 아직 피할 수 있는 날쌘 적인지. 한 번 피하면 그 턴과 다음 턴에는 숨이 차서 피하지 못한다 */
 export const slips = (b: Battle, u: Unit): boolean => traitOf(u)?.id === 'nimble' && !winded(b, u) && !has(u, 'stun') && !has(u, 'frost');
+/** 이 사람이 치는 첫 공격을 그 적이 피하는지. 빗나가지 않게 하는 노리개를 단 사람은 놓치지 않는다 */
+export const ducks = (b: Battle, from: Unit, to: Unit): boolean => slips(b, to) && !charmOf(from)?.trues;
 /** 날쌔게 피하고 숨이 찼는지 */
 export const winded = (b: Battle, u: Unit): boolean => b.round <= (u.mem.slipped ?? -1) + 1;
 
 /** 맞지 않고 피할 확률 */
 export const evadeOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : u.evade + (has(u, 'dodge') ? STATUSES.dodge.by : 0));
+
+/** 이 사람이 치는 공격이 빗나갈 확률. 눈에 재가 들어가면 자주 빗나가고, 빗나가지 않게 하는 노리개도 있다 */
+export const missOf = (from: Unit, to: Unit): number => (charmOf(from)?.trues ? 0 : Math.min(1, evadeOf(to) + (has(from, 'sooty') ? STATUSES.sooty.by : 0)));
 
 /** 이 자세로 맞을 때의 배율. 몸에 밴 재주가 더 막아 준다 */
 export const braceOf = (to: Unit, pose: StanceId): number =>
@@ -74,8 +85,10 @@ export const braceOf = (to: Unit, pose: StanceId): number =>
 /** 맞는 자세가 바꾸는 배율. 뚫는 적 앞에서는 막아도 덜 다치지 않는다 */
 const guarded = (from: Unit, to: Unit, h: Hit): number => {
   const take = h.pure ? 1 : braceOf(to, to.stance);
-  return pierces(from) ? Math.max(1, take) : take;
+  return take >= 1 ? take : pierces(from) ? 1 : bored(from, take);
 };
+/** 막아서 줄어드는 배율을, 뚫는 노리개가 도로 늘린 것 */
+const bored = (from: Unit, take: number): number => take + (1 - take) * (charmOf(from)?.bores ?? 0);
 export const pierces = (u: Unit): boolean => traitOf(u)?.id === 'pierce';
 
 /** 방어도가 막아 내고 남는 비율. 때리는 쪽의 레벨이 높을수록 같은 방어도의 값어치가 준다 */
@@ -87,19 +100,20 @@ const pierceThrough = (from: Unit, def: number): number => {
 /** 얼굴을 빼앗긴 본인이 때리면 가짜가 크게 휘청인다 */
 const unmasks = (from: Unit, to: Unit): boolean => to.look !== null && from.cls === to.look;
 
-/** 곁에 선 것들 때문에 더 아프게 때리는 배율. 부하를 잃을 때마다 사나워지는 왕도 있다. without은 없다고 칠 적이다 */
+/** 곁에 선 것들 때문에 더 아프게 때리는 배율. 부하를 잃을 때마다 사나워지거나, 목청을 높일수록 세지는 왕도 있다. without은 없다고 칠 적이다 */
 export function backing(b: Battle, u: Unit, without?: Unit): number {
   if (!u.mob) return 1;
   const grief = (MOBS[u.mob].mourns ?? 0) * ((u.mem.mourned ?? 0) + (without && without.uid !== u.uid ? 1 : 0));
   const near = living(b, u.side).filter((x) => x.uid !== u.uid && x.uid !== without?.uid);
   const swarm = traitOf(u)?.id === 'swarm' ? TRAITS.swarm.by * near.filter((x) => x.mob === u.mob).length : 0;
-  return (1 + swarm) * (1 + grief) * (near.some((x) => traitOf(x)?.id === 'chief') ? 1 + TRAITS.chief.by : 1);
+  return (1 + swarm) * (1 + grief) * (u.mem.louder ?? 1) * (near.some((x) => traitOf(x)?.id === 'chief') ? 1 + TRAITS.chief.by : 1);
 }
 
-/** 부하가 서 있는 동안 왕이 덜 다치는 몫 */
+/** 곁에 선 것 덕분에 덜 다치는 몫. 부하가 가려 주는 왕과, 짝이 있는 적이 있다 */
 const coverOf = (b: Battle, u: Unit): number => {
-  const { cover = 0 } = u.mob ? MOBS[u.mob] : {};
-  return cover > 0 && living(b, u.side).some((x) => x.uid !== u.uid) ? cover : 0;
+  const twin = traitOf(u)?.id === 'twin';
+  const { cover = twin ? TRAITS.twin.by : 0 } = u.mob ? MOBS[u.mob] : {};
+  return cover > 0 && living(b, u.side).some((x) => x.uid !== u.uid && (!twin || x.mob === u.mob)) ? cover : 0;
 };
 
 /** 이번 턴에 다른 사람이 먼저 친 적인지 */
@@ -123,7 +137,12 @@ function edgeOf(b: Battle, from: Unit, to: Unit, h: Hit): Edge | undefined {
 /** 걸린 상태들이 바꾸는 배율. 주는 피해와 받는 피해 */
 const statusesOf = (u: Unit): StatusId[] => Object.keys(u.status) as StatusId[];
 const dealsOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * (statusOf(s).deals ?? 1), 1);
-const takesOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * (statusOf(s).takes ?? 1), 1);
+const takesOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * takesBy(u, s), 1);
+/** 이 상태 때문에 받는 피해에 곱하는 배율. 겹쳐 쌓인 것은 겹마다 거듭 곱한다 */
+export const takesBy = (u: Unit, s: StatusId): number => {
+  const { takes = 1, stacks } = statusOf(s);
+  return stacks ? takes ** (u.mem[s] ?? 1) : takes;
+};
 
 /** 턴마다 입히는 피해. 거는 사람의 힘은 걸 때 굳고, 맞는 쪽의 형편은 다칠 때마다 본다 */
 export const lasting = (from: Unit, base: number): number => base * (1 + from.power / 100) * dealsOf(from);
@@ -156,9 +175,13 @@ export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hi
   if (charm?.packs && inStep(b, from, pose)) amount *= 1 + charm.packs;
   if (charm?.snares && has(to, 'frost')) amount *= 1 + charm.snares;
   if (charm?.afar && !close(h)) amount *= 1 + charm.afar;
+  if (charm?.shifts && from.mem.pose !== undefined && STANCE_IDS[from.mem.pose] !== pose) amount *= 1 + charm.shifts;
+  if (charm?.fires && h.elem === 'fire') amount *= 1 + charm.fires.by;
+  // 달이 떠 있는 동안에는 빛이 든 사람만 또렷이 보고 친다
+  if (to.mem.dim) amount *= has(from, 'moonlit') || h.lit ? to.mem.bright! : to.mem.dim;
   if (traitOf(from)?.id === 'hunter' && ratio(to) < TRAITS.hunter.at) amount *= 1 + TRAITS.hunter.by;
   if (unmasks(from, to)) amount *= 1.5;
-  if (to.mem.shell) amount *= TRAITS.shell.by;
+  if (to.mem.shell) amount *= bored(from, TRAITS.shell.by);
   return amount * backing(b, from) * (1 - coverOf(b, to)) * baneOf(to, h.elem);
 }
 
@@ -180,14 +203,24 @@ export function worn(u: Unit, n: number): Unit {
   return { ...u, mem: { ...u.mem, shell: left }, ...(left === 0 && u.mob ? { stance: 'normal', status: { ...u.status, broken: 1 } } : {}) };
 }
 
-/** 쓰러질 공격을 아직 한 번 버틸 수 있는 적인지 */
-export const stands = (u: Unit): boolean => traitOf(u)?.id === 'sturdy' && !u.spent.includes('sturdy');
+/** 쓰러질 공격을 아직 한 번 버틸 수 있는 적인지. 불씨로 남는 것은 얼음 앞에서 버티지 못한다 */
+export function stands(u: Unit, elem?: Elem): boolean {
+  const id = traitOf(u)?.id;
+  return (id === 'sturdy' || (id === 'rise' && elem !== 'ice' && !has(u, 'frost'))) && !u.spent.includes(id);
+}
 /** 한 번 버틴다. 버틸 때 하는 짓은 몹마다 다르다 */
-export function endure(ev: BattleEvent[], u: Unit): boolean {
+export function endure(ev: BattleEvent[], u: Unit, elem?: Elem): boolean {
   const trait = traitOf(u);
-  if (trait?.id !== 'sturdy' || !spend(u, 'sturdy')) return false;
-  ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${trait.how}`, tone: 'bad' });
+  if (!stands(u, elem) || !trait || !spend(u, trait.id)) return false;
+  if (trait.id === 'sturdy') ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${trait.how}`, tone: 'bad' });
+  else smolder(ev, u);
   return true;
+}
+/** 쓰러지면서 불씨로 남는다. 턴이 끝나기 전에 한 번 더 맞으면 꺼진다 */
+function smolder(ev: BattleEvent[], u: Unit): void {
+  Object.assign(u, { form: 1, charging: null, stance: 'normal', plan: { kind: 'idle' }, tell: null });
+  u.mem.embers = 1;
+  ev.push({ t: 'form', uid: u.uid, form: 1, hit: true }, { t: 'log', text: `${josa(u.name, '이', '가')} 무너졌지만 불씨가 남았다. 이번 턴에 한 번 더 쳐야 꺼진다!`, tone: 'bad' });
 }
 
 /** 이렇게 치는 것이 다가가서 치는 것인지 */
@@ -208,10 +241,16 @@ export function itch(ev: BattleEvent[], u: Unit): void {
   ev.push({ t: 'log', text: `${u.name}, 옻이 올랐다`, tone: 'bad' });
   setStatus(ev, u, 'curse', TRAITS.rash.turns);
 }
+/** 적의 불이 남기는 화상의 세기. 공격에 견준 몫이다 */
+export const SCORCH = 0.28;
+/** 가까이서 치면 불이 옮는 적. 타고난 것과, 불길이 커진 왕이 있다 */
+export const scorches = (u: Unit): boolean => traitOf(u)?.id === 'ignite' || u.mem.ablaze === 1;
+/** 이 사람이 붙인 화상이 가는 턴. 더 오래 타게 하는 노리개가 있다 */
+export const burning = (from: Unit, turns: number): number => turns + (charmOf(from)?.fires?.turns ?? 0);
 /** 치명타로 때리면 이 적에게 걸리는 것. 주인과 왕, 제자리에 붙박인 것에는 듣지 않는다 */
 export const dazesOn = (from: Unit, to: Unit): CharmDef['dazes'] => (to.mob && !isBoss(to.mob) && !planted(to.mob) ? charmOf(from)?.dazes : undefined);
 
-/** 가까이서 쳐서 깎은 체력만큼 가시에 찔리거나 옻이 오른다. 가시에 찔리는 것만으로 쓰러지지는 않는다 */
+/** 가까이서 쳐서 깎은 체력만큼 가시에 찔리거나, 옻이 오르거나, 불이 옮는다. 가시에 찔리는 것만으로 쓰러지지는 않는다 */
 export function recoil(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, dealt: number): void {
   const back = dealt * pricks(to);
   if (from.hp <= 0) return;
@@ -220,6 +259,36 @@ export function recoil(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, dealt
     else lose(b, ev, from, back, 'hit', false);
   }
   if (traitOf(to)?.id === 'rash') itch(ev, from);
+  if (scorches(to) && !has(from, 'burn')) sting(ev, from, 'burn', TRAITS.ignite.turns, to.atk * SCORCH);
+}
+
+/** 덤불인 척하던 것이 들통난다 */
+export function expose(ev: BattleEvent[], u: Unit): void {
+  const trait = traitOf(u);
+  if (trait?.id !== 'lurk' || !u.mem.lurk) return;
+  delete u.mem.lurk;
+  ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${trait.leaps}`, tone: 'plain' });
+}
+
+/** 불쏘시개에 불이 붙었다. 터지면서 곁의 적까지 다치게 하고, 다른 불쏘시개로 옮아 이어 터진다 */
+export function flare(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (traitOf(u)?.id !== 'tinder' || u.gone || !spend(u, 'tinder')) return;
+  ev.push({ t: 'burst', uid: u.uid }, { t: 'log', text: `${josa(u.name, '이', '가')} 불이 붙어 펑 터졌다!`, tone: 'good' });
+  if (u.hp > 0) fall(b, ev, u);
+  for (const x of living(b, u.side)) {
+    if (traitOf(x)?.id === 'tinder') flare(b, ev, x);
+    else lose(b, ev, x, u.maxHp * TRAITS.tinder.by);
+  }
+}
+
+/** 짝을 잃은 적이 성을 낸다 */
+export function bereave(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (traitOf(u)?.id !== 'twin') return;
+  for (const x of living(b, u.side)) {
+    if (x.mob !== u.mob || has(x, 'rage')) continue;
+    setStatus(ev, x, 'rage', Infinity);
+    ev.push({ t: 'log', text: `${josa(x.name, '이', '가')} 짝을 잃고 성이 났다!`, tone: 'bad' });
+  }
 }
 
 /** 쓰러질 만큼 맞아도 뻗기만 하는지. 서 있는 형제가 있어야 한다 */
@@ -233,15 +302,22 @@ export function sprawl(b: Battle, ev: BattleEvent[], u: Unit): void {
   setStatus(ev, u, 'sprawled', TRAITS.kin.turns);
 }
 
-/** 많이 다치면 성을 내는 적. 한번 난 성은 싸움이 끝날 때까지 간다 */
+/** 많이 다치거나, 쉬다가 맞으면 성을 내는 적. 한번 난 성은 싸움이 끝날 때까지 간다 */
 export function seethe(ev: BattleEvent[], u: Unit): void {
-  if (traitOf(u)?.id !== 'enrage' || ratio(u) > TRAITS.enrage.at || !spend(u, 'enrage')) return;
+  const trait = traitOf(u);
+  if (trait?.id === 'lazy' && dozes(u)) {
+    u.mem.stirred = 1;
+    ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${trait.wakes}`, tone: 'bad' });
+    setStatus(ev, u, 'rage', Infinity);
+    return;
+  }
+  if (trait?.id !== 'enrage' || ratio(u) > TRAITS.enrage.at || !spend(u, 'enrage')) return;
   setStatus(ev, u, 'rage', Infinity);
   ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 성이 났다!`, tone: 'bad' });
 }
 
 /** 맞아서 깎인 몫을 적어 둔다. 맞을 때마다 달라지는 왕이 보고 지운다 */
-const bruise = (to: Unit, dealt: number): void => {
+export const bruise = (to: Unit, dealt: number): void => {
   if (isBoss(to.mob)) to.mem.struck = (to.mem.struck ?? 0) + dealt;
 };
 
@@ -251,12 +327,17 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     ev.push({ t: 'block', uid: to.uid });
     return 0;
   }
-  if (!h.wide && slips(b, to)) {
+  if (!h.bonus && foretold(from, to, from.mem.move)) {
+    to.mem.parried = 1;
+    ev.push({ t: 'block', uid: to.uid, read: true });
+    return 0;
+  }
+  if (!h.wide && ducks(b, from, to)) {
     to.mem.slipped = b.round;
     ev.push({ t: 'miss', uid: to.uid }, { t: 'log', text: `${josa(to.name, '이', '가')} 날쌔게 피했다`, tone: 'plain' });
     return 0;
   }
-  if (!h.sure && chance(b.rng, evadeOf(to))) {
+  if (!h.sure && chance(b.rng, missOf(from, to))) {
     ev.push({ t: 'miss', uid: to.uid });
     return 0;
   }
@@ -266,6 +347,8 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   let dealt = h.drain ? to.hp : Math.max(1, Math.round(plainDamage(b, from, to, base, h) * luck * sharp));
   const edge = h.drain ? undefined : edgeOf(b, from, to, h);
   const laid = dealt >= to.hp && sprawls(b, to);
+  /** 맞고 버틴 뒤에 벌어지는 일 */
+  const bore: BattleEvent[] = [];
   // 산삼 잎은 건드리기만 해도 일이 벌어지므로 쓰러지지 않는다
   if (laid || (dealt >= to.hp && traitOf(to)?.id === 'bait')) dealt = to.hp - 1;
   else if (dealt >= to.hp) {
@@ -273,17 +356,26 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
       ev.push({ t: 'miss', uid: to.uid }, { t: 'log', text: `${to.name}, 갓이 대신 맞고 벗겨졌다`, tone: 'good' });
       return 0;
     }
+    const { owes } = charmOf(to) ?? {};
+    const fee = (owes?.fee ?? 0) * to.level;
+    if (owes && (to.mem.owed ?? 0) < owes.times && (b.yard || b.purse + b.coins >= fee)) {
+      to.mem.owed = (to.mem.owed ?? 0) + 1;
+      if (!b.yard) b.coins -= fee;
+      ev.push({ t: 'miss', uid: to.uid }, { t: 'log', text: `${to.name}, 빚 문서를 내밀${b.yard ? '어 넘겼다' : `었다. ${jeon(fee)}을 치르고 넘겼다.`}`, tone: 'good' });
+      return 0;
+    }
     if (to.arts.includes('unyield') && spend(to, 'unyield')) {
       dealt = Math.max(0, to.hp - 1);
       ev.push({ t: 'log', text: `${to.name}, 이를 악물고 버틴다!`, tone: 'gold' });
     }
-    if (endure(ev, to)) dealt = Math.max(0, to.hp - 1);
+    if (endure(bore, to, h.elem)) dealt = Math.max(0, to.hp - 1);
   }
   const cut = Math.min(to.hp, dealt);
   to.hp -= cut;
   bruise(to, dealt);
-  ev.push({ t: 'damage', uid: to.uid, amount: dealt, hp: to.hp, crit, kind: h.kind, ...(edge ? { edge } : {}) });
+  ev.push({ t: 'damage', uid: to.uid, amount: dealt, hp: to.hp, crit, kind: h.kind, ...(edge ? { edge } : {}) }, ...bore);
   if (h.elem === 'fire') to.mem.scorched = b.round;
+  expose(ev, to);
   mark(b, from, to);
   if (unmasks(from, to)) to.mem.faced = (to.mem.faced ?? 0) + 1;
   if (from.side !== to.side) {
@@ -302,10 +394,13 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     crack(ev, to);
     seethe(ev, to);
     if (traitOf(to)?.id === 'parrot') to.mem.heard = Math.max(to.mem.heard ?? 0, dealt);
+    if (traitOf(to)?.id === 'glide') to.mem.glided = 1;
+    if (traitOf(from)?.id === 'peck' && from.side !== to.side) setStatus(ev, to, 'cracked', TRAITS.peck.turns);
     const dazes = crit ? dazesOn(from, to) : undefined;
     if (dazes) setStatus(ev, to, dazes.status, dazes.turns);
     if (to.cls && to.side === 'ally' && to.hp < to.maxHp * 0.3 && chance(b.rng, 0.3)) ev.push({ t: 'say', uid: to.uid, text: pick(b.rng, HURT_LINES[to.cls]) });
   }
+  if (h.elem === 'fire') flare(b, ev, to);
   // 부러진 엄니는 자세를 잡고 받아 낸 만큼 되돌려 준다
   if (to.charm === 'tusk' && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) lose(b, ev, from, Math.round(dealt * CHARMS.tusk.by));
   return dealt;
@@ -327,6 +422,7 @@ export function lose(b: Battle, ev: BattleEvent[], to: Unit, amount: number, kin
   if (laid) sprawl(b, ev, to);
   else if (to.hp === 0) fall(b, ev, to);
   else seethe(ev, to);
+  if (kind === 'burn') flare(b, ev, to);
 }
 
 /** 체력을 채운다. from은 체력을 빼앗긴 쪽, by는 움직이지 않고도 고쳐 준 사람 */
@@ -378,6 +474,11 @@ function halve(b: Battle, ev: BattleEvent[], u: Unit): void {
 
 /** 훔친 것을 들고 달아나기 전에 잡았다 */
 function reclaim(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (u.mem.took) {
+    const item = ITEM_IDS[u.mem.took - 1]!;
+    b.bag[item] += TRAITS.filch.by;
+    ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 떨어뜨린 ${ITEMS[item].name} ${TRAITS.filch.by}개를 주웠다`, tone: 'gold' });
+  }
   if (!u.mem.loot) return;
   const back = u.mem.loot * TRAITS.thief.by;
   b.coins += back;
@@ -396,6 +497,7 @@ export function fall(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (u.side !== 'enemy' || !u.mob) return;
   // 마지막 형제까지 쓰러지면 뻗어 있던 형제들도 함께 진다
   if (traitOf(u)?.id === 'kin') for (const x of living(b, u.side)) if (traitOf(x)?.id === 'kin' && x.hp > 0) fall(b, ev, x);
+  bereave(b, ev, u);
   const m = MOBS[u.mob];
   b.downs += 1;
   rouse(b, ROUSE.kill);

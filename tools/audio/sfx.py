@@ -888,6 +888,46 @@ def _(r, i):  # 샅바를 잡아채 메다꽂는다
     return space(lay((0, .4, grab), (.08, .45, heave), (.24, .4, _swing(r, .3, 300, 1300)), (.48, 1, slam)), 'room', .2, .1)
 
 
+@make('deong', HIT - .5)
+def _(r, i):  # 덩: 북편과 채편을 함께 친다
+    return space(lay((0, 1, janggu('덩', 1, r)), (0, .55, buk('둥', .9, r)[:int(.6 * SR)])), 'room', .16, .08)
+
+
+@make('kung', HIT - .5)
+def _(r, i):  # 쿵: 북편만 묵직하게
+    return space(lay((0, 1, buk('둥', 1, r, size=1.3)[:int(.75 * SR)]), (0, .6, janggu('쿵', 1, r))), 'room', .16, .08)
+
+
+@make('deok', HIT - 1)
+def _(r, i):  # 덕: 채편을 짧게 튕긴다
+    return space(lay((0, .4, janggu('따', .6, r)), (.05, 1, janggu('덕', 1, r)), (.05, .3, buk('딱', .8, r))), 'room', .16, .06)
+
+
+@make('gong', HIT)
+def _(r, i):  # 초승달 징
+    s = 1.45
+    return space(lay((0, 1, jing('징', 1, r, tune=50, sec=s)), (0, .45, burst(.2, r, 300, 2600, .02)), (0, .3, thump(180, 70, .25, .05))), 'hall', .2)[:int(1.55 * SR)]
+
+
+@make('cicada', MID)
+def _(r, i):  # 맴 맴 맴 매애앰
+    s = 1.35
+    t = T(s)
+    # 배를 떨 때마다 짧게 끊긴 소리가 나고, 그것이 이어져 울음이 된다
+    beat = (.5 + .5 * np.sin(2 * np.pi * 118 * t)) ** 3
+    rasp = bp(noise(s, r), 2900, 4700, 2)
+    ring = tone(glide(s, [(0, 3300), (.62, 3300), (.8, 3500), (s, 3050)]), s, (1, .18))
+    swell = env(s, [(0, 0), (.05, 1), (.15, .2), (.2, 1), (.3, .2), (.35, 1), (.46, .25), (.54, 1), (1.0, .85), (s, 0)])
+    return space(lay((0, 1, (unit(rasp) * .8 + unit(ring) * .55) * (.25 + .75 * beat) * swell)), 'cave', .16, .12)
+
+
+@make('crackers', HUGE - 1)
+def _(r, i):  # 종이 폭죽이 잇달아 터지고 색종이가 흩날린다
+    one = lambda q: lay((0, 1, burst(.09, q, 500, 4800, .008)), (0, .8, thump(260, 80, .12, .03)), (.004, .35, air(.12, q, [(0, 2500), (.12, 900)], 1.6, [(0, 1), (.12, 0)])))
+    shots = [(t0, g, one(r)) for t0, g in ((0, .75), (.075, .6), (.15, 1), (.23, .7), (.31, .95), (.37, .5), (.46, .8), (.56, .45))]
+    return space(lay(*shots, (.3, .25, paper(.8, r, [(0, 0), (.1, 1), (.8, 0)]))), 'hall', .18, .15)
+
+
 @make('coins', MID + .5)
 def _(r, i):  # 금 나와라 뚝딱: 와르르
     s = 1.25

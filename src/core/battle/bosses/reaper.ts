@@ -19,9 +19,7 @@ export const SILENT: readonly StatusId[] = ['hide', 'vajra'];
 
 /** 대답한 것이 되는 행동인지. 숨거나 기다리거나 물건을 쓰면 대답하지 않은 것이다 */
 function answered(u: Unit, cmd: Command): boolean {
-  if (SILENT.some((s) => has(u, s))) return false;
-  if (cmd.kind === 'attack') return u.stance !== 'counter';
-  return cmd.kind === 'skill' || cmd.kind === 'combo';
+  return !SILENT.some((s) => has(u, s)) && (cmd.kind === 'attack' || cmd.kind === 'skill' || cmd.kind === 'combo');
 }
 
 /** 명부에 한 획을 긋는다 */

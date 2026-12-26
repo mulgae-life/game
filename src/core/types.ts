@@ -24,6 +24,12 @@ export interface Dens {
   flowerbed: { mob: 'nettle' | 'burweed' | 'sunflower' | 'dandelion'; king: 'flytrap'; charm: 'pollen'; skill: 'leafslap' | 'burstick' | 'facebutt' | 'sneeze' | 'perfume' | 'vinewhip' | 'gobble' | 'munch' };
   cliffnest: { mob: 'goat' | 'hawk' | 'nestegg' | 'martin'; king: 'eagle'; charm: 'eaglefeather'; skill: 'cliffbutt' | 'talondive' | 'swallowcut' | 'talonrake' | 'wingstorm' | 'takeoff' | 'skyfall' };
   ginsengvale: { mob: 'rootling' | 'bellflower' | 'lacquer' | 'pitviper' | 'sprout'; king: 'oldginseng'; charm: 'oldroot'; skill: 'bellring' | 'tonic' | 'lacquerflick' | 'sevensteps' | 'rootkick' | 'rootsnare' | 'digin' };
+  owlwood: { mob: 'owl' | 'scops' | 'wildcat' | 'flyingsq'; king: 'eagleowl'; charm: 'owleye'; skill: 'nightgrip' | 'ladlescoop' | 'bushclaw' | 'blanketdrop' | 'moonpounce' | 'gongstrike' | 'cloudwing' };
+  badgerden: { mob: 'badger' | 'weasel' | 'marten' | 'shrew'; king: 'weaselking'; charm: 'debtpaper'; skill: 'barpush' | 'sleevegrab' | 'somersault' | 'weightblow' | 'longarm' | 'stolenblow' | 'stolencure' | 'stolenboost' };
+  bamboo: { mob: 'shoot' | 'stickbug' | 'mantis' | 'panda' | 'stalk'; king: 'mantisking'; charm: 'mantisscythe'; skill: 'twigthrust' | 'crosscut' | 'bellyroll' | 'stalkwhip' | 'drawcut' | 'fourcut' };
+  pinepass: { mob: 'pinecat' | 'pinecone' | 'treesquirrel' | 'woodpecker'; king: 'hornking'; charm: 'beetlehorn'; skill: 'needleflick' | 'slingshot' | 'drumpeck' | 'hornlift' | 'sandwave' | 'ringout' };
+  cicadavale: { mob: 'nymph' | 'cicada' | 'mayfly' | 'katydid'; king: 'cicadaking'; charm: 'drumstick'; skill: 'trumpet' | 'partypop' | 'fiddlecut' | 'fanfold' | 'highnote' };
+  burntpass: { mob: 'firelizard' | 'ashcrane' | 'charstump' | 'clickbeetle'; king: 'flametiger'; charm: 'tigerember'; skill: 'coalspit' | 'ashsweep' | 'sparkbump' | 'pestledrop' | 'flameclaw' | 'flameroar' | 'firesea' };
 }
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
@@ -53,7 +59,8 @@ export type MobId =
 
 /** 몹의 성질. 같은 답으로 두 무리를 이기지 못하게 하는 것 */
 export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff' | 'shell' | 'burrow' | 'regen' | 'slippery' | 'thief' | 'split' | 'burst' | 'sturdy' | 'blind' | 'flurry' | 'decoy'
-  | 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'grow' | 'runner' | 'bloom' | 'wrap' | 'kin' | 'bait';
+  | 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'grow' | 'runner' | 'bloom' | 'wrap' | 'kin' | 'bait'
+  | 'seer' | 'glide' | 'lurk' | 'filch' | 'twin' | 'train' | 'lazy' | 'tinder' | 'peck' | 'din' | 'mayfly' | 'choir' | 'ignite' | 'rise';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -130,7 +137,13 @@ export type StatusId =
   /** 뻗었다. 형제가 서 있으면 다시 일어난다. 그동안에는 아무도 건드리지 못한다 */
   | 'sprawled'
   /** 과녁이 되었다. 호령한 사람이 없으면 적이 모두 이 사람을 노린다 */
-  | 'marked';
+  | 'marked'
+  /** 달빛이 비춘다. 왕이 이 사람을 노리고, 이 사람도 왕을 또렷이 본다 */
+  | 'moonlit'
+  /** 갑옷에 금이 갔다. 겹겹이 쌓이고, 쌓인 수는 mem에 적는다 */
+  | 'cracked'
+  /** 눈에 재가 들어갔다. 기본 공격이 자주 빗나간다 */
+  | 'sooty';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -326,6 +339,8 @@ export interface Battle {
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
   wish: WishKind | null;
   growth: Record<string, Growth>;
+  /** 싸움을 시작할 때 주머니에 있던 돈 */
+  purse: number;
   /** 연습장에서 겨루는 중이면 적을 맞추는 값. 연습에서는 얻는 것이 없다 */
   yard: {
     /** 적을 이 레벨까지 올린다 */
@@ -358,7 +373,8 @@ export type BattleEvent =
   | { t: 'heal'; uid: string; amount: number; hp: number; from?: string; by?: string }
   | { t: 'mp'; uid: string; mp: number; gain: number }
   | { t: 'momentum'; value: number }
-  | { t: 'block'; uid: string }
+  /** read는 수를 읽고 흘려 낸 것이다 */
+  | { t: 'block'; uid: string; read?: true }
   | { t: 'miss'; uid: string }
   | { t: 'status'; uid: string; status: StatusId; on: boolean }
   | { t: 'row'; uid: string; row: 0 | 1; lane: number }
@@ -378,13 +394,20 @@ export type BattleEvent =
   | { t: 'learn'; uid: string; skill: SkillId }
   | { t: 'charge'; uid: string; skill: MobSkillId; target?: string }
   | { t: 'interrupt'; uid: string }
-  | { t: 'form'; uid: string; form: number }
+  /** hit은 맞은 자리에서 바뀐 것이라, 여럿을 때린 기술의 남은 타격과 함께 보여 준다 */
+  | { t: 'form'; uid: string; form: number; hit?: true }
   | { t: 'look'; uid: string; look: ClassId | null }
   | { t: 'named'; uid: string; count: number }
   /** 마지막 싸움. 뒤에 선 사람의 외침, 운영자가 고친 만큼(0~1), 와 준 이들이 거드는 일 */
   | { t: 'cheer'; name: string; text: string }
   | { t: 'mend'; share: number }
   | { t: 'aid'; kind: 'arrows' | 'all' | 'rain' | 'rise' }
+  /** 왕의 규칙이 세는 것이 바뀌었다. 칼끝의 흔들림, 걸음, 흥, 불길 */
+  | { t: 'gauge'; uid: string; now: number; up: boolean }
+  /** 노래하는 왕이 이번 턴의 박자를 쳤다 */
+  | { t: 'beat'; uid: string; nth: number }
+  /** 앞의 것에 걸려 넘어졌다 */
+  | { t: 'trip'; uid: string }
   /** 최대 체력이 바뀌었다. 불가살이의 0 하나를 지울 때 쓴다 */
   | { t: 'maxhp'; uid: string; hp: number; maxHp: number }
   | { t: 'join'; unit: Unit }

@@ -7,7 +7,7 @@ import { stack } from '../../fonts';
 import { flairOf } from './acts';
 import { formsOf, type Box, type Head, type Stood, type Tag } from './tags';
 
-export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled';
+export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance';
 
 export interface Spot {
   x: number;
@@ -51,7 +51,7 @@ const TELL = 14;
 /** 갈라진 반쪽이 땅 위로 내놓는 몸의 몫 */
 const HALF = 0.62;
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
-const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt' };
+const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle' };
 
 const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
@@ -68,11 +68,15 @@ function bossBody(scene: Phaser.Scene, id: MobId, form: number): Body {
   const { sheet } = b;
   const { hover = 0 } = MOBS[id];
   const cols = Math.floor(scene.textures.get(sheet).source[0]!.width / b.fw);
-  const r = Math.min(flairOf({ mob: id }).row?.(form) ?? form, b.rows.length - 1);
+  const flair = flairOf({ mob: id });
+  const r = Math.min(flair.row?.(form) ?? form, b.rows.length - 1);
   const row = b.rows[r]!;
+  const still = flair.still?.[form];
   const at = (p: Pose): number => {
     // 여의주는 자세 대신 빛이 찬 만큼 그림이 바뀐다
     if (row.crack !== undefined) return p === 'hurt' || p === 'down' ? row.crack : (row[`glow${Math.min(4, form)}`] ?? 0);
+    if (still && p === 'idle') return at(still[0]);
+    if (still && p === 'breathe') return at(still[1]);
     const own = (row as Partial<Record<Pose, number>>)[p];
     return own ?? (INSTEAD[p] ? at(INSTEAD[p]!) : (row.idle ?? 0));
   };
@@ -112,6 +116,8 @@ export class Fighter {
   shell: number;
   /** 훔쳐 쓴 얼굴 */
   look: Unit['look'];
+  /** 제자리보다 앞으로 다가온 거리. 밀려나면 0보다 작다 */
+  near = 0;
   body: Body;
   readonly sprite: Phaser.GameObjects.Sprite;
   readonly shadow: Phaser.GameObjects.Ellipse;

@@ -15,6 +15,8 @@ export interface StatusDef {
   by?: number;
   /** 기본 공격이 이어지는 수 */
   hits?: number;
+  /** 겹쳐 쌓이는 수. 겹마다 배율을 거듭 곱한다 */
+  stacks?: number;
   /** 자세를 잡지 못한다. drop은 걸리는 순간 잡고 있던 것까지 풀리고, lock은 다음 턴부터다 */
   pose?: 'drop' | 'lock';
   /** 걸리는 순간 머리 위에 띄우는 말. 이름과 다를 때만 적는다 */
@@ -56,6 +58,9 @@ export const STATUSES = {
   wrapped: T('wrapped', { name: '감김', good: false, pose: 'drop', shout: '감겼다!', desc: '실에 감겨 움직이지 못한다. 실뭉치를 깨뜨리면 풀려난다.' }),
   sprawled: T('sprawled', { name: '뻗음', icon: null, good: false, pose: 'drop', desc: '뻗어 있어 아무도 건드리지 않는다. 형제가 서 있으면 곧 다시 일어난다.' }),
   marked: T('marked', { name: '표적', good: false, shout: '표적!', desc: '적이 모두 이 사람을 노린다. 호령한 사람이 있으면 그쪽으로 쏠린다.' }),
+  moonlit: T('moonlit', { name: '달빛', good: true, desc: '달빛이 비춘다. 왕이 이 사람을 노리고, 이 사람도 왕을 또렷이 보아 더 아프게 때린다. 숨지는 못한다.' }),
+  cracked: T('cracked', { name: '금', good: false, takes: 1.15, stacks: 3, shout: '금이 갔다', desc: '갑옷에 금이 갔다. 한 겹마다 받는 피해가 {takes%} 늘고, {stacks}겹까지 쌓인다.' }),
+  sooty: T('sooty', { name: '재', good: false, by: 0.4, shout: '눈에 재가!', desc: '눈에 재가 들어가 기본 공격이 {by%} 더 빗나간다' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];

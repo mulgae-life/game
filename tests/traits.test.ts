@@ -3,25 +3,14 @@ import { aimable, baneOf, backing, blowsOf, evadeOf, forecast, has, living, plai
 import { MOBS } from '../src/data/mobs';
 import { DEN_MOBS } from '../src/data/dens';
 import { STATUSES } from '../src/data/status';
-import { MIRROR, TRAITS, type Trait } from '../src/data/traits';
+import { MIRROR, TRAITS } from '../src/data/traits';
 import { closeBattle, newRun, openBattle } from '../src/core/run';
 import type { Battle, BattleEvent, DenMob, StanceId, Unit } from '../src/core/types';
-import { all, at, cast, damage, does, foe, foes, hero, hit, near, REST, stage, sum, turn, type Scene } from './kit';
+import { all, at, blow, cast, damage, does, foe, foes, hero, hit, near, REST, stage, sum, tough, traitIn, turn, type Scene } from './kit';
 import { place, squad } from './play';
 
 // 몹의 성질은 표(data/traits)에 적힌 대로 움직인다
 
-/** 맞아도 끄떡없고 피하지도 못하는 적. 타고난 성질과 움직임은 그대로다 */
-function tough(b: Battle, hp = 1_000_000): void {
-  for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
-  for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
-}
-const traitIn = <I extends Trait['id']>(mob: DenMob, id: I): Extract<Trait, { id: I }> => {
-  const { trait } = MOBS[mob];
-  if (trait?.id !== id) throw new Error(`${mob}의 성질이 ${id}가 아니다`);
-  return trait as Extract<Trait, { id: I }>;
-};
-const blow = (b: Battle, from: Unit, to: Unit): number => plainDamage(b, from, to, 1000, { kind: 'hit' });
 /** 한 사람이 적 하나를 기본 공격으로 때린다 */
 const poke = (b: Battle, to: Unit, stance: StanceId = 'normal'): BattleEvent[] => turn(b, { warrior: hit(to, stance) });
 

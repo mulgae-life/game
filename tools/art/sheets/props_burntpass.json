@@ -1,0 +1,56 @@
+{
+ "burntpass_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 142
+ },
+ "burntpass_stump": {
+  "x": 0,
+  "y": 143,
+  "w": 48,
+  "h": 64
+ },
+ "burntpass_kiln": {
+  "x": 49,
+  "y": 143,
+  "w": 56,
+  "h": 50
+ },
+ "burntpass_garlic": {
+  "x": 106,
+  "y": 143,
+  "w": 28,
+  "h": 38
+ },
+ "burntpass_sign": {
+  "x": 0,
+  "y": 208,
+  "w": 30,
+  "h": 36
+ },
+ "burntpass_jar": {
+  "x": 31,
+  "y": 208,
+  "w": 36,
+  "h": 34
+ },
+ "burntpass_embers0": {
+  "x": 68,
+  "y": 208,
+  "w": 34,
+  "h": 28
+ },
+ "burntpass_embers1": {
+  "x": 103,
+  "y": 208,
+  "w": 34,
+  "h": 28
+ },
+ "burntpass_embers2": {
+  "x": 0,
+  "y": 245,
+  "w": 34,
+  "h": 28
+ }
+}

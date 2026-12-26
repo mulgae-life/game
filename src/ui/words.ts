@@ -18,6 +18,8 @@ export const GEAR_ICON: Record<ClassId, { weapon: string; armor: string }> = {
 /** 나쁜 상태를 씻는 기술과 합격기, 물건의 이름 */
 export const WASHERS = [SKILLS, COMBOS, ITEMS].flatMap((all) => Object.values<{ name: string; washes?: boolean }>(all)).filter((x) => x.washes).map((x) => x.name).join(', ');
 
+export const percent = (n: number): string => `${Math.round(n * 100)}%`;
+
 export const statText = (id: StatId, n: number): string => `${n}${STAT[id].unit}`;
 
 export const gearStats = (g: Gear): string => GEAR_STATS.filter((k) => g[k] > 0).map((k) => `${STAT[k].label}\u00a0${statText(k, g[k])}`).join(', ');

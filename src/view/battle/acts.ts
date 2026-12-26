@@ -1,5 +1,5 @@
 import { ATLAS } from '../../assets';
-import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId } from '../../core/types';
+import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId, StatusId } from '../../core/types';
 import { DEN_SKILLS } from '../../data/dens';
 import { MOBS, type Strike } from '../../data/mobs';
 import type { MobSkillDef } from '../../data/skills';
@@ -33,6 +33,8 @@ export interface Act {
   brew?: Pose;
   /** 뒤로 당겼다가 들이받는다 */
   ram?: true;
+  /** 맞은 사람이 공중에 떴다가 떨어진다 */
+  hurl?: true;
   /** 몸을 물속이나 땅속에 감추거나(down) 드러낸다(up) */
   veil?: 'down' | 'up';
   /** 화면 흔들림의 길이와 세기 */
@@ -68,6 +70,7 @@ const VOICE: Record<string, string> = {
   heal: 'heal', broomdust: 'wind', ripple: 'water', melody: 'squeak',
   web: 'debuff', coil: 'debuff', scent: 'curse', lacquer: 'venom', spines: 'stab', drill: 'stab', hooves: 'blunt', roots: 'stone', petals: 'wind', feathers: 'wind', seeds: 'snort', wail: 'wail', scream: 'wail', howl: 'howl',
   redbloom: 'buff', whitebloom: 'heal', goldbloom: 'smoke',
+  taegeuk: 'bigslash', quake: 'quake', ember: 'fire', firebolt: 'fire', talon: 'claw', ladle: 'drink', snatch: 'wind', scythe: 'bigslash', sandwave: 'quake', pinecones: 'blunt', chisel: 'stone', songring: 'cicada', drumbeat: 'deong', firecracker: 'crackers', ashcloud: 'smoke', firetide: 'bigfire',
 };
 const HOW: Record<Exclude<MobSkillDef['reach'], 'front' | 'all'>, How> = { near: 'close', any: 'each', mates: 'each', self: 'self' };
 /** 여럿을 덮치는 그림이 이만큼 넓으면 무리 한가운데에 하나만, 좁으면 맞는 사람마다 그린다(도트) */
@@ -114,6 +117,12 @@ export const MOB_ACTS: Record<MobSkillId, Act> = {
   gobble: A('close', 'bite', { weight: 2, shake: [260, 0.01] }),
   cliffbutt: A('close', 'rush', { weight: 2, brew: 'ready', ram: true, shake: [420, 0.016] }), talondive: A('leap', 'claw'), swallowcut: A('leap', 'slash2'), takeoff: A('self', 'wind', { pose: 'fly' }), skyfall: A('leap', 'quake', { weight: 2, pose: 'fly', brew: 'fly', shake: [520, 0.016] }),
   bellring: A('each', 'shrine'), digin: A('self', 'stone', { pose: 'hide', veil: 'down' }),
+  nightgrip: A('leap', 'claw'), bushclaw: A('leap', 'claw', { first: 'wind' }), blanketdrop: A('leap', 'blunt'), moonpounce: A('leap', 'claw', { shake: [260, 0.01] }), gongstrike: A('each', 'gong', { shake: [420, 0.006] }), cloudwing: A('wide', 'wind', { shake: [360, 0.006] }),
+  sleevegrab: A('each', 'coin', { pose: 'strike' }), somersault: A('leap', 'blunt'), weightblow: A('close', 'blunt', { shake: [220, 0.01] }), stolenblow: A('close', 'bigslash', { weight: 2, shake: [260, 0.01] }),
+  bellyroll: A('close', 'rush', { weight: 2, ram: true, shake: [420, 0.014] }), drawcut: A('close', 'bigslash', { shake: [200, 0.008] }), fourcut: A('each', 'slash2', { pose: 'strike' }),
+  needleflick: A('each', 'wind', { pose: 'strike' }), slingshot: A('each', 'blunt', { pose: 'strike' }), hornlift: A('close', 'blunt', { hurl: true, shake: [260, 0.01] }), sandwave: A('wide', 'quake', { shake: [420, 0.01] }), ringout: A('wide', 'quake', { weight: 2, first: 'roar', pose: 'strike', hurl: true, shake: [820, 0.016] }),
+  partypop: A('each', 'crackers', { weight: 2, shake: [420, 0.01], flash: [255, 220, 140] }), fiddlecut: A('each', 'slash2', { first: 'squeak' }), highnote: A('wide', 'cicada', { shake: [520, 0.008] }),
+  coalspit: A('bolt', 'fire'), pestledrop: A('leap', 'quake', { shake: [240, 0.01] }), flameclaw: A('close', 'claw', { first: 'fire', shake: [200, 0.008] }), flameroar: A('wide', 'roar', { first: 'bigfire', shake: [420, 0.01] }), firesea: A('each', 'bigfire', { weight: 2, shake: [820, 0.016], flash: [240, 120, 40] }),
 };
 
 /** 효과가 실제로 닿는 때(ms). 숫자, 흔들림, 번쩍임, 멈춤, 소리의 가장 큰 순간을 여기에 맞춘다 */
@@ -125,6 +134,7 @@ export const IMPACT: Record<string, number> = {
   slam: 75, quake: 80, gust: 80, broomdust: 145, foxfire: 275, foxstorm: 368, darkclaw: 75, wail: 335, hairbind: 420, splash: 220, roar: 170,
   coins: 310, chain: 390, deathwind: 235, ledger: 240, coil: 335, tidal: 458, devour: 160, ironrain: 300, inferno: 240,
   web: 250, petals: 290, scent: 330, spines: 100, seeds: 340, feathers: 120, lacquer: 90, howl: 180, drill: 140, hooves: 75, roots: 417, scream: 250, redbloom: 270, whitebloom: 270, goldbloom: 270,
+  moonbeam: 170, talon: 145, ladle: 250, snatch: 235, scythe: 200, parry: 70, sandwave: 235, pinecones: 150, chisel: 80, songring: 250, drumbeat: 20, firecracker: 155, ashcloud: 170, firetide: 235, cooldown: 250,
   heal: 220, mpup: 200, vajra: 240, purify: 300, revive: 230, might: 150, healrain: 350, combo_ward: 190, combo_life: 190,
 };
 
@@ -164,6 +174,12 @@ export interface Change {
   wait: number;
 }
 
+/** 왕의 눈금이 바뀐 것을 알리는 그림과 소리와 말 */
+interface Sign {
+  fx?: string;
+  sfx: string;
+  word?: string;
+}
 /** 저마다 다른 연출. 적지 않은 것은 누구나 같은 것을 쓴다 */
 export interface Flair {
   /** 큰 기술을 쓸 때 모이는 기운의 빛깔 */
@@ -172,6 +188,17 @@ export interface Flair {
   spark?: string;
   /** 기를 모을 때 내는 소리 */
   growl?: string;
+  /** 한 칸 다가오거나 물러날 때마다 옮겨 서는 거리(도트) */
+  stride?: number;
+  /** 눈금이 오를 때와 내릴 때 */
+  dials?: { up?: Sign; down?: Sign };
+  /** 수를 읽고 흘려 낼 때와, 박자를 칠 때 트는 그림 */
+  wards?: string;
+  drums?: string;
+  /** 쓰러지지 않고 터질 때 피어오르는 그림들. 적지 않으면 포자가 퍼진다 */
+  pops?: readonly string[];
+  /** 이 모습일 때 가만히 서 있는 두 자세. 적지 않으면 서기와 숨쉬기다 */
+  still?: Partial<Record<number, readonly [Pose, Pose]>>;
   /** 자세가 무너졌을 때 뜨는 말과 주저앉는 자세 */
   broken?: { word?: string; pose?: Pose };
   /** 쓰러지며 터지는 빛깔과 그 뒤의 그림 */
@@ -223,7 +250,26 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   eagle: { aura: 0xffe0a0, broken: { word: '처박혔다!', pose: 'crash' }, last: 'feathers' },
   oldginseng: { aura: 0xf8e088, broken: { word: '뽑혔다!', pose: 'pulled' }, last: 'goldbloom', change: () => ({ wait: 60 }) },
   sunflower: { change: () => ({ fx: 'might', sfx: 'buff', wait: 260 }) },
+  // 1이 구름에 달이 가려 눈만 빛나는 모습이다
+  eagleowl: { aura: 0xc8d8ff, last: 'moonbeam', still: { 1: ['dark', 'dark'] }, change: (form) => (form === 1 ? { sfx: 'wind', night: true, wait: 320 } : { night: false, wait: 60 }) },
+  // 1이 훔친 두루마리를 안은 모습이다
+  weaselking: { aura: 0xd8a8f0, broken: { word: '떨어뜨렸다!' }, last: 'coins', change: (form) => (form === 1 ? { sfx: 'laugh', wait: 300 } : { fx: 'poof', sfx: 'coins', wait: 240 }) },
+  // 1이 무릎을 꿇은 모습이다
+  mantisking: { aura: 0xb8f0a8, dials: { up: { sfx: 'iron', word: '흔들렸다!' } }, wards: 'parry', broken: { word: '무릎을 꿇었다!', pose: 'idle' }, last: 'scythe', change: (form) => (form === 1 ? { sfx: 'iron', shake: [320, 0.01], wait: 260 } : { sfx: 'slash2', wait: 160 }) },
+  // 1이 뒤집혀 버둥거리는 모습이다
+  hornking: { aura: 0xffb070, growl: 'snort', stride: 10, broken: { word: '뒤집혔다!', pose: 'idle' }, last: 'sandwave', change: (form) => (form === 1 ? { fx: 'sandwave', sfx: 'quake', shake: [520, 0.014], wait: 420 } : { fx: 'slam', sfx: 'blunt', shake: [240, 0.008], wait: 240 }) },
+  // 1이 흥에 겨워 춤추는 모습이다
+  cicadaking: { aura: 0xffe0a0, dials: { up: { fx: 'note', sfx: 'crackers' } }, drums: 'drumbeat', still: { 1: ['trance', 'cast'] }, broken: { word: '흥에 겨웠다!', pose: 'idle' }, last: 'songring', change: (form) => (form === 1 ? { fx: 'songring', sfx: 'cicada', wait: 420 } : { sfx: 'deok', wait: 160 }) },
+  // 0이 잦아든 불, 1이 크게 오른 불, 2가 다 꺼져 늘어진 몸이다
+  flametiger: { aura: 0xff9048, spark: 'ember', dials: { up: { fx: 'ember', sfx: 'fire' }, down: { fx: 'smoke', sfx: 'hiss' } }, broken: { word: '불이 꺼졌다!', pose: 'idle' }, last: 'firetide', change: (form, from) => (form === 1 ? { fx: 'hellfire', sfx: 'bigfire', shake: [360, 0.01], ...(from === 2 ? { flash: [240, 130, 40] } : {}), wait: 260 } : form === 2 ? { fx: 'cooldown', sfx: 'hiss', wait: 420 } : { wait: 120 }) },
+  pinecone: { pops: ['smoke', 'hellfire'] },
+  // 1이 무너져 불씨만 남은 모습이다
+  charstump: { change: (form) => (form === 1 ? { fx: 'smoke', sfx: 'stone', wait: 200 } : { fx: 'hellfire', sfx: 'fire', wait: 260 }) },
 };
+/** 쓰러지며 터질 때 퍼지는 포자 */
+export const SPORES = ['smoke', 'venom'] as const;
+/** 걸리는 순간을 따로 그리는 상태 */
+export const STATUS_ACTS: Partial<Record<StatusId, { fx: string; sfx: string }>> = { moonlit: { fx: 'moonbeam', sfx: 'spring' } };
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
 export const changeOf = (v: { mob?: MobId }, form: number, from: number): Change => flairOf(v).change?.(form, from) ?? { fx: 'smoke', wait: 200 };
 
@@ -249,4 +295,5 @@ export const GROUNDED: Record<string, number> = {
   blood: 4, skysplit: 4, smokescreen: 4, thunder: 4, frost: 4, ember: 4, meteor: 4, purify: 4, revive: 4, might: 4, judgement: 4, shadow: 4,
   combo_flame: 4, combo_ward: 4, combo_storm: 4, broomdust: 4,
   levelup: 14, slam: 14, splash: 11, tidal: 7, inferno: 8, ironrain: 20, coins: 18, healrain: 14, burst: 8, roots: 6,
+  moonbeam: 11, sandwave: 5, pinecones: 5, drumbeat: 14, firetide: 5, cooldown: 5,
 };

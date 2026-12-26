@@ -1,55 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ideasOf } from '../src/core/ai/ideas';
 import { look } from '../src/core/ai/view';
-import { aimable, around, forecast, has, living, plainDamage, reachable, slips, volley } from '../src/core/battle';
+import { aimable, around, forecast, has, living, reachable, slips, volley } from '../src/core/battle';
 import { MAX_FOES, summon } from '../src/core/battle/state';
 import { lose } from '../src/core/battle/damage';
 import { CHARMS } from '../src/data/gear';
-import type { Brood, Pack, RuleDef, Shuffle, Sky, Swallow, Trio, Web } from '../src/data/kings';
-import { MOBS, escortOf, planted } from '../src/data/mobs';
+import type { Brood, Pack, Shuffle, Sky, Swallow, Trio, Web } from '../src/data/kings';
+import { MOBS, planted } from '../src/data/mobs';
 import { MOB_SKILLS, SKILLS } from '../src/data/skills';
-import { TRAITS, type Trait } from '../src/data/traits';
-import type { Battle, BattleEvent, CharmId, ClassId, DenMob, KingId, MobId, MobSkillId, StanceId, Unit } from '../src/core/types';
-import { all, cast, damage, does, foe, foes, hero, hit, near, stage, still, sum, turn } from './kit';
+import { TRAITS } from '../src/data/traits';
+import type { Battle, BattleEvent, CharmId, ClassId, DenMob, MobId, MobSkillId, StanceId, Unit } from '../src/core/types';
+import { all, blow, cast, court, damage, does, foe, foes, hero, hit, near, pit, plan, prey, rule, said, stage, still, sum, tough, traitIn, turn, until } from './kit';
 
 // 여우굴 둘레의 사냥터에서 처음 나오는 성질과 왕과 노리개. 수치는 자료(data/traits, data/kings, data/gear)에서 읽는다
-
-const traitIn = <I extends Trait['id']>(mob: DenMob, id: I): Extract<Trait, { id: I }> => {
-  const { trait } = MOBS[mob];
-  if (trait?.id !== id) throw new Error(`${mob}의 성질이 ${id}가 아니다`);
-  return trait as Extract<Trait, { id: I }>;
-};
-const rule = <K extends RuleDef['kind']>(id: KingId, kind: K): Extract<RuleDef, { kind: K }> => {
-  const r = MOBS[id].rule;
-  if (r?.kind !== kind) throw new Error(`${id}의 규칙이 ${kind}가 아니다`);
-  return r as Extract<RuleDef, { kind: K }>;
-};
-/** 맞아도 끄떡없고 아프게 때리지 않는 적. 타고난 성질과 움직임은 그대로다 */
-function tough(b: Battle, hp = 1_000_000): Battle {
-  for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
-  for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
-  return b;
-}
-const pit = (heroes: ClassId[], mobs: DenMob[]): Battle => tough(stage({ heroes, mobs }));
-/** 왕과 맞서는 싸움. 곁의 적은 데려온 그대로다 */
-function court(king: KingId, heroes: ClassId[] = ['warrior', 'mage'], { alone = false, hp = 1_000_000 } = {}): Battle {
-  const b = stage({ heroes, mobs: [king, ...(alone ? [] : escortOf(king))], boss: king });
-  Object.assign(foe(b), { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
-  for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
-  return b;
-}
-const plan = (u: Unit): string | undefined => (u.plan && 'skill' in u.plan ? u.plan.skill : u.plan?.kind);
-function until(b: Battle, want: (u: Unit) => boolean, u = foe(b), most = 30): Unit {
-  for (let i = 0; !want(u); i++) {
-    if (i > most) throw new Error('기다리던 때가 오지 않는다');
-    turn(b);
-  }
-  return u;
-}
-const blow = (b: Battle, from: Unit, to: Unit, stance?: StanceId): number => plainDamage(b, from, to, 1000, { kind: 'hit' }, stance);
-/** 이 적이 때린 사람 */
-const prey = (ev: BattleEvent[], u: Unit): string[] => [...new Set([...all(ev, 'melee').filter((e) => e.uid === u.uid).map((e) => e.target), ...all(ev, 'mobskill').filter((e) => e.uid === u.uid).flatMap((e) => e.targets)])];
-const said = (ev: BattleEvent[]): string => all(ev, 'log').map((e) => e.text).join('\n');
 
 describe('사냥', () => {
   it('가장 많이 다친 사람을 쫓고, 누구를 물지 미리 알리고, 약해진 사람을 더 아프게 문다', () => {

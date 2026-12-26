@@ -4,37 +4,14 @@ import { look } from '../src/core/ai/view';
 import { aimable, baneOf, encore, forecast, has, living, plainDamage, reachable, resolveRound, rinses, skillTargets, topples, veiled } from '../src/core/battle';
 import { MAX_FOES, summon } from '../src/core/battle/state';
 import { CHARMS } from '../src/data/gear';
-import type { Brood, Crowd, Dark, Molt, Plates, Regrow, RuleDef, Segments, Sky, Suitors, Swallow } from '../src/data/kings';
+import type { Brood, Crowd, Dark, Molt, Plates, Regrow, Segments, Sky, Suitors, Swallow } from '../src/data/kings';
 import { KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { MOB_SKILLS, SKILLS } from '../src/data/skills';
 import { TRAITS } from '../src/data/traits';
-import type { Battle, BattleEvent, ClassId, KingId, Unit } from '../src/core/types';
-import { all, cast, damage, foe, foes, hero, hit, near, stage, sum, turn } from './kit';
+import type { Battle, BattleEvent, ClassId, Unit } from '../src/core/types';
+import { all, cast, court, damage, foe, foes, hero, hit, near, plan, rule, stage, sum, turn, until } from './kit';
 
 // 곁 사냥터의 왕은 자료(data/kings)에 적힌 수치대로 움직인다
-
-const rule = <K extends RuleDef['kind']>(id: KingId, kind: K): Extract<RuleDef, { kind: K }> => {
-  const r = MOBS[id].rule;
-  if (r?.kind !== kind) throw new Error(`${id}의 규칙이 ${kind}가 아니다`);
-  return r as Extract<RuleDef, { kind: K }>;
-};
-/** 왕과 맞서는 싸움. 왕은 맞아도 끄떡없고 아프게 때리지 않는다 */
-function court(king: KingId, heroes: ClassId[] = ['warrior', 'mage'], { alone = false, hp = 1_000_000 } = {}): Battle {
-  const b = stage({ heroes, mobs: [king, ...(alone ? [] : escortOf(king))], boss: king });
-  Object.assign(foe(b), { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
-  for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
-  return b;
-}
-const plan = (u: Unit): string | undefined => (u.plan && 'skill' in u.plan ? u.plan.skill : u.plan?.kind);
-/** 왕이 그 일을 하려고 할 때까지 턴을 보낸다 */
-function until(b: Battle, want: (u: Unit) => boolean, most = 30): Unit {
-  const u = foe(b);
-  for (let i = 0; !want(u); i++) {
-    if (i > most) throw new Error('기다리던 때가 오지 않는다');
-    turn(b);
-  }
-  return u;
-}
 
 describe('새끼를 부르는 왕', () => {
   it.each(['beequeen', 'antqueen'] as const)('%s는 정해진 턴마다 부르고, 부르기 전에 알리고, 정해진 수만큼만 부른다', (id) => {

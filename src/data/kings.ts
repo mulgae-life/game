@@ -220,4 +220,92 @@ export interface Shuffle extends Rule {
   pull: number;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle;
+/** 달빛이 한 사람씩 차례로 비춘다. 왕은 비친 사람을 노리고, 비친 사람만 왕을 또렷이 본다. 몇 턴마다 구름이 달을 가린다 */
+export interface Moon extends Rule {
+  kind: 'moon';
+  /** 구름이 끼는 간격. 구름이 낀 턴에는 moves를 쓴다 */
+  every: number;
+  /** 비친 사람에게 쓰는 기술 */
+  swoops: Moves;
+  /** 비친 사람과 비치지 않은 사람이 왕을 때리는 배율 */
+  bright: number;
+  dim: number;
+  /** 구름이 낀 턴에 머리 위에 띄우는 말과 적는 말 */
+  hint: string;
+  clouds: string;
+}
+
+/** 한 사람이 기술을 쓸 때까지 눈여겨보다가, 쓰고 나면 다음 턴에 훔쳐 제가 쓴다. 한 턴에 크게 맞으면 떨어뜨리고 비틀거린다 */
+export interface Robber extends Rule {
+  kind: 'robber';
+  grab: MobSkillId;
+  /** 훔친 것이 때리는 기술일 때, 고치는 기술일 때, 그 밖의 것일 때 쓰는 제 기술 */
+  copies: { blow: MobSkillId; mend: MobSkillId; other: MobSkillId };
+  /** 한 턴에 이만큼 깎이면 떨어뜨린다. 최대 체력에 견준 몫 */
+  drop: number;
+  /** 눈여겨볼 때와 훔치려 할 때 머리 위에 띄우는 말 */
+  says: { watch: string; grab: string };
+}
+
+/** 지난 턴과 같은 수는 읽고 되받아친다. 새 수로만 맞은 턴마다 칼끝이 흔들리고, 다 흔들리면 무너진다 */
+export interface Duel extends Rule {
+  kind: 'duel';
+  /** 무너질 때까지 흔들리는 수와, 무너져 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  sways: number;
+  kneels: number;
+  down: string;
+  /** 읽은 수를 되받아치는 힘 */
+  riposte: number;
+}
+
+/** 모래판에서 밀고 밀린다. 한 턴에 준 피해가 버티는 힘을 넘으면 한 걸음 밀리고, 모자라면 한 걸음 다가온다 */
+export interface Shove extends Rule {
+  kind: 'shove';
+  /** 가운데에서 끝까지의 걸음 */
+  steps: number;
+  /** 버티는 힘. 최대 체력에 견준 몫 */
+  hold: number;
+  /** 수비하는 한 사람이 보태는 몫. 버티는 힘에 견준다 */
+  brace: number;
+  /** 끝까지 밀고 들어왔을 때 쓰는 기술과, 그때 머리 위에 띄우는 말 */
+  toss: MobSkillId;
+  hint: string;
+  /** 끝까지 밀려나 뒤집혀 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  flat: number;
+  down: string;
+}
+
+/** 장단을 되풀이한다. 모두가 박자에 맞는 자세를 잡으면 흥이 오르고, 다 차면 빈틈을 보인다 */
+export interface Song extends Rule {
+  kind: 'song';
+  /** 박자의 말과 소리, 맞는 자세, 그 박자에 쓰는 기술 */
+  beats: { word: string; sfx: string; stance: StanceId; moves: Moves }[];
+  /** 다 찰 때까지의 흥과, 흥에 겨운 턴과, 그동안 머리 위에 띄우는 말 */
+  joy: number;
+  trance: number;
+  down: string;
+  /** 아무도 맞추지 않을 때마다 더 아프게 때리는 몫과, 쌓이는 수 */
+  louder: number;
+  most: number;
+}
+
+/** 턴마다 불길이 커지고, 다 커지면 모두를 덮친다. 얼음과 흙으로 다 끄면 늘어졌다가, 큰 불로 다시 일어난다 */
+export interface Blaze extends Rule {
+  kind: 'blaze';
+  /** 이 칸부터 가까이서 때리면 불이 옮는다 */
+  sears: number;
+  /** 이 칸이 되면 큰 불을 일으키고, 그 뒤에는 rests칸이 남는다 */
+  bursts: number;
+  rests: number;
+  inferno: MobSkillId;
+  hint: string;
+  /** 얼음 기술과 쉬는 사람이 끄는 칸과, 한 턴에 꺼지는 칸의 끝. 끝까지 끄면 큰 불도 막는다 */
+  ice: number;
+  dirt: number;
+  most: number;
+  /** 다 꺼져 늘어진 턴과, 그동안 머리 위에 띄우는 말 */
+  ash: number;
+  down: string;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze;

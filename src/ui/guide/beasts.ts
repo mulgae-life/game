@@ -71,10 +71,10 @@ function nature(id: MobId, fighting: boolean): string | null {
   return `성질: ${name}. ${fighting ? `${ended(desc)} ${ended(tip)}` : desc}`;
 }
 
-/** 잘 듣는 것과 덜 듣는 것. 둔갑하는 왕은 모습마다 적고, 모습이 바뀌어도 같으면 한 번만 적는다 */
+/** 잘 듣는 것과 덜 듣는 것. 둔갑하거나 뒤집히는 왕은 그 모습일 때를 따로 적고, 모습이 바뀌어도 같으면 한 번만 적는다 */
 function weakness(id: MobId): string | null {
   const { bane = [], rule } = MOBS[id];
-  const list = rule?.kind === 'suitors' ? rule.guises.map((g, i) => [`${g.name} 모습에는 `, bane[i + 1] ?? {}] as const) : bane.map((x) => ['', x] as const);
+  const list = rule?.kind === 'suitors' ? rule.guises.map((g, i) => [`${g.name} 모습에는 `, bane[i + 1] ?? {}] as const) : bane.map((x, i) => [rule?.kind === 'shove' && i === 1 ? '뒤집히면 ' : '', x] as const);
   const said = new Set(list.flatMap(([when, x]) => {
     const how = tastes(x);
     return how ? [`${when}${how}`] : [];

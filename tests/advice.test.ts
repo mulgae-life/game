@@ -6,9 +6,10 @@ import { advice, breaks, chain, choosing, dueFoe, hindsight, readNature, readSta
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
 import type { Battle, KingId, MobId, Order, SkillId, Unit } from '../src/core/types';
-import { MOBS, escortOf } from '../src/data/mobs';
-import { ELEMS, SKILLS, STANCES } from '../src/data/skills';
-import { calm, cast, does, foe, foes, hero, stage, turn } from './kit';
+import { ITEMS } from '../src/data/items';
+import { BOSS_IDS, MOBS, escortOf } from '../src/data/mobs';
+import { COMBOS, ELEMS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
+import { calm, cast, does, foe, foes, hero, hit, rule, stage, turn } from './kit';
 
 describe('주인에게 졌을 때 짚어 주는 것', () => {
   it('끼운 기술의 이름만 말한다', () => {
@@ -247,6 +248,22 @@ describe('명령판의 귀띔', () => {
       lord.status.steady = 3;
       expect(advice(b, u, false)).not.toContain('아껴');
       expect(advice(b, u, false)).toContain('끊기지 않는다');
+    });
+
+    it('막아도 뚫는 적에게는 수비로 받으라고 하지 않는다', () => {
+      const b = stage({ heroes: ['warrior'], mobs: ['mantis'] });
+      const [u, f] = [hero(b, 'warrior'), foe(b)];
+      u.slots = [];
+      const { skill } = MOBS.mantis.windup!;
+      for (const grit of [false, true]) {
+        for (const kind of ['charge', 'skill'] as const) {
+          Object.assign(f, { stance: 'normal', charging: kind === 'skill' ? { skill } : null, plan: { kind, skill } });
+          f.status = grit ? { grit: 9 } : {};
+          const text = advice(b, u, false);
+          expect(text, `${kind}, ${grit}`).toMatch(/막지 말고 먼저 잡는다$/);
+          expect(text).not.toContain('수비');
+        }
+      }
     });
 
     it('다음 턴에도 쉬고 있을 기술을 아끼라고 하지 않는다', () => {
@@ -616,6 +633,94 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     });
   });
 
+  describe('반달 고개 둘레의 왕', () => {
+    /** 왕과 네 사람. 주술사는 화염부만 쓴다 */
+    const court = (king: KingId): { b: Battle; f: Unit; u: Unit } => {
+      const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs: [king], boss: king });
+      for (const x of b.units) Object.assign(x, x.side === 'ally' ? { hp: 99_999, maxHp: 99_999, evade: 0 } : { hp: 1_000_000, maxHp: 1_000_000, atk: 1, def: 0, evade: 0 });
+      const u = hero(b, 'mage');
+      u.slots = ['fire'];
+      return { b, f: foe(b), u };
+    };
+
+    it('달빛이 누구를 비추는지, 다음은 누구인지, 구름이 낀 턴은 어떤지 말한다', () => {
+      const { b, u } = court('eagleowl');
+      const w = hero(b, 'warrior');
+      expect(advice(b, w, false)).toContain(`${rule('eagleowl', 'moon').bright}배로 들어가고`);
+      expect(advice(b, u, false)).toBe(`달빛이 ${w.name}을 비춘다. 나머지가 때리면 50%만 들어간다. 다음은 ${hero(b, 'rogue').name}다`);
+      turn(b);
+      turn(b);
+      expect(advice(b, u, false)).toContain('다음 턴에는 구름이 낀다');
+      turn(b);
+      expect(advice(b, u, false)).toContain('구름이 달을 가렸다');
+    });
+
+    it('엿보이는 사람과 나머지에게 저마다 할 말을 하고, 훔치러 오면 막는 길을 알린다', () => {
+      const { b, f } = court('weaselking');
+      const [w, t] = [hero(b, 'warrior'), hero(b, 'taoist')];
+      for (const x of living(b, 'ally')) delete x.mem.eyed;
+      w.mem.eyed = 1;
+      f.mem.watch = 1;
+      f.tell = { text: '손놀림을 엿본다', tone: 'warn', target: w.uid };
+      expect(advice(b, w, false)).toContain('내 손놀림을 엿본다');
+      expect(advice(b, t, false)).toContain(`${w.name}의 손놀림을 엿본다`);
+      turn(b, { warrior: cast(w, 'quake') });
+      expect([hero(b, 'rogue'), w].map((x) => advice(b, x, false))).toEqual([
+        `${w.name}의 땅울림을 훔치러 온다. 빼앗겨도 한 턴에 크게 때리면 떨어뜨린다`,
+        '내 땅울림을 훔치러 온다. 빼앗겨도 한 턴에 크게 때리면 떨어뜨린다',
+      ]);
+      t.slots = ['vajra'];
+      expect(advice(b, t, false)).toContain('금강불괴를 걸어 두면 막아 낸다');
+      turn(b);
+      turn(b);
+      const need = Math.ceil(f.maxHp * rule('weaselking', 'robber').drop);
+      delete f.mem.watch;
+      expect(advice(b, t, false)).toContain(`이번 턴에 모두 ${need}만큼 때리면 떨어뜨리고`);
+    });
+
+    it('지난 턴에 무슨 수를 썼는지 짚어 주고, 무릎을 꿇으면 마음 놓으라고 한다', () => {
+      const { b, f, u } = court('mantisking');
+      const w = hero(b, 'warrior');
+      expect(advice(b, w, false)).toContain('모두 새 수로만 때리면');
+      turn(b, { warrior: hit(f), mage: cast(u, 'fire', f) });
+      expect(advice(b, w, false)).toBe('지난 턴과 같은 공격은 읽고 되받아친다. 다른 수로 때린다');
+      expect(advice(b, u, false)).toBe('지난 턴과 같은 화염부는 읽고 되받아친다. 다른 수로 때린다');
+      Object.assign(f, { form: 1, plan: { kind: 'idle' } });
+      expect(advice(b, w, false)).toContain('같은 수라도');
+    });
+
+    it('한 걸음 밀려면 얼마나 남았는지, 언제 던져지는지 말한다', () => {
+      const { b, f, u } = court('hornking');
+      const r = rule('hornking', 'shove');
+      Object.assign(f, { stance: 'normal', plan: { kind: 'attack' }, tell: null });
+      const need = Math.ceil(f.maxHp * r.hold);
+      expect(advice(b, u, false)).toContain(`이번 턴에 모두 ${need}만큼 때리면 한 걸음 밀린다`);
+      f.mem.gauge = r.steps - 1;
+      expect(advice(b, u, false)).toContain('한 걸음만 더 다가오면 모두 던져진다');
+      Object.assign(f, { plan: { kind: 'skill', skill: r.toss } });
+      expect(advice(b, u, false)).toContain('수비로 받는다');
+    });
+
+    it('박자마다 맞는 자세를 말한다', () => {
+      const { b, u } = court('cicadaking');
+      for (const beat of rule('cicadaking', 'song').beats) {
+        expect(advice(b, u, false)).toContain(`${beat.word}! 모두 ${STANCES[beat.stance].name} 자세를`);
+        turn(b);
+      }
+    });
+
+    it('불을 끄는 칸과 한 턴의 끝을 말하고, 큰 불이 오면 그 사람이 할 수 있는 일을 알린다', () => {
+      const { b, f, u } = court('flametiger');
+      const r = rule('flametiger', 'blaze');
+      expect(advice(b, u, false)).toBe(`불길이 ${r.bursts}칸이 되면 모두를 덮친다. 쉬면 ${r.dirt}칸을 끄고, 한 턴에 ${r.most}칸까지 꺼진다`);
+      u.slots = ['frost'];
+      expect(advice(b, u, false)).toContain(`서릿발은 ${r.ice}칸을 끄고`);
+      Object.assign(f, { stance: 'normal', plan: { kind: 'skill', skill: r.inferno }, tell: { text: r.hint, tone: 'warn' } });
+      expect(advice(b, u, false)).toContain('선공 자세로 서릿발을 쓴다');
+      expect(advice(b, hero(b, 'rogue'), false)).toContain('둘이 선공 자세로 쉬거나');
+    });
+  });
+
   it('날쌘 적은 지금 피하는지까지, 꽃봉오리는 피면 무슨 일이 있는지까지 말한다', () => {
     const b = stage({ heroes: ['warrior'], mobs: ['roe', 'goldbud'] });
     expect(readNature(b, foe(b))).toMatch(/^날쌤. 가벼운 공격을 먼저 보낸다/);
@@ -652,7 +757,7 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     const [f, u] = [foes(b).find((x) => MOBS[x.mob!].trait?.id === 'bluff')!, hero(b, 'warrior')];
     f.stance = 'guard';
     expect(posture(f)).toBe('assault');
-    expect(readStance(b, u, f)).toMatch(/^맹공처럼 보이지만 거꾸로 움직인다. 수비다. /);
+    expect(readStance(b, u, f)).toMatch(/^맹공처럼 보이지만 수비다. /);
   });
 
   it('곧 깨어나거나 달아나는 적을 알린다', () => {
@@ -686,20 +791,56 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     expect(readNature(b, foe(b))).toBeNull();
   });
 
-  it('어느 싸움에서든 글이 온전하다', () => {
-    const said = new Set<string>();
-    const groups = DEN_IDS.flatMap((id) => [...denOf(id).floor.groups, [denOf(id).king, ...escortOf(denOf(id).king)]]);
+  /** 갈무리11로 적었을 때의 도트 수. 여기 없는 글자는 열두 도트다 */
+  const DOTS: Record<string, number> = { ' ': 5, '.': 4, ',': 4, '!': 4, '?': 6, '%': 10, '(': 4, ')': 4, '/': 6, ...Object.fromEntries([...'0123456789'].map((n) => [n, n === '1' ? 6 : 8])) };
+  const wide = (s: string): number => [...s].reduce((n, c) => n + (DOTS[c] ?? 12), 0);
+  /** 낱말마다 줄을 바꾸는 칸에서 몇 줄이 되는지. 눕힌 휴대폰에서 가장 좁은 설명 칸이 283도트다 */
+  const linesOf = (text: string): number => {
+    let [n, x] = [1, 0];
+    for (const w of text.split(' ').map(wide)) {
+      if (x > 0 && x + DOTS[' ']! + w > 283) [n, x] = [n + 1, w];
+      else x += (x > 0 ? DOTS[' ']! : 0) + w;
+    }
+    return n;
+  };
+
+  it('어느 싸움에서든 글이 온전하고, 설명 칸의 두 줄에 담긴다', () => {
+    const said = new Set<string>([
+      ...Object.values(SKILLS).flatMap((s) => [1, 2, 3, 4].map((lv) => s.tell(lv))), ...Object.values(COMBOS).map((c) => c.desc), ...Object.values(ITEMS).map((x) => x.desc), ...Object.values(LINKS).map((l) => `${l.name}! ${l.then}`),
+    ]);
+    const logs = new Set<string>();
+    const groups: MobId[][] = [...BOSS_IDS.map((id) => [id]), ...DEN_IDS.flatMap((id) => [...denOf(id).floor.groups, [denOf(id).king, ...escortOf(denOf(id).king)]])];
     for (const [seed, mobs] of groups.entries()) {
-      const king = DEN_IDS.map((id) => denOf(id).king).find((k) => k === mobs[0]);
+      const king = [...BOSS_IDS, ...DEN_IDS.map((id) => denOf(id).king)].find((k) => k === mobs[0]);
       const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs, boss: king, level: 9, seed: seed + 1 });
       for (let i = 0; i < 14 && !b.over; i++) {
         for (const u of living(b, 'ally')) {
           for (const text of [advice(b, u, true), ...living(b, 'enemy').flatMap((f) => [readStance(b, u, f), readNature(b, f)])]) if (text) said.add(text);
         }
-        resolveRound(b, chooseOrders(b, living(b, 'ally')));
+        // 한 번 끊겨 이를 악문 적은 드물게 나온다
+        const gritty = structuredClone(b);
+        for (const f of living(gritty, 'enemy')) f.status.grit = 2;
+        for (const u of living(gritty, 'ally')) said.add(advice(gritty, u, false) ?? '.');
+        for (const e of resolveRound(b, chooseOrders(b, living(b, 'ally')))) if (e.t === 'log') logs.add(e.text);
+      }
+    }
+    // 거꾸로 움직이는 적의 글은 자세마다, 가진 기술마다 길이가 다르다
+    const bluff = stage({ heroes: ['warrior'], mobs: ['treefrog', 'frog'] });
+    const [frog, w] = [foes(bluff).find((x) => MOBS[x.mob!].trait?.id === 'bluff')!, hero(bluff, 'warrior')];
+    for (const stance of STANCE_IDS) {
+      for (const slots of [['double'], ['quake'], ['roar']] as const) {
+        Object.assign(frog, { stance });
+        w.slots = [...slots];
+        said.add(readStance(bluff, w, frog) ?? '.');
       }
     }
     expect(said.size).toBeGreaterThan(50);
-    for (const text of said) expect(text).not.toMatch(/undefined|null|NaN|\.\.|\s{2}|^\s|\s$|\[object/);
+    // 기록도 두 문장부터는 문장 부호로 맺는다
+    expect([...logs].filter((x) => /undefined|null|NaN|\[object/.test(x) || (x.includes('. ') && !/[.!]$/.test(x)))).toEqual([]);
+    for (const text of said) {
+      expect(text).not.toMatch(/undefined|null|NaN|\.\.|\s{2}|^\s|\s$|\[object/);
+      // 넘치면 명령판이 높아져 싸움터가 통째로 들썩인다
+      expect(linesOf(text), text).toBeLessThan(3);
+    }
   });
 });

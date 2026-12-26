@@ -1,7 +1,8 @@
+import { charmOf } from '../../data/gear';
 import { COMBOS } from '../../data/skills';
 import { pick } from '../rng';
 import type { Battle, BattleEvent, ClassId, ComboId, Unit } from '../types';
-import { hurt, mend, raise } from './damage';
+import { burning, hurt, mend, raise } from './damage';
 import { aim, interrupt, wash } from './heroes';
 import { comboForce, comboRate, emberTick, healPower } from './skills';
 import { aimable, around, canAct, fallen, has, reachable, setStatus, sting } from './state';
@@ -19,19 +20,22 @@ export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id:
   const c = COMBOS[id];
   const foes = reachable(b, u, 'any');
   const to = c.target === 'enemy' ? aim(b, target, aimable(b, u, 'any')) : null;
-  const targets = c.target === 'allies' ? around(b, 'ally') : to ? [to] : foes;
+  const targets = c.target === 'allies' ? around(b, 'ally') : c.target === 'enemy' ? (to ? [to] : []) : foes;
   if (targets.length === 0) return false;
-  b.momentum = 0;
-  ev.push({ t: 'momentum', value: 0 }, { t: 'combo', uids: [u.uid, mate.uid], combo: id, targets: targets.map((x) => x.uid) });
+  b.momentum = leftover(u, mate);
+  ev.push({ t: 'momentum', value: b.momentum }, { t: 'combo', uids: [u.uid, mate.uid], combo: id, targets: targets.map((x) => x.uid) });
   strike(b, ev, u, mate, id, targets);
   return true;
 }
+
+/** 합격기를 쓰고 남는 기세. 모두 쓰지 않게 해 주는 노리개가 있다 */
+export const leftover = (u: Unit, mate: Unit): number => Math.max(...[u, mate].map((x) => charmOf(x)?.keeps ?? 0));
 
 /** 자료에 적힌 대로 때리고, 일으키고, 고치고, 상태를 건다 */
 function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, targets: Unit[]): void {
   const c = COMBOS[id];
   const { blow } = c;
-  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem, wide: c.target === 'foes' }) : 0);
+  const hit = (x: Unit): number => (blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem, wide: c.target === 'foes', lit: has(mate, 'moonlit') }) : 0);
   if (blow?.times) {
     for (let i = 0; i < blow.times; i++) {
       const left = reachable(b, u, 'any');
@@ -62,6 +66,6 @@ export const comboSear = (u: Unit, mate: Unit, id: ComboId): number => emberTick
 /** 합격기가 한 사람에게 남기는 상태 */
 export function leave(ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, x: Unit): void {
   const { sears, gives } = COMBOS[id];
-  if (sears) sting(ev, x, 'burn', sears.turns, comboSear(u, mate, id));
+  if (sears) sting(ev, x, 'burn', burning(casterOf('mage', u, mate), sears.turns), comboSear(u, mate, id));
   if (gives) setStatus(ev, x, gives.status, gives.turns);
 }

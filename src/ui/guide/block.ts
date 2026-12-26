@@ -2,6 +2,9 @@ import type { Run } from '../../core/run';
 import type { ClassId, MobId, Rarity, RegionId } from '../../core/types';
 import type { Mark } from '../Minimap';
 import type { Note } from '../skillText';
+import { percent } from '../words';
+
+export { percent };
 
 // 설명서 한 쪽을 이루는 덩이. 무엇을 적을지만 정한다. 화면에 그리는 일은 draw.ts가 맡는다
 
@@ -69,6 +72,5 @@ export interface Chapter {
 
 export const say = (text: string): Block => ({ kind: 'say', text });
 export const head = (text: string, note?: string): Block => ({ kind: 'head', text, note });
-export const percent = (n: number): string => `${Math.round(n * 100)}%`;
 /** 늘거나 준 몫. 1.12는 12% 늘어난 것이다 */
 export const change = (rate: number): string => `${rate < 1 ? '-' : '+'}${percent(Math.abs(rate - 1))}`;

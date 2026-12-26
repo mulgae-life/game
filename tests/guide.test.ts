@@ -154,6 +154,11 @@ describe('설명서의 글', () => {
     }
   });
 
+  it('뒤집힌 때에만 듣는 약점은 언제인지까지 적는다', () => {
+    const weak = beastEntry('hornking', 20, { fighting: true }).notes.map((n) => n.text).find((x) => x.startsWith('약점: '))!;
+    expect(weak).toBe('약점: 얼음이 잘 듣는다. 뒤집히면 불, 얼음이 잘 듣는다');
+  });
+
   it('연계를 거는 재주도 적는다', () => {
     const lines = entries(CHAPTERS.find((c) => c.id === 'fight')!.leaves.find((l) => l.id === 'link')!.fill(reader(null))!);
     for (const l of Object.values(LINKS)) {
@@ -193,6 +198,12 @@ describe('설명서의 글', () => {
         // 달아났으면 새로 만난 것이다
         const { trait } = MOBS[id];
         if (trait?.id === 'runner' && u.plan?.kind === 'flee') u.mem.left = trait.turns;
+        // 마지막 잔치를 벌이고 졌어도 새로 만난 것이다
+        if (trait?.id === 'mayfly' && u.mem.left === 0) u.mem.left = trait.turns;
+        // 숨어 있는 것은 첫 턴뿐이다. 튀어나온 뒤로는 여느 적과 같다
+        delete u.mem.lurk;
+        // 느긋한 것은 건드려야 자세를 잡는다
+        if (trait?.id === 'lazy') u.mem.stirred = 1;
         // 땅속으로 숨기로 했으면 다음 턴에 솟구친다
         u.status.under = u.plan?.kind === 'skill' && MOB_SKILLS[u.plan.skill].buries ? 1 : 0;
       }

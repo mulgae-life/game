@@ -1,25 +1,31 @@
 import type { Battle, BattleEvent, BossId, Command, KingId, LordId, MobId, Unit } from '../../types';
 import type { RuleDef } from '../../../data/kings';
 import { KING_IDS, MOBS, isBoss } from '../../../data/mobs';
+import { blaze, quenches } from './blaze';
 import { brood } from './brood';
 import { bulgasari } from './bulgasari';
 import { crowd } from './crowd';
 import { dark } from './dark';
 import { dokkaebi } from './dokkaebi';
+import { duel } from './duel';
 import { gumiho } from './gumiho';
 import { imugi } from './imugi';
 import { molt } from './molt';
+import { moon } from './moon';
 import { pack } from './pack';
 import { plates } from './plates';
 import { ratlord } from './ratlord';
 import { reaper } from './reaper';
 import { regrow } from './regrow';
+import { robber } from './robber';
 import { volley } from '../foes';
 import { bossUnit } from '../state';
 import type { BossRule } from './rule';
 import { segments } from './segments';
+import { shove } from './shove';
 import { shuffle } from './shuffle';
 import { sky } from './sky';
+import { song } from './song';
 import { suitors } from './suitors';
 import { swallow } from './swallow';
 import { trio } from './trio';
@@ -28,7 +34,7 @@ import { web } from './web';
 
 const LORDS: Record<LordId, BossRule> = { tusk, ratlord, gumiho, dokkaebi, reaper, imugi, bulgasari };
 /** 왕의 규칙은 자료에 적힌 수치로 짜 맞춘다. 같은 규칙을 여러 왕이 나눠 쓴다 */
-const MAKE: { [K in RuleDef['kind']]: (d: Extract<RuleDef, { kind: K }>) => BossRule } = { brood, swallow, plates, sky, suitors, molt, segments, regrow, dark, crowd, pack, web, trio, shuffle };
+const MAKE: { [K in RuleDef['kind']]: (d: Extract<RuleDef, { kind: K }>) => BossRule } = { brood, swallow, plates, sky, suitors, molt, segments, regrow, dark, crowd, pack, web, trio, shuffle, moon, robber, duel, shove, song, blaze };
 function kingly(id: KingId): BossRule {
   const { rule } = MOBS[id];
   if (!rule) throw new Error(`규칙이 없는 왕입니다: ${id}`);
@@ -52,6 +58,12 @@ export const bringsOf = (u: Unit): MobId[] => ruleOf(u)?.brings?.(u) ?? [];
 export const rinses = (u: Unit): boolean => ruleOf(u)?.rinses?.(u) ?? false;
 /** 한 사람이 이만큼 때리면 이 적이 하려던 일을 잊고 비틀거리는지. wait는 닿을 때까지의 턴이다 */
 export const topples = (u: Unit, amount: number, burns: boolean, wait = 0): boolean => ruleOf(u)?.topples?.(u, amount, burns, wait) ?? false;
+/** 이 일이 왕의 불길을 끄는 칸 */
+export function coolOf(b: Battle, cmd: Command): number {
+  const boss = bossUnit(b);
+  const rule = boss && boss.hp > 0 ? MOBS[boss.mob!].rule : undefined;
+  return rule?.kind === 'blaze' && boss!.form !== 2 ? quenches(rule, boss!, cmd) : 0;
+}
 /** 곁에 선 이것을 건드리면 왕이 잃을 체력 */
 export function prizeOf(b: Battle, bait: Unit): number {
   const boss = bossUnit(b);

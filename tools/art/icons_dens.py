@@ -9,10 +9,14 @@ import sys
 from pathlib import Path
 
 import den_anthill
+import den_badgerden
+import den_bamboo
 import den_beehill
+import den_burntpass
 import den_cabbage
 import den_centden
 import den_chestnut
+import den_cicadavale
 import den_cliffnest
 import den_deerwood
 import den_flowerbed
@@ -22,6 +26,8 @@ import den_granary
 import den_molehill
 import den_mushroom
 import den_oldwell
+import den_owlwood
+import den_pinepass
 import den_ricefield
 import den_snakepit
 import den_spiderwood
@@ -37,6 +43,8 @@ CHARMS = {
     "wellpail": den_oldwell.charm, "roachhorn": den_granary.charm,
     "wolfcollar": den_wolfden.charm, "blossom": den_deerwood.charm, "spool": den_spiderwood.charm, "burrthorn": den_chestnut.charm,
     "pollen": den_flowerbed.charm, "eaglefeather": den_cliffnest.charm, "oldroot": den_ginsengvale.charm,
+    "owleye": den_owlwood.charm, "debtpaper": den_badgerden.charm, "mantisscythe": den_bamboo.charm, "beetlehorn": den_pinepass.charm,
+    "drumstick": den_cicadavale.charm, "tigerember": den_burntpass.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
@@ -91,6 +99,45 @@ STATUS = {
         ".32wwww22.",
         "...2222...",
     ], ramp_legend(P["red"], w="#ffffff", r=P["red"][1])),
+    # 초승달과 별
+    "s_moonlit": ([
+        "..3333....",
+        ".3332.....",
+        "3332...w..",
+        "332...www.",
+        "332....w..",
+        "332.......",
+        "3332....3.",
+        ".33322333.",
+        "..333333..",
+        "....33....",
+    ], ramp_legend(P["brass"], w="#ffffff")),
+    # 한가운데가 갈라진 방패
+    "s_cracked": ([
+        "3333#33222",
+        "3333#33222",
+        "33333#3222",
+        "3333#33221",
+        "333#333221",
+        "3333##3221",
+        ".3333#221.",
+        ".3333#221.",
+        "..333#21..",
+        "...33#1...",
+    ], ramp_legend(P["steel"])),
+    # 눈을 질끈 감은 잿더미와 불티
+    "s_sooty": ([
+        "...1122...",
+        ".11222221.",
+        "1122222222",
+        "2#22222#22",
+        "22#222#222",
+        "2#22222#21",
+        "1222222221",
+        ".12222211.",
+        "f..122..f.",
+        ".f..f.f...",
+    ], ramp_legend(P["ivory"], f=P["fire"][2])),
 }
 
 

@@ -1,9 +1,12 @@
 import { chooseOrders } from '../src/core/ai';
-import { resolveRound, startBattle, unitOf, type BattleSetup } from '../src/core/battle';
+import { living, plainDamage, resolveRound, startBattle, unitOf, type BattleSetup } from '../src/core/battle';
 import { makeHero } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
+import type { RuleDef } from '../src/data/kings';
+import { MOBS, escortOf } from '../src/data/mobs';
 import { SKILLS } from '../src/data/skills';
-import type { Battle, BattleEvent, BossId, ClassId, Command, Hero, MobId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import type { Trait } from '../src/data/traits';
+import type { Battle, BattleEvent, BossId, ClassId, Command, DenMob, Hero, KingId, MobId, Order, SkillId, StanceId, Unit } from '../src/core/types';
 
 // 전투 테스트가 함께 쓰는 도구
 
@@ -79,3 +82,42 @@ export const at = (ev: BattleEvent[], want: Partial<BattleEvent>): number =>
   ev.findIndex((e) => Object.entries(want).every(([k, v]) => (e as unknown as Record<string, unknown>)[k] === v));
 /** 피해의 운(±7%) 안에 드는지 견줄 때 쓰는 비율의 범위 */
 export const near = (x: number, want: number, slack = 0.16): boolean => Math.abs(x / want - 1) <= slack;
+
+// ───────── 몹의 성질과 왕의 규칙을 볼 때 ─────────
+
+export const traitIn = <I extends Trait['id']>(mob: DenMob, id: I): Extract<Trait, { id: I }> => {
+  const { trait } = MOBS[mob];
+  if (trait?.id !== id) throw new Error(`${mob}의 성질이 ${id}가 아니다`);
+  return trait as Extract<Trait, { id: I }>;
+};
+export const rule = <K extends RuleDef['kind']>(id: KingId, kind: K): Extract<RuleDef, { kind: K }> => {
+  const r = MOBS[id].rule;
+  if (r?.kind !== kind) throw new Error(`${id}의 규칙이 ${kind}가 아니다`);
+  return r as Extract<RuleDef, { kind: K }>;
+};
+/** 맞아도 끄떡없고 아프게 때리지 않는 적. 타고난 성질과 움직임은 그대로다 */
+export function tough(b: Battle, hp = 1_000_000): Battle {
+  for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
+  for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
+  return b;
+}
+export const pit = (heroes: ClassId[], mobs: DenMob[]): Battle => tough(stage({ heroes, mobs }));
+/** 왕과 맞서는 싸움. 곁의 적은 데려온 그대로다 */
+export function court(king: KingId, heroes: ClassId[] = ['warrior', 'mage'], { alone = false, hp = 1_000_000 } = {}): Battle {
+  const b = stage({ heroes, mobs: [king, ...(alone ? [] : escortOf(king))], boss: king });
+  Object.assign(foe(b), { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
+  for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
+  return b;
+}
+export const plan = (u: Unit): string | undefined => (u.plan && 'skill' in u.plan ? u.plan.skill : u.plan?.kind);
+export function until(b: Battle, want: (u: Unit) => boolean, u = foe(b), most = 30): Unit {
+  for (let i = 0; !want(u); i++) {
+    if (i > most) throw new Error('기다리던 때가 오지 않는다');
+    turn(b);
+  }
+  return u;
+}
+export const blow = (b: Battle, from: Unit, to: Unit, stance?: StanceId): number => plainDamage(b, from, to, 1000, { kind: 'hit' }, stance);
+/** 이 적이 때린 사람 */
+export const prey = (ev: BattleEvent[], u: Unit): string[] => [...new Set([...all(ev, 'melee').filter((e) => e.uid === u.uid).map((e) => e.target), ...all(ev, 'mobskill').filter((e) => e.uid === u.uid).flatMap((e) => e.targets)])];
+export const said = (ev: BattleEvent[]): string => all(ev, 'log').map((e) => e.text).join('\n');

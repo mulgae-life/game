@@ -15,6 +15,8 @@ const SIZES = [
   { px: 36, stroke: 6, tall: 40, rise: 28, burst: 1.3 },
 ] as const;
 
+/** 화면이 흔들려도 덮은 어둠의 끝이 드러나지 않게, 화면 밖으로 더 덮는 너비(도트) */
+export const SWAY = 24;
 /** 아무리 빨리 돌려도 느껴져야 하는 길이(ms) */
 const LEAST = { freeze: 30, shake: 140, flash: 90, hold: 330, fade: 200 };
 
@@ -33,8 +35,8 @@ export class Effects {
   calm = false;
   /** 화면이 흔들릴 때 휴대폰도 떤다 */
   buzz = false;
-  /** 머리 위에 떠 있는 숫자들이 차지한 자리. 다음 숫자는 빈 자리에 띄운다 */
-  private readonly floats = new Set<Phaser.Geom.Rectangle>();
+  /** 머리 위에 떠 있는 숫자들이 차지한 자리와 그것을 거두는 일. 다음 숫자는 빈 자리에 띄운다 */
+  private readonly floats = new Map<Phaser.Geom.Rectangle, () => void>();
   /** 떠 있는 말풍선의 자리와 그것을 치우는 일 */
   private readonly bubbles = new Map<Phaser.Geom.Rectangle, () => void>();
   private veil: Phaser.GameObjects.Rectangle | null = null;
@@ -133,7 +135,7 @@ export class Effects {
 
   /** 화면 크기가 바뀌면 어둠도 맞춘다 */
   fit(): void {
-    this.veil?.setSize(this.scene.scale.width, this.scene.scale.height);
+    this.veil?.setPosition(-SWAY, -SWAY).setSize(this.scene.scale.width + SWAY * 2, this.scene.scale.height + SWAY * 2);
   }
 
   // ───────── 그림과 글자 ─────────
@@ -169,7 +171,7 @@ export class Effects {
     t.x = Phaser.Math.Clamp(t.x, reach, width - reach);
     // 장소 이름과 같은 줄 가운데에 기술 이름 띠가 뜨므로 어디서든 그 줄 아래에 멈춘다
     const roof = this.ceiling(0) + tall + 4;
-    const free = (y: number): boolean => ![...this.floats].some((f) => t.x + half > f.left && t.x - half < f.right && y > f.top && y - tall < f.bottom);
+    const free = (y: number): boolean => ![...this.floats.keys()].some((f) => t.x + half > f.left && t.x - half < f.right && y > f.top && y - tall < f.bottom);
     // 보통은 위로 쌓고, 위쪽이 막혀 있으면 막힌 곳부터 화면 아래 끝까지 쌓는다. 큰 주인은 몸 위에 겹쳐 띄운다
     const want = v.home.y - Math.min(v.tall, 84) + 6 + dy - rise;
     let end = want;
@@ -177,8 +179,12 @@ export class Effects {
     if (end < roof) for (end = Math.max(want, roof); !free(end) && end < height - 2; ) end += 2;
     t.y = end + rise;
     const place = new Phaser.Geom.Rectangle(t.x - half, end - tall, half * 2, tall);
-    this.floats.add(place);
     const { tweens } = this.scene;
+    this.floats.set(place, () => {
+      this.floats.delete(place);
+      tweens.killTweensOf(t);
+      tweens.add({ targets: t, alpha: 0, duration: this.ms(90), onComplete: () => t.destroy() });
+    });
     t.setScale(big);
     if (big > rest) tweens.add({ targets: t, scale: rest, duration: this.ms(90), ease: 'Back.easeOut' });
     tweens.add({ targets: t, y: end, duration: this.ms(420), ease: 'Cubic.easeOut' });
@@ -189,6 +195,11 @@ export class Effects {
         t.destroy();
       },
     });
+  }
+
+  /** 이 사람 위에 떠 있던 글자를 거둔다. 뒤이어 띄울 말이 쌓인 숫자에 밀려 발밑으로 내려가지 않게 한다 */
+  sweep(v: Anchor): void {
+    for (const [f, drop] of this.floats) if (Math.abs(f.centerX - v.home.x) < f.width / 2) drop();
   }
 
   bubble(v: Anchor, text: string): void {

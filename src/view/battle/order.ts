@@ -15,6 +15,8 @@ export function partOf(e: BattleEvent): number | null {
     case 'mp':
     case 'shell':
       return 1;
+    case 'form':
+      return e.hit ? 2 : null;
     case 'status':
     case 'interrupt':
     case 'momentum':

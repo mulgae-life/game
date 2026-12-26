@@ -63,7 +63,8 @@ export class Stage {
       .then(() => Promise.all([this.enter('field', this.field), this.enter('battle', this.battle)]))
       .then(() => {
         this.show('none');
-        new ResizeObserver(() => this.resize()).observe(box);
+        // 캔버스는 크기를 바꾸는 순간 지워진다. 상자의 크기가 달라진 것은 다 그린 뒤에야 알게 되므로, 다음 장면을 그리기 바로 앞에서 바꾼다
+        new ResizeObserver(() => this.game.events.once(Phaser.Core.Events.PRE_STEP, this.resize, this)).observe(box);
         this.watchLoss(o.onLost);
       });
   }

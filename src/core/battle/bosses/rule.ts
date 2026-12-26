@@ -4,7 +4,7 @@ import { next } from '../../rng';
 import type { Battle, BattleEvent, Command, MobId, MobSkillId, Tell, Unit } from '../../types';
 import { hurt } from '../damage';
 import { foeTarget, lost, unleash } from '../foes';
-import { has } from '../state';
+import { has, setStatus } from '../state';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
 export interface BossRule {
@@ -75,6 +75,34 @@ export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId,
   const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill, targets: [to.uid] };
   ev.push(hit);
   return { to, braced, hit, dealt: hurt(b, ev, u, to, u.atk * MOB_SKILLS[skill].power, { kind: 'skill', sure }) };
+}
+
+/** 왕의 규칙이 세는 것을 바꾸고 화면에 알린다 */
+export function gauge(ev: BattleEvent[], u: Unit, now: number): void {
+  const was = u.mem.gauge ?? 0;
+  if (was === now) return;
+  u.mem.gauge = now;
+  ev.push({ t: 'gauge', uid: u.uid, now, up: now > was });
+}
+
+/** 몇 턴 동안 무너져 아무것도 하지 못한다. midway는 턴이 끝나기 전에 무너지는 것이라, 이번 턴을 덤으로 친다 */
+export function slump(ev: BattleEvent[], u: Unit, form: number, turns: number, text: string, midway = false): void {
+  Object.assign(u, { form, charging: null, plan: { kind: 'idle' }, tell: null });
+  u.mem.down = turns + (midway ? 1 : 0);
+  ev.push({ t: 'form', uid: u.uid, form }, { t: 'log', text, tone: 'gold' });
+  setStatus(ev, u, 'broken', u.mem.down - 1);
+}
+/** 무너져 있는 턴에 할 일. 아무것도 하지 않는다 */
+export function lieDown(u: Unit, text: string): void {
+  Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text, tone: 'info' } });
+}
+/** 무너져 있던 턴을 하나 센다. 이번에 일어나면 true */
+export function getsUp(ev: BattleEvent[], u: Unit, text: string): boolean {
+  u.mem.down = (u.mem.down ?? 1) - 1;
+  if (u.mem.down > 0) return false;
+  u.form = 0;
+  ev.push({ t: 'form', uid: u.uid, form: 0 }, { t: 'log', text, tone: 'bad' });
+  return true;
 }
 
 /** 몇 번째 턴인지 세는 시계. 기절해 있는 동안에는 가지 않는다 */
