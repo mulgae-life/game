@@ -1,9 +1,8 @@
 import Phaser from 'phaser';
 import { BACKDROP } from '../assets';
-import { called, has, posture } from '../core/battle';
+import { called, has, posture, veiled } from '../core/battle';
 import type { Battle, BattleEvent, Rank, StatusId, Unit } from '../core/types';
 import { ALL_FLOORS } from '../data/floors';
-import { MOBS } from '../data/mobs';
 import { MOB_SKILLS, STANCES } from '../data/skills';
 import type { Emote, Speaker } from '../data/story/step';
 import { stack } from '../fonts';
@@ -13,7 +12,7 @@ import { Effects } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
 import { bodyOf, Fighter, type Body, type Pose, type Spot } from './battle/Fighter';
 import { Replay, type PlayHooks } from './battle/Replay';
-import { FRONT, beside, stand, yardOf, type Ground } from './battle/stand';
+import { FRONT, beside, stand, throne, yardOf, type Ground } from './battle/stand';
 import { glide } from './glide';
 import { LOOKS } from './ground';
 import type { Cue } from './Stage';
@@ -49,9 +48,6 @@ const BOSS_NUDGES = [...NUDGES, -18, -24, -32, -40];
 const LIFTS = [0, 15, 30];
 /** 나란한 글 사이에 두려는 틈. 맞닿으면 한 낱말로 읽힌다 */
 const APART = 4;
-/** 몸집이 큰 주인이 화면 밖으로 나가는 폭이 이보다 적으면 온몸이 보이게 당긴다. 이보다 많으면 적어도 TUCK만큼 내보내, 꼬리 끝만 잘린 것처럼 보이지 않게 한다 */
-const GRAZE = 14;
-const TUCK = 26;
 /** 두 네모가 겹친 넓이 */
 const shared = (a: Phaser.Geom.Rectangle, b: Phaser.Geom.Rectangle): number =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y));
@@ -268,25 +264,14 @@ export class BattleScene extends Phaser.Scene {
 
   slot(v: Fighter): Spot {
     const { width: w } = this.scale;
-    const h = this.scale.height - Math.max(0, Math.round(this.foot() / this.scale.zoom) + HEEL - FRONT);
-    const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: h, roof: (from, to) => this.roof(from, to) };
+    const floor = this.scale.height - Math.round(this.foot() / this.scale.zoom);
+    const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: Math.min(this.scale.height, floor + FRONT - HEEL), floor, roof: (from, to) => this.roof(from, to) };
     const yard = yardOf(v.side, ground);
-    const { mid, spread, roof } = yard;
-    const at = (x: number, y: number): Spot => ({ x: Math.round(x), y: Math.round(y) });
-    if (v.boss) {
-      // 화면이 낮아 온몸이 다 보이지 않으면 발보다 머리가 보이게 내려세운다
-      const foot = Math.max(h - (v.rooted ? 24 : 32), Math.min(roof + v.tall, h + v.tall * 0.4));
-      const want = mid + 58 * spread;
-      /** 온몸이 보이는 맨 오른쪽 */
-      const whole = w - v.body.wide[1];
-      // 몸이 큰 주인은 화면 오른쪽 끝에 조금 걸치게 세운다
-      if (!v.rooted) return at(Math.min(want, whole + 8), foot);
-      return at(want - whole < GRAZE ? Math.min(want, whole) : Math.max(want, whole + TUCK), foot);
-    }
+    if (v.boss) return throne(yard, ground, { wide: v.body.wide, tall: v.tall, rooted: v.rooted });
     const lord = this.battle.boss !== null && v.side === 'enemy' ? [...this.views.values()].find((x) => x.boss) : undefined;
     if (lord) {
       const c = this.slot(lord);
-      if (v.body.hover > 0) return at(c.x - 58 * Math.min(1.1, spread), c.y - 66);
+      if (v.body.hover > 0) return { x: Math.round(c.x - 58 * Math.min(1.1, yard.spread)), y: c.y - 66 };
       return beside(yard, w, { x: c.x, wide: lord.body.wide }, v.row, v.lane);
     }
     /** 이 편의 한 줄에 몇이 서는지 */
@@ -302,9 +287,8 @@ export class BattleScene extends Phaser.Scene {
       v.rest = this.restOf(u);
       if (!v.busy && !v.down) v.pose(v.rest);
       if (v.side !== 'enemy') continue;
-      const faceless = u.mob !== undefined && MOBS[u.mob].faceless === true;
       if (u.hp <= 0 || u.gone) v.tell('');
-      else if (faceless && u.status.stun === undefined) v.tell('?', '#b084c8');
+      else if (veiled(u)) v.tell('?', '#b084c8');
       else {
         const shown = posture(u);
         const stance = shown !== 'normal' ? shown : null;

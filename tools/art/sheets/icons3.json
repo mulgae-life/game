@@ -17,33 +17,63 @@
   "w": 24,
   "h": 24
  },
- "ch_snailhouse": {
+ "ch_moltskin": {
   "x": 75,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_stonebuddha": {
+ "ch_roachhorn": {
   "x": 100,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "ch_storkclog": {
+ "ch_snailhouse": {
   "x": 125,
   "y": 0,
   "w": 24,
   "h": 24
  },
- "s_gulped": {
+ "ch_sporebag": {
   "x": 150,
   "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "ch_stonebuddha": {
+  "x": 175,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "ch_storkclog": {
+  "x": 200,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "ch_strawshoes": {
+  "x": 225,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "ch_wellpail": {
+  "x": 0,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "s_gulped": {
+  "x": 25,
+  "y": 25,
   "w": 12,
   "h": 12
  },
  "s_rage": {
-  "x": 163,
-  "y": 0,
+  "x": 38,
+  "y": 25,
   "w": 12,
   "h": 12
  }

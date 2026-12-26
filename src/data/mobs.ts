@@ -1,5 +1,5 @@
 import type { BossId, ClassId, Elem, ItemId, KingId, LordId, MobId, MobSkillId, StanceId } from '../core/types';
-import { DEN_IDS, DENS, DEN_MOBS } from './dens';
+import { DEN_IDS, DENS, DEN_MOBS, denWith, strays } from './dens';
 import type { RuleDef } from './kings';
 import type { Trait } from './traits';
 
@@ -29,7 +29,7 @@ export interface MobDef {
   coward?: number;
   /** 한 턴 기를 모았다가 쓰는 큰 기술과 그 확률 */
   windup?: { skill: MobSkillId; chance: number };
-  /** 얼굴이 없어 무엇을 하려는지 보이지 않는다 */
+  /** 얼굴이 없거나 가려 무엇을 하려는지 보이지 않는다 */
   faceless?: boolean;
   /** 턴마다 자라는 단계 수 */
   grows?: number;
@@ -57,6 +57,8 @@ export interface MobDef {
   bane?: Bane[];
   /** 부하가 서 있는 동안 덜 다치는 몫 */
   cover?: number;
+  /** 곁에 선 것 하나마다 턴이 끝날 때 아무는 몫 */
+  feeds?: number;
   /** 곁 사냥터의 왕이 따르는 규칙 */
   rule?: RuleDef;
   drop?: Partial<Record<ItemId | 'acorn', number>>;
@@ -132,6 +134,10 @@ const among = <T extends MobId>(list: readonly T[]) => (m: MobId | undefined): m
 export const isLord = among(BOSS_IDS);
 /** 주인이거나 왕. 이겨야 사냥터가 끝난다 */
 export const isBoss = among<BossId>([...BOSS_IDS, ...KING_IDS]);
+/** 주인이나 왕과 싸울 때만 나오는 것 */
+export const retinue = (id: BossId): MobId[] => BOSS_SIDE[id] ?? (isLord(id) ? [] : strays(denWith(id)));
+/** 그것을 데리고 나오는 주인이나 왕 */
+export const keeperOf = (mob: MobId): BossId | undefined => [...BOSS_IDS, ...KING_IDS].find((id) => retinue(id).includes(mob));
 /** 싸움이 시작될 때 주인이나 왕의 곁에 서는 것 */
 export const escortOf = (id: BossId): MobId[] => BOSS_SIDE[id] ?? MOBS[id].rule?.escort ?? [];
 /** 주인이나 왕이거나, 주인과 한 몸인 것. 흡기공이 통하지 않는다 */

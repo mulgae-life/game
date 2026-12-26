@@ -1,4 +1,3 @@
-import type { DenId } from '../../core/types';
 import { fill } from '../fill';
 import { either, say, tell } from '../story/step';
 import { TRAITS } from '../traits';
@@ -373,4 +372,4 @@ const molehill: DenDef<'molehill'> = {
   plea: { title: '마당에 언덕이 자랍니다', who: '잔디깎는사람', day: '2006.5.5', text: '아침마다 하나씩 늘어요. 땅강아지 다섯 마리만 타일러 주세요.', mob: 'molecricket', n: 5, reward: { coins: 260, items: { wine: 3 } }, thanks: '마당이 평평해졌습니다. 공이 자꾸 대문까지 굴러갑니다.' },
 };
 
-export const MEADOW: { [D in DenId]: DenDef<D> } = { beehill, frogpond, anthill, cabbage, ricefield, molehill };
+export const MEADOW = { beehill, frogpond, anthill, cabbage, ricefield, molehill };

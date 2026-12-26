@@ -11,7 +11,7 @@ import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../typ
 import { hurt, lasting, lose, mend, raise, refill, rouse } from './damage';
 import { linksOn, timesOf } from './links';
 import { behind, blockedBy, burstOf, counterPower, emberTick, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings } from './skills';
-import { around, bossUnit, canAct, clearStatus, cleanse, has, ratio, reachable, setStatus, sting, unearth, weakest } from './state';
+import { aimable, around, bossUnit, canAct, clearStatus, cleanse, has, living, ratio, reachable, setStatus, sting, unearth, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -24,13 +24,16 @@ export function heroAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Comm
   ev.push({ t: 'act', uid: u.uid });
   const { downs } = b;
   perform(b, ev, u, cmd);
-  vanish(b, ev, u, downs);
+  relish(b, ev, u, downs);
 }
 
-/** 감쪽같이를 익힌 도적은 적을 쓰러뜨리면 다시 숨는다. before는 치기 전까지 쓰러뜨린 수다 */
-export function vanish(b: Battle, ev: BattleEvent[], u: Unit, before: number): void {
+/** 적을 쓰러뜨린 사람에게 벌어지는 일. 감쪽같이를 익힌 도적은 다시 숨고, 포자 주머니는 남은 적에게 독을 뿌린다. before는 치기 전까지 쓰러뜨린 수다 */
+export function relish(b: Battle, ev: BattleEvent[], u: Unit, before: number): void {
+  if (b.downs <= before || u.hp <= 0) return;
   const { gives } = ARTS.vanish.adds;
-  if (b.downs > before && u.hp > 0 && u.arts.includes('vanish')) setStatus(ev, u, gives.status, gives.turns);
+  if (u.arts.includes('vanish')) setStatus(ev, u, gives.status, gives.turns);
+  const { spores } = charmOf(u) ?? {};
+  if (spores) for (const x of living(b, 'enemy')) if (!has(x, 'under')) sting(ev, x, 'poison', spores.turns, lasting(u, force(u, spores.blow)));
 }
 
 function perform(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { kind: 'combo' }>): void {
@@ -74,8 +77,11 @@ export function aim(b: Battle, target: string | undefined, pool: Unit[]): Unit |
 export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string): void {
   const hidden = has(u, 'hide');
   let landed = 0;
-  swings(u).forEach((share, i) => {
-    const to = aim(b, target, reachable(b, u, 'near'));
+  const { extra = 0 } = charmOf(u) ?? {};
+  // 짚신을 단 사람은 가끔 한 발 더 나간다. 달지 않은 사람은 운을 쓰지 않는다
+  const more = extra > 0 && chance(b.rng, extra) ? [1] : [];
+  [...swings(u), ...more].forEach((share, i) => {
+    const to = aim(b, target, aimable(b, u, 'near'));
     if (!to || u.hp <= 0) return;
     ev.push({ t: 'melee', uid: u.uid, target: to.uid });
     const dealt = hurt(b, ev, u, to, u.atk * share, { kind: 'hit' });
@@ -122,7 +128,7 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
   ev.push({ t: 'melee', uid: to.uid, target: from.uid, counter: true });
   const { downs } = b;
   for (const x of struckBack(b, to, from)) hurt(b, ev, to, x, counterPower(to), { kind: 'hit' });
-  vanish(b, ev, to, downs);
+  relish(b, ev, to, downs);
   if (to.side === 'ally') rouse(b, 2);
 }
 
@@ -236,7 +242,7 @@ function strike(c: Cast, share = 1): void {
     const links = linksOn(b, u, id, x).filter((l) => !l.thrift);
     if (share === 1) for (const l of links) ev.push({ t: 'link', link: l.id, by: u.uid, uid: x.uid });
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
-    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit });
+    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near' });
     links.forEach((l, i) => release(c, l, x, dealt, extras[i]!));
     if (dealt === 0 || x.hp <= 0) return;
     smear(ev, u, id, x);

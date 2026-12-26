@@ -1,0 +1,62 @@
+{
+ "mushroom_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 132,
+  "h": 116
+ },
+ "mushroom_cap": {
+  "x": 0,
+  "y": 117,
+  "w": 48,
+  "h": 40
+ },
+ "mushroom_glow0": {
+  "x": 49,
+  "y": 117,
+  "w": 24,
+  "h": 40
+ },
+ "mushroom_glow1": {
+  "x": 74,
+  "y": 117,
+  "w": 24,
+  "h": 40
+ },
+ "mushroom_glow2": {
+  "x": 99,
+  "y": 117,
+  "w": 24,
+  "h": 40
+ },
+ "mushroom_bracket": {
+  "x": 124,
+  "y": 117,
+  "w": 36,
+  "h": 36
+ },
+ "mushroom_medicine": {
+  "x": 0,
+  "y": 158,
+  "w": 28,
+  "h": 32
+ },
+ "mushroom_cluster": {
+  "x": 29,
+  "y": 158,
+  "w": 36,
+  "h": 28
+ },
+ "mushroom_spore0": {
+  "x": 66,
+  "y": 158,
+  "w": 28,
+  "h": 28
+ },
+ "mushroom_spore1": {
+  "x": 95,
+  "y": 158,
+  "w": 28,
+  "h": 28
+ }
+}

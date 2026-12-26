@@ -18,7 +18,7 @@ SHEETS = Path(__file__).resolve().parent / "sheets"
 OUT = ROOT / "src" / "atlas.json"
 
 # 곁 사냥터
-DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill")
+DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill", "snakepit", "centden", "mushroom", "oldwell", "granary")
 REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots", *(f"_{den}" for den in DENS))
 # 먼저 그린 그림이라 이름에 boss_가 붙지 않고, 좌표도 여기에 적는다
 GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 82, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}

@@ -9,7 +9,7 @@ import { densIn } from '../data/floors';
 import { COMBOS } from '../data/skills';
 import { bossUnit } from './battle';
 import { count, flagged, leader, tally, type Run } from './run';
-import type { Battle, BattleEvent } from './types';
+import type { Battle, BattleEvent, StoryRegion } from './types';
 
 // 무엇을 몇 번 했는지 세고, 의뢰와 기록을 매긴다
 
@@ -72,6 +72,9 @@ export function finish(run: Run, id: QuestId): void {
 
 // ───────── 기록 ─────────
 
+/** 이 땅에 딸린 왕을 모두 이겼는지 */
+const toured = (r: Run, land: StoryRegion): boolean => densIn(land).every((id) => count(r, `kill:${denOf(id).king}`) > 0);
+
 const DONE: Record<FeatId, (run: Run) => boolean> = {
   first: (r) => count(r, 'win') >= 1,
   stuck: (r) => count(r, 'stuck') >= 1,
@@ -92,7 +95,8 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   quests: (r) => QUESTS.every((q) => r.quests[q.id]?.done),
   level: (r) => leader(r).level >= 25,
   spicy: (r) => count(r, 'spicy') >= 1,
-  meadowkings: (r) => densIn('meadow').every((id) => count(r, `kill:${denOf(id).king}`) > 0),
+  meadowkings: (r) => toured(r, 'meadow'),
+  barnkings: (r) => toured(r, 'ratden'),
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */

@@ -5,7 +5,7 @@ import type { LinkDef } from '../../data/links';
 import { COMBOS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import {
-  around, backOf, bestow, blowsOf, burstBy, canAct, clearStatus, coat, comboHeal, crack, extrasOf, fallen, feasted, foil, force, has, healPower, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, linksOn, living, mark, masteryLv, mpSpend, pierced, plainDamage, raise, reachable, refill, seen, seethe, setStatus, skillTargets, smear, spread, sting, turnOf, unearth, unitOf, vanish, wash, weakest,
+  aimable, around, backOf, bestow, blowsOf, burstBy, canAct, clearStatus, coat, comboHeal, crack, endure, extrasOf, fallen, feasted, foil, force, has, healPower, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, linksOn, living, mark, masteryLv, mpSpend, pierced, plainDamage, pop, raise, reachable, refill, relish, seen, seethe, setStatus, skillTargets, smear, spread, stands, sting, turnOf, unearth, unitOf, wash, weakest,
   REST_GAIN, SWING_GAIN,
 } from '../battle';
 import type { Battle, BattleEvent, Command, Order, StanceId, Unit } from '../types';
@@ -85,7 +85,7 @@ function happen(d: Deed): void {
   const { b, u, stance, cmd } = d;
   const { downs } = b;
   if (cmd.kind === 'attack') {
-    const to = reachable(b, u, 'near').find((x) => x.uid === cmd.target);
+    const to = aimable(b, u, 'near').find((x) => x.uid === cmd.target);
     // 반격 자세면 맞을 때까지 기다린다
     if (to && stance !== 'counter') swing(d, cmd, to);
   } else if (cmd.kind === 'rest') {
@@ -95,8 +95,12 @@ function happen(d: Deed): void {
   } else if (cmd.kind === 'item') use(d, cmd);
   else if (cmd.kind === 'combo') together(d, cmd);
   else if (cmd.kind === 'skill') cast(d, cmd);
-  // 먼저 움직일 수 있는 적은 다시 숨기 전에 때린다
-  if (outruns(d)) for (const x of cmd.kind === 'combo' ? [u, unitOf(b, cmd.mate)] : [u]) vanish(b, d.ev, x, downs);
+  for (const x of cmd.kind === 'combo' ? [u, unitOf(b, cmd.mate)] : [u]) {
+    const { hide } = x.status;
+    relish(b, d.ev, x, downs);
+    // 먼저 움직일 수 있는 적은 다시 숨기 전에 때린다
+    if (hide === undefined && has(x, 'hide') && !outruns(d)) delete x.status.hide;
+  }
 }
 
 /** 적이 움직이기 전에 확실히 닿는지. 늦으면 이번 턴에는 막지 못한다 */
@@ -122,14 +126,20 @@ function rinse(d: Deed, x: Unit): void {
   if (!outruns(d)) Object.assign(x, { row, lane });
 }
 
-/** 적의 체력을 깎고, 그 피해에서 되찾을 것을 되찾는다. all이면 남은 체력이 얼마든 모두 깎는다. burst는 함께 터지는 독이라 운을 타지 않고 되찾지도 못한다. back이 false면 되찾지 않는다 */
-function land(d: Deed, to: Unit, n: number, { all = false, burst = 0, back = true } = {}): void {
+/** 적의 체력을 깎고, 그 피해에서 되찾을 것을 되찾는다. all이면 남은 체력이 얼마든 모두 깎는다. burst는 함께 터지는 독이라 운을 타지 않고 되찾지도 못한다. back이 false면 되찾지 않는다. near는 다가가서 때리는 것이다 */
+function land(d: Deed, to: Unit, n: number, { all = false, burst = 0, back = true, near = false } = {}): void {
   const { now, b, u, stance, cmd, ahead, onTurn, slip } = d;
   if (n <= 0) return;
-  if (ahead && back) lift(u, n * backOf(u));
   const least = n * SURE + burst;
-  const left = (hp: number, dealt: number): number => (all || least >= hp ? 0 : Math.max(1, hp - dealt));
+  // 한 번 버티는 적은 쓰러질 만큼 맞아도 1이 남는다. 함께 터지는 독은 견디지 못한다
+  const firm = burst === 0 && stands(to);
+  const dead = (hp: number): boolean => all || least >= hp;
+  const left = (hp: number, dealt: number): number => (dead(hp) ? (firm ? 1 : 0) : Math.max(1, hp - dealt));
   const stood = to.hp > 0;
+  const held = stood && firm && dead(to.hp);
+  // 버틴 적에게는 남은 체력만큼만 들어간다
+  if (ahead && back) lift(u, (held ? to.hp - 1 : n) * backOf(u));
+  if (ahead && held) endure(d.ev, to);
   to.hp = left(to.hp, n + burst);
   slip.set(to.uid, Math.max(slip.get(to.uid) ?? 0, 1 - leads(now, u, stance, cmd, to)));
   if (ahead) {
@@ -145,6 +155,7 @@ function land(d: Deed, to: Unit, n: number, { all = false, burst = 0, back = tru
   if (!ahead) return;
   spread(b, d.ev, to);
   b.downs += 1;
+  if (near) pop(b, d.ev, to, u);
 }
 
 /** 기본 공격. 맞힐 때마다 마력이 돌아오고 칼에 바른 독이 묻는다. 숨어 있던 것은 드러난다 */
@@ -152,7 +163,7 @@ function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
   const { b, u, ahead, ev } = d;
   const blows = guess(d, cmd, to);
   for (const n of blows) {
-    land(d, to, n);
+    land(d, to, n, { near: true });
     if (ahead) coat(ev, u, to);
   }
   refill(ev, u, u.maxMp * SWING_GAIN * blows.length);
@@ -179,7 +190,7 @@ function together(d: Deed, cmd: Doing<'combo'>): void {
   b.momentum = 0;
   if (c.raise) for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
   const foes = reachable(b, u, 'any');
-  const list = c.target === 'allies' ? around(b, 'ally') : c.target === 'foes' ? foes : foes.filter((x) => x.uid === cmd.target);
+  const list = c.target === 'allies' ? around(b, 'ally') : c.target === 'foes' ? foes : aimable(b, u, 'any').filter((x) => x.uid === cmd.target);
   for (const { x, blows } of list.map((x) => ({ x, blows: guess(d, cmd, x) }))) {
     for (const n of blows) land(d, x, n);
     if (x.hp <= 0) continue;
@@ -226,7 +237,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
     h.blows.forEach((n, i) => {
       // 분신은 한 번 더 따라 치지만, 이미 쓰러진 적에게서는 되찾을 것이 없다
       const back = h.to.hp > 0;
-      land(d, h.to, n, { burst: i === 0 ? burst : 0, back });
+      land(d, h.to, n, { burst: i === 0 ? burst : 0, back, near: s.reach === 'near' });
       if (!ahead) return;
       release(d, h.to, links, back ? n : 0);
       smear(ev, u, id, h.to);
@@ -237,7 +248,8 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   if (s.feasts) {
     const taken = to.hp;
     land(d, to, taken, { all: true });
-    if (ahead) u.hp = feasted(u, s.feasts, taken);
+    // 한 번 버틴 적에게서는 아무것도 빼앗지 못한다
+    if (ahead && to.hp <= 0) u.hp = feasted(u, s.feasts, taken);
   }
   if (s.refills) refill(ev, u, u.maxMp * s.refills);
   if (s.washes) for (const x of targets) rinse(d, x);

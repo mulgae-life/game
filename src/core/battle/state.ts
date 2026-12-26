@@ -1,5 +1,6 @@
 import { DIFFICULTIES } from '../../data/difficulty';
 import { curveAt } from '../../data/curve';
+import { charmOf } from '../../data/gear';
 import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
 import { MOB_SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
@@ -35,8 +36,8 @@ export const traitOf = (u: Unit): Trait | undefined => (u.mob ? MOBS[u.mob].trai
 export const caught = (b: Battle): boolean => b.ambush && b.round === 1;
 /** 자세를 골라 잡을 수 있는지 */
 export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[]).some((s) => has(u, s) && statusOf(s).pose);
-/** 자세가 화면에 보이지 않는 적 */
-const veiled = (u: Unit): boolean => u.mob !== undefined && MOBS[u.mob].faceless === true && !has(u, 'stun');
+/** 얼굴을 가렸거나 어둠에 숨어, 자세와 하려는 일이 화면에 보이지 않는 적 */
+export const veiled = (u: Unit): boolean => u.mob !== undefined && (MOBS[u.mob].faceless === true || u.mem.gloom === 1) && !has(u, 'stun');
 /** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
 export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
 /** 머리 위에 내건 자세. 거꾸로 움직이는 적은 반대로 내건다. 예상 피해는 이 말에 속지 않는다 */
@@ -69,11 +70,21 @@ export function reachable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] 
   return front.length > 0 ? front : low;
 }
 
-/** 하나만 골라 칠 때 겨눌 수 있는 적. 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
+/** 하나만 골라 칠 때 겨눌 수 있는 적. 대신 맞는 허물이 있으면 그것뿐이고, 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
 export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   const foes = reachable(b, from, reach);
+  const husks = foes.filter((u) => traitOf(u)?.id === 'decoy');
+  if (husks.length > 0) return husks;
   const front = inFront(foes);
   return front.some((u) => traitOf(u)?.id === 'guard' && canAct(u)) ? front : foes;
+}
+
+/** 적이 노릴 수 있는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다 */
+export function quarry(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
+  if (traitOf(u)?.id !== 'blind') return reachable(b, u, reach);
+  const heroes = around(b, other(u.side));
+  const front = inFront(heroes);
+  return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !has(x, 'under') && !has(x, 'aloft'))];
 }
 
 /** 땅을 흔들면 닿는 적. 땅속에 숨은 것까지 닿고, 떠 있는 것에는 닿지 않는다 */
@@ -84,7 +95,15 @@ export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u
 /** 정화와 부적으로 씻기는 것 */
 export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken'];
 
+/** 허물을 단 사람은 전투마다 한 번, 처음 걸리는 나쁜 것을 벗어 버린다 */
+function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
+  if (!charmOf(u)?.molts || !BAD.includes(s) || !spend(u, 'molt')) return false;
+  ev.push({ t: 'log', text: `${u.name}, 허물을 벗어 던지고 빠져나왔다`, tone: 'good' });
+  return true;
+}
+
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
+  if (molts(ev, u, s)) return;
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
   u.status[s] = Math.max(u.status[s] ?? 0, turns + 1);
   if (statusOf(s).pose === 'drop') u.stance = 'normal';
@@ -108,7 +127,7 @@ export function cleanse(b: Battle, ev: BattleEvent[], u: Unit): boolean {
 
 /** 턴마다 피해를 주는 상태. 더 센 쪽이 남는다 */
 export function sting(ev: BattleEvent[], u: Unit, s: 'burn' | 'poison', turns: number, amount: number): void {
-  if (has(u, 'vajra') || u.hp <= 0) return;
+  if (has(u, 'vajra') || u.hp <= 0 || molts(ev, u, s)) return;
   u.sting[s] = Math.max(u.sting[s] ?? 0, Math.max(1, Math.round(amount)));
   setStatus(ev, u, s, turns);
 }
@@ -127,7 +146,7 @@ export function freeLane(b: Battle, side: Unit['side'], row: 0 | 1, from = 0): n
 
 /** 뒷줄에 선 사람을 앞줄로 끌어낸다 */
 export function dragOut(b: Battle, ev: BattleEvent[], u: Unit, turns: number): void {
-  if (u.row === 0 || has(u, 'vajra')) return;
+  if (u.row === 0 || has(u, 'vajra') || molts(ev, u, 'dragged')) return;
   u.mem.homeLane = u.lane;
   u.lane = freeLane(b, u.side, 0);
   u.row = 0;
@@ -181,8 +200,8 @@ export function joins(b: Battle, ev: BattleEvent[], u: Unit): boolean {
   return true;
 }
 
-/** 싸움 도중에 적을 더 부른다. 자리가 없으면 부르지 못한다. hollow면 쓰러뜨려도 얻을 것이 없다. 끝없이 불려 오는 것을 잡아 자라는 일을 막는다 */
-export function summon(b: Battle, ev: BattleEvent[], mobs: MobId[], hollow = false): void {
+/** 싸움 도중에 적을 더 부른다. 자리가 없으면 부르지 못한다. hollow면 쓰러뜨려도 얻을 것이 없다. 끝없이 불려 오는 것을 잡아 자라는 일을 막는다. frail은 체력에 곱하는 몫이다 */
+export function summon(b: Battle, ev: BattleEvent[], mobs: readonly MobId[], hollow = false, frail = 1): void {
   for (const mob of mobs) {
     const row = MOBS[mob].row;
     // 앞줄의 첫 자리는 주인의 것이라 비켜 선다
@@ -190,6 +209,7 @@ export function summon(b: Battle, ev: BattleEvent[], mobs: MobId[], hollow = fal
     if (hollow) u.mem.hollow = 1;
     // 불려 온 턴은 세지 않는다
     if (u.mem.hatch) u.mem.hatch += 1;
+    if (frail < 1) u.hp = u.maxHp = Math.max(1, Math.round(u.maxHp * frail));
     if (!joins(b, ev, u)) return;
   }
 }

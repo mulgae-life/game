@@ -8,6 +8,8 @@ export interface TraitDef {
   by?: number;
   /** 이 비율 아래로 다치면 나타난다 */
   at?: number;
+  /** 이어 때리는 수 */
+  hits?: number;
   desc: string;
   /** 어떻게 맞서는지 */
   tip: string;
@@ -28,6 +30,11 @@ export const TRAITS = {
   slippery: T({ name: '미끈거림', by: 0.55, desc: '기본 공격의 {by%}가 미끄러진다', tip: '기술은 피하지 못한다. 얼거나 마비되면 기본 공격도 피하지 못한다.' }),
   thief: T({ name: '도둑', by: 2, desc: '돈을 훔치고 다음 턴에 달아난다', tip: '달아나기 전에 잡으면 {by}배로 돌려받는다' }),
   split: T({ name: '갈라짐', by: 0.4, desc: '쓰러지면 체력이 {by%}인 반쪽 둘로 갈라진다', tip: '불로 쓰러뜨리면 갈라지지 않는다' }),
+  burst: T({ name: '터짐', by: 0.12, desc: '가까이서 쓰러뜨리면 터져, 쓰러뜨린 사람이 체력의 {by%}를 잃는다', tip: '뒷줄까지 닿는 기술이나 독으로 끝낸다' }),
+  sturdy: T({ name: '질김', desc: '쓰러질 공격을 받아도 한 번은 체력 1로 버틴다', tip: '이어서 한 번 더 치거나, 독과 화상으로 끝낸다' }),
+  blind: T({ name: '눈멂', desc: '앞을 보지 못해 제 편까지 아무나 문다. 숨은 사람도 찾아낸다.', tip: '수비로 버티며 저희끼리 물게 둔다. 호령하면 이끌려 온다.' }),
+  flurry: T({ name: '여러 발', by: 0.42, hits: 3, desc: '기본 공격을 {by%} 힘으로 {hits}번 이어 한다', tip: '반격 자세로 받으면 찰 때마다 되받아친다' }),
+  decoy: T({ name: '대신 맞는 허물', desc: '서 있는 동안 하나만 겨누는 공격을 모두 대신 맞는다', tip: '먼저 치운다. 모두를 때리는 기술은 뒤에 있는 것에도 닿는다.' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -35,7 +42,9 @@ export const traitDef = (id: TraitId): TraitDef => TRAITS[id];
 
 /** 몹이 지닌 성질과 그 몹만의 값 */
 export type Trait =
-  | { id: 'swarm' | 'guard' | 'chief' | 'enrage' | 'bluff' | 'regen' | 'slippery' | 'split' }
+  | { id: 'swarm' | 'guard' | 'chief' | 'enrage' | 'bluff' | 'regen' | 'slippery' | 'split' | 'burst' | 'blind' | 'flurry' | 'decoy' }
+  /** 버틸 때 적는 말. 이름 뒤에 이어진다 */
+  | { id: 'sturdy'; how: string }
   /** 이만큼의 턴이 지나면 into가 된다 */
   | { id: 'hatch'; into: MobId; turns: number }
   /** 막아 주는 수 */

@@ -8,10 +8,10 @@ import { chance, next, type Rng } from '../rng';
 import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StanceId, StatusId, Unit, WishKind } from '../types';
 import { ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
-import { hurt, lose, mend, raise, refill, tickOf, wishedAtk } from './damage';
+import { hurt, lose, mend, raise, refill, seared, tickOf, wishedAtk } from './damage';
 import { foeAct, planFoe, ripen, takeStance } from './foes';
-import { attack, charmed, heroAct, kindle, struggle, vanish } from './heroes';
-import { around, bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, spend, traitOf, unitOf, weakest } from './state';
+import { attack, charmed, heroAct, kindle, relish, struggle } from './heroes';
+import { around, bossUnit, caught, clearStatus, fallen, freeLane, has, living, mobUnit, poised, spend, unitOf, weakest } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
@@ -210,7 +210,7 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command {
   if (ready(b, u, mate)) {
     const { downs } = b;
     if (castCombo(b, ev, u, mate, cmd.combo, cmd.target)) {
-      for (const x of [u, mate]) vanish(b, ev, x, downs);
+      for (const x of [u, mate]) relish(b, ev, x, downs);
       return cmd;
     }
     ev.push({ t: 'log', text: '칠 상대가 보이지 않는다. 기세를 거두었다.', tone: 'plain' });
@@ -298,10 +298,12 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
     }
     if (u.hp <= 0) continue;
     if (u.side === 'ally' && u.mp < u.maxMp) refill(ev, u, Math.max(1, u.maxMp * (SEEP + (u.arts.includes('manaflow') ? ARTS.manaflow.by : 0))));
-    if (charmOf(u)?.guards && u.stance === 'guard' && !u.mem.shell) {
+    const { guards, draws } = charmOf(u) ?? {};
+    if (guards && u.stance === 'guard' && !u.mem.shell) {
       u.mem.shell = 1;
       ev.push({ t: 'shell', uid: u.uid, left: 1 });
     }
+    if (draws && u.stance === 'guard' && u.mp < u.maxMp) refill(ev, u, u.maxMp * draws);
     knit(b, ev, u);
     if (!ripen(b, ev, u)) fade(b, ev, u);
   }
@@ -316,9 +318,12 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
   settle(b, ev);
 }
 
-/** 저절로 아무는 적. 이번 턴에 불에 데었으면 아물지 않는다 */
+/** 저절로 아무는 적. 곁에 선 것만큼 아무는 왕도 있다. 이번 턴에 불에 데었으면 아물지 않는다 */
 function knit(b: Battle, ev: BattleEvent[], u: Unit): void {
-  if (traitOf(u)?.id === 'regen' && !has(u, 'burn') && u.mem.scorched !== b.round) mend(ev, u, u.maxHp * TRAITS.regen.by, { by: u.uid });
+  if (!u.mob || seared(b, u)) return;
+  const { trait, feeds = 0 } = MOBS[u.mob];
+  const share = (trait?.id === 'regen' ? TRAITS.regen.by : 0) + feeds * (living(b, u.side).length - 1);
+  if (share > 0) mend(ev, u, u.maxHp * share, { by: u.uid });
 }
 
 /** 한 턴 전에 부른 별이 떨어진다 */
@@ -331,10 +336,12 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
     if (targets.length === 0) continue;
     ev.push({ t: 'skill', uid: from.uid, skill: p.skill, targets: targets.map((x) => x.uid), lv: 1, echo: true });
     const { raw, elem } = SKILLS[p.skill].blow!;
+    const { downs } = b;
     for (const x of targets) {
       const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem });
       if (dealt > 0 && elem === 'fire') kindle(ev, from, x);
     }
+    relish(b, ev, from, downs);
   }
 }
 

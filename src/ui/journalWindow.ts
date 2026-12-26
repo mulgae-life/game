@@ -4,11 +4,12 @@ import { goalOf } from '../core/story';
 import type { MobId, RegionId } from '../core/types';
 import { BESTIARY, BESTIARY_IDS } from '../data/bestiary';
 import { FEATS } from '../data/feats';
-import { REGIONS, REGION_IDS, densIn } from '../data/floors';
+import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
 import { MOBS, isBoss } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import { button, el, keepFocus, tab } from './dom';
 import { folkOf } from './guide/beasts';
+import { regionNow } from './guideWindow';
 import { paper } from './noteWindows';
 import { featList } from './spotWindows';
 import { SEAT, portrait } from './sprite';
@@ -36,6 +37,8 @@ export function journalWindow(run: Run): Promise<void> {
     fill: () => {
       let open: Tab = 'todo';
       let mob: MobId | null = null;
+      /** 도감에서 보고 있는 땅 */
+      let land = landOf(regionNow(run));
       const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
 
@@ -90,12 +93,16 @@ export function journalWindow(run: Run): Promise<void> {
           return el('section', 'stack', el('h3', 'sub-title', REGIONS[r].name, el('small', '', `${all.filter((id) => wins(id) > 0).length}/${all.length}`)), el('div', 'beasts', ...all.map(cell)), mob !== null && all.includes(mob) && about(mob));
         };
         const known = knownRegions(run);
-        const open = REGION_IDS.flatMap((r): RegionId[] => [r, ...densIn(r)]).filter((r) => known.includes(r));
-        const left = BESTIARY_IDS.length - open.flatMap(folkOf).length;
+        const lands = REGION_IDS.filter((r) => known.includes(r));
+        const left = BESTIARY_IDS.length - known.flatMap(folkOf).length;
         return present([
-          el('p', 'gear-sub', `물리친 것 ${BESTIARY_IDS.filter((id) => wins(id) > 0).length}/${BESTIARY_IDS.length}. 그림을 누르면 자세히 본다.`),
-          ...open.map(page),
-          left > 0 && el('p', 'gear-sub', `아직 가 보지 못한 곳에 ${left}가지가 더 있다.`),
+          el('p', 'gear-sub full', `물리친 것 ${BESTIARY_IDS.filter((id) => wins(id) > 0).length}/${BESTIARY_IDS.length}. 그림을 누르면 자세히 본다.`),
+          lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => tab(REGIONS[r].name, r === land, () => {
+            land = r;
+            keepFocus(draw);
+          }, { cls: 'leaf' }))),
+          ...[land, ...densIn(land)].filter((r) => known.includes(r)).map(page),
+          left > 0 && el('p', 'gear-sub full', `아직 가 보지 못한 곳에 ${left}가지가 더 있다.`),
         ]);
       };
 
@@ -107,7 +114,7 @@ export function journalWindow(run: Run): Promise<void> {
             body.closest('.window-body')?.scrollTo({ top: 0 });
           })),
         );
-        body.classList.toggle('duo', open === 'todo');
+        body.classList.toggle('duo', open === 'todo' || open === 'beasts');
         body.replaceChildren(...{ todo, notes, beasts, feats: deeds }[open]());
       };
       draw();

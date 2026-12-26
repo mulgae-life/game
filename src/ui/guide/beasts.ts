@@ -7,7 +7,7 @@ import { DEN_IDS } from '../../data/dens';
 import { REGIONS, REGION_IDS, densIn, dwellers, isDen, landOf } from '../../data/floors';
 import { CHARMS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
-import { BOSS_SIDE, LOOP_LEVELS, MOBS, isBoss, isLord } from '../../data/mobs';
+import { LOOP_LEVELS, MOBS, isBoss, isLord, keeperOf, retinue } from '../../data/mobs';
 import { MOB_SKILLS, STANCES } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { traitDef } from '../../data/traits';
@@ -19,7 +19,7 @@ import { head, percent, say, type Block, type Chapter, type Entry, type Reader }
 // 설명서의 여섯째 장: 사냥터마다 사는 몹과 주인. 만나 본 것만 풀어 쓴다
 
 /** 이 사냥터에 사는 것 모두. 주인과 그 곁에 있는 것이 끝에 온다 */
-export const folkOf = (r: RegionId): MobId[] => [...dwellers(r), REGIONS[r].boss, ...(BOSS_SIDE[REGIONS[r].boss] ?? [])];
+export const folkOf = (r: RegionId): MobId[] => [...dwellers(r), REGIONS[r].boss, ...retinue(REGIONS[r].boss)];
 
 /** 적의 기술 하나를 짧게 */
 function trick(id: MobSkillId, slow = false): string {
@@ -35,7 +35,7 @@ function trick(id: MobSkillId, slow = false): string {
 /** 자주 잡는 자세. 가장 잦은 것의 셋에 하나는 되는 것만 적는다 */
 function habits(id: MobId): string | null {
   const m = MOBS[id];
-  if (m.faceless) return '얼굴이 없어 자세를 알 수 없다';
+  if (m.faceless) return '얼굴이 보이지 않아 자세를 알 수 없다';
   if (m.still) return null;
   if (m.rule?.kind === 'suitors') return `잡는 자세: ${m.rule.guises.map((g) => `${g.name} 모습은 ${STANCES[g.stance].name}`).join(', ')}`;
   const odds = Object.entries(habitsOf(id)) as [StanceId, number][];
@@ -50,6 +50,8 @@ function drops(id: MobId, owned: readonly CharmId[]): string | null {
     const charm = charmFrom(id);
     return `물러나며 주는 것: ${[...(owned.includes(charm) ? [] : [CHARMS[charm].name]), ...(isLord(id) ? [ITEMS.ginseng.name] : []), '장비'].join(', ')}`;
   }
+  // 싸우는 도중에 불려 나온 것은 쓰러뜨려도 얻을 것이 없다
+  if (keeperOf(id)) return null;
   const odds: [string, number | undefined][] = [['도토리', m.drop?.acorn], ...ITEM_IDS.map((x): [string, number | undefined] => [ITEMS[x].name, m.drop?.[x]]), ['장비', m.gear]];
   const list = odds.flatMap(([name, p]) => (p ? [`${name} ${percent(p)}`] : []));
   return list.length > 0 ? `떨어뜨리는 것: ${list.join(', ')}` : null;

@@ -41,6 +41,12 @@ export interface BeastDef {
   windup?: { skill: MobSkillId; chance: number };
   /** 스스로 움직이지 않는 것 */
   still?: true;
+  /** 체력이 이 비율보다 낮으면 달아나려 한다 */
+  coward?: number;
+  /** 얼굴을 가려 무엇을 하려는지 보이지 않는다 */
+  faceless?: true;
+  /** 몸의 아래쪽이 물에 잠겨 그림자가 지지 않는다 */
+  sunk?: true;
   /** 걸음새와 기본 공격의 모양. 적지 않으면 두 발로 걷고 할퀸다 */
   gait?: Gait;
   strike?: Strike;
@@ -60,6 +66,8 @@ export interface KingDef extends Omit<BeastDef, 'role' | 'row' | 'windup' | 'sti
   exp: number;
   /** 부하가 서 있는 동안 덜 다치는 몫 */
   cover?: number;
+  /** 곁에 선 것 하나마다 턴이 끝날 때 아무는 몫 */
+  feeds?: number;
   rule: RuleDef;
   /** 처음 만났을 때와 처음 이겼을 때의 장면 */
   before: Step[];

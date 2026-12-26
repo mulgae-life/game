@@ -35,7 +35,7 @@ const cool = (u: Unit): number => (mended(u) ? 1 : 0);
 /** 숨을 뿜는 턴인지 */
 const breathing = (u: Unit): boolean => u.plan?.kind === 'skill' && u.plan.skill === 'inferno';
 /** 마지막에는 숨을 모으거나 뿜는 턴이 아니면 한 번 더 때린다 */
-const frenzy = (u: Unit): number => (u.mem.last && u.plan?.kind !== 'charge' && !breathing(u) ? 0.55 : 0);
+const frenzy = (u: Unit): number[] => (u.mem.last && u.plan?.kind !== 'charge' && !breathing(u) ? [0.55] : []);
 
 const nameOf = (id: string): string => guestOf(id)?.name ?? noteOf(id).who;
 

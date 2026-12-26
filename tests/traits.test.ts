@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { aimable, baneOf, backing, blowsOf, evadeOf, forecast, has, living, plainDamage, posture, reachable, resolveRound, skillTargets, turnOf, unitOf } from '../src/core/battle';
+import { aimable, baneOf, backing, blowsOf, evadeOf, forecast, has, living, plainDamage, posture, quarry, reachable, resolveRound, skillTargets, stands, turnOf, unitOf, veiled, volley } from '../src/core/battle';
 import { MOBS } from '../src/data/mobs';
 import { DEN_MOBS } from '../src/data/dens';
 import { STATUSES } from '../src/data/status';
 import { MIRROR, TRAITS, type Trait } from '../src/data/traits';
 import { closeBattle, newRun, openBattle } from '../src/core/run';
 import type { Battle, BattleEvent, DenMob, StanceId, Unit } from '../src/core/types';
-import { all, at, cast, damage, does, foe, foes, hero, hit, near, REST, stage, sum, turn } from './kit';
+import { all, at, cast, damage, does, foe, foes, hero, hit, near, REST, stage, sum, turn, type Scene } from './kit';
 import { place, squad } from './play';
 
 // 몹의 성질은 표(data/traits)에 적힌 대로 움직인다
@@ -352,6 +352,179 @@ describe('갈라짐', () => {
   it('독에 쓰러지면 갈라진다', () => {
     const [b] = fell('warrior', (x, u) => (Object.assign(u, { hp: 5, status: { poison: 2 }, sting: { poison: 50 } }), turn(x)));
     expect(living(b, 'enemy')).toHaveLength(2);
+  });
+});
+
+describe('터짐', () => {
+  /** 곧 쓰러질 노래기 하나를 앞에 두고 한 턴을 보낸다 */
+  const last = (heroes: Scene['heroes'], act: (b: Battle, u: Unit) => Parameters<typeof turn>[1]): [Battle, BattleEvent[]] => {
+    const b = stage({ heroes, mobs: ['millipede', 'centling'] });
+    tough(b);
+    for (const u of foes(b)) Object.assign(u, { plan: { kind: 'idle' }, stance: 'normal' });
+    foe(b).hp = 1;
+    return [b, turn(b, act(b, foe(b)))];
+  };
+  const cost = (u: Unit): number => Math.round(u.maxHp * TRAITS.burst.by);
+
+  it('가까이서 쓰러뜨린 사람만 다치고, 그것으로 쓰러지지는 않는다', () => {
+    const [b, ev] = last(['warrior', 'mage'], (_, u) => ({ warrior: hit(u) }));
+    const [me, mage] = [hero(b, 'warrior'), hero(b, 'mage')];
+    expect([sum(damage(ev, me)), damage(ev, mage)]).toEqual([cost(me), []]);
+    // 터지는 모습은 쓰러진 다음에 보인다
+    expect(at(ev, { t: 'burst', uid: foe(b).uid })).toBeGreaterThan(at(ev, { t: 'down', uid: foe(b).uid }));
+    const [c, more] = last(['warrior', 'mage'], (x, u) => ((hero(x, 'warrior').hp = 2), { warrior: hit(u) }));
+    expect([all(more, 'burst').length, hero(c, 'warrior').hp]).toEqual([1, 1]);
+  });
+
+  it('멀리서 쓰러뜨리면 터지지 않고, 가까이 가서 쓰는 기술은 터진다', () => {
+    const [b, ev] = last(['mage'], (x, u) => ({ mage: cast(hero(x, 'mage'), 'fire', u) }));
+    expect([foe(b).hp, all(ev, 'burst')]).toEqual([0, []]);
+    const [c, more] = last(['warrior'], (x, u) => ({ warrior: cast(hero(x, 'warrior'), 'skysplit', u) }));
+    expect([foe(c).hp, all(more, 'burst').length]).toEqual([0, 1]);
+  });
+
+  it('금강불괴를 두른 사람은 다치지 않고, 독에 쓰러지면 아무도 다치지 않는다', () => {
+    const [b, ev] = last(['warrior'], (x, u) => ((hero(x, 'warrior').status.vajra = 3), { warrior: hit(u) }));
+    expect([all(ev, 'burst').length, damage(ev, hero(b, 'warrior'))]).toEqual([1, []]);
+    const [c, more] = last(['warrior'], (_, u) => (Object.assign(u, { hp: 5, status: { poison: 2 }, sting: { poison: 50 } }), {}));
+    expect([foe(c).hp, all(more, 'burst'), damage(more, hero(c, 'warrior'))]).toEqual([0, [], []]);
+  });
+
+  it('반격으로 쓰러뜨려도 터진다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['millipede', 'centling'] });
+    tough(b);
+    Object.assign(foe(b), { hp: 1, stance: 'normal', plan: { kind: 'attack' } });
+    Object.assign(foe(b, 1), { stance: 'normal', plan: { kind: 'idle' } });
+    const ev = turn(b, { warrior: hit(foe(b, 1), 'counter') });
+    expect([foe(b).hp, all(ev, 'burst').length]).toEqual([0, 1]);
+  });
+});
+
+describe('질김', () => {
+  const { how } = traitIn('lizard', 'sturdy');
+
+  it('쓰러질 공격을 전투마다 한 번 버틴다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['lizard', 'viper'] });
+    tough(b);
+    const u = foe(b);
+    u.hp = 5;
+    const strike = (): BattleEvent[] => (Object.assign(u, { stance: 'normal', plan: { kind: 'idle' } }), poke(b, u));
+    expect(stands(u)).toBe(true);
+    const ev = strike();
+    expect([u.hp, stands(u)]).toEqual([1, false]);
+    expect(all(ev, 'log').some((e) => e.text.includes(how))).toBe(true);
+    // 얻을 것은 정말 쓰러졌을 때 얻는다
+    expect(b.slain).toEqual([]);
+    strike();
+    expect([u.hp, b.slain]).toEqual([0, ['lizard']]);
+  });
+
+  it('여러 번 치면 버틴 뒤에 이어서 쓰러진다', () => {
+    const b = stage({ heroes: ['rogue'], mobs: ['roach', 'viper'] });
+    tough(b);
+    Object.assign(foe(b), { hp: 5, stance: 'normal', plan: { kind: 'idle' } });
+    hero(b, 'rogue').status.double = 3;
+    turn(b, { rogue: hit(foe(b)) });
+    expect(foe(b).hp).toBe(0);
+  });
+
+  it('독과 화상은 견디지 못한다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['lizard'] });
+    Object.assign(foe(b), { hp: 5, status: { poison: 2 }, sting: { poison: 50 } });
+    turn(b);
+    expect(b.over).toBe('win');
+  });
+});
+
+describe('눈멂', () => {
+  it('숨은 사람도 제 편도 가리지 않고 물고, 홀로 남으면 사람만 문다', () => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: ['cavefish', 'newt'] });
+    tough(b);
+    const [u, mate, me] = [foe(b), foe(b, 1), hero(b, 'warrior')];
+    me.status.hide = 99;
+    expect(new Set(quarry(b, u, 'near').map((x) => x.uid))).toEqual(new Set([me.uid, mate.uid]));
+    // 눈이 보이는 적은 숨은 사람을 지나 뒷줄로 간다
+    expect(quarry(b, mate, 'near').map((x) => x.uid)).toEqual(['mage']);
+    const bitten = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      Object.assign(u, { stance: 'normal', plan: { kind: 'attack' } });
+      Object.assign(mate, { stance: 'normal', plan: { kind: 'idle' } });
+      for (const e of all(turn(b), 'melee')) if (e.uid === u.uid) bitten.add(e.target);
+      me.status.hide = 99;
+    }
+    expect(bitten).toEqual(new Set([me.uid, mate.uid]));
+    mate.hp = 0;
+    expect(quarry(b, u, 'near').map((x) => x.uid)).toEqual([me.uid]);
+  });
+
+  it('제 편을 물어도 기세가 차지 않는다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['cavefish', 'newt'] });
+    tough(b);
+    const u = foe(b);
+    hero(b, 'warrior').status.hide = 99;
+    for (let i = 0; i < 20; i++) {
+      const { momentum } = b;
+      Object.assign(u, { stance: 'normal', plan: { kind: 'attack' } });
+      Object.assign(foe(b, 1), { stance: 'normal', plan: { kind: 'idle' } });
+      const ev = turn(b);
+      if (all(ev, 'melee').some((e) => e.target === foe(b, 1).uid)) expect(b.momentum).toBe(momentum);
+    }
+  });
+});
+
+describe('여러 발', () => {
+  it('적힌 수만큼 나눠 차고, 반격 자세로 받으면 찰 때마다 되받아 맞는다', () => {
+    const { by, hits } = TRAITS.flurry;
+    const b = stage({ heroes: ['warrior'], mobs: ['centling'] });
+    tough(b);
+    const [me, u] = [hero(b, 'warrior'), foe(b)];
+    expect(volley(u)).toEqual(Array.from({ length: hits }, () => by));
+    Object.assign(u, { atk: 1000, stance: 'normal', plan: { kind: 'attack' } });
+    Object.assign(me, { hp: 1e6, maxHp: 1e6, evade: 0 });
+    const one = plainDamage(b, u, { ...me, stance: 'normal' }, 1000 * by, { kind: 'hit' });
+    const got = damage(turn(b), me);
+    expect(got).toHaveLength(hits);
+    for (const n of got) expect(near(n, one, 0.08)).toBe(true);
+    Object.assign(u, { stance: 'normal', plan: { kind: 'attack' } });
+    expect(damage(turn(b, { warrior: hit(u, 'counter') }), u)).toHaveLength(hits);
+  });
+
+  it('때릴 사람이 없으면 한 번만 두리번거리고 그친다', () => {
+    const b = stage({ heroes: ['rogue'], mobs: ['centling'] });
+    tough(b);
+    Object.assign(foe(b), { stance: 'normal', plan: { kind: 'attack' } });
+    const ev = turn(b, { rogue: cast(hero(b, 'rogue'), 'hide', foe(b)) });
+    expect(all(ev, 'log').filter((e) => e.text.includes('두리번'))).toHaveLength(1);
+    expect(all(ev, 'melee').filter((e) => e.uid === foe(b).uid)).toEqual([]);
+  });
+});
+
+describe('대신 맞는 허물', () => {
+  it('하나만 겨누는 공격은 허물에게 가고, 모두를 때리는 기술은 왕에게도 닿는다', () => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: ['housesnake', 'slough'], boss: 'housesnake' });
+    tough(b);
+    const [king, husk] = foes(b) as [Unit, Unit];
+    const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
+    expect(aimable(b, w, 'near')).toEqual([husk]);
+    expect(skillTargets(b, m, 'fire')).toEqual([husk]);
+    expect(reachable(b, w, 'near')).toEqual([king, husk]);
+    // 굳어 있어도 대신 맞는다
+    husk.status.stun = 3;
+    expect(aimable(b, w, 'near')).toEqual([husk]);
+    expect(damage(turn(b, { warrior: hit(king) }), king)).toEqual([]);
+    husk.hp = 0;
+    expect(aimable(b, w, 'near')).toEqual([king]);
+  });
+});
+
+describe('가린 얼굴', () => {
+  it('탈을 쓴 적의 자세와 하려는 일은 보이지 않고, 굳으면 드러난다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['toadstool'] });
+    const u = foe(b);
+    u.stance = 'counter';
+    expect([veiled(u), posture(u)]).toEqual([true, 'normal']);
+    u.status.stun = 2;
+    expect([veiled(u), posture(u)]).toEqual([false, 'counter']);
   });
 });
 

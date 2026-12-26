@@ -18,6 +18,11 @@ export interface Caption {
   destroy(): void;
 }
 
+export interface NameStyle {
+  shy?: boolean;
+  plate?: boolean;
+}
+
 /** 말풍선과 화면 가장자리 사이(px) */
 const EDGE = 6;
 
@@ -103,10 +108,11 @@ export class Captions {
     this.root.hidden = true;
   }
 
-  /** shy가 아니면 무엇에 걸려도 숨지 않는다 */
-  name(text: string, color: string, shy = true): Caption {
+  /** shy가 아니면 무엇에 걸려도 숨지 않는다. plate는 뒤에 까는 짙은 판이다. 소품이 빽빽한 자리에서도 읽힌다 */
+  name(text: string, color: string, { shy = true, plate = false }: NameStyle = {}): Caption {
     const n = this.add(text, false, shy);
     n.el.style.color = color;
+    n.el.classList.toggle('plated', plate);
     return n;
   }
 

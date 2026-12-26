@@ -10,10 +10,14 @@ export interface BossRule {
   plan(b: Battle, ev: BattleEvent[], u: Unit): void;
   /** 차례가 왔을 때 */
   act(b: Battle, ev: BattleEvent[], u: Unit): void;
-  /** 제 차례에 뒤이어 한 번 더 때리는 힘. 0이면 때리지 않는다 */
-  again?(u: Unit): number;
+  /** 제 차례에 뒤이어 더 때리는 힘을 차례대로 */
+  again?(u: Unit): number[];
   /** 이번 턴에 부르려는 것. 다음 턴을 내다볼 때 본다 */
   brings?(u: Unit): MobId[];
+  /** 이번 턴에 제 몸에 걸린 나쁜 것을 씻으려는지 */
+  rinses?(u: Unit): boolean;
+  /** 한 사람이 이만큼 때리면 하려던 일을 잊고 비틀거리는지. burns는 불로 때리는 것이고, wait는 닿을 때까지의 턴이다 */
+  topples?(u: Unit, amount: number, burns: boolean, wait: number): boolean;
   /** 누군가 움직인 뒤마다. 아군이 움직였으면 무엇을 했는지 함께 받는다 */
   after?(b: Battle, ev: BattleEvent[], u: Unit, actor: Unit, cmd: Command | null): void;
   /** 한 턴이 끝날 때 */

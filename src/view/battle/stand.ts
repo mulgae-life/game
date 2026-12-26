@@ -8,6 +8,8 @@ export interface Ground {
   right: number;
   /** 맨 앞사람의 발이 닿는 데까지를 화면의 높이로 친다 */
   height: number;
+  /** 단추에 덮이지 않은 맨 아래. 덮은 것이 없으면 height와 같다 */
+  floor?: number;
   /** 가로로 from부터 to까지를 덮은 판의 아래 끝. 없으면 0 */
   roof(from: number, to: number): number;
 }
@@ -53,7 +55,7 @@ const RIM = 0.12;
 /** 셋이 한 줄에 서면 가운데 사람은 다른 줄 쪽으로 물러선다. 그 줄이 비었으면 머리 위의 예고가 윗사람의 체력 막대를 덮지 않을 만큼 물러선다 */
 const ASIDE = { empty: 40, taken: 24 };
 
-export function yardOf(side: 'ally' | 'enemy', { left, right, height, roof }: Ground): Yard {
+export function yardOf(side: 'ally' | 'enemy', { left, right, height, floor = height, roof }: Ground): Yard {
   const room = right - left;
   // 뒷줄이 화면 끝에 잘릴 만큼 좁으면 앞뒤 사이를 좁힌다
   const spread = room < 232 ? room / 232 : Math.min(WIDE.most, Math.max(1, room / WIDE.from));
@@ -64,7 +66,7 @@ export function yardOf(side: 'ally' | 'enemy', { left, right, height, roof }: Gr
   // 윗줄의 머리가 화면 끝이나 위쪽 판에 가리지 않는 데까지 내려세운다
   const bottom = Math.min(height - SOLE, Math.max(height - FRONT, over + TALL + MARK + DEEP));
   const top = Math.min(bottom, Math.max(height - Math.min(116, height * 0.56), over + TALL, Math.min(over + TALL + MARK, bottom - DEEP)));
-  return { mid, out, reach: room / 2, spread, top, bottom, low: height - SOLE, roof: over };
+  return { mid, out, reach: room / 2, spread, top, bottom, low: floor - SOLE, roof: over };
 }
 
 /** 앞줄과 뒷줄에 lanes만큼 설 때, row줄 lane째 사람의 자리 */
@@ -90,23 +92,50 @@ export function stand(y: Yard, row: 0 | 1, lane: number, lanes: readonly [number
   return { x: Math.round(y.mid + y.out * (centre + off + aside)), y: Math.round(y.top + deep * t - back) };
 }
 
-/** 주인의 몸 */
+/** 주인의 발이 화면 아래 끝에서 떨어지는 높이. 아랫몸이 물에 잠긴 주인은 더 내려선다 */
+const LORDS = { feet: 32, rooted: 24 };
+/** 주인은 머리 위의 세모(CROWN)를 빼고도 위가 남으면 이만큼까지 물러선다. 발치에 곁의 적이 설 자리를 낸다 */
+const RETREAT = 18;
+const CROWN = 16;
+/** 잠긴 주인이 화면 밖으로 나가는 폭이 이보다 적으면 온몸이 보이게 당긴다. 이보다 많으면 적어도 TUCK만큼 내보내, 꼬리 끝만 잘린 것처럼 보이지 않게 한다 */
+const GRAZE = 14;
+const TUCK = 26;
+
+/** 주인이 설 자리 */
+export function throne(y: Yard, { right, height }: Ground, body: { wide: readonly [number, number]; tall: number; rooted: boolean }): Spot {
+  const { wide, tall, rooted } = body;
+  const low = height - (rooted ? LORDS.rooted : LORDS.feet);
+  const spare = rooted ? 0 : Math.min(RETREAT, Math.max(0, low - tall - CROWN - y.roof));
+  // 화면이 낮아 온몸이 다 보이지 않으면 발보다 머리가 보이게 내려세운다
+  const foot = Math.max(low - spare, Math.min(y.roof + tall, height + tall * 0.4));
+  const want = y.mid + 58 * y.spread;
+  /** 온몸이 보이는 맨 오른쪽 */
+  const whole = right - wide[1];
+  // 몸이 큰 주인은 화면 오른쪽 끝에 조금 걸치게 세운다
+  const x = !rooted ? Math.min(want, whole + 8) : want - whole < GRAZE ? Math.min(want, whole) : Math.max(want, whole + TUCK);
+  return { x: Math.round(x), y: Math.round(foot) };
+}
+
+/** 곁의 적이 견줄 주인의 자리와 몸 */
 export interface Lordly {
   x: number;
   /** 가운데에서 왼쪽 끝과 오른쪽 끝까지 */
   wide: readonly [number, number];
 }
 
-/** 주인의 곁에서 저마다 설 자리. 자리 번호 차례로 [가운데에서 바깥으로 간 거리, 땅의 깊이에 견준 높이]. 앞줄의 첫 자리는 주인의 것이다 */
-const BEFORE = [[2, 0.3], [14, 1], [2, 0.3], [-14, 0.66], [26, 0.7]] as const;
+/**
+ * 주인의 곁에서 저마다 설 자리. [가운데에서 바깥으로 간 거리, 땅의 깊이에 견준 높이].
+ * 넷이 서도 주인의 얼굴과 앞사람을 가리지 않고 서로의 체력 막대를 덮지 않는 자리다. 앞줄의 0번은 주인의 것이라 1번부터 센다
+ */
+const BEFORE = [[8, 1.16], [-3, 0], [48, 1.22], [112, 1.18]] as const;
 /** 뒷줄은 셋째 수가 주인의 등에서 떨어지는 거리다. 화면이 넓으면 그만큼 주인의 뒤로 나와 선다. 0이면 주인의 발치에 머문다 */
-const BEHIND = [[100, 0, 14], [108, 0.96, 38], [70, 1.1, 0], [116, 0.5, 62], [92, 0.3, 26]] as const;
+const BEHIND = [[90, 1.02, 10], [77, 0, 66], [70, 1.2, 0], [-12, 0.5, 0]] as const;
 /** 화면 끝에 선 졸개의 몸이 잘리지 않는 폭 */
 const EDGE = 18;
 
 /** 주인의 졸개가 설 자리. right는 화면의 오른쪽 끝 */
 export function beside(y: Yard, right: number, lord: Lordly, row: 0 | 1, lane: number): Spot {
-  const [dx, t, gap] = row === 0 ? [...BEFORE[lane % BEFORE.length]!, 0] : BEHIND[lane % BEHIND.length]!;
+  const [dx, t, gap] = row === 0 ? [...BEFORE[(lane + BEFORE.length - 1) % BEFORE.length]!, 0] : BEHIND[lane % BEHIND.length]!;
   const back = gap > 0 ? lord.x + lord.wide[1] + gap : 0;
   return { x: Math.round(Math.min(right - EDGE, Math.max(y.mid + dx * y.spread, back))), y: Math.round(Math.min(y.low, y.top + (y.bottom - y.top) * t)) };
 }

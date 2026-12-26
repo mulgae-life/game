@@ -64,6 +64,7 @@ export const COMBO_ACTS: Record<ComboId, { fx: string; at: 'target' | 'foes' | '
 const VOICE: Record<string, string> = {
   nick: 'stab', vital: 'stab', slash: 'slash', claw: 'claw', bite: 'bite', bash: 'blunt', slam: 'quake', gust: 'wind', roar: 'roar', devour: 'bite', drain: 'drain',
   venom: 'venom', splash: 'water', healrain: 'water', hellfire: 'bigfire', curse: 'curse', mpup: 'buff', gather: 'buff', poof: 'smoke',
+  heal: 'heal', broomdust: 'wind', ripple: 'water', melody: 'squeak',
 };
 const HOW: Record<MobSkillDef['reach'], How> = { near: 'close', any: 'each', mates: 'each', front: 'wide', all: 'wide', self: 'self' };
 /** 기술의 자료에서 몸짓을 정한다. 닿는 거리가 움직임을, 그림이 소리를 정하고, 한 사람을 노리는 큰 한 방은 무겁다 */
@@ -94,6 +95,11 @@ export const MOB_ACTS: Record<MobSkillId, Act> = {
   waspdive: A('leap', 'slash2'), callbee: A('self', 'wind'), royalsting: A('close', 'stab', { shake: [200, 0.008] }),
   frogleap: A('leap', 'quake', { weight: 2, shake: [360, 0.012] }), tongue: A('close', 'slash2'), gulp: A('close', 'bite', { weight: 2, shake: [260, 0.01] }), bellyflop: A('leap', 'quake', { shake: [420, 0.012] }), croak: A('wide', 'roar', { shake: [360, 0.006] }),
   roofcrush: A('leap', 'quake', { shake: [420, 0.012] }), rebuild: A('self', 'forge_ok'),
+  belldance: A('each', 'shrine'), shed: A('self', 'smoke'),
+  rollram: A('close', 'rush', { weight: 2, brew: 'ready', ram: true, shake: [420, 0.014] }), stampede: A('wide', 'quake', { shake: [460, 0.01] }),
+  sowspore: A('self', 'smoke'),
+  drumroll: A('each', 'blunt'), royalcroak: A('wide', 'roar', { shake: [360, 0.006] }), welllid: A('self', 'stone'), nightleap: A('leap', 'quake', { shake: [360, 0.012] }),
+  lullaby: A('wide', 'heal'), bellydrum: A('each', 'blunt'),
   snatch: A('leap', 'coin'), soar: A('self', 'wind', { pose: 'fly' }), plunge: A('leap', 'quake', { weight: 2, pose: 'fly', brew: 'fly', shake: [520, 0.016] }),
 };
 
@@ -136,6 +142,8 @@ export interface Change {
   rate?: number;
   shake?: [number, number];
   flash?: Rgb;
+  /** 싸움터의 빛이 사라지거나(true) 돌아온다(false) */
+  night?: boolean;
   /** 띠에 적는 말. 적으면 옛 모습과 새 모습이 번갈아 비치다가 드러난다 */
   reveal?: string;
   /** 쉬어 가는 시간(ms) */
@@ -184,6 +192,13 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   snailking: { aura: 0xb0d8ff, last: 'slam', change: (form) => (form === 1 ? { fx: 'slam', sfx: 'quake', shake: [420, 0.012], wait: 420 } : { fx: 'poof', sfx: 'stone', wait: 260 }) },
   stork: { broken: { word: '처박혔다!', pose: 'crash' }, last: 'gust' },
   moleking: { last: 'broomdust', change: () => ({ fx: 'poof', sfx: 'smoke', wait: 260 }) },
+  // 0이 묵은 허물, 1이 막 벗은 속살이다
+  housesnake: { aura: 0xffe0a0, broken: { word: '속살이 여리다!', pose: 'idle' }, last: 'poof', change: (form) => (form === 1 ? { fx: 'poof', sfx: 'buff', wait: 260 } : { wait: 60 }) },
+  centking: { aura: 0xffb088, broken: { word: '발이 엉켰다!' }, last: 'broomdust', change: () => ({ fx: 'broomdust', sfx: 'orb_break', shake: [320, 0.01], wait: 320 }) },
+  reishi: { aura: 0xe0b0ff, last: 'venom' },
+  // 1이 캄캄한 모습이다
+  wellfrog: { aura: 0xa0d8ff, broken: { word: '눈이 부시다!' }, last: 'splash', change: (form) => (form === 1 ? { shake: [280, 0.008], night: true, wait: 420 } : { sfx: 'stone', flash: [255, 240, 200], night: false, wait: 240 }) },
+  roachking: { aura: 0xffc080, broken: { word: '뒤집혔다!' }, last: 'coins' },
 };
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
 export const changeOf = (v: { mob?: MobId }, form: number, from: number): Change => flairOf(v).change?.(form, from) ?? { fx: 'smoke', wait: 200 };

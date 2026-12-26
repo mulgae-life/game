@@ -1,13 +1,13 @@
 import { CLASSES } from '../../data/classes';
 import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS } from '../../data/skills';
-import type { Trait } from '../../data/traits';
+import { TRAITS, type Trait } from '../../data/traits';
 import { jeon, josa } from '../korean';
 import { chance, int, weighted } from '../rng';
 import type { Battle, BattleEvent, MobId, MobSkillId, StanceId, Unit } from '../types';
 import { hurt, mend } from './damage';
 import { countered } from './heroes';
-import { become, caught, clearStatus, dragOut, has, living, poised, reachable, setStatus, sting, traitOf, unitOf } from './state';
+import { become, caught, clearStatus, dragOut, has, living, poised, quarry, reachable, setStatus, sting, traitOf, unitOf } from './state';
 
 // 적이 하려는 일을 정하고(예고) 실제로 움직인다
 
@@ -64,6 +64,8 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
     return;
   }
   u.plan = { kind: 'attack' };
+  if (trait?.id === 'blind') u.tell = { text: '더듬거린다', tone: 'info' };
+  if (trait?.id === 'flurry') u.tell = { text: '여러 번 찬다', tone: 'info' };
   for (const [skill, p] of Object.entries(m.skills) as [MobSkillId, number][]) {
     if (!chance(b.rng, p) || idle(b, skill)) continue;
     u.plan = { kind: 'skill', skill };
@@ -170,7 +172,7 @@ function grow(ev: BattleEvent[], u: Unit, most: number, now: boolean): void {
 export function foeTarget(b: Battle, u: Unit, reach: 'near' | 'any', want?: string): Unit | null {
   const loud = reachable(b, u, 'any').find((x) => has(x, 'taunt'));
   if (loud) return loud;
-  const pool = reachable(b, u, reach);
+  const pool = quarry(b, u, reach);
   const wanted = pool.find((x) => x.uid === want);
   if (wanted) return wanted;
   if (pool.length === 0) return null;
@@ -204,12 +206,16 @@ export function strike(b: Battle, ev: BattleEvent[], u: Unit, rate = 1, want?: s
   countered(b, ev, u, to);
 }
 
-/** 두 번 움직이는 깨진 몹이 뒤이어 때리는 힘. 0이면 때리지 않는다 */
-export const twice = (u: Unit): number => (u.mem.twice && u.plan?.kind === 'attack' ? 0.8 : 0);
+/** 기본 공격 한 번에 이어 때리는 힘. 맨 앞이 첫 대다. 여러 발로 차는 몹과 두 번 움직이는 깨진 몹이 있다 */
+export function volley(u: Unit): [number, ...number[]] {
+  const { by, hits } = TRAITS.flurry;
+  if (traitOf(u)?.id === 'flurry') return [by, ...Array.from({ length: hits - 1 }, () => by)];
+  return u.mem.twice ? [1, 0.8] : [1];
+}
 
-/** 뒤이어 한 번 더 때린다 */
-export function again(b: Battle, ev: BattleEvent[], u: Unit, rate: number): void {
-  if (rate > 0 && u.hp > 0 && living(b, 'ally').length > 0) strike(b, ev, u, rate);
+/** 뒤이어 더 때린다. 때릴 사람이 없으면 그친다 */
+export function again(b: Battle, ev: BattleEvent[], u: Unit, rates: readonly number[]): void {
+  for (const rate of rates) if (u.hp > 0 && living(b, 'ally').length > 0 && quarry(b, u, 'near').length > 0) strike(b, ev, u, rate);
 }
 
 /** 곁에 있어야 하는 몹이 사라져 쓰지 못하게 된 기술을 거둔다 */
@@ -245,10 +251,12 @@ export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
     case 'charge':
       windUp(ev, u, plan.skill, `${u.name}, 크게 움츠린다. 다음 턴이 위험하다!`, plan.target);
       return;
-    case 'attack':
-      strike(b, ev, u);
-      again(b, ev, u, twice(u));
+    case 'attack': {
+      const [first, ...rest] = volley(u);
+      strike(b, ev, u, first);
+      again(b, ev, u, rest);
       return;
+    }
     case 'skill':
       foeSkill(b, ev, u, plan.skill, plan.target);
   }

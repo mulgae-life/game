@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Caption, Captions } from './Captions';
+import type { Caption, Captions, NameStyle } from './Captions';
 
 export interface Look {
   sheet: string;
@@ -107,9 +107,9 @@ export class Actor {
     });
   }
 
-  name(text: string, color = '#f0e8d8', shy = true): void {
+  name(text: string, color = '#f0e8d8', style?: NameStyle): void {
     this.tag?.destroy();
-    this.tag = this.scene.captions.name(text, color, shy);
+    this.tag = this.scene.captions.name(text, color, style);
     this.follow();
   }
 

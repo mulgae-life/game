@@ -1,11 +1,11 @@
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterPower, countersOf, dueling, has, living, plainDamage, poised, skillTargets, struckBack, unitOf } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterPower, countersOf, dueling, has, living, plainDamage, poised, skillTargets, stands, struckBack, topples, traitOf, unitOf } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
 import { comboIdeas, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { SURE, partnerIn, without, type Orders } from './foresee';
-import { blowWorth, hpWorth, incoming, leans, lifeWorth, look, markOf, morrow, peril, sooner, spared, type View } from './view';
+import { blowWorth, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, peril, popOf, sooner, spared, type View } from './view';
 
 export type { Orders } from './foresee';
 
@@ -42,7 +42,7 @@ const dealOf = (u: Unit, stance: StanceId): number => STANCES[stance].deal * (st
 function fells(v: View, i: Idea, stance: StanceId, f: Unit): boolean {
   if (i.later || sooner(v, stance, i.cmd, f) < 1) return false;
   // 나보다 늦게 움직이는 사람이 깎을 몫은 아직 남아 있다
-  const down = i.hits.filter((h) => h.n * dealOf(v.me, stance) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
+  const down = i.hits.filter((h) => (h.n - (h.last ?? 0)) * dealOf(v.me, stance) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
   return down.some((x) => x.uid === f.uid || x.mob === v.b.boss || leans(f, x));
 }
 
@@ -61,17 +61,27 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   const deal = i.later ? 1 : dealOf(v.me, stance);
   let n = i.gain;
   let dealt = 0;
+  /** 터뜨려서 잃을 체력. 값어치는 blowWorth가 이미 뺐으므로 쓰러질 위험에만 넣는다 */
+  let pops = 0;
   /** 먼저 쓰러뜨려 이번 턴에 때리지 못하게 될 적과 그 확률 */
   const spare = new Map<string, number>();
   const felled = new Set<string>();
-  if (stance === 'counter') n += riposte(v, i.pulls);
+  if (stance === 'counter') {
+    const back = riposte(v, i);
+    n += back.n;
+    pops += back.pops;
+  }
   for (const h of i.hits) {
     const amount = h.n * deal + (h.burst ?? 0);
+    const last = (h.last ?? 0) * deal;
     dealt += Math.min(h.to.hp, h.n * deal);
-    n += blowWorth(v, h.to, amount, h.burns);
-    if (amount >= h.to.hp) felled.add(h.to.uid);
+    const how = { burns: h.burns, near: i.near, later: i.later, last };
+    n += blowWorth(v, h.to, amount, how);
+    pops += popOf(v, h.to, amount, how);
+    if (!i.later && topples(h.to, amount, h.burns === true)) n += menace(v, h.to) * sooner(v, stance, i.cmd, h.to);
+    if (amount - last >= h.to.hp) felled.add(h.to.uid);
     // 움직이기 전에 쓰러뜨리면 이번 턴에 맞을 것도 없어진다
-    if (!i.later && amount >= h.to.hp) for (const { than, worth } of spared(v, h.to)) {
+    if (!i.later && amount - last >= h.to.hp) for (const { than, worth } of spared(v, h.to)) {
       const odds = sooner(v, stance, i.cmd, than);
       n += worth * odds;
       spare.set(than.uid, odds);
@@ -87,30 +97,37 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 체력을 거는 일은 다음 턴을 버틸 수 있는지도 본다
   if (i.paid > 0 && !v.foes.every((f) => felled.has(f.uid) || (v.b.boss && f.mob !== v.b.boss))) {
     const next = { ...v, threats: morrow(v) };
-    const risk = (left: number): number => peril(next, v.me.uid, Math.max(1, Math.min(v.me.maxHp, left - wound + v.care)), { keep: (t) => (felled.has(t.from) ? 0 : 1) });
+    const risk = (left: number): number => peril(next, v.me.uid, Math.max(1, Math.min(v.me.maxHp, left - wound - pops + v.care)), { keep: (t) => (felled.has(t.from) ? 0 : 1) });
     n -= lifeWorth(v, 0.3) * (risk(hp) - risk(hp + i.paid));
   }
+  const { guards, draws = 0 } = charmOf(v.me) ?? {};
+  if (stance === 'guard') n += mpWorth(v, v.me, Math.min(v.me.maxMp - v.me.mp, v.me.maxMp * draws));
   // 수비로 넘기면 껍데기가 생기는 노리개는 다음 턴의 한 대를 막아 준다. 이번 턴에 나를 노리는 가장 큰 한 대로 어림한다
-  if (stance === 'guard' && charmOf(v.me)?.guards && !v.me.mem.shell) n += hpWorth(v, v.me, v.me.maxHp - (1 - TRAITS.shell.by) * Math.max(0, ...v.threats.filter((t) => t.to === v.me.uid).map((t) => t.amount)), v.me.maxHp);
+  if (stance === 'guard' && guards && !v.me.mem.shell) n += hpWorth(v, v.me, v.me.maxHp - (1 - TRAITS.shell.by) * Math.max(0, ...v.threats.filter((t) => t.to === v.me.uid).map((t) => t.amount)), v.me.maxHp);
   // 버티지 못할지도 모르면 크게 꺼린다
-  return n - lifeWorth(v, 0.3) * peril(v, v.me.uid, hp, { take, more: i.draws, keep: (t) => 1 - (spare.get(t.from) ?? 0) });
+  return n - lifeWorth(v, 0.3) * peril(v, v.me.uid, hp - pops, { take, more: i.draws, keep: (t) => 1 - (spare.get(t.from) ?? 0) });
 }
 
-/** 반격 자세로 되받아치는 값어치. pulls면 남을 노리던 적까지 나에게 온다 */
-function riposte(v: View, pulls: boolean): number {
+/** 반격 자세로 되받아치는 값어치와, 그러다 터뜨려서 잃을 체력. 눈길을 끌면 남을 노리던 적까지 나에게 오고, 숨으면 앞을 못 보는 적만 나를 찾는다 */
+function riposte(v: View, { pulls, hides }: Idea): { n: number; pops: number } {
   const { me } = v;
   let left = countersOf(me);
-  let n = 0;
+  let [n, pops] = [0, 0];
   for (const t of v.threats) {
     if (left <= 0) break;
     const f = t.near && (t.to === me.uid || (pulls && !t.wide)) ? v.foes.find((x) => x.uid === t.from) : undefined;
-    if (!f || t.odds <= 0) continue;
+    if (!f || t.odds <= 0 || (hides && traitOf(f)?.id !== 'blind')) continue;
     // 노릴 사람이 여럿이면 나에게 올 몫만 친다
     const odds = Math.min(1, left, t.odds);
     left -= odds;
-    for (const x of struckBack(v.b, me, f)) n += blowWorth(v, x, plainDamage(v.b, me, x, counterPower(me), { kind: 'hit' }, 'counter')) * odds;
+    for (const x of struckBack(v.b, me, f)) {
+      const amount = plainDamage(v.b, me, x, counterPower(me), { kind: 'hit' }, 'counter');
+      const how = { near: true, last: stands(x) ? amount : 0 };
+      n += blowWorth(v, x, amount, how) * odds;
+      pops += popOf(v, x, amount, how) * odds;
+    }
   }
-  return n;
+  return { n, pops };
 }
 
 /** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다 */
@@ -127,7 +144,7 @@ function weigh(v: View, ideas: Idea[]): { order: Order; n: number }[] {
   // 막을 수 없으면 큰 한 방이 와도 할 일을 한다
   const threats = poses.includes('guard') ? heavies(v) : [];
   return ideas.flatMap((i) =>
-    poses.filter((stance) => stance === 'guard' || i.cut || threats.every((f) => fells(v, i, stance, f))).map((stance) => ({ order: { stance, cmd: i.cmd }, n: score(v, i, stance) })));
+    poses.filter((stance) => meets(v, stance, i.cmd) && (stance === 'guard' || i.cut || threats.every((f) => fells(v, i, stance, f)))).map((stance) => ({ order: { stance, cmd: i.cmd }, n: score(v, i, stance) })));
 }
 
 function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly Unit[]): Order {

@@ -146,8 +146,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(50 * var(--u)), 1fr));
   grid-auto-rows: calc(62 * var(--u));
-  /* 네 칸을 쓰는 주인 앞의 빈칸을 뒤의 것이 메운다 */
-  grid-auto-flow: dense;
   gap: calc(4 * var(--u));
 }
 .beast {
@@ -160,9 +158,9 @@
   background: var(--hanji-light);
   box-shadow: inset 0 0 0 var(--u) var(--hanji-dark);
 }
-/* 주인은 몸이 커서 네 칸을 쓴다 */
+/* 주인은 몸이 커서 오른쪽 위의 네 칸을 쓴다 */
 .beast.lord {
-  grid-area: span 2 / span 2;
+  grid-area: 1 / -3 / span 2 / -1;
   height: auto;
 }
 .beast[aria-pressed='true'] {

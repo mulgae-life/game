@@ -1,0 +1,98 @@
+{
+ "snakepit_base0": {
+  "x": 0,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_base1": {
+  "x": 25,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_base2": {
+  "x": 50,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_extra0": {
+  "x": 75,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_extra1": {
+  "x": 100,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_face0": {
+  "x": 125,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_face1": {
+  "x": 150,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_face2": {
+  "x": 175,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_floor0": {
+  "x": 200,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_floor1": {
+  "x": 225,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_floor2": {
+  "x": 0,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_floor3": {
+  "x": 25,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_floor4": {
+  "x": 50,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_floor5": {
+  "x": 75,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_top0": {
+  "x": 100,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "snakepit_top1": {
+  "x": 125,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ }
+}

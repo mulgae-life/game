@@ -39,13 +39,29 @@ describe('보여 주는 차례', () => {
     expect(arrange(list).map((e) => (e.t === 'log' ? e.text : e.t))).toEqual(['skill', 'damage', 'damage', '버틴다', 'down', 'level', '9레벨이 되었다']);
   });
 
+  it('쓰러진 것이 터지는 일은 모두 맞고 쓰러진 뒤에 보여 준다', () => {
+    const list: BattleEvent[] = [
+      { t: 'skill', uid: 'me', skill: 'pierce', targets: ['a', 'b'], lv: 1 },
+      hit('a', 0), { t: 'down', uid: 'a' }, { t: 'exp', uid: 'me', exp: 3, gain: 3 }, { t: 'burst', uid: 'a' }, { t: 'log', text: '펑', tone: 'bad' }, hit('me'), hit('b', 0), { t: 'down', uid: 'b' },
+    ];
+    expect(kinds(arrange(list))).toEqual(['skill:me', 'damage:a', 'damage:b', 'down:a', 'down:b', 'exp:me', 'burst:a', 'log', 'damage:me']);
+  });
+
+  it('터져서 다친 사람이 그 뒤에 되찾은 체력과 오른 레벨은 터진 다음에 보여 준다', () => {
+    const list: BattleEvent[] = [
+      { t: 'skill', uid: 'me', skill: 'pierce', targets: ['a', 'b'], lv: 1 },
+      hit('a', 0), { t: 'heal', uid: 'me', amount: 5, hp: 40 }, { t: 'down', uid: 'a' }, { t: 'burst', uid: 'a' }, hit('me', 20), hit('b', 0), { t: 'heal', uid: 'me', amount: 5, hp: 25 }, { t: 'down', uid: 'b' }, { t: 'level', uid: 'me', level: 9, hp: 90, maxHp: 90, mp: 9, maxMp: 9 },
+    ];
+    expect(kinds(arrange(list))).toEqual(['skill:me', 'damage:a', 'damage:b', 'heal:me', 'down:a', 'down:b', 'burst:a', 'damage:me', 'heal:me', 'level:me']);
+  });
+
   it('불꽃놀이는 한 발씩 터지는 차례를 지킨다', () => {
     const list: BattleEvent[] = [{ t: 'combo', uids: ['me', 'm'], combo: 'firedance', targets: ['a', 'b'] }, hit('a', 0), { t: 'down', uid: 'a' }, hit('b')];
     expect(arrange(list)).toEqual(list);
   });
 });
 
-const FOES: MobId[][] = [['lostwarrior', 'xfox', 'lostmage', 'losttaoist'], ['drowned', 'crab', 'turtle'], ['imugi', 'orb'], ['gumiho']];
+const FOES: MobId[][] = [['lostwarrior', 'xfox', 'lostmage', 'losttaoist'], ['drowned', 'crab', 'turtle'], ['imugi', 'orb'], ['gumiho'], ['puffball', 'puffball', 'mold', 'puffball']];
 function brawl(seed: number): Battle {
   const run = outfit(squad('warrior', 22, seed), 4);
   enter(run, FLOORS.length - 1);
@@ -62,7 +78,7 @@ describe('실제 싸움에서', () => {
         const shown = arrange(events);
         expect([...shown].sort(byText)).toEqual([...events].sort(byText));
         for (const u of b.units) {
-          const life = (list: BattleEvent[]): BattleEvent[] => list.filter((e) => 'uid' in e && e.uid === u.uid && (isHit(e) || ['down', 'revive', 'level'].includes(e.t)));
+          const life = (list: BattleEvent[]): BattleEvent[] => list.filter((e) => 'uid' in e && e.uid === u.uid && (isHit(e) || ['down', 'revive', 'level', 'heal'].includes(e.t)));
           expect(life(shown)).toEqual(life(events));
         }
         expect(shown.filter((e) => partOf(e) === null)).toEqual(events.filter((e) => partOf(e) === null));

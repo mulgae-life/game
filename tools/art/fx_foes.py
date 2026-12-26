@@ -30,6 +30,8 @@ FOAM = [P["water"][3], P["water"][4], P["steel"][4], WHITE]
 ROPE = [P["red"][0], P["red"][1], P["red"][2], P["red"][3]]
 GLOOM = [P["purple"][1], P["purple"][2], P["purple"][3], P["purple"][4]]
 IRON = [P["steel"][0], P["steel"][1], P["steel"][2], P["steel"][3], P["steel"][4]]
+# 접동새의 긴 깃
+PLUME = [P["night"][1], P["blue"][0], P["blue"][1], P["blue"][2], P["blue"][3]]
 BREATH = [P["lacquer"][0], P["red"][0], P["red"][1], P["fire"][1], P["fire"][2], P["fire"][3], P["fire"][4], WHITE]
 
 
@@ -315,7 +317,7 @@ def body(f: Fx, pts: Sequence[Pt], wid: Sequence[float], phase: float = 0, fins:
 
 
 def lock(f: Fx, pts: Sequence[Pt], wid: Sequence[float], seed: int, sheen: float = 0.5) -> None:
-    """검은 머리 한 타래. 올을 한 가닥씩 그어 결을 낸다. sheen은 윤기가 맺히는 자리(0~1)"""
+    """긴 깃 한 타래. 올을 한 가닥씩 그어 결을 낸다. sheen은 윤기가 맺히는 자리(0~1)"""
     p = np.array(pts, float)
     w = np.array(wid, float)
     t = np.gradient(p, axis=0)
@@ -324,7 +326,6 @@ def lock(f: Fx, pts: Sequence[Pt], wid: Sequence[float], seed: int, sheen: float
     f.fill(tube(f, pts, [q + 0.5 if q > 0.4 else 0 for q in wid]) > 0, INK)
     g = np.random.default_rng(seed)
     n = max(2, int(max(wid) * 2.6))
-    tone = [P["hair"][0], P["hair"][0], P["hair"][1], P["hair"][2], P["hair"][3]]
     q = np.linspace(0, 1, len(p))
     for j in range(n):
         side = -1 + 2 * (j + 0.5) / n
@@ -335,7 +336,7 @@ def lock(f: Fx, pts: Sequence[Pt], wid: Sequence[float], seed: int, sheen: float
         lv = np.clip(np.round(base + spot), 0, 4).astype(int)
         for i in range(len(p)):
             if w[i] > 0.3 and q[i] <= stop:
-                f.px(p[i, 0] - t[i, 1] * off[i] * w[i], p[i, 1] + t[i, 0] * off[i] * w[i], tone[lv[i]])
+                f.px(p[i, 0] - t[i, 1] * off[i] * w[i], p[i, 1] + t[i, 0] * off[i] * w[i], PLUME[lv[i]])
 
 
 def needle(f: Fx, x: float, y: float, ln: float, deg: float, w: float = 0.7) -> None:
@@ -748,7 +749,7 @@ def slam() -> list[Fx]:
     return fs
 
 
-# ---------- 귀신 ----------
+# ---------- 접동새와 귀뚜라미 ----------
 
 def wail() -> list[Fx]:
     n = 12
@@ -774,11 +775,11 @@ def wail() -> list[Fx]:
             f.clean(5)
         if k > 10:
             continue
-        g = Fx(f.w, f.h)  # 머리와 얼굴. 끝에서는 함께 흩어진다
+        g = Fx(f.w, f.h)  # 깃과 얼굴. 끝에서는 함께 흩어진다
         op = (0.5, 0.85, 1.0, 1.0, 0.9, 1.0, 0.9, 1.0, 0.85, 0.7, 0.6)[k]
         x0, y0 = c + (0, 0, 1, -1, 1, -1, 1, -1, 0, 0, 0)[k], 42.0 - max(0, k - 8) * 2
         thin = 1 if k < 9 else (0.8, 0.55)[k - 9]
-        for s in (-1, 1):  # 얼굴 뒤로 흘러내리는 긴 머리
+        for s in (-1, 1):  # 얼굴 뒤로 흘러내리는 긴 깃
             for j in range(5):
                 sway = (2.4 + j * 0.7) * sin(k * 1.25 + j * 0.8 + (s > 0)) + s * max(0, k - 7) * 1.6
                 a = (x0 + s * (3 + j * 2.6), y0 - 15 + j * 1.6)
@@ -786,22 +787,30 @@ def wail() -> list[Fx]:
                 lock(g, pts, ws(90, lambda t: 3.1 * thin * (1 - t * 0.8) * min(1, 0.4 + t * 3)), 371 + j + 9 * (s > 0), 0.3)
         h = Fx(f.w, f.h)
         u, v = f.X - x0, f.Y - y0
-        long = 16 + 5 * op
-        chin = np.where(v > 0, 1 - 0.36 * np.clip(v / 22, 0, 1) ** 1.5, 1)
-        e = np.hypot(u / (12.6 * chin), v / np.where(v > 0, long, 16))
+        e = np.hypot(u / 13.6, v / 15.4)
         on = e < 1
         shade(h, on, 0.95 - e * 0.55 - (u * 0.55 + v * 0.3) / 20, [P["night"][3], P["night"][4], P["steel"][3], P["steel"][4], WHITE], [0.1, 0.3, 0.48, 0.74])
         for s in (-1, 1):
-            ex, ey = u - s * 5.6, v + 1.5 - s * (u - s * 5.6) * 0.42
+            ex, ey = u - s * 6.8, v + 2.5 - s * (u - s * 6.8) * 0.42
             h.fill(np.hypot(ex / 4.4, ey / (3.2 + 1.6 * op)) < 1, P["night"][2])  # 꺼진 눈두덩
             h.fill(np.hypot(ex / 3.4, ey / (2.2 + 1.5 * op)) < 1, INK)
             h.fill((np.abs(ex + 0.4) < 0.7) & (np.abs(ey - 0.4) < 0.7), P["foxfire"][2])
             h.fill(on & (np.abs(v + 9 - s * ex * 0.5) < 0.7) & (np.abs(ex) < 3.6), P["steel"][1])
-        my = 9.6 + 2.4 * op
-        h.fill(np.hypot(u / (3.0 + 1.5 * op), (v - my) / (1.6 + 5.4 * op)) < 1, P["red"][0])
-        h.fill(np.hypot(u / (2.2 + 1.4 * op), (v - my) / (0.8 + 5.0 * op)) < 1, INK)
+        top, gape = 0.5 - 1.5 * op, 9.5 * op  # 벌린 부리. 위 부리, 목구멍, 아래 부리의 차례로 내려간다
+        low = np.hypot(u / (5.4 + op), (v - top - 5 - gape * 0.5) / (3.4 + gape * 0.62))
+        h.fill(low < 1.2, INK)
+        h.fill(low < 1, P["brass"][1])
+        h.fill((low < 1) & (u < -1.5), P["brass"][2])
+        throat = np.hypot(u / (3.6 + op), (v - top - 4 - gape * 0.42) / (1.6 + gape * 0.52))
+        h.fill(throat < 1, P["red"][0])
+        h.fill((throat < 1) & (np.hypot(u / 3, (v - top - 4 - gape * 0.8) / (0.6 + gape * 0.26)) < 1), P["red"][2])
+        bill = np.abs(u) / 6.6 + np.clip(v - top, 0, None) / 7.6
+        h.fill((bill < 1.22) & (v > top - 1.4), INK)
+        h.fill((bill < 1) & (v > top - 0.4), P["brass"][2])
+        h.fill((bill < 1) & (v > top - 0.4) & (u < -0.5) & (bill > 0.3), P["brass"][3])
+        h.fill((bill < 1) & (v > top - 0.4) & (u > 2.2), P["brass"][1])
         lay(g, h)
-        for s in (-1, 1):  # 이마를 덮는 앞머리
+        for s in (-1, 1):  # 이마를 덮는 앞깃
             for j in range(3):
                 pts = bez((x0 + s * 0.5, y0 - 16 + j * 0.5), (x0 + s * (8 + j * 2.4), y0 - 17 + j * 2), (x0 + s * (12.6 + j * 0.6), y0 - 1 + j * 7), 60)
                 lock(g, pts, ws(60, lambda t: 2.6 * thin * (1 - t * 0.75)), 378 + j + 5 * (s > 0), 0.34)
@@ -851,14 +860,14 @@ def hairbind() -> list[Fx]:
                 sway = 2.4 * sin(k * 1.3 + j * 1.9 + end * 2)
                 if y > 63:  # 땅에 닿은 끝은 늘어질 자리가 없다
                     continue
-                for z, (far, drop) in enumerate(((9, 19), (5, 14))):  # 어깨너머로 늘어지는 머리끝
+                for z, (far, drop) in enumerate(((9, 19), (5, 14))):  # 어깨너머로 늘어지는 깃 끝
                     tip = (min(max(x + s * far + sway, 4), 67), min(y + drop, 75))
                     path = bez((x - s * 3, y), (x + s * (far + 5), y - 3 + z * 2), tip, 70)
                     path = [(min(max(px, 4), 67), py) for px, py in path]
                     parts.append((False, path, ws(70, lambda t, q=w * m: q * 0.62 * (1 - t) ** 0.7), 396 + j * 4 + end * 2 + z))
         for front, pts, wid, seed in sorted(parts, key=lambda q: q[0]):
             lock(f, pts, wid, seed, 0.62 if front else 0.4)
-    # 첫 프레임: 땅을 기어 와 발치에서 고개를 드는 머리채
+    # 첫 프레임: 땅을 기어 와 발치에서 고개를 드는 깃
     for a, b, d, w, seed in (((4, 73), (26, 60), (46, 71), 3.4, 421), ((67, 74), (52, 62), (28, 73), 3.2, 422), ((8, 75), (44, 76), (58, 54), 3.0, 423), ((64, 70), (22, 74), (15, 50), 3.0, 424)):
         lock(fs[0], bez(a, b, d, 90), ws(90, lambda t: w * min(1.0, 0.25 + t * 3) * (1 - t) ** 0.6), seed, 0.45)
     fs[8].cut(holes(fs[8], 388, 8) < 0.33)
@@ -878,7 +887,37 @@ def hairbind() -> list[Fx]:
                     f = fs[k]
                     hx, hy = e0[0] + (e1[0] - e0[0]) * q, e0[1] + (e1[1] - e0[1]) * q + (4 if i % 2 else -4) * sin(q * pi) * (1 + z * 0.35) + z * (q - 0.3) * 2
                     if 2 <= hx <= 69 and 2 <= hy <= 77:
-                        f.px(hx, hy, (INK, P["hair"][1], P["hair"][0])[z] if 0.3 > q or q > 0.6 else (P["hair"][0], P["hair"][3], P["hair"][1])[z])
+                        f.px(hx, hy, (INK, PLUME[2], PLUME[0])[z] if 0.3 > q or q > 0.6 else (PLUME[1], PLUME[4], PLUME[2])[z])
+    return fs
+
+
+def melody() -> list[Fx]:
+    """몸을 감고 도는 가락. 오선 위에서 음표가 춤춘다"""
+    n = 10
+    fs = frames(96, 72, n)
+    cx, cy = 47.5, 36.0
+    marks = [(NOTE_A, BL), (NOTE_B, YL), (NOTE_A, YL), (NOTE_B, BL), (NOTE_A, BL)]
+    for k, f in enumerate(fs):
+        grow = min(1.0, 0.42 + k * 0.24)
+        fade = max(0, k - 6) / 4
+        for j in range(3):  # 나란히 가는 세 줄. 끝으로 갈수록 토막 난다
+            pts, wid = [], []
+            for a in np.linspace(0, 2 * pi, 500):
+                r = 34 * grow + 5 * fade
+                pts.append((cx + r * cos(a), cy + (j - 1) * 5 + 0.62 * r * sin(a) + 3 * sin(a * 3 + k * 0.9)))
+                wid.append((1.5 - 0.5 * abs(j - 1)) * (0 if sin(a * 4 + k * 0.9 + j) < fade * 2.2 - 1 else 1) * (0.5 + 0.5 * (sin(a) + 1) / 2 + 0.4))
+            f.put(tube(f, pts, wid), [P["blue"][2], P["blue"][3], P["blue"][4], WHITE], [0, 0.3, 0.55, 0.8])
+        for i, (rows, pal) in enumerate(marks):
+            a = k * 0.42 + i * 2 * pi / len(marks)
+            if k > 7 and i % 3 == k % 3:
+                continue
+            r = 33 * grow + 5 * fade
+            x, y = cx + r * cos(a), cy + 0.62 * r * sin(a) + 3 * sin(a * 3 + k * 0.9) - 2 - 5 * fade
+            wide, tall = max(len(q) for q in rows), len(rows)
+            stamp(f, int(round(min(max(x - wide / 2, 1), 94 - wide))), int(round(min(max(y - tall / 2 - 3, 1), 70 - tall))), rows, pal)
+        if k >= 5:
+            for i, (px, py) in enumerate(scatter(431, 9)):
+                f.spark(6 + 84 * px, 6 + 58 * py - (k - 5) * 1.5, 2 if (i + k) % 3 == 0 else 1, GOLD[2:] if i % 2 else WATER[3:])
     return fs
 
 
@@ -1862,7 +1901,7 @@ EFFECTS: list[tuple[str, Callable[[], list[Fx]], int, tuple[int, int]]] = [
     ("coil", coil, 12, (88, 80)), ("tidal", tidal, 11, (192, 112)), ("orbglow", orbglow, 12, (64, 64)), ("devour", devour, 13, (88, 72)),
     ("ironrain", ironrain, 14, (144, 112)), ("inferno", inferno, 13, (176, 112)), ("delete", delete, 12, (64, 64)), ("levelup", levelup, 12, (80, 112)),
     ("heart", heart, 8, (24, 24)), ("alert", alert, 10, (24, 24)), ("dots", dots, 6, (24, 16)), ("note", note, 8, (24, 24)),
-    ("mound", mound, 7, (48, 24)), ("ripple", ripple, 7, (128, 32)),
+    ("mound", mound, 7, (48, 24)), ("ripple", ripple, 7, (128, 32)), ("melody", melody, 12, (96, 72)),
 ]
 EMOTES = {"heart", "alert", "dots", "note"}
 

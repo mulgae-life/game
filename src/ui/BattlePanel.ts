@@ -1,7 +1,7 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, around, blockedBy, called, canAct, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, blockedBy, called, canAct, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
@@ -160,7 +160,7 @@ export class BattlePanel {
 
   private plain(): Action {
     const { b, u } = this.turn!;
-    return { kind: reachable(b, u, 'near').length > 0 ? 'attack' : 'rest' };
+    return { kind: aimable(b, u, 'near').length > 0 ? 'attack' : 'rest' };
   }
 
   /** 명령을 받지 않는 동안 기록을 보여 준다 */
@@ -280,7 +280,7 @@ export class BattlePanel {
     const foe = unitOf(b, uid);
     if (has(foe, 'under')) return traitOf(foe)?.id === 'burrow' ? '땅속이다' : '물속이다';
     if (a.kind !== 'attack' && (a.kind !== 'skill' || SKILLS[a.skill].target !== 'enemy')) {
-      if (!reachable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : null;
+      if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : null;
       this.lastTarget.set(u.uid, uid);
       this.page = 'skills';
       this.choose({ kind: 'attack' }, true);
@@ -292,8 +292,11 @@ export class BattlePanel {
       this.describe(a, null, never ? `${josa(foe.name, '은', '는')} 빨아들일 수 없다` : `체력이 ${percent(prey)} 이하로 떨어진 적만 빨아들인다`);
       return never ? '안 통한다' : '아직 이르다';
     }
-    const wall = living(b, 'enemy').find((x) => x.row === 0 && traitOf(x)?.id === 'guard' && canAct(x));
+    const front = living(b, 'enemy').filter((x) => x.row === 0);
+    const husk = front.find((x) => traitOf(x)?.id === 'decoy');
+    const wall = front.find((x) => traitOf(x)?.id === 'guard' && canAct(x));
     const why = has(foe, 'aloft') ? '하늘에 떠 있다. 어디든 닿는 기술로 때린다'
+      : husk ? `${josa(husk.name, '이', '가')} 대신 맞는다. 먼저 치우거나, 모두를 때리는 기술을 쓴다`
       : wall && a.kind === 'skill' && SKILLS[a.skill].reach === 'any' ? `${josa(wall.name, '이', '가')} 앞을 막아선다. 먼저 쓰러뜨리거나 마비시킨다`
       : '앞줄이 막고 있다. 앞줄을 먼저 쓰러뜨리거나, 어디든 닿는 기술로 때린다';
     this.describe(a, null, why);
@@ -323,9 +326,12 @@ export class BattlePanel {
 
   private candidates(a: Action): Unit[] {
     const { b, u } = this.turn!;
-    if (a.kind === 'attack') return reachable(b, u, 'near');
+    if (a.kind === 'attack') return aimable(b, u, 'near');
     if (a.kind === 'skill') return skillTargets(b, u, a.skill);
-    if (a.kind === 'combo') return COMBOS[a.combo].target === 'allies' ? around(b, u.side) : reachable(b, u, 'any');
+    if (a.kind === 'combo') {
+      const { target } = COMBOS[a.combo];
+      return target === 'allies' ? around(b, u.side) : target === 'enemy' ? aimable(b, u, 'any') : reachable(b, u, 'any');
+    }
     if (a.kind === 'item') return itemTargets(b, u, a.item);
     return [u];
   }

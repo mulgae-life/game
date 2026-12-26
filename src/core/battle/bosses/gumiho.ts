@@ -7,7 +7,7 @@ import { brew, casts, intend, type BossRule } from './rule';
 const CUBS: MobId[] = ['fox', 'firefox'];
 
 /** 본모습은 여우불을 모으거나 터뜨리는 턴이 아니면 두 번 움직인다 */
-const twofold = (u: Unit): number => (u.form === 1 && u.plan?.kind !== 'charge' && !(u.plan?.kind === 'skill' && u.plan.skill === 'foxstorm') ? 0.8 : 0);
+const twofold = (u: Unit): number[] => (u.form === 1 && u.plan?.kind !== 'charge' && !(u.plan?.kind === 'skill' && u.plan.skill === 'foxstorm') ? [0.8] : []);
 
 /** 구미호. 홀리고 여우를 부르다가, 본모습이 되면 두 번 움직이고 여우불을 모은다 */
 export const gumiho: BossRule = {

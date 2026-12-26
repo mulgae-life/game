@@ -69,13 +69,13 @@ const STORY: Record<StoryRegion, Look> = {
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작하고, 하늘과 바깥의 빛깔은 딸린 땅을 따른다 */
 function denLook(id: DenId): Look {
   const { land, shape } = denOf(id);
-  const { backdrop, sunlit } = STORY[land];
+  const { backdrop, sunlit, footing } = STORY[land];
   const t = (name: string, kinds: number): Tiles => [`${id}_${name}`, kinds];
   return {
     top: t('top', 2), face: t('face', 3), base: t('base', 3), floor: t('floor', 6), extra: t('extra', 2), shade: true,
     ...(shape === 'open' ? { road: { edge: `${id}_edge`, middle: t('path', 4) } } : {}),
     ...(shape === 'isle' || shape === 'paddy' ? { water: { shore: `${id}_shore`, pond: t('water', 3), ford: t('ford', 3) } } : {}),
-    ...(shape === 'cave' ? { backdrop: CAVE, footing: 'step_stone' } : { backdrop, sunlit, footing: 'step_grass' }),
+    ...(shape === 'cave' ? { backdrop: CAVE, footing: 'step_stone' } : { backdrop, sunlit, footing }),
   };
 }
 

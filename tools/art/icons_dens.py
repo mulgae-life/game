@@ -11,9 +11,14 @@ from pathlib import Path
 import den_anthill
 import den_beehill
 import den_cabbage
+import den_centden
 import den_frogpond
+import den_granary
 import den_molehill
+import den_mushroom
+import den_oldwell
 import den_ricefield
+import den_snakepit
 from icons_new import ramp_legend, small
 from pix import INK, PAL, Cv, atlas, off_palette, preview, save
 
@@ -21,6 +26,8 @@ P = PAL
 CHARMS = {
     "honeypot": den_beehill.charm, "croaksac": den_frogpond.charm, "feeler": den_anthill.charm,
     "snailhouse": den_cabbage.charm, "storkclog": den_ricefield.charm, "stonebuddha": den_molehill.charm,
+    "moltskin": den_snakepit.charm, "strawshoes": den_centden.charm, "sporebag": den_mushroom.charm,
+    "wellpail": den_oldwell.charm, "roachhorn": den_granary.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김

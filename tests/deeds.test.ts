@@ -214,6 +214,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   level: { tier: 5, act: (r) => hunt(r, ['drowned', 'drowned']) },
   spicy: { tier: 6, spicy: true, act: (r) => hunt(r, ['bulgasari']) },
   meadowkings: { tier: 2, act: (r) => densIn('meadow').forEach((id) => hunt(r, [denOf(id).king])) },
+  barnkings: { tier: 3, act: (r) => densIn('ratden').forEach((id) => hunt(r, [denOf(id).king])) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */

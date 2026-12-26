@@ -7,7 +7,7 @@ import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
   BAD, aimable, backOf, blockedBy, blowsOf, brimming, burstBy, burstOf, called, canAct, comboHeal, comboSear, counterPower, critMean, evadeOf, extrasOf, fallen, feasted, forecast, has, healPower, hpSpend, itemTargets, karmaTo, linksOn, living, loaded, masteryLv, mpCost, mpSpend, pierced, plainDamage, poisonTick, ratio, reachable,
-  ready, searOf, seen, skillTargets, smart, stake, swings, tainted, tickOf, unitOf, wastesHide, weakest,
+  ready, rinses, searOf, seen, skillTargets, smart, stake, stands, swings, tainted, tickOf, unitOf, wastesHide, weakest,
   REST_GAIN, SWING_GAIN,
 } from '../battle';
 import type { Battle, Command, SkillId, StatusId, Unit } from '../types';
@@ -18,8 +18,8 @@ import { W, ambush, danger, harmWorth, hpWorth, incoming, isCaster, lifeWorth, m
 
 export interface Idea {
   cmd: Command;
-  /** 때리는 적과 보통 자세로 들어가는 피해. burst는 연계로 함께 터지는 독이라 자세를 타지 않고 체력으로 되찾지도 못한다. burns는 불로 때리는 것이다 */
-  hits: { to: Unit; n: number; burst?: number; burns?: boolean }[];
+  /** 때리는 적과 보통 자세로 들어가는 피해. burst는 연계로 함께 터지는 독이라 자세를 타지 않고 체력으로 되찾지도 못한다. burns는 불로 때리는 것이고, last는 한 번 버티는 적에게 헛되이 쓰일 마지막 한 대다 */
+  hits: { to: Unit; n: number; burst?: number; burns?: boolean; last?: number }[];
   /** 피해 말고 얻는 것에서 치르는 값을 뺀 것 */
   gain: number;
   /** 그 사람보다 먼저 움직여야 얻는 것 */
@@ -36,10 +36,22 @@ export interface Idea {
   later: boolean;
   /** 적의 눈길을 끌어온다 */
   pulls: boolean;
+  /** 적이 움직이기 전에 숨는다 */
+  hides: boolean;
   /** 쉬거나 물건을 쓴다. 이런 턴에 덜 다치는 노리개가 있다 */
   still: boolean;
+  /** 다가가서 때린다 */
+  near: boolean;
 }
-const idea = (cmd: Command, gain = 0): Idea => ({ cmd, hits: [], gain, haste: [], paid: 0, draws: 0, back: 0, cut: false, later: false, pulls: false, still: cmd.kind === 'rest' || cmd.kind === 'item' });
+const idea = (cmd: Command, gain = 0): Idea => ({ cmd, hits: [], gain, haste: [], paid: 0, draws: 0, back: 0, cut: false, later: false, pulls: false, hides: false, still: cmd.kind === 'rest' || cmd.kind === 'item', near: cmd.kind === 'attack' || (cmd.kind === 'skill' && SKILLS[cmd.skill].reach === 'near') });
+
+/** 한 번 버티는 적을 치는 마지막 한 대. 그 적은 앞의 타격들만으로 쓰러질 만큼 맞아야 쓰러진다 */
+function lastOf(v: View, cmd: Command, to: Unit, n: number): number {
+  if (!stands(to)) return 0;
+  if (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') return n;
+  const each = blowsOf(v.b, v.me, { ...cmd, target: to.uid }, 'normal');
+  return each.length > 1 ? (n * each[each.length - 1]!) / each.reduce((sum, x) => sum + x, 0) : n;
+}
 
 /** 이번 턴에 고른 대로 나서는 사람인지. 명령은 턴이 시작될 때 정하므로 지금의 모습으로 가린다. 홀렸거나 이름이 불린 사람은 나서지 못한다 */
 function acts({ now }: View, u: Unit): boolean {
@@ -47,8 +59,9 @@ function acts({ now }: View, u: Unit): boolean {
   return canAct(x) && !has(x, 'charm') && !called(now, x);
 }
 
-/** 더 걸리는 턴. 이미 걸려 있으면 늘어나는 만큼만 친다 */
+/** 더 걸리는 턴. 이미 걸려 있으면 늘어나는 만큼만 친다. 이번 턴에 씻어 낼 적에게는 걸어 봐야 남지 않는다 */
 function longer(v: View, to: Unit, s: StatusId, turns: number): number {
+  if (rinses(to)) return 0;
   const now = Math.max(0, (to.status[s] ?? 0) - 1);
   return Math.max(0, Math.min(turns, v.long) - Math.min(now, v.long));
 }
@@ -120,6 +133,11 @@ function addTaunt(v: View, i: Idea, more: number): void {
     i.draws += n * STATUSES.taunt.takes;
   }
   i.draws -= incoming(v, v.me.uid) * (1 - STATUSES.taunt.takes);
+  // 저희끼리 물려던 것까지 나에게 온다
+  for (const t of v.threats) {
+    const own = v.foes.some((f) => f.uid === t.to) && v.threats.find((x) => x.from === t.from && x.to === v.me.uid);
+    if (own) i.draws += t.odds * own.lands * own.blow * STATUSES.taunt.takes;
+  }
   // 다음 턴부터는 막는 자세로 받아 내는 몫을 어림한다
   i.gain += v.foes.reduce((n, f) => n + danger(v, f), 0) * 0.4 * Math.max(0, Math.min(more - 1, v.long - 1)) * Math.min(1, ratio(v.me) * 1.5);
 }
@@ -221,17 +239,21 @@ function skillIdeas(v: View, id: SkillId): Idea[] {
     i.gain -= mpWorth(v, me, mpSpend(me, id)) + hpWorth(v, me, me.hp - i.paid, me.hp);
     i.back = backOf(me, s.own === 'first' ? s.gives?.status : undefined);
     i.later = s.later === true;
+    i.hides = s.swift === true && s.gives?.status === 'hide';
     for (const x of targets) {
       const blow = s.blow || s.follows ? (forecast(b, me, { stance: 'normal', cmd: { kind: 'skill', skill: id, target: x.uid } }) ?? 0) : 0;
       const sear = searOf(me, id, x);
       if (s.follows) {
-        i.hits.push({ to: x, n: blow * sharp(me) * dodged(x) });
+        const n = (blow + extraOf(v, x)) * sharp(me) * dodged(x);
+        i.hits.push({ to: x, n, last: lastOf(v, i.cmd, x, n) });
         i.draws += reprisal(v, x, swings(me, s.gives?.status).length);
       } else if (s.blow) {
         const links = linksOn(b, me, id, x);
         const burst = burstBy(links, x);
         // 턴마다 탈 몫은 아래에서 따로 셈한다
-        i.hits.push({ to: x, n: (blow - sear.all - burst) * sharp(me, s.blow.crit) * (s.later ? LATER : 1), burst, burns: s.blow.elem === 'fire' });
+        const n = (blow - sear.all - burst) * sharp(me, s.blow.crit) * (s.later ? LATER : 1);
+        // 버틴 뒤에 터지는 독은 견디지 못한다
+        i.hits.push({ to: x, n, burst, burns: s.blow.elem === 'fire', last: burst > 0 ? 0 : lastOf(v, i.cmd, x, n) });
         for (const l of links) if (l.share || l.longer || l.burst) i.gain += linkWorth(v, l, me, id, x);
       }
       if (s.sting) {
@@ -249,15 +271,18 @@ function skillIdeas(v: View, id: SkillId): Idea[] {
       if (s.shakes && has(x, 'under')) i.haste.push({ than: x, worth: menace(v, x) });
       if (s.blow || s.follows) i.gain += crackWorth(v, x, i.cmd);
       if (s.feasts) {
-        // 자세와 상관없이 남은 체력을 모두 빼앗는다
-        i.hits.push({ to: x, n: Infinity });
-        i.gain += hpWorth(v, me, me.hp, feasted(me, s.feasts, x.hp));
+        // 자세와 상관없이 남은 체력을 모두 빼앗는다. 한 번 버티는 적에게서는 빼앗지 못한다
+        i.hits.push(stands(x) ? { to: x, n: x.hp - 1, last: x.hp - 1 } : { to: x, n: Infinity });
+        if (!stands(x)) i.gain += hpWorth(v, me, me.hp, feasted(me, s.feasts, x.hp));
       }
     }
-    for (const h of pierced(b, me, id, to, 'normal')) i.hits.push({ to: h.to, n: h.n * sharp(me) });
+    for (const h of pierced(b, me, id, to, 'normal')) i.hits.push({ to: h.to, n: h.n * sharp(me), last: stands(h.to) ? h.n * sharp(me) : 0 });
     if (s.refills) i.gain += mpWorth(v, me, me.maxMp * s.refills - me.mp) * (mpRatio(me) < 0.3 ? 2.2 : 1);
     const f = s.mend ? karmaTo(b, me) : null;
-    if (f) i.hits.push({ to: f, n: karma(b, me, f, targets.reduce((n, x) => n + Math.max(0, Math.min(x.maxHp - x.hp, healPower(me, id) * boost)), 0), 'normal') * sharp(me) });
+    if (f) {
+      const n = karma(b, me, f, targets.reduce((sum, x) => sum + Math.max(0, Math.min(x.maxHp - x.hp, healPower(me, id) * boost)), 0), 'normal') * sharp(me);
+      i.hits.push({ to: f, n, last: stands(f) ? n : 0 });
+    }
     return i;
   });
 }
@@ -277,6 +302,9 @@ const mpRatio = (u: Unit): number => u.mp / u.maxMp;
 /** 치명타가 보태는 평균 */
 const sharp = (u: Unit, sure = false): number => (sure ? 1 : critMean(u));
 
+/** 기본 공격이 가끔 한 번 더 나가는 노리개가 보태는 평균 */
+const extraOf = (v: View, f: Unit): number => (charmOf(v.me)?.extra ?? 0) * plainDamage(v.b, v.me, f, v.me.atk, { kind: 'hit' }, 'normal');
+
 /** 반격 자세인 적을 가까이서 때리면 되받아 맞는 피해. 나보다 늦게 마비를 걸 사람이 있어도 그때는 아직 되받아친다 */
 function reprisal(v: View, foe: Unit, times: number): number {
   const f = unitOf(v.turn, foe.uid);
@@ -290,10 +318,10 @@ const swingMp = (v: View, given?: StatusId): number => mpWorth(v, v.me, Math.min
 
 function attackIdeas(v: View): Idea[] {
   const { b, me } = v;
-  return reachable(b, me, 'near').map((f) => {
+  return aimable(b, me, 'near').map((f) => {
     const i = idea({ kind: 'attack', target: f.uid });
-    const n = (forecast(b, me, { stance: 'normal', cmd: i.cmd }) ?? 0) * sharp(me) * dodged(f);
-    i.hits.push({ to: f, n });
+    const n = ((forecast(b, me, { stance: 'normal', cmd: i.cmd }) ?? 0) + extraOf(v, f)) * sharp(me) * dodged(f);
+    i.hits.push({ to: f, n, last: lastOf(v, i.cmd, f, n) });
     i.back = backOf(me);
     i.gain += coatWorth(v, f) + swingMp(v) + crackWorth(v, f, i.cmd);
     i.draws += reprisal(v, f, swings(me).length);
@@ -318,7 +346,8 @@ function comboIdea(v: View, c: ComboDef, mate: Unit, targets: Unit[]): Idea {
   i.gain -= W.momentum + harmWorth(v, rateOf(v, mate)) * 0.8;
   for (const x of targets) {
     if (c.blow) {
-      i.hits.push({ to: x, n: forecast(v.b, v.me, { stance: 'normal', cmd: { kind: 'combo', combo: c.id, mate: mate.uid, target: x.uid } }) ?? 0, burns: c.blow.elem === 'fire' });
+      const n = forecast(v.b, v.me, { stance: 'normal', cmd: { kind: 'combo', combo: c.id, mate: mate.uid, target: x.uid } }) ?? 0;
+      i.hits.push({ to: x, n, burns: c.blow.elem === 'fire', last: lastOf(v, i.cmd, x, n) });
       i.gain += crackWorth(v, x, i.cmd);
     }
     if (c.heals) mendWorth(v, i, x, comboHeal(v.me, mate, c.id, x));

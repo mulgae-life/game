@@ -714,7 +714,7 @@ export class FieldScene extends Phaser.Scene {
     const h = this.run.party[i]!;
     const a = new Actor(this, heroLook(h.cls, 'down', h.rank));
     // 뒤따르는 동료의 이름까지 띄우면 모인 사람들의 이름과 겹쳐 읽을 수 없다
-    if (this.town && i === 0) a.name(h.name, NAME_COLOR.me, false);
+    if (this.town && i === 0) a.name(h.name, NAME_COLOR.me, { shy: false });
     this.heroes.push(a);
   }
 
@@ -731,7 +731,7 @@ export class FieldScene extends Phaser.Scene {
       });
       return a;
     });
-    if (g.boss) members[0]!.name(MOBS[g.mobs[0]!].name, NAME_COLOR.lord);
+    if (g.boss) members[0]!.name(MOBS[g.mobs[0]!].name, NAME_COLOR.lord, { plate: true });
     this.packs.push({ group: g, members });
   }
 

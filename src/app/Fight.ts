@@ -1,5 +1,5 @@
 import { chooseOrders } from '../core/ai';
-import { bossUnit, canAct, FULL, has, living, posture, resolveRound, skillTargets, unitOf } from '../core/battle';
+import { bossUnit, canAct, FULL, has, living, posture, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
 import { closeBattle, count, flagged, leader, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
@@ -35,7 +35,7 @@ const LESSONS: { id: string; text(b: Battle, me: Unit): string | null }[] = [
   {
     id: 'omen',
     text: (b) => {
-      const f = living(b, 'enemy').find((x) => posture(x) !== 'normal' && !MOBS[x.mob!].faceless);
+      const f = living(b, 'enemy').find((x) => posture(x) !== 'normal' && !veiled(x));
       return f ? `${f.name} 머리 위에 ${josa(STANCES[posture(f)].name, '이', '가')} 떴다. 이번 턴에 할 일이다. 보고 자세를 고른다` : null;
     },
   },

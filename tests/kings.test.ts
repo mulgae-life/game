@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
-import { aimable, baneOf, forecast, has, living, plainDamage, reachable, resolveRound, skillTargets } from '../src/core/battle';
-import { MAX_FOES } from '../src/core/battle/state';
-import type { Brood, Plates, RuleDef, Sky, Suitors, Swallow } from '../src/data/kings';
+import { aimable, baneOf, encore, forecast, has, living, plainDamage, reachable, resolveRound, rinses, skillTargets, topples, veiled } from '../src/core/battle';
+import { MAX_FOES, summon } from '../src/core/battle/state';
+import { CHARMS } from '../src/data/gear';
+import type { Brood, Crowd, Dark, Molt, Plates, Regrow, RuleDef, Segments, Sky, Suitors, Swallow } from '../src/data/kings';
 import { KING_IDS, MOBS, escortOf } from '../src/data/mobs';
-import { MOB_SKILLS } from '../src/data/skills';
+import { MOB_SKILLS, SKILLS } from '../src/data/skills';
 import { TRAITS } from '../src/data/traits';
 import type { Battle, BattleEvent, ClassId, KingId, Unit } from '../src/core/types';
 import { all, cast, damage, foe, foes, hero, hit, near, stage, sum, turn } from './kit';
@@ -344,6 +345,312 @@ describe('둔갑하는 왕', () => {
   });
 });
 
+/** 왕을 한 대 때려 이만큼 깎는다. 그 턴에 왕은 하려던 일을 한다 */
+const dent = (b: Battle, by: ClassId, amount: number): BattleEvent[] => {
+  const u = foe(b);
+  // 규칙은 맞은 몫의 기록을 보므로 그만큼 미리 적어 둔다
+  u.mem.struck = amount;
+  hero(b, by).spd = 999;
+  return turn(b, { [by]: hit(u) });
+};
+
+describe('허물을 벗는 왕', () => {
+  const r: Molt = rule('housesnake', 'molt');
+  const shedding = (heroes: ClassId[] = ['warrior', 'mage']): [Battle, Unit] => {
+    const b = court('housesnake', heroes);
+    return [b, until(b, (x) => plan(x) === r.shed)];
+  };
+
+  it('정해진 턴마다 알리고 벗는다. 걸린 것이 씻기고, 앞에 허물이 서고, 속살이 여리다', () => {
+    const [b, u] = shedding();
+    expect([b.round, u.tell?.text, rinses(u)]).toEqual([r.every, r.hint, true]);
+    Object.assign(u, { status: { poison: 5, curse: 5 }, sting: { poison: 1 } });
+    const ev = turn(b);
+    expect([has(u, 'poison'), has(u, 'curse'), has(u, 'broken'), u.form]).toEqual([false, false, true, 1]);
+    const husk = living(b, 'enemy').find((x) => x.mob === r.husk)!;
+    expect(all(ev, 'join').map((e) => e.unit.mob)).toEqual([r.husk]);
+    expect(aimable(b, hero(b, 'warrior'), 'near')).toEqual([husk]);
+    let soft = 0;
+    while (u.form === 1) {
+      soft += 1;
+      expect(has(u, 'broken')).toBe(true);
+      turn(b);
+    }
+    expect([soft, has(u, 'broken')]).toEqual([r.tender, false]);
+  });
+
+  it('허물이 서 있으면 또 벗지 않는다', () => {
+    const [b, u] = shedding(['warrior']);
+    turn(b);
+    const husk = living(b, 'enemy').find((x) => x.mob === r.husk)!;
+    Object.assign(husk, { hp: 1e6, maxHp: 1e6, atk: 0 });
+    for (let i = 0; i < r.every * 2; i++) {
+      expect(plan(u)).not.toBe(r.shed);
+      turn(b);
+    }
+    husk.hp = 0;
+    until(b, (x) => plan(x) === r.shed);
+  });
+
+  it('씻어 내려는 턴에는 동료가 독과 저주를 걸지 않는다', () => {
+    for (const cls of ['mage', 'rogue'] as const) {
+      const [b, u] = shedding(['warrior', cls, 'taoist']);
+      const spent = Object.values(chooseOrders(b, living(b, 'ally'))).flatMap((o) => (o.cmd.kind === 'skill' ? [o.cmd.skill] : []));
+      expect(spent, `${cls}: ${u.tell?.text}`).not.toContain('curse');
+      expect(spent).not.toContain('needle');
+    }
+  });
+});
+
+describe('마디로 때리는 왕', () => {
+  const r: Segments = rule('centking', 'segments');
+  /** 기본 공격을 하려는 왕 */
+  const poised = (form: number): [Battle, Unit] => {
+    const b = court('centking', ['warrior'], { hp: 1e9 });
+    Object.assign(foe(b), { form, stance: 'normal', plan: { kind: 'attack' }, tell: null });
+    Object.assign(hero(b, 'warrior'), { hp: 1e6, maxHp: 1e6 });
+    return [b, foe(b)];
+  };
+
+  it('마디가 남은 만큼 이어 때리고, 다칠 때마다 마디가 떨어져 비틀거린다', () => {
+    for (const [form, more] of r.more.entries()) {
+      const [b, u] = poised(form);
+      u.hp = u.maxHp * (r.at[form] ?? 0) + 5e6;
+      expect(encore(u)).toEqual(more);
+      expect(damage(turn(b), hero(b, 'warrior'))).toHaveLength(1 + more.length);
+    }
+    const [b, u] = poised(0);
+    for (const [i, share] of r.at.entries()) {
+      u.hp = Math.floor(u.maxHp * share);
+      hero(b, 'warrior').spd = 999;
+      const ev = turn(b, { warrior: hit(u) });
+      expect([u.form, has(u, 'broken')]).toEqual([i + 1, true]);
+      expect(all(ev, 'form').map((e) => e.form)).toEqual([i + 1]);
+    }
+    expect(has(u, 'rage')).toBe(true);
+    turn(b);
+    turn(b);
+    expect([has(u, 'broken'), has(u, 'rage')]).toEqual([false, true]);
+  });
+
+  it('예고에 때릴 횟수를 적고, 느려지면 한 번만 때린다', () => {
+    const b = court('centking', ['warrior', 'mage']);
+    const u = until(b, (x) => x.plan?.kind === 'attack' && x.stance !== 'counter');
+    expect(u.tell?.text).toBe(`${r.more[0]!.length + 1}번 때린다`);
+    u.status.frost = 3;
+    expect(encore(u)).toEqual([]);
+    delete u.status.frost;
+    u.plan = { kind: 'skill', skill: 'stampede' };
+    expect(encore(u)).toEqual([]);
+  });
+
+  it('반격 자세로 받으면 때릴 때마다 되받아 맞는다', () => {
+    const [b, u] = poised(0);
+    expect(damage(turn(b, { warrior: hit(u, 'counter') }), u)).toHaveLength(1 + r.more[0]!.length);
+  });
+});
+
+describe('다시 돋게 하는 왕', () => {
+  const r: Regrow = rule('reishi', 'regrow');
+  const mushrooms = (b: Battle): Unit[] => living(b, 'enemy').filter((x) => x !== foe(b));
+
+  it('쓰러진 버섯을 정해진 턴에 약한 몸으로 되살리고, 정해진 수만큼만 심는다', () => {
+    const b = court('reishi', ['warrior']);
+    const u = foe(b);
+    const full = new Map(mushrooms(b).map((x) => [x.mob, x.maxHp]));
+    for (let calls = 1; calls <= r.calls; calls++) {
+      for (const x of mushrooms(b)) x.hp = 0;
+      until(b, (x) => plan(x) === r.sow);
+      expect(u.tell?.text).toBe(r.hint);
+      const ev = turn(b);
+      const back = all(ev, 'join').map((e) => e.unit);
+      expect(back.map((x) => x.mob).sort()).toEqual([...r.escort!].sort());
+      for (const x of back) expect(near(x.maxHp, full.get(x.mob)! * r.frail, 0.01)).toBe(true);
+      expect(all(ev, 'log').some((e) => e.text.includes(r.spent))).toBe(calls === r.calls);
+    }
+    for (const x of mushrooms(b)) x.hp = 0;
+    for (let i = 0; i < r.every * 2; i++) {
+      expect(plan(u)).not.toBe(r.sow);
+      turn(b);
+    }
+  });
+
+  it('불에 타서 쓰러진 것은 돋지 않고, 갈라진 반쪽은 따로 세지 않는다', () => {
+    const b = court('reishi', ['mage']);
+    const [ball] = mushrooms(b);
+    Object.assign(ball!, { hp: 1, evade: 0 });
+    turn(b, { mage: cast(hero(b, 'mage'), 'fire', ball) });
+    expect(ball!.hp).toBe(0);
+    const mold = mushrooms(b).find((x) => x.mob === 'mold')!;
+    // 불이 아닌 것으로 쓰러져 둘로 갈라지고, 반쪽도 모두 쓰러진다
+    Object.assign(mold, { hp: 5, status: { poison: 2 }, sting: { poison: 50 } });
+    turn(b);
+    expect(mushrooms(b)).toHaveLength(2);
+    for (const x of mushrooms(b)) x.hp = 0;
+    until(b, (x) => plan(x) === r.sow);
+    expect(all(turn(b), 'join').map((e) => e.unit.mob)).toEqual(['mold']);
+  });
+
+  it('자리가 차 있으면 심지 않고, 빈자리만큼만 돋게 한다. 돋지 못한 것은 다음에 돋는다', () => {
+    const b = court('reishi', ['warrior']);
+    for (const x of mushrooms(b)) x.hp = 0;
+    turn(b);
+    summon(b, [], Array.from({ length: MAX_FOES }, () => 'hericium' as const));
+    for (const x of mushrooms(b)) x.atk = 0;
+    expect(living(b, 'enemy')).toHaveLength(MAX_FOES);
+    for (let i = 0; i < r.every * 2; i++) {
+      expect(plan(foe(b))).not.toBe(r.sow);
+      turn(b);
+    }
+    const back = [1, 2].flatMap(() => {
+      mushrooms(b).find((x) => x.mob === 'hericium')!.gone = true;
+      until(b, (x) => plan(x) === r.sow);
+      const out = all(turn(b), 'join').map((e) => e.unit.mob);
+      expect(out).toHaveLength(1);
+      return out;
+    });
+    expect(back.sort()).toEqual([...r.escort!].sort());
+  });
+
+  it('심으려는 사이에 자리가 차면 그냥 때리고, 심은 것으로 치지 않는다', () => {
+    const b = court('reishi', ['warrior']);
+    for (const x of mushrooms(b)) x.hp = 0;
+    const u = until(b, (x) => plan(x) === r.sow);
+    summon(b, [], Array.from({ length: MAX_FOES }, () => 'hericium' as const));
+    const ev = turn(b);
+    expect([all(ev, 'join').length, all(ev, 'mobskill').some((e) => e.skill === r.sow), u.mem.called ?? 0]).toEqual([0, false, 0]);
+    expect(all(ev, 'melee').some((e) => e.uid === u.uid)).toBe(true);
+  });
+
+  it('곁에 선 것만큼 턴마다 아물고, 불에 데면 멎는다', () => {
+    const b = court('reishi', ['mage']);
+    const u = foe(b);
+    const { feeds } = MOBS.reishi;
+    const healed = (act: () => BattleEvent[]): number => ((u.hp = u.maxHp / 2), Object.assign(u, { plan: { kind: 'idle' }, status: {}, sting: {} }), sum(all(act(), 'heal').filter((e) => e.uid === u.uid).map((e) => e.amount)));
+    for (const x of mushrooms(b)) Object.assign(x, { hp: 1e6, maxHp: 1e6, atk: 0 });
+    expect(healed(() => turn(b))).toBe(u.maxHp * feeds! * r.escort!.length);
+    expect(healed(() => turn(b, { mage: cast(hero(b, 'mage'), 'fire', u) }))).toBe(0);
+    mushrooms(b)[0]!.gone = true;
+    expect(healed(() => turn(b))).toBe(u.maxHp * feeds!);
+    for (const x of mushrooms(b)) x.gone = true;
+    expect(healed(() => turn(b))).toBe(0);
+  });
+});
+
+describe('어둡게 덮는 왕', () => {
+  const r: Dark = rule('wellfrog', 'dark');
+  const covered = (heroes: ClassId[] = ['mage']): [Battle, Unit] => {
+    const b = court('wellfrog', heroes);
+    return [b, until(b, (x) => x.form === 1)];
+  };
+
+  it('덮은 동안 하려는 일이 보이지 않고, 정해진 턴 뒤에 저절로 밝아진다', () => {
+    const b = court('wellfrog', ['warrior']);
+    const u = until(b, (x) => plan(x) === r.lid);
+    expect([veiled(u), u.tell?.text]).toEqual([false, r.hint]);
+    turn(b);
+    let dim = 0;
+    while (u.form === 1) {
+      dim += 1;
+      expect(veiled(u)).toBe(true);
+      // 보이지 않는 적의 자세는 아무도 모르는 것으로 친다
+      expect(look(b, hero(b, 'warrior'), {}).threats.every((t) => t.near)).toBe(true);
+      turn(b);
+    }
+    expect([dim, veiled(u), has(u, 'broken')]).toEqual([r.turns, false, false]);
+  });
+
+  it('어두울 때 불에 맞으면 밝아져, 하려던 일을 잊고 비틀거린다', () => {
+    const [b, u] = covered();
+    const mage = hero(b, 'mage');
+    mage.spd = 999;
+    expect([topples(u, 1, true), topples(u, 1e9, false)]).toEqual([true, false]);
+    const ev = turn(b, { mage: cast(mage, 'fire', u) });
+    expect([all(ev, 'mobskill'), damage(ev, mage), u.form, has(u, 'broken')]).toEqual([[], [], 0, true]);
+    // 덮기 전에 맞은 불은 세지 않는다
+    const c = court('wellfrog', ['mage']);
+    const w = until(c, (x) => plan(x) === r.lid);
+    hero(c, 'mage').spd = 999;
+    turn(c, { mage: cast(hero(c, 'mage'), 'fire', w) });
+    expect(w.form).toBe(1);
+  });
+
+  it('별똥별은 떨어질 때까지 어두울 왕만 비틀거리게 한다', () => {
+    const called = (left: number): boolean[] => {
+      const [b, u] = covered();
+      while (u.mem.left! > left) turn(b);
+      const told = topples(u, 1, true, 1);
+      turn(b, { mage: cast(hero(b, 'mage'), 'meteor') });
+      turn(b);
+      return [told, has(u, 'broken')];
+    };
+    expect([called(1), called(0)]).toEqual([[true, true], [false, false]]);
+  });
+
+  it('동료는 어두워지면 불부터 쓴다', () => {
+    const [b, u] = covered(['warrior', 'mage', 'taoist']);
+    const mage = hero(b, 'mage');
+    mage.slots = ['fire', 'shock', 'frost', 'needle'].filter((id): id is typeof mage.slots[number] => id in SKILLS) as typeof mage.slots;
+    Object.assign(mage, { cooldown: {}, mp: mage.maxMp });
+    const { cmd } = chooseOrders(b, living(b, 'ally'))[mage.uid]!;
+    expect(cmd).toMatchObject({ kind: 'skill', skill: 'fire', target: u.uid });
+  });
+});
+
+describe('새끼가 튀어나오는 왕', () => {
+  const r: Crowd = rule('roachking', 'crowd');
+
+  it('맞을 때마다 하나씩 튀어나오고, 정해진 수가 넘으면 그친다', () => {
+    const b = court('roachking', ['warrior']);
+    const u = foe(b);
+    let out = 0;
+    for (let i = 0; i < r.pups + 3; i++) {
+      Object.assign(u, { stance: 'normal', plan: { kind: 'idle' } });
+      const ev = turn(b, { warrior: hit(u) });
+      expect(all(ev, 'join').map((e) => e.unit.mob), `${i + 1}번째`).toEqual(i < r.pups ? [r.pup] : []);
+      out += all(ev, 'join').length;
+      for (const x of foes(b).slice(1)) x.gone = true;
+    }
+    expect(out).toBe(r.pups);
+    // 맞지 않으면 나오지 않는다
+    expect(all(turn(court('roachking', ['warrior'])), 'join')).toEqual([]);
+  });
+
+  it('한 번에 크게 맞으면 뒤집혀 하려던 일을 잊고, 뒤집힌 동안에는 새끼도 나오지 않는다', () => {
+    const b = court('roachking', ['warrior']);
+    const u = foe(b);
+    const flip = u.maxHp * r.flip;
+    expect([topples(u, flip, false), topples(u, flip - 1, true)]).toEqual([true, false]);
+    const ev = dent(b, 'warrior', flip);
+    expect([all(ev, 'join'), has(u, 'broken')]).toEqual([[], true]);
+    expect(all(ev, 'melee').every((e) => e.uid === 'warrior')).toBe(true);
+    expect(topples(u, flip, false)).toBe(false);
+    expect(all(turn(b, { warrior: hit(u) }), 'join')).toEqual([]);
+    expect(has(u, 'broken')).toBe(false);
+  });
+
+  it('되받아 맞거나 별똥별에 맞은 것도 맞은 것이다', () => {
+    const b = court('roachking', ['warrior']);
+    Object.assign(foe(b), { stance: 'normal', plan: { kind: 'attack' } });
+    const ev = turn(b, { warrior: hit(foe(b), 'counter') });
+    expect(all(ev, 'melee').map((e) => e.counter ?? false)).toEqual([false, true]);
+    expect(all(ev, 'join').map((e) => e.unit.mob)).toEqual([r.pup]);
+
+    const c = court('roachking', ['mage']);
+    Object.assign(foe(c), { stance: 'normal', plan: { kind: 'idle' } });
+    expect(all(turn(c, { mage: cast(hero(c, 'mage'), 'meteor') }), 'join')).toEqual([]);
+    Object.assign(foe(c), { stance: 'normal', plan: { kind: 'idle' } });
+    expect(all(turn(c), 'join').map((e) => e.unit.mob)).toEqual([r.pup]);
+  });
+
+  it('독과 화상에는 튀어나오지 않는다', () => {
+    const b = court('roachking', ['warrior']);
+    Object.assign(foe(b), { status: { poison: 3 }, sting: { poison: 500 } });
+    const ev = turn(b);
+    expect([damage(ev, foe(b), 'poison').length, all(ev, 'join')]).toEqual([1, []]);
+  });
+});
+
 it.each([['bullfrog', 'gulp'], ['stork', 'plunge']] as const)('%s의 큰 기술에 맞을 피해를 동료가 실제와 비슷하게 본다', (king, skill) => {
   const b = court(king);
   const u = until(b, (x) => plan(x) === skill && x.plan?.kind === 'skill');
@@ -405,6 +712,87 @@ describe('왕이 주는 노리개', () => {
     const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['worm'], ready: (h) => void (h.charm = h.cls === 'warrior' ? 'storkclog' : null) });
     const rate = (cls: ClassId): number => forecast(b, hero(b, cls), hit(foe(b), 'first'))! / forecast(b, hero(b, cls), hit(foe(b)))!;
     expect(rate('warrior') / rate('rogue')).toBeCloseTo(1.25, 1);
+  });
+
+  it('업구렁이 허물: 처음 걸리는 나쁜 것을 한 번 벗어 버린다', () => {
+    const b = stage({ heroes: ['warrior', 'mage'], mobs: ['worm'], ready: (h) => void (h.charm = h.cls === 'warrior' ? 'moltskin' : null) });
+    const u = foe(b);
+    Object.assign(u, { hp: 1e6, maxHp: 1e6, atk: 1 });
+    const poisoned = (): boolean => {
+      Object.assign(u, { stance: 'normal', plan: { kind: 'skill', skill: 'sporefan' }, tell: null });
+      for (const x of living(b, 'ally')) Object.assign(x, { hp: x.maxHp, evade: 0, status: {}, sting: {} });
+      turn(b);
+      return has(hero(b, 'warrior'), 'poison');
+    };
+    let first = 0;
+    while (!hero(b, 'warrior').spent.includes('molt')) {
+      expect(poisoned()).toBe(false);
+      expect(++first).toBeLessThan(30);
+    }
+    let again = 0;
+    while (!poisoned()) expect(++again).toBeLessThan(30);
+  });
+
+  it('짚신 마흔 켤레: 기본 공격이 적힌 만큼 한 번 더 나간다', () => {
+    const swung = (charm: boolean): number => {
+      const b = stage({ heroes: ['warrior'], mobs: ['worm'], ready: (h) => void (h.charm = charm ? 'strawshoes' : null) });
+      const u = foe(b);
+      let n = 0;
+      for (let i = 0; i < 400; i++) {
+        Object.assign(u, { hp: 1e9, maxHp: 1e9, atk: 0, evade: 0, stance: 'normal', plan: { kind: 'idle' } });
+        n += damage(turn(b, { warrior: hit(u) }), u).length;
+      }
+      return n / 400;
+    };
+    expect(swung(false)).toBe(1);
+    expect(near(swung(true) - 1, CHARMS.strawshoes.extra!, 0.25)).toBe(true);
+  });
+
+  it('포자 주머니: 적을 쓰러뜨리면 남은 적이 모두 중독된다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['worm', 'beetle', 'beetle'], ready: (h) => void (h.charm = 'sporebag') });
+    for (const u of foes(b)) Object.assign(u, { hp: 1e6, maxHp: 1e6, atk: 0, evade: 0, stance: 'normal', plan: { kind: 'idle' } });
+    turn(b, { warrior: hit(foe(b, 1)) });
+    expect(foes(b).some((u) => has(u, 'poison'))).toBe(false);
+    Object.assign(foe(b, 1), { hp: 1, stance: 'normal' });
+    turn(b, { warrior: hit(foe(b, 1)) });
+    expect(foes(b).map((u) => has(u, 'poison'))).toEqual([true, false, true]);
+  });
+
+  it('포자 주머니: 별똥별로 쓰러뜨려도 듣고, 설명에 적힌 턴만큼 다친다', () => {
+    const b = stage({ heroes: ['mage'], mobs: ['worm', 'beetle'], ready: (h) => void (h.charm = 'sporebag') });
+    for (const u of foes(b)) Object.assign(u, { hp: 1e6, maxHp: 1e6, atk: 0, evade: 0 });
+    turn(b, { mage: cast(hero(b, 'mage'), 'meteor') });
+    foe(b, 1).hp = 1;
+    const ticks = Array.from({ length: 6 }, () => damage(turn(b), foe(b), 'poison').length);
+    expect(foe(b, 1).hp).toBe(0);
+    expect(sum(ticks)).toBe(Number(/(\d+)턴/.exec(CHARMS.sporebag.desc)![1]));
+  });
+
+  it('두레박: 수비로 턴을 넘기면 마력이 더 돌아온다', () => {
+    const gained = (stance: 'guard' | 'normal', charm: boolean): number => {
+      const b = stage({ heroes: ['mage'], mobs: ['worm'], ready: (h) => void (h.charm = charm ? 'wellpail' : null) });
+      const me = hero(b, 'mage');
+      me.mp = 0;
+      foe(b).atk = 0;
+      turn(b, { mage: { stance, cmd: { kind: 'rest' } } });
+      return me.mp / me.maxMp;
+    };
+    expect(gained('guard', true) - gained('guard', false)).toBeCloseTo(CHARMS.wellpail.draws!, 1);
+    expect(gained('normal', true)).toBe(gained('normal', false));
+  });
+
+  it('바퀴 더듬이: 맞을 때마다 더 아프게 때리고, 정해진 만큼만 쌓인다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['worm'], ready: (h) => void (h.charm = 'roachhorn') });
+    const [me, u] = [hero(b, 'warrior'), foe(b)];
+    const { by, most } = CHARMS.roachhorn.grudge!;
+    const blow = (): number => plainDamage(b, me, { ...u, stance: 'normal' }, 1000, { kind: 'hit' }, 'normal');
+    const first = blow();
+    for (let i = 1; i <= most + 2; i++) {
+      Object.assign(me, { hp: me.maxHp, evade: 0 });
+      Object.assign(u, { hp: 1e6, maxHp: 1e6, atk: 1, stance: 'normal', plan: { kind: 'attack' } });
+      turn(b);
+      expect(blow() / first).toBeCloseTo(1 + by * Math.min(i, most));
+    }
   });
 
   it('돌부처 조각: 합격기에 짝으로 나선 턴은 쉰 것이 아니다', () => {

@@ -63,6 +63,10 @@
   text-shadow: var(--rimmed), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink);
   transition: opacity 0.15s;
 }
+.captions > .plated {
+  padding: var(--u) calc(4 * var(--u));
+  background: var(--glass);
+}
 .captions > .ducked {
   opacity: 0;
 }

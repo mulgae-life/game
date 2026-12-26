@@ -1,6 +1,6 @@
 import type { MobId, MobSkillId, StanceId } from '../core/types';
 
-// 곁 사냥터의 왕이 따르는 규칙과 그 수치. 규칙은 core/battle/kings가 이 값을 읽어 움직인다
+// 곁 사냥터의 왕이 따르는 규칙과 그 수치. 규칙은 core/battle/bosses가 이 값을 읽어 움직인다
 
 /** 기술마다 쓰는 확률. 남은 몫은 기본 공격이다 */
 export type Moves = Partial<Record<MobSkillId, number>>;
@@ -88,4 +88,64 @@ export interface Suitors extends Rule {
   guises: Guise[];
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors;
+/** 몇 턴마다 허물을 벗어 걸린 것을 씻고, 벗은 허물을 앞에 세운다. 한동안 속살이 여려 무너진 것처럼 아프게 맞는다 */
+export interface Molt extends Rule {
+  kind: 'molt';
+  every: number;
+  shed: MobSkillId;
+  hint: string;
+  /** 벗어 놓은 허물 */
+  husk: MobId;
+  /** 속살이 여린 턴 */
+  tender: number;
+}
+
+/** 마디가 남은 만큼 이어 때린다. 다칠 때마다 마디가 떨어져 비틀거리고, 마지막에는 성을 낸다. 느려지면 이어 때리지 못한다 */
+export interface Segments extends Rule {
+  kind: 'segments';
+  /** 체력이 이 몫 아래로 내려갈 때마다 마디가 떨어진다 */
+  at: number[];
+  /** 모습마다 이어 때리는 힘 */
+  more: number[][];
+}
+
+/** 쓰러진 것을 다시 돋게 한다. 불에 타서 쓰러진 것은 돋지 않는다 */
+export interface Regrow extends Rule {
+  kind: 'regrow';
+  every: number;
+  sow: MobSkillId;
+  hint: string;
+  /** 다시 돋게 하는 수 */
+  calls: number;
+  /** 다시 돋은 것의 체력. 처음 것에 견준 몫 */
+  frail: number;
+  /** 더는 돋게 하지 못할 때 적는 말. 이름 뒤에 이어진다 */
+  spent: string;
+}
+
+/** 어둡게 덮어 자세와 하려는 일을 감춘다. 불을 맞으면 밝아져 비틀거린다 */
+export interface Dark extends Rule {
+  kind: 'dark';
+  every: number;
+  lid: MobSkillId;
+  hint: string;
+  /** 어두운 턴 */
+  turns: number;
+  /** 어두울 때 쓰는 기술 */
+  night: Moves;
+  /** 어두워질 때와, 때가 되어 다시 밝아질 때 적는 말 */
+  covers: string;
+  clears: string;
+}
+
+/** 맞을 때마다 품에서 새끼가 튀어나온다. 한 번에 크게 맞으면 뒤집혀 비틀거린다 */
+export interface Crowd extends Rule {
+  kind: 'crowd';
+  pup: MobId;
+  /** 튀어나오는 수 */
+  pups: number;
+  /** 한 번에 이만큼 깎이면 뒤집힌다. 최대 체력에 견준 몫 */
+  flip: number;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd;

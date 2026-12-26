@@ -35,7 +35,11 @@ export class Effects {
   buzz = false;
   /** 머리 위에 떠 있는 숫자들이 차지한 자리. 다음 숫자는 빈 자리에 띄운다 */
   private readonly floats = new Set<Phaser.Geom.Rectangle>();
+  /** 떠 있는 말풍선의 자리와 그것을 치우는 일 */
+  private readonly bubbles = new Map<Phaser.Geom.Rectangle, () => void>();
   private veil: Phaser.GameObjects.Rectangle | null = null;
+  /** 빛이 사라진 동안 늘 덮고 있는 어둠의 짙기 */
+  private gloom = 0;
   /** 아직 풀리지 않은 멈춤의 수. 타이머와 time.now는 시계가 달라 때를 견주면 영영 풀리지 않기도 한다 */
   private stills = 0;
 
@@ -62,7 +66,9 @@ export class Effects {
     this.resume();
     this.scene.cameras.main.resetFX();
     this.floats.clear();
+    this.bubbles.clear();
     this.veil = null;
+    this.gloom = 0;
   }
 
   // ───────── 화면 ─────────
@@ -116,7 +122,13 @@ export class Effects {
     this.veil ??= this.scene.add.rectangle(0, 0, 1, 1, 0x08060c).setOrigin(0).setDepth(0.5).setAlpha(0);
     this.fit();
     this.scene.tweens.killTweensOf(this.veil);
-    this.scene.tweens.add({ targets: this.veil, alpha: on ? 0.45 : 0, duration: this.ms(ms) });
+    this.scene.tweens.add({ targets: this.veil, alpha: Math.max(on ? 0.45 : 0, this.gloom), duration: this.ms(ms) });
+  }
+
+  /** 빛이 사라진 싸움터. 큰 기술이 끝나도 다시 밝아지지 않는다 */
+  night(on: boolean): void {
+    this.gloom = on ? 0.72 : 0;
+    this.dusk(on, 260);
   }
 
   /** 화면 크기가 바뀌면 어둠도 맞춘다 */
@@ -186,13 +198,19 @@ export class Effects {
     const h = t.height + 6;
     const x = Phaser.Math.Clamp(Math.round(v.home.x - w / 2), 2, scene.scale.width - w - 2);
     const y = Math.round(Math.max(this.ceiling(x) + 2, v.home.y - v.tall - h - 8));
+    const box = new Phaser.Geom.Rectangle(x, y, w, h);
+    // 새 말이 덮는 옛 말은 치운다
+    for (const [old, drop] of this.bubbles) if (Phaser.Geom.Intersects.RectangleToRectangle(old, box)) drop();
     const g = scene.add.graphics().setDepth(9700);
     g.fillStyle(0x181010, 0.82).fillRoundedRect(x, y, w, h, 4);
     g.lineStyle(1, 0xf0e8d8).strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, 4);
     t.setPosition(x + 5, y + 3);
-    scene.time.delayedCall(this.ms(1500), () => {
+    const drop = (): void => {
+      if (!this.bubbles.delete(box)) return;
       t.destroy();
       g.destroy();
-    });
+    };
+    this.bubbles.set(box, drop);
+    scene.time.delayedCall(this.ms(1500), drop);
   }
 }

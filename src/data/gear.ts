@@ -1,6 +1,7 @@
 import type { CharmId, ClassId, Rarity, StatusId } from '../core/types';
 import { DEN_CHARMS } from './dens';
 import { fill } from './fill';
+import type { Blow } from './skills';
 
 /** 사냥터 순서대로. 뒤로 갈수록 좋다 */
 export const WEAPONS: Record<ClassId, string[]> = {
@@ -65,10 +66,21 @@ export interface CharmDef {
   firsts?: number;
   /** 쉬거나 물건을 쓰는 턴에 덜 다치는 몫 */
   still?: number;
+  /** 전투마다 한 번, 처음 걸리는 나쁜 상태를 벗어 버린다 */
+  molts?: true;
+  /** 기본 공격을 한 번 더 할 확률 */
+  extra?: number;
+  /** 적을 쓰러뜨리면 남은 적 모두에게 뿌리는 독 */
+  spores?: { turns: number; blow: Blow };
+  /** 수비 자세로 턴을 넘기면 돌아오는 마력의 몫 */
+  draws?: number;
+  /** 맞을 때마다 세지는 몫과, 쌓이는 수 */
+  grudge?: { by: number; most: number };
   desc: string;
 }
 
-const H = <D extends Omit<CharmDef, 'id' | 'icon'>>(id: CharmId, d: D): D & { id: CharmId; icon: string } => ({ ...d, id, icon: `ch_${id}`, desc: fill(d.desc, d) });
+/** ticks는 독이 다치게 하는 턴. 거는 턴의 끝까지 친다 */
+const H = <D extends Omit<CharmDef, 'id' | 'icon'>>(id: CharmId, d: D): D & { id: CharmId; icon: string } => ({ ...d, id, icon: `ch_${id}`, desc: fill(d.desc, { ...d, ...(d.spores && { ticks: d.spores.turns + 1 }) }) });
 
 /** 사냥터의 주인과 왕이 하나씩 주는 노리개. 누구나 하나 달 수 있다 */
 export const CHARMS = {

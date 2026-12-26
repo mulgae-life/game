@@ -287,6 +287,8 @@ export class Replay {
         return;
       case 'down':
         return v ? this.showDown(v, together) : undefined;
+      case 'burst':
+        return v ? this.showBurst(v) : undefined;
       case 'revive':
         return v ? this.showRevive(v, e.hp) : undefined;
       case 'leave':
@@ -365,6 +367,7 @@ export class Replay {
         this.telling = false;
         return;
       case 'over':
+        this.fx.night(false);
         if (e.result !== 'win') return this.fx.wait(300);
         await this.gather();
         for (const x of this.board.views.values()) if (x.side === 'ally' && !x.down) {
@@ -1094,6 +1097,18 @@ export class Replay {
     else this.board.tweens.add({ targets: v.sprite, alpha: 0, duration: this.fx.ms(120) });
   }
 
+  /** 쓰러지면서 터진다. 이어서 쓰러뜨린 쪽이 다친다 */
+  private async showBurst(v: Fighter): Promise<void> {
+    this.begin(1);
+    this.fx.pop(v, '펑!', '#f0a048', 1);
+    this.cue('smoke');
+    this.cue('quake', { volume: 0.6 });
+    this.fx.shake(260, 0.01);
+    void this.fxOn('smoke', v, { scale: 1.5 });
+    void this.fxOn('venom', v, { scale: 1.4 });
+    await this.fx.wait(160);
+  }
+
   /** 우리 편이 무릎을 꿇는다 */
   private async showFall(v: Fighter, together: boolean): Promise<void> {
     this.board.dim(v, false);
@@ -1169,8 +1184,9 @@ export class Replay {
   private async showForm(v: Fighter, form: number, hooks: PlayHooks): Promise<void> {
     const u = this.board.battle.units.find((x) => x.uid === v.uid)!;
     const next = this.board.bodyOf({ ...u, look: null, form });
-    const { fx, sfx, rate, shake, flash, reveal, wait } = changeOf(v, form, v.form);
+    const { fx, sfx, rate, shake, flash, night, reveal, wait } = changeOf(v, form, v.form);
     v.form = form;
+    if (night !== undefined) this.fx.night(night);
     if (sfx) this.cue(sfx, { rate });
     if (reveal) return this.reveal(v, next, reveal, wait, hooks);
     v.wear(next);

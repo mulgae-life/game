@@ -12,7 +12,7 @@ const seen = new Map<string, string>();
 let last = CHAPTERS[0]!.id;
 
 /** 지금 눈여겨볼 사냥터. 사냥터에 있으면 그곳, 마을이면 아직 주인이 버티고 있는 곳 */
-function regionNow(run: Run | null): RegionId {
+export function regionNow(run: Run | null): RegionId {
   if (!run) return REGION_IDS[0]!;
   if (run.place === 'field') return regionOf(run).id;
   const open = knownRegions(run);

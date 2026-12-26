@@ -430,6 +430,77 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     expect(tastes({})).toBeNull();
   });
 
+  it('허물을 벗기 전에는 걸지 말라고 하고, 벗은 뒤에는 허물부터 치우라고 한다', () => {
+    const { b, f, u } = until('housesnake', doing('shed', 'skill'));
+    expect(advice(b, u, false)).toMatch(/허물을 벗으려 한다.*모두 씻긴다/);
+    turn(b);
+    expect(f.form).toBe(1);
+    expect(advice(b, u, false)).toMatch(/앞에서 대신 맞는다. 먼저 치운다$/);
+    u.slots = ['fire', 'thunder'];
+    expect(advice(b, u, false)).toContain(`${SKILLS.thunder.name}은 뒤에 있는 ${f.name}에게도 닿는다`);
+  });
+
+  it('허물이 앞을 막은 동안에는 무너진 왕에게 닿지 않는 기술을 권하지 않는다', () => {
+    const b = stage({ heroes: ['taoist'], mobs: ['housesnake', 'slough'], boss: 'housesnake' });
+    const t = hero(b, 'taoist');
+    foe(b).status.broken = 2;
+    t.slots = ['curse'];
+    expect(urge(b, t)).toBeNull();
+    foe(b, 1).hp = 0;
+    expect(urge(b, t)).toBe('curse');
+  });
+
+  it('이어 때리는 왕은 느려지게 하는 기술이 있으면 그것을, 없으면 반격 자세를 권한다', () => {
+    const { b, f, u } = until('centking', (x) => /번 때린다/.test(x.tell?.text ?? ''));
+    b.round = 1;
+    expect(advice(b, u, false)).toMatch(/반격 자세로 받으면/);
+    u.slots = ['frost'];
+    expect(advice(b, u, false)).toMatch(new RegExp(`${SKILLS.frost.name}.*느려지게 하면 한 번만 때린다$`));
+    f.status.frost = 2;
+    expect(advice(b, u, false)).toBeNull();
+  });
+
+  it('다시 돋게 하는 왕은 곁의 적부터 줄이라고 하고, 몇 번 남았는지 센다', () => {
+    const b = stage({ heroes: ['mage'], mobs: ['reishi', ...escortOf('reishi')], boss: 'reishi' });
+    const [f, u] = [foe(b), hero(b, 'mage')];
+    u.slots = ['fire'];
+    f.plan = { kind: 'idle' };
+    expect(advice(b, u, false)).toMatch(/턴마다 아문다.*불로 태우면 다시 돋지 않는다/);
+    f.plan = { kind: 'skill', skill: 'sowspore' };
+    expect(advice(b, u, false)).toMatch(/포자를 심으려 한다. 앞으로 2번 남았다/);
+    u.slots = ['shock'];
+    expect(advice(b, u, false)).toMatch(/포자를 심으려 한다. 움직이기 전에 .* 막는다/);
+  });
+
+  it('캄캄하면 하려는 일을 말하지 않고, 불을 맞히면 비틀거린다고 한다', () => {
+    const { b, f, u } = until('wellfrog', (x) => x.form === 1);
+    expect(readStance(b, u, f)).toBeNull();
+    expect(advice(b, u, false)).toMatch(/^캄캄하다. .* 맞히면 눈이 부셔 비틀거린다$/);
+    const lit = structuredClone(b);
+    turn(lit, { mage: cast(hero(lit, 'mage'), 'fire', foe(lit)) });
+    expect([foe(lit).form, has(foe(lit), 'broken')]).toEqual([0, true]);
+    u.slots = ['shock'];
+    expect(advice(b, u, false)).toMatch(/^캄캄해서 .* 수비로 버틴다$/);
+  });
+
+  it('얼마나 크게 때려야 뒤집히는지 그대로 알려 준다', () => {
+    const b = stage({ heroes: ['warrior'], mobs: ['roachking'], boss: 'roachking' });
+    calm(b);
+    const [f, u] = [foe(b), hero(b, 'warrior')];
+    const need = Number(/한 번에 (\d+)만큼/.exec(advice(b, u, false)!)![1]);
+    /** 앞서 short만큼 다친 것으로 치고 한 대를 때린다. 때린 만큼과 뒤집혔는지를 돌려준다 */
+    const slap = (short: number): [dealt: number, over: boolean] => {
+      const c = structuredClone(b);
+      foe(c).mem.struck = short;
+      turn(c, { warrior: does({ kind: 'attack', target: f.uid }) });
+      return [f.hp - foe(c).hp, has(foe(c), 'broken')];
+    };
+    const [dealt] = slap(0);
+    expect(dealt).toBeLessThan(need);
+    expect(slap(need - dealt - 1)).toEqual([dealt, false]);
+    expect(slap(need - dealt)).toEqual([dealt, true]);
+  });
+
   it('거꾸로 움직이는 적은 보이는 자세에 속지 말라고 한다', () => {
     const b = stage({ heroes: ['warrior'], mobs: ['treefrog', 'frog'] });
     const [f, u] = [foes(b).find((x) => MOBS[x.mob!].trait?.id === 'bluff')!, hero(b, 'warrior')];

@@ -228,6 +228,29 @@ describe('앞사람의 일을 미리 그린 것', () => {
     expect([has(hero(v.b, 'rogue'), 'hide'), has(hero(v.b, 'warrior'), 'hide')]).toEqual([true, false]);
   });
 
+  it('한 번 버틴 적과, 가까이서 쓰러뜨려 터진 적과, 포자 주머니가 뿌린 독까지 그린다', () => {
+    const spent = (b: Battle): string[][] => b.units.map((u) => u.spent);
+    for (const cls of ['warrior', 'rogue', 'mage'] as const) {
+      for (const mob of ['roach', 'millipede'] as const) {
+        for (const charm of [null, 'sporebag'] as const) {
+          for (const near of [true, false]) {
+            const trio = both(cls, [], (b, u) => {
+              u.charm = charm;
+              Object.assign(foe(b), { hp: 3, stance: 'normal' });
+              return near ? hit(foe(b)) : cast(u, cls === 'mage' ? 'fire' : cls === 'rogue' ? 'backstab' : 'quake', foe(b));
+            }, undefined, [mob, 'lostwarrior', 'lostmage']);
+            const name = `${cls}, ${mob}, ${charm ?? '노리개 없음'}, ${near ? '기본 공격' : '기술'}`;
+            const [, drawn, real] = trio;
+            alike(trio, name);
+            expect(spent(drawn), name).toEqual(spent(real));
+            // 버틴 적은 1이 남고, 터진 적은 가까이서 친 사람을 다치게 한다
+            expect(foe(real).hp, name).toBe(mob === 'roach' ? 1 : 0);
+          }
+        }
+      }
+    }
+  });
+
   it('먼저 움직일 수 있는 적은 도적이 다시 숨기 전에 때린다', () => {
     const aimed = (spd: number): number => {
       const b = stage({ heroes: ['rogue', 'taoist'], mobs: ['lostwarrior', 'lostrogue'] });
@@ -389,6 +412,12 @@ describe('앞사람의 일을 미리 그린 것', () => {
     heroAct(b, [], hero(b, 'rogue'), drain.cmd as never);
     expect(hero(b, 'rogue').hp).toBeGreaterThan(50);
     expect(hero(v.b, 'rogue').hp).toBe(hero(b, 'rogue').hp);
+  });
+
+  it('한 번 버틴 적에게서는 체력을 빨아들이지 못하는 것까지 그린다', () => {
+    const [, drawn, real] = both('rogue', [], (b, u) => (Object.assign(foe(b), { hp: 1000 }), Object.assign(u, { hp: 50, leech: 0 }), cast(u, 'drain', foe(b))), undefined, ['lizard', 'lostrogue', 'lostmage']);
+    expect([foe(real).hp, hero(real, 'rogue').hp]).toEqual([1, 50]);
+    expect([foe(drawn).hp, hero(drawn, 'rogue').hp]).toEqual([1, 50]);
   });
 });
 

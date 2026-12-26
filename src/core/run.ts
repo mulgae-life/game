@@ -2,7 +2,7 @@ import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
 import { DEN_IDS, KING_CHARMS, denOf } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
-import { BOSS_IDS, BOSS_SIDE, MOBS, escortOf, isBoss, isLord } from '../data/mobs';
+import { BOSS_IDS, MOBS, escortOf, isBoss, isLord, keeperOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
@@ -105,11 +105,11 @@ export const openRegions = (run: Run): StoryRegion[] => REGION_IDS.filter((r) =>
 export const openDens = (run: Run): DenId[] => DEN_IDS.filter((id) => beaten(run, denOf(id).land));
 /** 이름을 아는 사냥터. 한 바퀴를 돌았으면 모두 안다 */
 export const knownRegions = (run: Run): RegionId[] => (run.loop > 0 ? [...REGION_IDS, ...DEN_IDS] : [...openRegions(run), ...openDens(run)]);
-/** 싸워 본 적이 있는 적. 주인과 한 몸인 것은 주인과 함께 안다. meet를 적기 전의 저장본은 물리친 것과 진 것으로 안다 */
+/** 싸워 본 적이 있는 적. 주인이나 왕과 싸울 때만 나오는 것은 그 주인이나 왕과 함께 안다. meet를 적기 전의 저장본은 물리친 것과 진 것으로 안다 */
 export function met(run: Run, mob: MobId): boolean {
   if (['meet', 'kill', 'lose'].some((k) => count(run, `${k}:${mob}`) > 0)) return true;
-  const lord = BOSS_IDS.find((b) => BOSS_SIDE[b]?.includes(mob));
-  return lord !== undefined && met(run, lord);
+  const keeper = keeperOf(mob);
+  return keeper !== undefined && met(run, keeper);
 }
 
 /** 사냥터의 차례에 맞춰 한 사람씩 합류한다. 만나는 이야기가 큰 사냥터마다 있으므로 곁 사냥터에서는 만나지 않는다 */
@@ -317,6 +317,8 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     tally(run, 'kill');
     tally(run, `kill:${mob}`);
   }
+  // 왕에게 불려 나올 때만 볼 수 있는 것은 얻을 것이 없어도 도감에는 센다
+  for (const u of b.units) if (u.mem.hollow && u.hp <= 0 && keeperOf(u.mob!)) tally(run, `kill:${u.mob}`);
   run.field.groups = run.field.groups.filter((x) => x.id !== g.id);
   const got: Spoils = { coins: Math.max(0, b.coins), acorn: 0, items: {} };
   for (const mob of b.slain) {

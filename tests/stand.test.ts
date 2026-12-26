@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitBattle } from '../src/scale';
 import type { Spot } from '../src/view/battle/Fighter';
-import { beside, stand, yardOf, type Ground } from '../src/view/battle/stand';
+import { beside, stand, throne, yardOf, type Ground } from '../src/view/battle/stand';
 
 // 싸움터의 크기(px). 세워 든 휴대폰, 눕힌 휴대폰, 나눠 쓰는 창, 태블릿, 책상 위의 화면까지 모두 섞는다
 const WIDTHS = [280, 320, 360, 390, 412, 480, 568, 640, 740, 844, 932, 1024, 1280, 1920, 2560];
@@ -103,6 +103,28 @@ describe('싸움터에 서는 자리', () => {
           expect(a.y, name).toBeLessThanOrEqual(f.height - 12);
           for (const b of at.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), name).toBeGreaterThanOrEqual(least);
         }
+      }
+    }
+  });
+
+  it('주인의 앞에 넷이 둘러서도 서로의 몸이나 주인의 얼굴을 덮지 않는다', () => {
+    /** 곁에 서는 몹의 몸과 주인의 얼굴(도트) */
+    const [PUP, FACE] = [{ w: 36, h: 40 }, { w: 48, h: 46 }];
+    const shared = (a: Spot, b: Spot, w: number, h: number): number => Math.max(0, w - Math.abs(a.x - b.x)) * Math.max(0, h - Math.abs(a.y - b.y));
+    for (const { w, h, dpr, roof } of FIELDS) {
+      const f = fitBattle(w, h, dpr);
+      const ground: Ground = { left: 0, right: f.width, height: f.height, roof: () => roof / f.zoom };
+      const y = yardOf('enemy', ground);
+      const body = { wide: [56, 56], tall: 108, rooted: false } as const;
+      // 온몸이 다 보이지 않을 만큼 낮은 화면에서는 비킬 자리가 없다
+      if (f.height - y.roof < body.tall + 40) continue;
+      const lord = throne(y, ground, body);
+      const at = [1, 2, 3, 4].map((lane) => beside(y, f.width, { x: lord.x, wide: body.wide }, 0, lane));
+      const name = `${w}×${h}, 화소 밀도 ${dpr}, 판 ${roof}: ${JSON.stringify([lord, ...at])}`;
+      const face = { x: lord.x, y: lord.y - body.tall + FACE.h };
+      for (const [i, a] of at.entries()) {
+        expect(Math.abs(a.x - face.x) >= (PUP.w + FACE.w) / 2 || a.y - PUP.h >= face.y || a.y <= face.y - FACE.h, name).toBe(true);
+        for (const b of at.slice(i + 1)) expect(shared(a, b, PUP.w, PUP.h) / (PUP.w * PUP.h), name).toBeLessThan(0.2);
       }
     }
   });

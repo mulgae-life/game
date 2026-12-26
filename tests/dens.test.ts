@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { isRun } from '../src/app/storage';
+import { summon } from '../src/core/battle';
 import { gearStep } from '../src/core/loot';
-import { CHARM_OF, charmFrom, cleared, enter, flagged, floorOf, goTown, knownRegions, lordsDown, met, newRun, nextLoop, openChest, openDens, openRegions, placeOf, regionOf, type Run } from '../src/core/run';
+import { CHARM_OF, charmFrom, cleared, closeBattle, count, enter, flagged, floorOf, goTown, knownRegions, lordsDown, met, newRun, nextLoop, openBattle, openChest, openDens, openRegions, placeOf, regionOf, type Run } from '../src/core/run';
 import { clockOf, goalOf, markSeen, sceneFor, songOf } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, DEN_MOBS, denOf } from '../src/data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
-import { BOSS_IDS, KING_IDS, MOBS } from '../src/data/mobs';
+import { BOSS_IDS, KING_IDS, MOBS, keeperOf, retinue } from '../src/data/mobs';
 import type { DenId } from '../src/core/types';
 import { clearFloor, copy, outfit, squad, win } from './play';
 
@@ -143,9 +144,10 @@ describe('저장본', () => {
 
   // 저장본의 depth는 이 배열의 번호다. 차례가 바뀌면 이미 공개한 판이 엉뚱한 곳에서 열린다
   it('공개한 층의 번호가 바뀌지 않는다', () => {
-    expect(ALL_FLOORS.slice(0, FLOORS.length + 6).map((f) => f.id)).toEqual([
+    expect(ALL_FLOORS.slice(0, FLOORS.length + 11).map((f) => f.id)).toEqual([
       'meadow1', 'meadow2', 'ratden1', 'ratden2', 'foxden1', 'foxden2', 'goblin1', 'goblin2', 'haunt1', 'haunt2', 'lake1', 'lake2', 'void1',
       'beehill1', 'frogpond1', 'anthill1', 'cabbage1', 'ricefield1', 'molehill1',
+      'snakepit1', 'centden1', 'mushroom1', 'oldwell1', 'granary1',
     ]);
   });
 });
@@ -153,7 +155,8 @@ describe('저장본', () => {
 describe('곁 사냥터의 자료', () => {
   it.each(DEN_IDS)('%s: 몹이 모두 나오고, 무리는 약한 것부터 적혀 있다', (id: DenId) => {
     const { mobs, king, lord: l, floor, skills } = denOf(id);
-    expect(new Set(floor.groups.flat())).toEqual(new Set(Object.keys(mobs)));
+    // 왕과 싸울 때만 나오는 것은 무리에 없다
+    expect(new Set([...floor.groups.flat(), ...retinue(king)])).toEqual(new Set(Object.keys(mobs)));
     expect(floor.groups.every((g) => g.length <= 4)).toBe(true);
     const power = (g: string[]): number => g.reduce((n, m) => n + MOBS[m as keyof typeof DEN_MOBS].exp, 0);
     const half = Math.ceil(floor.groups.length / 2);
@@ -164,6 +167,31 @@ describe('곁 사냥터의 자료', () => {
     expect(Object.keys(skills).filter((s) => !words.includes(`"${s}"`))).toEqual([]);
     expect(MOBS[king].level).toBeGreaterThanOrEqual(Math.max(...Object.values(mobs).map((m) => m.level)));
   });
+});
+
+it('왕과 싸울 때만 나오는 것은 왕과 함께 알고, 사냥터의 다른 몹은 저마다 만나야 안다', () => {
+  expect(KING_IDS.flatMap(retinue)).toEqual(['slough', 'roachling']);
+  expect([keeperOf('slough'), keeperOf('roachling'), keeperOf('orb'), keeperOf('viper')]).toEqual(['housesnake', 'roachking', 'imugi', undefined]);
+  const run = past();
+  expect(met(run, 'slough')).toBe(false);
+  win(enter(run, firstFloor('snakepit')), lord(run));
+  expect([met(run, 'housesnake'), met(run, 'slough'), met(run, 'roachling')]).toEqual([true, true, false]);
+});
+
+it('왕에게 불려 나올 때만 볼 수 있는 것은 쓰러뜨린 만큼 도감에 세고, 얻을 것은 주지 않는다', () => {
+  const run = past();
+  enter(run, firstFloor('snakepit'));
+  const g = lord(run);
+  const b = openBattle(run, g, false);
+  summon(b, [], ['slough', 'slough', 'viper'], true);
+  // 허물 하나와 살모사가 쓰러지고, 남은 허물은 흩어진다
+  for (const mob of ['slough', 'viper']) b.units.find((u) => u.mob === mob)!.hp = 0;
+  b.over = 'win';
+  b.slain = [...g.mobs];
+  const before = count(run, 'kill');
+  closeBattle(run, b, g);
+  expect((['housesnake', 'slough', 'viper'] as const).map((id) => count(run, `kill:${id}`))).toEqual([1, 1, 0]);
+  expect(count(run, 'kill') - before).toBe(g.mobs.length);
 });
 
 it('두 사람이 첫 주인을 이긴 뒤 여섯 곳을 모두 돈다', () => {

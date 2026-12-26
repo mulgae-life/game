@@ -5,6 +5,7 @@ import type { MobDef } from '../mobs';
 import type { MobSkillDef } from '../skills';
 import { TRAITS } from '../traits';
 import { ROLES, type BeastDef, type DenDef, type DenProp, type KingDef } from './def';
+import { BARN } from './barn';
 import { MEADOW } from './meadow';
 
 export type { BeastDef, DenDef, DenProp, KingDef, Shade, ShapeId } from './def';
@@ -14,7 +15,7 @@ export { denFloor } from './def';
  * 곁 사냥터 모두. 층의 번호가 이 차례대로 매겨지고 저장본에 그 번호가 남는다.
  * 새 사냥터는 언제나 맨 뒤에 붙인다.
  */
-export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW };
+export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN };
 export const DEN_IDS = Object.keys(DENS) as DenId[];
 
 export const denOf = (id: DenId): DenDef => DENS[id] as DenDef;
@@ -65,5 +66,7 @@ export const DEN_LORE = table<Dens[DenId]['mob'] | KingId, [string, string]>(
 );
 /** 왕이 있는 곁 사냥터 */
 export const denWith = (king: KingId): DenDef => defs.find((d) => d.king === king)!;
+/** 사냥터를 돌아다니지 않고 왕과 싸울 때만 나오는 것 */
+export const strays = ({ mobs, floor }: DenDef): MobId[] => (Object.keys(mobs) as MobId[]).filter((id) => !floor.groups.some((g) => (g as MobId[]).includes(id)));
 /** 왕마다 주는 노리개 */
 export const KING_CHARMS = table<KingId, CharmId>(defs.map((d) => [d.king, d.charm]));
