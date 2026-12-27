@@ -225,6 +225,23 @@ describe('몹의 움직임', () => {
     for (const d of ALL_FLOORS) expect(touch(d), d.id).toBe(d.region !== 'meadow');
   });
 
+  it('풀밭의 몹은 사람과 몸이 겹치는 옆 칸까지는 오지 않는다', () => {
+    const f = makeField(makeRng(9), FLOORS[0]!, { mate: null, boss: [] });
+    f.wall.fill(0);
+    f.block.fill(0);
+    const [g] = (f.groups = [{ id: 1, x: 10, y: 10, mobs: ['squirrel'], boss: false, dir: 'right', chasing: false, calm: 0 }]);
+    const hero = { x: 12, y: 10 };
+    const r = makeRng(3);
+    const apart: number[] = [];
+    for (let i = 0; i < 400; i++) {
+      stepMobs(r, f, hero, false);
+      apart.push(Math.max(Math.abs(g!.x - hero.x), Math.abs(g!.y - hero.y)));
+      // 멀리 가 버리면 다시 가까이 데려온다
+      if (apart.at(-1)! > 3) Object.assign(g!, { x: 10, y: 10 });
+    }
+    expect(Math.min(...apart)).toBe(2);
+  });
+
   it('등 뒤에서는 바로 곁에 올 때까지 알아채지 못한다', () => {
     /** 오른쪽을 보는 무리가 이만큼 떨어진 사람을 알아채는지 */
     const sees = (dx: number): boolean => {

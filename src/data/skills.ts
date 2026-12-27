@@ -368,7 +368,7 @@ export const STANCES: Record<StanceId, StanceDef> = {
   assault: { id: 'assault', name: '맹공', icon: 'st_assault', deal: 1.3, take: 1.3, order: 0, desc: '더 세게 때리고 더 아프게 맞는다' },
   guard: { id: 'guard', name: '수비', icon: 'st_guard', deal: 0.55, take: 0.55, order: -1000, desc: '덜 맞는 대신 약하게 때리고 늦게 움직인다' },
   first: { id: 'first', name: '선공', icon: 'st_first', deal: 0.9, take: 1.15, order: 1000, desc: '먼저 움직이고 빈틈을 보인다' },
-  counter: { id: 'counter', name: '반격', icon: 'st_counter', deal: 0.85, take: 0.85, order: -2000, desc: '기다렸다가 맞는 순간 되받아친다' },
+  counter: { id: 'counter', name: '반격', icon: 'st_counter', deal: 0.85, take: 0.85, order: -2000, desc: '먼저 치지 않고 기다렸다가, 가까이서 맞으면 되받아친다' },
 };
 
 export const STANCE_IDS: StanceId[] = ['normal', 'assault', 'guard', 'first', 'counter'];

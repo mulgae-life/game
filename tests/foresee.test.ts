@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseOrders } from '../src/core/ai';
+import { chooseOrders, soften } from '../src/core/ai';
 import { incoming, look, sooner } from '../src/core/ai/view';
 import { NAMED_MAX, ORB_FULL, forecast, has, linksOn, living, react, readyLinks, resolveRound, slips, startBattle, unitOf } from '../src/core/battle';
 import { castCombo } from '../src/core/battle/combos';
@@ -937,6 +937,41 @@ describe('고르는 동안의 싸움', () => {
       return incoming(look(b, hero(b, 'warrior'), {}), 'warrior');
     };
     expect(seenBy(1)).toBeGreaterThan(seenBy(0) * 1.5);
+  });
+});
+
+describe('처음 하는 사람과 함께 싸우는 동료', () => {
+  const party = (): Battle => stage({ heroes: ['taoist', 'warrior'], mobs: ['rat', 'rat'] });
+
+  it('기술과 자세를 거두고 앞의 적을 때리기만 한다', () => {
+    const b = party();
+    const [u, to] = [hero(b, 'warrior'), foe(b)];
+    for (const o of [cast(u, 'double', to), cast(u, 'quake'), hit(to, 'counter'), hit(to, 'assault')]) expect(soften(b, { warrior: o })).toEqual({ warrior: hit(to) });
+  });
+
+  it('고치는 일과 물건 쓰는 일은 그대로 한다', () => {
+    const b = party();
+    const [u, me] = [hero(b, 'taoist'), hero(b, 'warrior')];
+    for (const o of [cast(u, 'heal', me, 1, 'guard'), does({ kind: 'item', item: 'meat', target: me.uid })]) expect(soften(b, { taoist: o })).toEqual({ taoist: o });
+  });
+
+  it('누가 크게 다쳤거나 쓰러졌거나 주인 앞이면 힘을 아끼지 않는다', () => {
+    const big = (b: Battle): Record<string, Order> => ({ warrior: cast(hero(b, 'warrior'), 'double', foe(b), 1, 'assault') });
+    const spares = (more: (b: Battle) => void): boolean => {
+      const b = party();
+      more(b);
+      return soften(b, big(b)).warrior!.cmd.kind === 'attack';
+    };
+    expect(spares(() => {})).toBe(true);
+    expect(spares((b) => void (hero(b, 'taoist').hp = Math.floor(hero(b, 'taoist').maxHp * 0.4)))).toBe(false);
+    expect(spares((b) => void (hero(b, 'taoist').hp = 0))).toBe(false);
+    expect(spares((b) => void (b.boss = 'tusk'))).toBe(false);
+  });
+
+  it('닿는 적이 없으면 쉰다', () => {
+    const b = party();
+    for (const f of foes(b)) f.status.aloft = 3;
+    expect(soften(b, { warrior: hit(foe(b)) }).warrior!.cmd.kind).toBe('rest');
   });
 });
 

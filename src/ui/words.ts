@@ -1,7 +1,7 @@
 import { GEAR_STATS, STAT, type StatId } from '../data/gear';
 import { ITEMS } from '../data/items';
 import { COMBOS, SKILLS } from '../data/skills';
-import type { ClassId, Gear } from '../core/types';
+import type { ClassId, Gear, SlotId } from '../core/types';
 
 export { digits, ended, jeon, josa, listed, subject, tidy } from '../core/korean';
 
@@ -10,10 +10,13 @@ export const TITLE = '금수강산';
 
 export const GEAR_ICON: Record<ClassId, { weapon: string; armor: string }> = {
   warrior: { weapon: 'it_sword', armor: 'it_armor' },
-  rogue: { weapon: 'it_dagger', armor: 'it_robe' },
+  rogue: { weapon: 'it_dagger', armor: 'it_garb' },
   mage: { weapon: 'it_staff', armor: 'it_robe' },
   taoist: { weapon: 'it_whisk', armor: 'it_robe' },
 };
+
+/** 아직 얻은 것이 없는 자리에 적는 이름. 그림에는 처음부터 들고 입은 것이 있다 */
+export const BARE: Record<SlotId, string> = { weapon: '빌린 무기', armor: '빌린 옷' };
 
 /** 나쁜 상태를 씻는 기술과 합격기, 물건의 이름 */
 export const WASHERS = [SKILLS, COMBOS, ITEMS].flatMap((all) => Object.values<{ name: string; washes?: boolean }>(all)).filter((x) => x.washes).map((x) => x.name).join(', ');

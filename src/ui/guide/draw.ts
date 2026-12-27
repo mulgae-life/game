@@ -2,6 +2,7 @@ import { beaten, knownRegions, placeOf } from '../../core/run';
 import type { Rank, RegionId } from '../../core/types';
 import { CLASSES } from '../../data/classes';
 import { REGION_IDS, landOf } from '../../data/floors';
+import { PLACES } from '../../data/town';
 import type { Room } from '../../scale';
 import { button, el, icon, thing } from '../dom';
 import { dotIn, textSize } from '../dress';
@@ -95,7 +96,9 @@ export function draw(b: Block, t: Turn): HTMLElement {
         const map = new Minimap();
         map.draw(run!);
         const { width, height } = map.root;
-        return besideMap(el('figure', 'here', map.root, el('figcaption', '', placeOf(run!))), { w: width, h: height }, (room) => map.root.style.setProperty('--cell', `${dotIn(width, height, room)}px`), text);
+        // 마을에서는 점마다 어디인지 적는다. 사냥터의 점은 옆의 풀이로 안다
+        const names = run!.place === 'town' ? PLACES.map((p) => el('span', { class: 'here-name', style: { left: `${(p.stand.x / width) * 100}%`, top: `${(p.stand.y / height) * 100}%` } }, p.name)) : [];
+        return besideMap(el('figure', 'here', el('div', 'here-map', map.root, ...names), el('figcaption', '', placeOf(run!))), { w: width, h: height }, (room) => map.root.style.setProperty('--cell', `${dotIn(width, height, room)}px`), text);
       }
       const map = worldMap({ open: run ? knownRegions(run) : REGION_IDS.slice(0, 1), done: (r) => run !== null && beaten(run, r), pick: t.pick });
       map.mark(landOf(t.reader.region));

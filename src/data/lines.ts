@@ -16,6 +16,14 @@ export const WIN_LINES: Record<ClassId, string[]> = {
   taoist: ['다친 분 없으시죠?', '수고하셨습니다', '물 한 모금 하고 가시지요'],
 };
 
+/** 누가 쓰러졌거나 쓰러질 뻔하고 이겼을 때 */
+export const CLOSE_LINES: Record<ClassId, string[]> = {
+  warrior: ['휴, 죽다 살았다', '아이고, 식은땀 나네'],
+  rogue: ['방금 좀 위험했음', '심장 떨어지는 줄'],
+  mage: ['저 진짜 지는 줄 알았어요', '다리에 힘 풀렸어요'],
+  taoist: ['다들 숨은 붙어 계시지요?', '아슬아슬했습니다. 좀 쉬었다 가시지요'],
+};
+
 export const HEAL_THANKS = ['오 살았다', '한숨 돌렸다', '역시 도사님'];
 
 /** 마지막 싸움에서 이름 모를 이용자들이 외치는 말 */

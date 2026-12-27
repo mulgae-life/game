@@ -33,10 +33,12 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
         const met = (q: QuestDef): boolean => fulfilled(run, q.id) || thanked.has(q.id);
         return [...all.filter(met), ...all.filter((q) => !met(q))];
       };
-      /** 이 땅의 부탁. 맡아도 자리를 옮기지 않고, 끝낸 것만 뒤로 간다 */
+      /** 전에 끝낸 부탁. 방금 끝낸 것까지 뒤로 보내면 이어 누르던 자리에 다른 부탁이 온다 */
+      const gone = (q: QuestDef): boolean => run.quests[q.id]?.done === true && !thanked.has(q.id);
+      /** 이 땅의 부탁. 맡아도 자리를 옮기지 않고, 전에 끝낸 것만 뒤로 간다 */
       const notices = (r: StoryRegion): QuestDef[] => {
         const all = QUESTS.filter((q) => q.land === r && (q.tier <= tier || run.quests[q.id]));
-        return [...all.filter((q) => !run.quests[q.id]?.done), ...all.filter((q) => run.quests[q.id]?.done)];
+        return [...all.filter((q) => !gone(q)), ...all.filter(gone)];
       };
       const fresh = (r: StoryRegion): number => posted(run, tier).filter((q) => q.land === r).length;
       const lands = REGION_IDS.filter((r) => notices(r).length > 0);

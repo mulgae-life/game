@@ -128,6 +128,10 @@
 .about {
   min-height: calc(var(--fs) * 6.4 + 34 * var(--u));
 }
+/* 기술마다 설명이 세 줄까지 간다. 누를 때마다 밑의 그림이 밀리지 않게 자리를 잡아 둔다 */
+.about-play {
+  min-height: calc(3 * 1.4 * var(--fs));
+}
 .about-name {
   display: flex;
   flex-wrap: wrap;
@@ -144,12 +148,19 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.about-skills li {
+.skill-peek {
   display: grid;
   justify-items: center;
   gap: calc(2 * var(--u));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font-family: var(--ff-s);
   font-size: var(--fs-s);
+}
+.skill-peek[aria-pressed='true'] {
+  color: var(--lacquer);
 }
 .name-row {
   display: grid;

@@ -4,9 +4,10 @@ import type { Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS, ITEM_IDS } from '../data/items';
+import { questOf } from '../data/quests';
 import { about, button, el, icon, keepFocus, uiSound } from './dom';
 import { face } from './sprite';
-import { GEAR_ICON, jeon } from './words';
+import { BARE, GEAR_ICON, jeon } from './words';
 import { openWindow } from './window';
 
 /** 돈이 오가는 창이 함께 쓰는 것 */
@@ -63,7 +64,7 @@ export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
         body.replaceChildren(
           bed,
           purse(run),
-          goods('it_acorn', '도토리', kept > 0 ? `부탁받은 ${kept}개는 남겨 둔다` : '다람쥐가 떨어뜨린다', run.bag.acorn, n > 0 ? `${jeon(n * ACORN_PRICE)}에 판다` : '팔 것이 없다', n > 0, () => {
+          goods('it_acorn', '도토리', kept > 0 ? `부탁받은 ${kept}개는 남겨 둔다` : run.quests.acorn ? '다람쥐가 떨어뜨린다' : `게시판에서 ${questOf('acorn').need.n}개를 찾는다`, run.bag.acorn, n > 0 ? `${jeon(n * ACORN_PRICE)}에 판다` : '팔 것이 없다', n > 0, () => {
             say.textContent = `“도토리 값 ${jeon(sellAcorns(run))}이에요. 묵 쑤면 한 그릇 줄게요.”`;
             uiSound('coin');
             redraw();
@@ -117,7 +118,9 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
         const limit = forgeLimit(run);
         const now = derive(h, h.level);
         const then = derive({ ...h, forge: { ...h.forge, [slot]: lv + 1 } }, h.level);
-        const gain = slot === 'weapon' ? `벼리면 공격 +${then.atk - now.atk}, 마력 +${then.maxMp - now.maxMp}` : `벼리면 체력 +${then.maxHp - now.maxHp}, 방어 +${then.def - now.def}`;
+        // 방어는 조금씩 올라 오르지 않는 단도 있다. 오르는 것만 적는다
+        const up = slot === 'weapon' ? { 공격: then.atk - now.atk, 마력: then.maxMp - now.maxMp } : { 체력: then.maxHp - now.maxHp, 방어: then.def - now.def };
+        const gain = `벼리면 ${Object.entries(up).filter(([, n]) => n > 0).map(([name, n]) => `${name} +${n}`).join(', ')}`;
         const full = lv >= FORGE_MAX || price === null;
         const b = about(`${h.name}의 ${slot === 'weapon' ? '무기' : '옷'}`, button(full ? '다 벼렸다' : lv >= limit ? '다음 사냥터부터' : `${jeon(price)}에 벼린다`, () => {
           if (!forge(run, h, slot)) return;
@@ -128,7 +131,7 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
         }));
         b.disabled = full || lv >= limit || run.coins < (price ?? 0);
         b.dataset.sound = 'none';
-        return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? (slot === 'weapon' ? '맨손' : '맨몸')), el('p', 'pips', ...Array.from({ length: FORGE_MAX }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
+        return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? BARE[slot]), el('p', 'pips', ...Array.from({ length: FORGE_MAX }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
       };
       const draw = (): void =>
         body.replaceChildren(purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, h.rank), el('span', '', h.name), el('small', '', titleOf(h, run.flags))), row(h, 'weapon'), row(h, 'armor'))));

@@ -126,7 +126,7 @@ describe('저장과 이어하기', () => {
   it('이름을 새로 지은 장비는 지금 이름으로 바꿔 읽는다', () => {
     shelf.set(KEY, JSON.stringify(geared['전리품을 고르던 둘째 바퀴']));
     const run = loadRun(0)!;
-    expect(run.party.map((h) => h.weapon!.name)).toEqual(['번뜩이는 백골 지팡이', '핏빛 사인검', '영험한 귀면비수', '금강저']);
+    expect(run.party.map((h) => h.weapon!.name)).toEqual(['번뜩이는 백골 지팡이', '핏빛 사인검', '영험한 귀면비수', '보리수 불진']);
     expect(run.loot.map((g) => g.name)).toEqual(['이튿날의 영험한 사인검', '이튿날의 산호 지팡이']);
   });
 

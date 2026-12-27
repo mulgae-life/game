@@ -165,6 +165,12 @@ export class Captions {
     const px = 1 / (window.devicePixelRatio || 1);
     const snap = (v: number): number => Math.round(v / px) * px;
     const kept = this.avoid();
+    // 숨지 않는 이름도 자리를 차지한다. 거기에 걸리는 이름이 숨는다
+    for (const { el, bubble, shy, x, y, size } of this.notes.values()) {
+      if (shy || bubble || !size || el.hidden) continue;
+      const [mid, foot] = [Math.round(x + tx) * zoom, Math.round(y + ty) * zoom];
+      kept.push({ left: mid - size.w / 2, right: mid + size.w / 2, top: foot - size.h, bottom: foot });
+    }
     for (const n of this.notes.values()) {
       const { el, bubble, x, y, size } = n;
       if (!size) continue;

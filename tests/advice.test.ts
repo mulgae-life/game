@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
 import { LEANS, ORB_FULL, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets } from '../src/core/battle';
-import { SEALED, advice, breaks, chain, choosing, dueFoe, hindsight, lures, readNature, readStance, shatter, tastes, urge } from '../src/ui/advice';
+import { SEALED, advice, breaks, chain, choosing, dueFoe, hindsight, lures, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { REGIONS } from '../src/data/floors';
 import { LINKS } from '../src/data/links';
@@ -11,6 +11,54 @@ import { ITEMS } from '../src/data/items';
 import { BOSS_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { COMBOS, ELEMS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, hit, rule, stage, turn } from './kit';
+
+describe('이야기의 주인과 맞설 때', () => {
+  /** 외엄니가 이 사람에게 돌진하려 한다. 도적은 앞줄, 도사는 뒷줄이다 */
+  const rush = (to: ClassId, hidden: boolean): string | null => {
+    const b = stage({ heroes: ['rogue', 'taoist'], mobs: ['tusk'], boss: 'tusk' });
+    const u = hero(b, 'rogue');
+    u.slots = ['hide'];
+    if (hidden) u.status.hide = 2;
+    Object.assign(foe(b), { stance: 'assault', plan: { kind: 'skill', skill: 'rush', target: hero(b, to).uid } });
+    return advice(b, u, false);
+  };
+
+  it('숨어 있어 뒷사람을 노리는 돌진은 내가 치면 나에게 온다고 알린다', () => {
+    expect(rush('taoist', true)).toContain('내가 치면 드러나 나에게 온다');
+    expect(rush('taoist', false)).not.toContain('드러나');
+    expect(rush('rogue', false)).toContain('수비로 받으면');
+  });
+
+  it('숨은 사람이 치면 정말로 그 사람에게 돌진한다', () => {
+    const victims = (acts: boolean): string[] => {
+      const b = stage({ heroes: ['rogue', 'taoist'], mobs: ['tusk'], boss: 'tusk' });
+      const u = Object.assign(hero(b, 'rogue'), { spd: 9_999, evade: 0, hp: 9_999, maxHp: 9_999 });
+      Object.assign(hero(b, 'taoist'), { evade: 0, hp: 9_999, maxHp: 9_999 });
+      u.status.hide = 3;
+      const lord = Object.assign(foe(b), { hp: 1_000_000, maxHp: 1_000_000, stance: 'assault', plan: { kind: 'skill', skill: 'rush', target: hero(b, 'taoist').uid } });
+      const ev = turn(b, acts ? { rogue: hit(lord) } : {});
+      return b.units.filter((x) => x.side === 'ally' && ev.some((e) => e.t === 'damage' && e.uid === x.uid)).map((x) => x.cls!);
+    };
+    expect(victims(false)).toEqual(['taoist']);
+    expect(victims(true)).toEqual(['rogue']);
+  });
+
+  it('서생원이 손톱을 꺼내면 무엇을 하려는지 풀어 준다', () => {
+    const b = stage({ heroes: ['warrior', 'taoist'], mobs: ['ratlord'], boss: 'ratlord' });
+    Object.assign(foe(b), { plan: { kind: 'skill', skill: 'nail' } });
+    expect(advice(b, hero(b, 'warrior'), false)).toContain('얼굴을 훔치려 한다');
+  });
+});
+
+describe('쓰러진 사람을 일으키는 법', () => {
+  it('일으킬 물건이 가방에 있을 때만 말한다', () => {
+    const b = stage({ heroes: ['warrior', 'taoist'], mobs: ['rat'] });
+    b.bag.ginseng = 1;
+    expect(revival(b)).toContain(ITEMS.ginseng.name);
+    b.bag.ginseng = 0;
+    expect(revival(b)).toBeNull();
+  });
+});
 
 describe('주인에게 졌을 때 짚어 주는 것', () => {
   it('끼운 기술의 이름만 말한다', () => {
@@ -326,6 +374,17 @@ describe('명령판의 귀띔', () => {
       expect(living(b, 'enemy').length).toBe(1);
       expect(readStance(b, u, foe(b))).not.toContain('다른 적');
     });
+
+    it('뒷줄을 가리는 적 앞에서는 다른 적부터 치라고 하지 않는다', () => {
+      const b = stage({ heroes: ['warrior'], mobs: ['bumble', 'bee'] });
+      const [u, wall, back] = [hero(b, 'warrior'), foe(b), foe(b, 1)];
+      Object.assign(wall, { row: 0, stance: 'guard' });
+      back.row = 1;
+      expect(readStance(b, u, wall)).not.toContain('다른 적');
+      // 굳어서 가리지 못하면 뒷줄을 먼저 친다
+      wall.status.stun = 1;
+      expect(readStance(b, u, wall)).toContain('다른 적부터');
+    });
   });
 });
 
@@ -512,7 +571,7 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     f.plan = { kind: 'idle' };
     expect(advice(b, u, false)).toMatch(/턴마다 아문다.*불로 태우면 다시 돋지 않는다/);
     f.plan = { kind: 'skill', skill: 'sowspore' };
-    expect(advice(b, u, false)).toMatch(/포자를 심으려 한다. 앞으로 2번 남았다/);
+    expect(advice(b, u, false)).toMatch(/포자를 심으려 한다. 앞으로 2번 더 할 수 있다/);
     u.slots = ['shock'];
     expect(advice(b, u, false)).toMatch(/포자를 심으려 한다. 움직이기 전에 .* 막는다/);
   });
@@ -748,7 +807,7 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
       will(f, r.call);
       expect(advice(b, u, false)).toContain('움직이기 전에 마비를 걸면 막는다');
       u.slots = ['fire'];
-      expect(advice(b, u, false)).toBe(`${r.calling}. 앞으로 ${r.calls}번 남았다`);
+      expect(advice(b, u, false)).toBe(`${r.calling}. 앞으로 ${r.calls}번 더 할 수 있다`);
     });
 
     it('배가 터지기까지 얼마나 남았는지, 언제 게워 내는지 말한다', () => {

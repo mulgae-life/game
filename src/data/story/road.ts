@@ -52,8 +52,8 @@ export const RATDEN_DEEP: Step[] = [
 
 export const RATLORD_BEFORE: Step[] = [
   say('ratlord', '어험. 본인은 지나가던 이용자라 하오.'),
-  either(say('mage', '머리 위에 별명이 없는데요?', 'surprise'), say('rogue', '별명이 안 떠 있는데.'), say('warrior', '별명이 없잖아, 이놈아.')),
-  say('ratlord', '……요즘은 별명을 안 쓰는 것이 유행이오.', 'sly'),
+  either(say('mage', '머리 위 이름이 빨간색인데요?', 'surprise'), say('rogue', '이름 빨간데. 그거 몹임.'), say('warrior', '이름이 시뻘건데, 이놈아.')),
+  say('ratlord', '……요즘은 빨간 별명이 유행이오.', 'sly'),
   say('ratlord', '이용자 손톱을 먹으면 이용자가 된다기에 스무 해를 주워 먹었소.'),
   either(say('mage', '으, 누구 손톱인데요?', 'surprise'), say('warrior', '누구 손톱을 먹었는데?', 'surprise')),
   say('ratlord', '섞였소.', 'sly'),

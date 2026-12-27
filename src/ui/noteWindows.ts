@@ -1,4 +1,4 @@
-import { replyNote, type Run } from '../core/run';
+import { replyNote, returned, type Run } from '../core/run';
 import { REGIONS } from '../data/floors';
 import { AID_FROM, NOTES, noteOf, type NoteDef } from '../data/story/notes';
 import { button, el, icon, keepFocus, uiSound } from './dom';
@@ -39,7 +39,7 @@ export async function willowWindow(run: Run, t: { onChange(): void }): Promise<s
       let last = 0;
       const draw = (): void => {
         const waiting = run.notes.filter((id) => !run.replied.includes(id)).map(noteOf);
-        const back = run.replied.map(noteOf);
+        const back = returned(run).map(noteOf);
         body.replaceChildren(
           el('p', 'full', waiting.length > 0 ? '가지마다 오래된 쪽지가 매여 있던 자국이 있다. 답장을 매어 두면 그 사람이 볼지도 모른다.' : run.notes.length === 0 ? '가지마다 오래된 쪽지가 매여 있던 자국이 있다. 사냥터 어딘가에 아직 읽지 않은 쪽지가 있을 것이다.' : '주운 쪽지에는 모두 답장했다. 바람이 불 때마다 가지가 살랑인다.'),
           ...waiting.map((n) => {

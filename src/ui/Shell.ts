@@ -159,8 +159,12 @@ export class Shell {
     this.root.dataset.mode = m;
     this.momentum.show(m === 'battle');
     if (m !== 'battle') this.boss.hide();
-    // 주인을 이긴 띠는 싸움판에만 띄운다
-    if (this.banner.classList.contains('grand')) this.hush();
+    // 주인을 이긴 띠는 싸움판에만 띄운다. 보이지 않게만 두면 크로미엄이 대화 상자를 뒤집은 자리의 지도를 다시 비운다
+    if (this.banner.classList.contains('grand')) {
+      this.hush();
+      this.banner.classList.remove('grand');
+      this.banner.replaceChildren();
+    }
     this.setAct(null);
     if (m === 'battle') {
       this.board.prepend(this.party.root);

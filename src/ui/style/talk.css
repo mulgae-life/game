@@ -124,6 +124,10 @@
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
+/* 답은 직접 골라야 하므로 건너뛸 것이 없다 */
+.talk[data-kind='ask'] .talk-skip {
+  visibility: hidden;
+}
 .talk-skip kbd {
   margin-left: 0;
   background: var(--lacquer-deep);

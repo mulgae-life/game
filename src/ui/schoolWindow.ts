@@ -77,7 +77,7 @@ export function schoolWindow(run: Run, greeting: string, t: { onChange(): void; 
         name.replaceChildren(el('b', '', h.name), `${titleOf(h, run.flags)} ${h.level}레벨`);
         body.replaceChildren(
           el('div', 'ranks', ...STEPS.map(([step, name]) => el('section', 'stack',
-            el('h3', 'sub-title', name, el('small', '', step < h.rank ? '바꿀 수 있다' : h.level < RANK_LEVELS[step] ? `${RANK_LEVELS[step]}레벨부터` : step === h.rank ? '하나를 고른다' : `${STEPS[h.rank]![1]}부터 고른다`)),
+            el('h3', 'sub-title', name, el('small', '', step < h.rank ? '바꿀 수 있다' : h.level < RANK_LEVELS[step] ? `${RANK_LEVELS[step]}레벨부터` : step === h.rank ? '언제든 다시 고른다' : `${STEPS[h.rank]![1]}부터 고른다`)),
             el('div', { class: 'ways', attrs: { role: 'group', 'aria-label': name } }, card(h, step, 0), card(h, step, 1)),
           ))),
           el('p', 'gear-sub', '갈래는 서당에서 언제든 다시 고른다. 값은 받지 않는다.'),

@@ -8,7 +8,7 @@ import type { BossId, Dir, Pt } from '../core/types';
 import { CLASSES } from '../data/classes';
 import { MOBS, type Gait } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
-import { PLACES, type Place } from '../data/town';
+import { NPCS, PLACES, type Place } from '../data/town';
 import type { Plate } from '../scale';
 import { Actor } from './Actor';
 import { Air } from './Air';
@@ -63,6 +63,8 @@ type Guest = BossId | 'dragon' | 'small';
 const STEP_MS = 165;
 /** 사람 그림에서 얼굴이 차지하는 폭과 높이(도트). 머리끝부터 잰다 */
 const FACE = { w: 18, h: 20 };
+/** 몹의 한가운데에서 이만큼까지는 그 몹을 누른 것으로 친다(도트) */
+const GRIP = 10;
 /** 주인의 키에 견준 몸통 너비의 절반 */
 const GIRTH = 0.35;
 /** 지도 바깥이 한 칸 멀어질 때마다 어두워지는 몫과 가장 어두운 정도 */
@@ -769,6 +771,12 @@ export class FieldScene extends Phaser.Scene {
 
   // ───────── 움직이기 ─────────
 
+  /** 다가가 말을 걸거나 손을 댈 수 있는 것 */
+  private things(): Pt[] {
+    const f = this.run.field;
+    return [...this.folk.filter((x) => x.who.kind !== 'npc').map((x) => x.who), ...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used || s.kind === 'peddler'), ...(f.mate ? [f.mate] : [])];
+  }
+
   /** 화면의 한 점이 가리키는 칸과 거기에 있는 것 */
   private under(p: Pt): { to: Pt; foe: MobGroup | undefined; place: Place | null; thing: Pt | undefined } {
     const w = this.cameras.main.getWorldPoint(p.x, p.y);
@@ -777,12 +785,13 @@ export class FieldScene extends Phaser.Scene {
     // 캐릭터 그림은 위 칸까지 올라오므로 한 칸 아래에 있는 것도 알아듣는다
     const over = (q: Pt): boolean => q.x === to.x && (q.y === to.y || q.y === to.y + 1);
     const someone = this.folk.find((x) => x.who.kind !== 'npc' && over(x.who))?.who;
-    const things: Pt[] = [...(someone ? [someone] : []), ...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used || s.kind === 'peddler'), ...(f.mate ? [f.mate] : [])];
+    // 여럿이 뭉친 무리는 옆 칸까지 비어져 나와 선다. 몸을 누르면 그 무리로 안다
+    const body = (m: Actor): boolean => Math.abs(m.x - w.x) <= GRIP && w.y <= m.y && w.y >= m.y - m.tall;
     return {
       to,
-      foe: f.groups.find((g) => over(g) || (g.boss && Math.abs(g.x - to.x) <= 1 && to.y <= g.y && to.y >= g.y - 3)),
+      foe: f.groups.find((g) => over(g) || (g.boss && Math.abs(g.x - to.x) <= 1 && to.y <= g.y && to.y >= g.y - 3)) ?? this.packs.find((k) => k.members.some(body))?.group,
       place: this.town && !someone ? placeAt(to) : null,
-      thing: things.find(over) ?? this.doors.find((d) => d.sprite.getBounds().contains(w.x, w.y))?.to,
+      thing: this.things().find(over) ?? this.doors.find((d) => d.sprite.getBounds().contains(w.x, w.y))?.to,
     };
   }
 
@@ -835,14 +844,15 @@ export class FieldScene extends Phaser.Scene {
     this.mark(g);
   }
 
-  /** 다음 할 일이 있는 쪽으로 걸어간다. meet이면 말을 걸 때까지, 아니면 앞에서 멈춘다 */
-  head(to: Pt, meet: boolean): void {
+  /** 다음 할 일이 있는 쪽으로 걸어간다. meet이면 말을 걸 때까지, 아니면 앞에서 멈춘다. short는 남겨 두고 멈출 걸음 수 */
+  head(to: Pt, meet: boolean, short = 0): void {
     if (this.frozen) return;
     this.halt();
     this.aimed = { to: { x: to.x, y: to.y }, thing: meet ? { x: to.x, y: to.y } : null };
     this.queue = this.route(this.aimed);
     // 주인 앞에서는 한 걸음 떨어져 멈춘다. 싸울지는 스스로 정한다
-    if (this.run.field.groups.some((g) => g.boss && same(g, to))) this.queue = this.queue.slice(0, -2);
+    if (this.run.field.groups.some((g) => g.boss && same(g, to))) short = 2;
+    if (short > 0) this.queue = this.queue.slice(0, -short);
     this.mark(to);
   }
 
@@ -870,9 +880,22 @@ export class FieldScene extends Phaser.Scene {
     this.tweens.add({ targets: this.marker, alpha: 0, duration: 700, onComplete: () => this.marker.setVisible(false) });
   }
 
-  /** 곁에 들를 곳이 있는지 알린다 */
+  /** 곁에 들를 곳이 있는지 알린다. 그곳을 지키는 사람 옆에 서도 된다 */
   private lookAround(): void {
-    if (this.town) this.hooks.onNear(PLACES.find((p) => dist(p.stand, this.run.pos) <= 1) ?? null);
+    const near = (p: Pt): boolean => dist(p, this.run.pos) <= 1;
+    if (this.town) this.hooks.onNear(PLACES.find((p) => near(p.stand) || Object.values(NPCS).some((n) => n.place === p.id && near(n))) ?? null);
+  }
+
+  /** 붙어 서 있는 것에 손을 댄다. 걸어가 부딪힌 것과 같다. 여럿이면 바라보는 쪽이 먼저다 */
+  poke(): void {
+    if (this.frozen) return;
+    const { pos, facing, field: f } = this.run;
+    const near = [...this.things(), ...f.groups, ...f.props.filter((p) => p.kind === 'shrine0')];
+    const dir = [facing, ...(Object.keys(DIRS) as Dir[])].find((d) => near.some((q) => same(q, endOf(pos, [d]))));
+    if (!dir) return;
+    this.run.facing = dir;
+    this.faceAll();
+    this.bump(endOf(pos, [dir]));
   }
 
   private halt(): void {
@@ -959,7 +982,7 @@ export class FieldScene extends Phaser.Scene {
       const who = this.folk.find((x) => same(x.who, to))?.who;
       if (who && who.kind !== 'npc') return stop(() => this.hooks.onFolk(who));
       const place = placeAt(to);
-      if (place && (who || Math.abs(to.x - place.stand.x) <= 1)) return stop(() => this.hooks.onPlace(place));
+      if (place && (who || (place.door && Math.abs(to.x - place.stand.x) <= 1))) return stop(() => this.hooks.onPlace(place));
     }
     this.queue = [];
     return true;

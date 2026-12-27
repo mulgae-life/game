@@ -95,7 +95,18 @@ export function keepFocus(draw: () => void): void {
 /** 단추에 새기는 글쇠. 자판과 마우스를 쓰는 화면에서만 보인다 */
 export const keycap = (name: string): HTMLElement => el('kbd', { attrs: { 'aria-hidden': 'true' } }, name);
 
-/** 방향키를 누르면 앞뒤 단추로 초점을 옮긴다. 저마다 방향키를 쓰는 것은 먼저 처리하고 막아 둔다 */
+/** 위나 아래에서 가장 가까운 줄의 단추 가운데 옆으로 가장 덜 비켜난 것 */
+function across(all: HTMLElement[], from: HTMLElement, down: boolean): HTMLElement | undefined {
+  const a = from.getBoundingClientRect();
+  const gap = (r: DOMRect): number => (down ? r.top - a.bottom : a.top - r.bottom);
+  const mid = (r: DOMRect): number => r.left + r.width / 2;
+  // 같은 줄에서 높이만 조금 다른 단추는 위아래로 치지 않는다
+  const spots = all.map((b) => ({ b, r: b.getBoundingClientRect() })).filter(({ b, r }) => b !== from && gap(r) > -Math.min(a.height, r.height) / 2);
+  const first = spots.reduce((p, c) => (gap(c.r) < gap(p.r) ? c : p), spots[0]!);
+  return spots.filter(({ r }) => gap(r) < gap(first.r) + first.r.height / 2).sort((p, c) => Math.abs(mid(p.r) - mid(a)) - Math.abs(mid(c.r) - mid(a)))[0]?.b;
+}
+
+/** 방향키로 초점을 옮긴다. 좌우는 앞뒤 단추로, 위아래는 눈에 보이는 자리로 간다. 저마다 방향키를 쓰는 것은 먼저 처리하고 막아 둔다 */
 export function roam(box: HTMLElement): void {
   box.dataset.roam = '';
   box.tabIndex = -1;
@@ -105,10 +116,13 @@ export function roam(box: HTMLElement): void {
     const all = [...box.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null);
     // 단추가 하나뿐인 창에서는 방향키가 글을 굴린다
     if (all.length < 2) return;
-    e.preventDefault();
     const i = all.indexOf(document.activeElement as HTMLButtonElement);
     // 아직 고른 단추가 없으면 아래로는 첫 단추, 위로는 끝 단추부터다
-    all[i < 0 ? (step > 0 ? 0 : all.length - 1) : (i + step + all.length) % all.length]!.focus();
+    const to = i >= 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp') ? across(all, all[i]!, step > 0) : all[i < 0 ? (step > 0 ? 0 : all.length - 1) : (i + step + all.length) % all.length];
+    // 그쪽에 더는 단추가 없으면 글을 굴린다
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
   });
 }
 

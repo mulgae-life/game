@@ -40,10 +40,12 @@ export function shrineWindow(rested: boolean, done: boolean): Promise<'town' | '
     escape: { value: 'stay' },
     fill: (close) => {
       const home = button('마을로 돌아간다', () => close('town'), done ? 'btn main' : 'btn');
+      const stay = button('사냥을 계속한다', () => close('stay'), done ? 'btn' : 'btn main');
       home.dataset.sound = 'gate';
       return [
         el('p', '', rested ? '돌 하나를 얹고 빌었다. 모두의 체력과 마력이 가득 찼다.' : '여기서는 이미 한 번 쉬었다. 신령님도 쉬셔야 한다.'),
-        el('div', 'window-foot', home, button('사냥을 계속한다', () => close('stay'), done ? 'btn' : 'btn main')),
+        // 권하는 쪽이 오른쪽이다
+        el('div', 'window-foot', ...(done ? [stay, home] : [home, stay])),
       ];
     },
   });

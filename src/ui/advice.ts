@@ -95,10 +95,16 @@ export function facing(stance: StanceId, mine: readonly SkillId[], alone = false
   }
 }
 
+/** 쓰러진 사람을 일으킬 물건이 가방에 있으면 그 방법 */
+export function revival(b: Battle): string | null {
+  const id = ITEM_IDS.find((x) => ITEMS[x].raise && b.bag[x] > 0);
+  return id ? `쓰러진 사람은 가방의 ${josa(ITEMS[id].name, '으로', '로')} 일으킨다` : null;
+}
+
 export function readStance(b: Battle, u: Unit, f: Unit): string | null {
   // 굳은 적은 되받아치지 못한다
   if (f.stance === 'counter' && !canAct(f)) return null;
-  const how = f.side === 'enemy' && !veiled(f) ? facing(readAs(b, f.stance), u.slots, living(b, 'enemy').length === 1) : null;
+  const how = f.side === 'enemy' && !veiled(f) ? facing(readAs(b, f.stance), u.slots, aimable(b, u, 'any').length === 1) : null;
   if (!how) return null;
   const [shown, real] = [STANCES[posture(f)].name, STANCES[f.stance].name];
   return `${shown === real ? `${real} 자세다` : `${shown}처럼 보이지만 ${josa(real, '이다', '다')}`}. ${how}`;
@@ -390,7 +396,7 @@ function menace(b: Battle, u: Unit, f: Unit, eye: Eye, given: Orders): string | 
   /** 마비로 막는 길. 막을 수 없으면 otherwise */
   const halt = (otherwise: string): string => (eye.hold && !has(f, 'steady') ? `움직이기 전에 ${josa(SKILLS[eye.hold].name, '을', '를')} 걸면 막는다` : otherwise);
   const [calls, how] = rule?.kind === 'brood' ? [rule.call, rule.hint] : rule?.kind === 'regrow' ? [rule.sow, rule.hint] : rule?.kind === 'feast' ? [rule.call, rule.calling] : [];
-  if (rule && 'calls' in rule && p.skill === calls) return `${how}. ${halt(`앞으로 ${rule.calls - (f.mem.called ?? 0)}번 남았다`)}`;
+  if (rule && 'calls' in rule && p.skill === calls) return `${how}. ${halt(`앞으로 ${rule.calls - (f.mem.called ?? 0)}번 더 할 수 있다`)}`;
   if (rule?.kind === 'molt' && p.skill === rule.shed) return `${rule.hint}. 걸어 둔 것이 모두 씻긴다. 지금은 거는 것보다 때리는 것이 낫다`;
   if (rule?.kind === 'dark' && p.skill === rule.lid) return `${rule.hint}. 다음 턴부터 하려는 일이 보이지 않는다`;
   if (trait?.id === 'burrow' && p.skill === trait.strike) return `땅이 들썩인다. ${eye.who(to)}에게 솟구친다. 수비로 받는다`;
@@ -855,9 +861,12 @@ export function advice(b: Battle, u: Unit, command: boolean, given: Orders = {},
       return to === u.uid ? `대장이 ${lean.text}. ${beat}` : `${who(to)}의 샅바를 잡았다. 대장이 ${lean.text}. 그 사람이 ${beat}`;
     }
     if (skill === 'rush' && cut) return `${who(to)}에게 돌진한다. 선공 자세로 ${josa(cut, '을', '를')} 쓰면 끊긴다`;
+    // 앞줄에 내가 숨어 있어 뒷줄을 노리는 것이라, 드러나면 나를 다시 고른다
+    if (skill === 'rush' && to !== u.uid && has(u, 'hide') && u.row < unitOf(b, to!).row) return `${who(to)}에게 돌진한다. 내가 치면 드러나 나에게 온다`;
     if (skill === 'rush') return to === u.uid ? '돌진이 온다. 수비로 받으면 엄니가 땅에 박힌다' : `${who(to)}에게 돌진한다. 수비로 받으면 엄니가 박힌다`;
     if (p?.kind === 'charge' && p.skill === 'rush') return `땅을 긁는다. 다음 턴에 ${who(to)}에게 돌진한다${brace(f)}`;
     if (p?.kind === 'charge' && p.skill === 'wrestle') return `샅바를 잡으러 온다. 다음 턴에 ${subject(who(to))} 씨름을 한다. 몸이 쏠리는 쪽을 본다`;
+    if (skill === 'nail') return '손톱을 먹고 우리 가운데 한 사람의 얼굴을 훔치려 한다';
     if (skill === 'tidal') return '해일이 온다. 여의주를 깨거나, 수비와 금강불괴로 버틴다';
     if (skill === 'trample' && f.tell?.target) return f.tell.target === u.uid ? '나를 밟으려 한다. 수비로 받아 낸다' : `${josa(who(to), '을', '를')} 밟으려 한다. 그 사람은 수비로 받는다`;
     if (p?.kind === 'charge' && p.skill === 'inferno') {

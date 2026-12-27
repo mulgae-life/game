@@ -542,8 +542,8 @@ export function stepMobs(r: Rng, f: Field, hero: Pt, hostile: boolean): MobGroup
       const x = g.x + DIRS[k].x;
       const y = g.y + DIRS[k].y;
       if (!walkable(f, x, y) || f.groups.some((o) => o !== g && o.x === x && o.y === y) || (f.mate && f.mate.x === x && f.mate.y === y)) continue;
-      // 얌전한 몹은 스스로 부딪히지 않는다
-      if (x === hero.x && y === hero.y && !hostile) continue;
+      // 얌전한 몹은 스스로 부딪히지 않는다. 그림이 칸보다 커서 바로 옆에 서면 몸이 겹친다
+      if (!hostile && Math.max(Math.abs(x - hero.x), Math.abs(y - hero.y)) <= 1) continue;
       g.x = x;
       g.y = y;
       g.dir = k;

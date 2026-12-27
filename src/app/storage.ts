@@ -71,7 +71,7 @@ export function isRun(x: unknown): x is Run {
 }
 
 /** 이미 공개한 뒤에 새로 지은 이름. 저장본에는 옛 이름이 글자로 남아 있어 읽을 때 바꾼다 */
-const NEW_GEAR: Record<string, string> = { '환두대도': '고리자루칼', '참마도': '사인검', '홍옥 지팡이': '산호 지팡이', '도깨비옷': '반달옷' };
+const NEW_GEAR: Record<string, string> = { '환두대도': '고리자루칼', '참마도': '사인검', '홍옥 지팡이': '산호 지팡이', '도깨비옷': '반달옷', '청동 방울': '달무리 불진', '금강저': '보리수 불진' };
 const NEW_MOBS: Record<string, MobId> = { rabbit: 'hopper' };
 
 function renameGear(run: Run): Run {

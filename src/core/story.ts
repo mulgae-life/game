@@ -154,7 +154,7 @@ function adapt(run: Run, steps: Step[], newcomer: ClassId | null): Step[] {
   return out;
 }
 
-const WEAPON_WORD: Record<ClassId, string> = { warrior: '칼', rogue: '비수', mage: '지팡이', taoist: '방울' };
+const WEAPON_WORD: Record<ClassId, string> = { warrior: '칼', rogue: '비수', mage: '지팡이', taoist: '불진' };
 
 function fill(run: Run, text: string): string {
   if (!text.includes('{')) return text;
@@ -222,6 +222,9 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
 /** 이 층에서 이만큼은 자라고 지나가는 편이 좋다 */
 const ripeAt = (run: Run): number => (floorOf(run).last ? MOBS[regionOf(run).boss].level - 1 : regionOf(run).advise + 1);
 
+/** 처음 하는 사람이 싸움을 익히는 곳인지. 여기서는 동료가 싸움을 먼저 끝내 버리지 않는다 */
+export const learning = (run: Run): boolean => run.loop === 0 && regionOf(run).id === REGION_IDS[0];
+
 /** 아직 덜 자란 사람에게 권하는 가장 가까운 무리. 할 일만 따라가도 맨몸으로 주인 앞에 서지 않게 한다 */
 export function quarryOf(run: Run): MobGroup | null {
   if (run.place !== 'field' || run.loop > 0 || beaten(run, regionOf(run).id)) return null;
@@ -229,7 +232,8 @@ export function quarryOf(run: Run): MobGroup | null {
   // 맨 첫 층에서는 두 번만 싸워 보고 지나간다
   if (run.depth === 0 ? floorOf(run).count - wild.length >= 2 : leader(run).level >= ripeAt(run)) return null;
   const steps = new Map(wild.map((g) => [g, pathTo(run.field, run.pos, g).length]));
-  return wild.sort((a, c) => steps.get(a)! - steps.get(c)!)[0] ?? null;
+  // 방금 도망친 무리로 다시 이끌지 않는다
+  return wild.sort((a, c) => Number(a.calm > 0) - Number(c.calm > 0) || steps.get(a)! - steps.get(c)!)[0] ?? null;
 }
 
 /** 바로 앞에 있는 이 사냥터의 주인 */

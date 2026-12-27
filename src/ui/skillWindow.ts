@@ -38,8 +38,8 @@ export function skillWindow(h: Hero, id: SkillId, flags: Flags): Promise<number 
       const later = button('나중에 끼운다', () => close(null));
       later.dataset.sound = 'close';
       return [
-        el('div', 'stack', card(id), el('p', 'gear-sub', '어느 기술과 바꿀까? 뺀 기술은 인물 창에서 언제든 다시 끼운다.')),
-        el('div', 'wearers', ...slots),
+        card(id),
+        el('div', 'stack', el('p', 'gear-sub', '어느 기술과 바꿀까? 뺀 기술은 인물 창에서 언제든 다시 끼운다.'), el('div', 'wearers', ...slots)),
         el('div', 'window-foot', later),
       ];
     },

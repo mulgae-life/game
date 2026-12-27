@@ -4,7 +4,7 @@ import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
 import { pathTo, type MobGroup } from '../src/core/field';
 import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, type Run } from '../src/core/run';
-import { errandOf, goalOf, lordAhead, markSeen, quarryOf, sceneFor } from '../src/core/story';
+import { errandOf, goalOf, learning, lordAhead, markSeen, quarryOf, sceneFor } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { DENS } from '../src/data/dens';
@@ -75,7 +75,7 @@ describe('네 직업으로 처음부터 다음 날까지', () => {
     expect(wrong(cls, /내 (비수|지팡이)(이다|은|을|과|으로)/)).toEqual([]);
   });
   it.each(['warrior', 'taoist'] as const)(particle, (cls) => {
-    expect(wrong(cls, /내 (칼|방울)(다|가|는|를|와)(?![가-힣])/)).toEqual([]);
+    expect(wrong(cls, /내 (칼|불진)(다|가|는|를|와)(?![가-힣])/)).toEqual([]);
   });
 
   it('본 장면은 다시 틀지 않는다', () => {
@@ -207,6 +207,25 @@ describe('다음 할 일', () => {
     expect(path(quarryOf(run)!)).toBe(near);
     leader(run).level = 7;
     expect([quarryOf(run), goalOf(run)]).toEqual([null, '외엄니를 찾는다']);
+  });
+
+  it('방금 도망친 무리는 다른 무리가 없을 때만 가리킨다', () => {
+    const run = enter(newRun('warrior', 3), 1);
+    const fled = quarryOf(run)!;
+    fled.calm = 5;
+    const next = quarryOf(run)!;
+    expect(next).not.toBe(fled);
+    run.field.groups = run.field.groups.filter((g) => g.boss || g === fled);
+    expect(quarryOf(run)).toBe(fled);
+  });
+
+  it('싸움을 익히는 곳은 첫 바퀴의 첫 사냥터뿐이다', () => {
+    const run = newRun('taoist', 3);
+    expect([0, 1, 2].map((d) => learning(enter(run, d)))).toEqual([true, true, false]);
+    run.beaten.push('tusk');
+    expect(learning(enter(run, firstFloor('beehill')))).toBe(false);
+    run.loop = 1;
+    expect(learning(enter(run, 0))).toBe(false);
   });
 
   it('맨 첫 층에서는 두 무리만 잡으면 문을 찾게 한다', () => {

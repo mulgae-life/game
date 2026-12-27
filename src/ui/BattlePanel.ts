@@ -8,7 +8,7 @@ import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, SKIMMED, startles, stunSays, thwarted, urge } from './advice';
+import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -98,8 +98,10 @@ export class BattlePanel {
   private opening = true;
   /** 명령 칸에 펼친 것 */
   private page: 'skills' | 'bag' | 'combo' = 'skills';
-  /** 처음 전투에서만 보여 주는 도움말 */
-  private hint: string | null = null;
+  /** 처음 전투에서만 보여 주는 도움말. seen은 실제로 보였을 때 부른다 */
+  private hint: { text: string; seen: () => void } | null = null;
+  /** 다음에 물을 때 맨 먼저 알릴 것 */
+  private notice: [name: string, text: string] | null = null;
   /** 연습장에서 겨루는 중. 언제든 그만둔다 */
   private yard = false;
 
@@ -143,6 +145,8 @@ export class BattlePanel {
       this.pointer.mark(u.uid);
       this.party.turn(u.uid);
       this.choose(this.usual(), true);
+      if (this.notice) this.tell(...this.notice);
+      this.notice = null;
     });
   }
 
@@ -174,8 +178,13 @@ export class BattlePanel {
     this.drawTools();
   }
 
-  teach(text: string): void {
-    this.hint = text;
+  teach(text: string, seen: () => void): void {
+    this.hint = { text, seen };
+  }
+
+  /** 다음 명령을 물을 때 한 번 알린다 */
+  announce(name: string, text: string): void {
+    this.notice = [name, text];
   }
 
   /** 새 전투에서는 지난 자세를 잊는다. 주인 앞에서 맹공으로 시작하는 일을 막는다 */
@@ -187,7 +196,10 @@ export class BattlePanel {
 
   /** 파티 상태 칸을 누른 경우. 대상이 될 수 있으면 바로 실행한다 */
   tapMate(uid: string): void {
-    if (this.turn && this.targets.includes(uid)) this.commit(uid);
+    if (!this.turn) return;
+    if (this.targets.includes(uid)) return this.commit(uid);
+    const u = unitOf(this.turn.b, uid);
+    if (u.hp <= 0) this.tell(u.name, revival(this.turn.b) ?? '싸움이 끝나면 털고 일어난다', '쓰러짐');
   }
 
   /** 합격기를 고른다. 이미 골라 두었으면 그대로 나선다 */
@@ -568,7 +580,7 @@ export class BattlePanel {
     const amount = this.aimed ? forecast(turn, me, this.orderFor(this.aimed)) : null;
     const healing = a.kind === 'skill' && SKILLS[a.skill].mend !== undefined;
     // 날쌘 적은 처음 오는 한 대를 피하고, 수를 읽는 왕은 흘려 낸다
-    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : '피해'} 약 ${amount}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : (this.hitch(a)?.sum ?? '피한다'))));
+    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : a.kind === 'attack' && this.stance === 'counter' ? '맞으면' : '피해'} 약 ${amount}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : (this.hitch(a)?.sum ?? '피한다'))));
   }
 
   /** 겨눈 적에게 들어가지 않거나 덜 듣는 까닭 */
@@ -657,7 +669,10 @@ export class BattlePanel {
   private guide(): string | null {
     const { b, u, given, soon, links } = this.turn!;
     // 앞사람이 겁을 씻어 주기로 했어도 자세는 턴이 시작될 때 정해지므로, 나는 지금의 모습으로 본다
-    return advice(soon.b, u, this.switches.command, given, soon.turn) ?? this.hint ?? chain(b, u, links);
+    const urgent = advice(soon.b, u, this.switches.command, given, soon.turn);
+    if (urgent) return urgent;
+    this.hint?.seen();
+    return this.hint?.text ?? chain(b, u, links);
   }
 
   private attackDesc(): string {
@@ -670,7 +685,7 @@ export class BattlePanel {
     if (hitch?.sum) return hitch.why;
     const lead = this.guide() ?? choosing(soon.turn, foe);
     if (lead) return lead;
-    if (this.stance === 'counter') return '기다렸다가 맞는 순간 되받아친다';
+    if (this.stance === 'counter') return STANCES.counter.desc;
     if (has(u, 'hide')) return `숨어 있어 이번 공격은 ${STATUSES.hide.by}배로 들어간다`;
     return hitch?.why ?? (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe, u))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
   }

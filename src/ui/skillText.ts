@@ -4,7 +4,7 @@ import { CLASSES } from '../data/classes';
 import { LINKS_BY, LINKS_FROM } from '../data/links';
 import { SKILLS } from '../data/skills';
 import { el, icon } from './dom';
-import { josa } from './words';
+import { ended, josa } from './words';
 
 // 기술 하나를 풀어 쓴 글. 인물 창, 새 기술 창, 설명서가 함께 쓴다
 
@@ -23,8 +23,8 @@ const names = (ids: SkillId[]): string => ids.map((id) => SKILLS[id].name).join(
 
 /** 이 기술이 누구의 무엇과 이어지는지 */
 const linkHints = (id: SkillId): string[] => [
-  ...(LINKS_FROM[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[1]].name}의 ${josa(names(l.by), '으로', '로')} 잇는다`),
-  ...(LINKS_BY[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[0]].name}의 ${josa(names(l.from), '을', '를')} 이어받는다`),
+  ...(LINKS_FROM[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[1]].name}의 ${josa(names(l.by), '으로', '로')} 잇는다. ${ended(l.then)}`),
+  ...(LINKS_BY[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[0]].name}의 ${josa(names(l.from), '을', '를')} 이어받는다. ${ended(l.then)}`),
 ];
 
 /** 설명 한 줄. cost는 드는 값과 수치, link는 다른 사람과 이어지는 것, tip은 요령 */

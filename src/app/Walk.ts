@@ -1,5 +1,5 @@
 import { fulfilled, underway } from '../core/deeds';
-import { endOf, type MobGroup } from '../core/field';
+import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import {
   beaten, chestGuard, cleared, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, lordsDown, lowerFlag, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
@@ -7,7 +7,7 @@ import {
 import { errandOf, lordAhead, onlineOf, quarryOf, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
-import type { BossId, CharmId, RegionId } from '../core/types';
+import type { BossId, CharmId, Pt, RegionId } from '../core/types';
 import { REGIONS } from '../data/floors';
 import { CHARMS } from '../data/gear';
 import { isLord } from '../data/mobs';
@@ -56,6 +56,8 @@ export class Walk implements FieldHooks {
   private readonly unsaid = new Map<readonly string[], string[]>();
   /** 다 들어준 부탁 가운데 이미 알린 것 */
   private readonly told = new Set<QuestId>();
+  /** 줍지 않은 쪽지가 있다고 이미 알린 층 */
+  private warned: Field | null = null;
   /** 연습장에서 상대마다 마지막으로 겨룬 결과 */
   private readonly drills = new Map<string, Drill>();
 
@@ -145,9 +147,10 @@ export class Walk implements FieldHooks {
     this.h.shell.setAct(p ? p.act : null);
   }
 
-  /** 곁에 있는 곳에 들른다 */
+  /** 곁에 있는 곳에 들르거나, 붙어 서 있는 것에 손을 댄다 */
   act(): void {
     if (this.near) this.onPlace(this.near);
+    else this.h.stage.field.poke();
   }
 
   /** 다음 할 일이 있는 곳까지 걸어간다 */
@@ -160,12 +163,22 @@ export class Walk implements FieldHooks {
       const boss = done ? undefined : run.field.groups.find((g) => g.boss);
       const prey = run.field.mate ? null : (quarryOf(run) ?? lordAhead(run));
       if (prey) stage.field.hunt(prey);
-      else stage.field.head(run.field.mate ?? run.field.exit ?? boss ?? run.field.start, run.field.mate !== null);
+      else if (!run.field.mate && run.field.exit) this.leave(run.field, run.field.exit);
+      else stage.field.head(run.field.mate ?? boss ?? run.field.start, run.field.mate !== null);
       return;
     }
     const at = errandOf(run)?.at;
     const p = PLACES.find((x) => x.id === at);
     if (p) this.h.stage.field.visit(p);
+  }
+
+  /** 다음 층으로 간다. 되돌아오는 문이 없으므로 쪽지가 남아 있으면 문 앞에서 한 번 멈춘다 */
+  private leave(f: Field, exit: Pt): void {
+    const missed = this.warned !== f && f.spots.some((s) => s.kind === 'note' && !s.used);
+    this.h.stage.field.head(exit, false, missed ? 1 : 0);
+    if (!missed) return;
+    this.warned = f;
+    this.h.shell.log.add('쪽지가 남아 있다. 한 번 더 누르면 그냥 들어간다', 'gold');
   }
 
   /** 1초마다. 마을에 모인 사람들이 가끔 떠든다 */

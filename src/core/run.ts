@@ -311,7 +311,8 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   // 도둑이 벌어들인 것보다 많이 들고 달아났으면 가진 돈이 준다
   run.coins = Math.max(0, run.coins + Math.min(0, b.coins));
   if (b.over === 'flee') {
-    g.calm = 8;
+    // 숨을 고르며 화면을 살필 틈을 준다
+    g.calm = 16;
     run.party.forEach((h) => (h.hp = Math.max(h.hp, 1)));
     return null;
   }

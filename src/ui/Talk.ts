@@ -42,7 +42,7 @@ interface Hero {
 /** 글자 하나가 나오는 시간(ms) */
 const PACE = 26;
 /** 말을 넘기려고 이어 누르던 것이 막 뜬 답을 고르지 않게 흘려보내는 시간(ms) */
-const GUARD = 300;
+const GUARD = 600;
 const PAUSE: Record<string, number> = { '.': 5, ',': 4, '…': 5, '!': 6, '?': 6, '\n': 6 };
 /** 말하는 이마다 글자 소리의 높이가 다르다 */
 const VOICE: Partial<Record<Speaker, [string, number]>> = {

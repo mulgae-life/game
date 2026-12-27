@@ -1,7 +1,7 @@
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
 import { again, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { SURE, leads, partnerIn, without, type Orders } from './foresee';
@@ -292,6 +292,18 @@ function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly
 
 /** 두 번 훑는다. 두 번째에는 서로가 고른 것을 알고 다시 고른다 */
 const PASSES = 2;
+
+/** 누가 이만큼 아래로 다치면 아끼던 힘을 다 쓴다 */
+const SPARE = 0.5;
+/** 고치는 일이 아니면 앞의 적을 때리기만 하는 명령으로 바꾼다. 처음 하는 사람이 해 볼 일을 동료가 다 해 버리지 않게 한다. 주인 앞이거나 누가 크게 다쳤으면 그대로 둔다 */
+export function soften(b: Battle, orders: Orders): Orders {
+  if (b.boss || b.units.some((u) => u.side === 'ally' && ratio(u) < SPARE)) return orders;
+  return Object.fromEntries(Object.entries(orders).map(([uid, o]) => {
+    if (o.cmd.kind === 'item' || (o.cmd.kind === 'skill' && SKILLS[o.cmd.skill].mend)) return [uid, o];
+    const [foe] = aimable(b, unitOf(b, uid), 'near');
+    return [uid, { stance: 'normal', cmd: foe ? { kind: 'attack', target: foe.uid } : { kind: 'rest' } }];
+  }));
+}
 
 /** 이미 정한 명령을 보고 나머지 사람의 명령을 함께 고른다. lead는 가방과 합격기까지 맡는다 */
 export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: Unit | null = null): Orders {

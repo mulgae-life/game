@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ATLAS, TILE } from '../src/assets';
-import { at, DIRS, flood, type Field } from '../src/core/field';
+import { at, DIRS, flood, walkable, type Field } from '../src/core/field';
 import { enter, folkOf, goTown, newRun, nextLoop, pickNote, replyNote, resettle, type Run } from '../src/core/run';
 import { NOBODY, placeAt, townField, townFolk, type Crowd, type Folk } from '../src/core/town';
 import type { Pt } from '../src/core/types';
@@ -43,6 +43,13 @@ describe('버들골의 길', () => {
     each((f, folk, reach, label) => {
       for (const p of folk) expect(beside(reach, f, p), `${label} ${p.name}`).toBe(true);
     });
+  });
+
+  it('들어서는 자리에서 위로만 걸으면 아무 데도 부딪히지 않고 성문지기 앞에 선다', () => {
+    each((f, _, __, label) => {
+      for (let y = TOWN_START.y; y > NPCS.guard.y; y--) expect(walkable(f, TOWN_START.x, y), `${label} ${y}`).toBe(true);
+    });
+    expect(TOWN_START.x).toBe(NPCS.guard.x);
   });
 
   it('사람끼리 겹치지 않고 들어서는 자리도 비어 있다', () => {

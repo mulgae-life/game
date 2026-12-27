@@ -55,10 +55,21 @@ export function characterWindow(first: ClassId): Promise<ClassId | null> {
           p.setAttribute('aria-checked', String(on));
           p.tabIndex = on ? 0 : -1;
         });
+        const play = el('p', 'about-play', c.play);
+        const peeks = c.skills.slice(0, 4).map((s) => {
+          const b = button([icon(SKILLS[s].icon), el('span', '', SKILLS[s].name)], () => {
+            const on = b.getAttribute('aria-pressed') !== 'true';
+            for (const x of peeks) x.setAttribute('aria-pressed', String(x === b && on));
+            play.textContent = on ? SKILLS[s].tell(1) : c.play;
+          }, 'skill-peek');
+          b.dataset.sound = 'move';
+          b.setAttribute('aria-pressed', 'false');
+          return b;
+        });
         info.replaceChildren(
           el('p', 'about-name', el('b', '', `${c.animal} ${c.name}`), el('span', '', c.pitch)),
-          el('p', '', c.play),
-          el('ul', 'about-skills', ...c.skills.slice(0, 4).map((s) => el('li', '', icon(SKILLS[s].icon), el('span', '', SKILLS[s].name)))),
+          play,
+          el('div', { class: 'about-skills', attrs: { role: 'group', 'aria-label': '처음 배우는 기술' } }, ...peeks),
         );
         go.textContent = `${josa(c.name, '으로', '로')} 접속한다`;
       };

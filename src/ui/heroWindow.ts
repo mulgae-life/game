@@ -9,13 +9,13 @@ import { MASTERY_NAMES, SKILLS } from '../data/skills';
 import { about, button, el, icon, keepFocus, tab, uiSound } from './dom';
 import { skillLines } from './skillText';
 import { face, heroSprite } from './sprite';
-import { GEAR_ICON, gearStats, josa, statText } from './words';
+import { BARE, GEAR_ICON, gearStats, josa, statText } from './words';
 import { openWindow } from './window';
 
 function gearLine(h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
   const g: Gear | null = h[slot];
   const lv = h.forge[slot];
-  return el('div', 'gear', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? `gear-name r${g.rarity}` : 'gear-name', g ? g.name : slot === 'weapon' ? '맨손' : '맨몸', lv > 0 && el('span', 'forged', ` ${lv >= FORGE_MAX ? '끝까지 벼림' : `${lv}단`}`)), g && el('p', 'gear-sub', gearStats(g))));
+  return el('div', 'gear', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? `gear-name r${g.rarity}` : 'gear-name', g ? g.name : BARE[slot], lv > 0 && el('span', 'forged', ` ${lv >= FORGE_MAX ? '끝까지 벼림' : `${lv}단`}`)), g && el('p', 'gear-sub', gearStats(g))));
 }
 
 type Tab = 'body' | 'skills' | 'charm';
