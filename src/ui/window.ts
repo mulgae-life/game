@@ -27,6 +27,9 @@ const ROLL: Partial<Record<string, (b: HTMLElement) => number>> = {
   End: (b) => b.scrollHeight,
 };
 
+/** 이만큼까지는 아래가 잘려도 여백뿐이라 글이 가려지지 않는다(px) */
+const MARGIN = 6;
+
 /** 창을 하나 띄우고 닫힐 때까지 기다린다. 초점은 autofocus가 붙은 단추나 권하는 단추에 둔다 */
 export function openWindow<T>(o: Options<T>): Promise<T> {
   return new Promise((ok) => {
@@ -53,7 +56,7 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       leaveOutside(box, leave);
     }
     // 아래에 내용이 더 있으면 맨 아래에 표시가 뜬다
-    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 1);
+    const hint = (): void => void box.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > MARGIN);
     body.addEventListener('scroll', hint, { passive: true });
     new MutationObserver(hint).observe(body, { childList: true, subtree: true });
     new ResizeObserver(hint).observe(body);

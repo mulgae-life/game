@@ -1,6 +1,8 @@
+import { caveOpen, gatesOf } from '../core/cave';
 import { adviseOf } from '../core/market';
-import { beaten, densAt, openDens, openRegions, type Run } from '../core/run';
+import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, type Run } from '../core/run';
 import type { DenId, RegionId } from '../core/types';
+import { CAVE, caveLevel } from '../data/cave';
 import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
@@ -26,8 +28,8 @@ function roomFor({ innerWidth: w, innerHeight: h }: Window): { wide: boolean; ro
   return { wide, room: { w: wide ? left : across, h: Math.max(LEAST.h, wide ? h - dots(FRAME.h) : h * SHARE) } };
 }
 
-/** 성문을 나서며 펼치는 지도. 갈 층의 번호를 돌려준다. 그냥 닫으면 null */
-export function mapWindow(run: Run): Promise<number | null> {
+/** 성문을 나서며 펼치는 지도. 갈 층의 번호나, 호랑이굴이면 cave를 돌려준다. 그냥 닫으면 null */
+export function mapWindow(run: Run): Promise<number | 'cave' | null> {
   const open = openRegions(run);
   const free = openDens(run);
   /** 큰 사냥터의 둘레에 열린 곳 */
@@ -46,14 +48,14 @@ export function mapWindow(run: Run): Promise<number | null> {
   };
   // 펴 둔 채로 휴대폰을 돌려도 지도가 화면에 맞는다
   window.addEventListener('resize', fit);
-  return openWindow<number | null>({
+  return openWindow<number | 'cave' | null>({
     title: '어디로 갈까',
     cls: 'map-window',
     sound: 'page',
     escape: { value: null },
     fill: (close) => {
       // 아직 주인을 잡지 않은 곳 가운데 가장 먼저 열린 곳을 권한다
-      let at: RegionId = open.find((r) => !beaten(run, r)) ?? open.at(-1)!;
+      let at: RegionId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : (open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
       const info = el('div', 'stack');
       const sheet = worldMap({
         open: lands, done: (id) => beaten(run, id),
@@ -61,7 +63,26 @@ export function mapWindow(run: Run): Promise<number | null> {
           at = id;
           draw();
         },
+        ...(caveOpen(run) && {
+          cave: () => {
+            at = 'cave';
+            draw();
+          },
+        }),
       });
+
+      /** 버들골 뒷산에 저절로 생긴 굴 */
+      const cave = (): HTMLElement[] => {
+        const best = count(run, 'cave:best');
+        const b = button('채비를 한다', () => close('cave'), 'btn main');
+        b.dataset.sound = 'page';
+        return [
+          el('p', 'map-name', el('b', '', CAVE.name), el('span', '', `권장 ${caveLevel(gatesOf(run).at(-1)!)}레벨`)),
+          el('p', 'gear-sub', best > 0 ? `${best}층까지 내려가 보았다` : '바닥이 보이지 않는다'),
+          el('div', 'roads', b),
+          el('p', 'gear-sub', '굴이 삼킨 사냥터가 층층이 쌓여 있다. 노리개를 여러 개 달고 내려간다.'),
+        ];
+      };
 
       const den = (id: DenId): HTMLElement => {
         const { name, boss } = REGIONS[id];
@@ -77,25 +98,27 @@ export function mapWindow(run: Run): Promise<number | null> {
 
       const draw = (): void => {
         sheet.mark(at);
-        const r = REGIONS[at];
-        const all = floorsOf(at);
+        if (at === 'cave') return info.replaceChildren(...cave());
+        const here = at;
+        const r = REGIONS[here];
+        const all = floorsOf(here);
         const floors = all.map((f) => ALL_FLOORS.indexOf(f)).filter((d) => d <= run.reached);
-        const notes = NOTES.filter((n) => n.region === at);
+        const notes = NOTES.filter((n) => n.region === here);
         const got = notes.filter((n) => run.notes.includes(n.id)).length;
         const roads = floors.map((d) => {
           const f = ALL_FLOORS[d]!;
           const name = all.length === 1 ? `${josa(r.name, '으로', '로')} 들어간다` : `${f.stage + 1}층으로`;
-          const b = button([el('span', '', name), f.last && !beaten(run, at) && el('small', '', '주인이 있다')], () => close(d), d === floors.at(-1) ? 'btn main' : 'btn');
+          const b = button([el('span', '', name), f.last && !beaten(run, here) && el('small', '', '주인이 있다')], () => close(d), d === floors.at(-1) ? 'btn main' : 'btn');
           b.dataset.sound = 'gate';
           return b;
         });
-        const around = densAt(run, at);
-        const dens = densOf(at);
+        const around = densAt(run, here);
+        const dens = densOf(here);
         // 다른 큰 사냥터의 둘레에 왕이 남아 있으면 그리로 건너가게 한다
-        const wild = lands.filter((id) => id !== at && densOf(id).some((d) => !beaten(run, d)));
+        const wild = lands.filter((id) => id !== here && densOf(id).some((d) => !beaten(run, d)));
         info.replaceChildren(
-          el('p', 'map-name', el('b', '', r.name), el('span', '', `권장 ${adviseOf(run, at)}레벨`)),
-          el('p', 'gear-sub', `${beaten(run, at) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${MOBS[r.boss].name}`}. 쪽지 ${got}/${notes.length}`),
+          el('p', 'map-name', el('b', '', r.name), el('span', '', `권장 ${adviseOf(run, here)}레벨`)),
+          el('p', 'gear-sub', `${beaten(run, here) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${MOBS[r.boss].name}`}. 쪽지 ${got}/${notes.length}`),
           roads.length > 0 ? el('div', 'roads', ...roads) : el('p', 'gear-sub', `${REGIONS[REGION_IDS[r.tier - 1]!].name}의 주인을 이기면 문이 열린다.`),
           ...(dens.length > 0
             ? [el('h3', 'sub-title', '둘레의 사냥터', el('small', '', `이긴 왕 ${downs(dens)}`)), el('div', 'dens', ...dens.map(den))]

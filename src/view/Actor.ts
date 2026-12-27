@@ -19,11 +19,16 @@ export interface Ground extends Phaser.Scene {
   readonly captions: Captions;
 }
 
+/** 발치에 단 이름표가 바닥선 아래로 내려오는 높이(도트) */
+const SOLE = 4;
+
 /** 지도 위에 서 있는 것 하나. 그림과 그림자, 이름표를 함께 옮긴다 */
 export class Actor {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private tag: Caption | null = null;
+  /** 이름표를 머리 위가 아니라 발치에 단다 */
+  private low = false;
   private hopping = false;
   /** 발끝에서 머리끝까지. 이름표가 그 위에 뜬다 */
   tall = 42;
@@ -45,7 +50,7 @@ export class Actor {
   }
   /** 이름표까지 더한 높이. 말풍선과 느낌표가 그 위에 뜬다 */
   get top(): number {
-    return this.tall + (this.tag?.tall ?? 0);
+    return this.tall + (this.low ? 0 : (this.tag?.tall ?? 0));
   }
 
   /** order가 클수록 같은 줄에서 뒤에 그린다 */
@@ -69,7 +74,7 @@ export class Actor {
   private follow(): void {
     const { x, y } = this.sprite;
     this.shadow.setPosition(x, y).setDepth(y - 0.5);
-    this.tag?.put(x, y - this.tall);
+    this.tag?.put(x, this.low ? y + SOLE : y - this.tall);
   }
 
   /** 한 칸을 옮겨 간다. up만큼 폴짝 뛰어서 간다 */
@@ -107,8 +112,9 @@ export class Actor {
     });
   }
 
-  name(text: string, color = '#f0e8d8', style?: NameStyle): void {
+  name(text: string, color = '#f0e8d8', style?: NameStyle & { low?: boolean }): void {
     this.tag?.destroy();
+    this.low = style?.low ?? false;
     this.tag = this.scene.captions.name(text, color, style);
     this.follow();
   }

@@ -1,6 +1,6 @@
 import { DIFFICULTIES } from '../../data/difficulty';
 import { curveAt } from '../../data/curve';
-import { charmOf } from '../../data/gear';
+import { charmOf, wears } from '../../data/gear';
 import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss, numbTo } from '../../data/mobs';
 import { MOB_SKILLS, SKILL_IDS } from '../../data/skills';
 import { statusOf } from '../../data/status';
@@ -185,7 +185,7 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
 }
 
 /** 이 상태가 걸리지 않는 쪽. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이, 기계면 살아 있는 것에게나 듣는 것이 걸리지 않는다 */
-export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && u.charm === 'foxbead') || numbTo(u.mob, s);
+export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && wears(u, 'foxbead')) || numbTo(u.mob, s);
 
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
   // 뻗어 있는 것에는 아무것도 닿지 않는다
@@ -288,7 +288,7 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   const m = MOBS[mob];
   /** 가려진 예고를 꿰뚫어 보는 노리개를 단 사람이 있는지 */
   const bared = living(b, 'ally').some((x) => charmOf(x)?.trues);
-  const lift = b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
+  const lift = b.deep ? b.deep.level - m.level : b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
   const level = m.level + lift;
   /** 오른 레벨을 바퀴 수로 친 것 */
   const loops = lift / LOOP_LEVELS;
@@ -297,10 +297,11 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
   // 여의주는 정해진 턴 안에 깨야 하는 것이라 더 단단하게 하지 않는다
   const lord = b.loop > 0 && isBoss(mob) ? { hp: LOOP_LORD.hp, atk: LOOP_LORD.atk * (LOOP_EASE[mob] ?? 1) } : { hp: 1, atk: 1 };
   const fresh = isBoss(mob) ? 1 - b.tired : 1;
-  const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh * (b.yard?.tough ?? 1)));
+  const might = b.deep?.might[isBoss(mob) ? 'boss' : 'pack'] ?? { hp: 1, atk: 1 };
+  const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh * might.hp * (b.yard?.tough ?? 1)));
   return {
     uid: `e${b.nextUid++}`, side: 'enemy', name: m.name, mob, form: 0, look: null, level, exp: 0,
-    hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh), def: Math.round(m.def * (1 + 0.4 * loops)), spd: Math.round(m.spd + loops * 12),
+    hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh * might.atk), def: Math.round(m.def * (1 + 0.4 * loops)), spd: Math.round(m.spd + loops * 12),
     crit: 5, leech: 0, power: 0, evade: m.evade ?? 0.03, row, lane, stance: 'normal', status: {}, sting: {}, slots: [], cooldown: {}, mastery: {},
     arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: { ...primed(b, m.trait), ...(bared ? { bared: 1 } : {}) }, gone: false,
   };

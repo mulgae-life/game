@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ATLAS, TILE } from '../src/assets';
+import { SIGHT } from '../src/core/room';
 import { chrome, fitBattle, fitField, pickFace } from '../src/scale';
 import { layoutTitle } from '../src/ui/TitleArt';
 
@@ -68,6 +69,18 @@ describe('배율', () => {
       expect(f.width / TILE, `가로 칸 ${at(s)}`).toBeGreaterThanOrEqual(8);
       expect(f.height / TILE, `세로 칸 ${at(s)}`).toBeGreaterThanOrEqual(7.5);
       expect(f.width / TILE, `가로 칸 ${at(s)}`).toBeLessThanOrEqual(34);
+    }
+  });
+
+  it('굴의 방은 어느 화면에서나 한눈에 들어온다', () => {
+    for (const s of SCREENS) {
+      const [free, room] = [fitField(...s), fitField(...s, SIGHT)];
+      expect(room.width / TILE, `가로 칸 ${at(s)}`).toBeGreaterThanOrEqual(SIGHT.w);
+      expect(room.height / TILE, `세로 칸 ${at(s)}`).toBeGreaterThanOrEqual(SIGHT.h);
+      expect(off(room.zoom * s[2]), at(s)).toBeLessThan(1e-6);
+      // 이미 다 들어오던 화면에서는 다른 지도와 크기가 같다
+      const fits = free.width / TILE >= SIGHT.w && free.height / TILE >= SIGHT.h;
+      expect(room.zoom, at(s)).toBe(fits ? free.zoom : Math.min(free.zoom, room.zoom));
     }
   });
 

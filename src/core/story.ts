@@ -1,3 +1,4 @@
+import { CAVE, hallOf } from '../data/cave';
 import { denOf, denWith } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
@@ -6,15 +7,18 @@ import { FIRST, SECOND, STAY, THIRD } from '../data/story/mates';
 import { noteOf, NOTES } from '../data/story/notes';
 import * as road from '../data/story/road';
 import type { Say, Speaker, Step, When } from '../data/story/step';
+import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
 import { CLASS_IDS, CLASSES } from '../data/classes';
 import type { PlaceId } from '../data/town';
 import { fulfilled, underway } from './deeds';
+import { caveOpen } from './cave';
 import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
 import { canRank } from './market';
-import { beaten, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
+import { leftIn, slides } from './room';
+import { beaten, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
 import type { BossId, ClassId, LordId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
@@ -26,6 +30,8 @@ export type Moment =
   | { at: 'mate'; cls: ClassId }
   | { at: 'before'; boss: BossId }
   | { at: 'after'; boss: BossId }
+  /** 호랑이굴의 층을 지키던 것을 이겼을 때 */
+  | { at: 'passed' }
   /** 싸움 도중. 이름은 전투 규칙이 알려 준다 */
   | { at: 'battle'; id: string }
   | { at: 'note' }
@@ -67,13 +73,20 @@ function find(run: Run, m: Moment): Scene | null {
   const first = run.loop === 0;
   switch (m.at) {
     case 'town': {
-      if (!first) return run.loop === 1 && !flagged(run, 'scene:day2') ? { id: 'day2', steps: village.DAY2 } : { id: 'update', steps: village.UPDATE };
+      if (!first && run.loop === 1 && !flagged(run, 'scene:day2')) return { id: 'day2', steps: village.DAY2 };
+      if (!first) return flagged(run, 'scene:update') && caveOpen(run) ? { id: 'cave', steps: CAVE_FOUND } : { id: 'update', steps: village.UPDATE };
       const n = lordsDown(run);
       const main = `town${n}`;
       if (!flagged(run, `scene:${main}`) && TOWN[n]) return { id: main, steps: n === 1 ? [...TOWN[1]!, ...STAY[leader(run).cls], ...village.TOWN1_END] : TOWN[n] };
       return returned(run).length > 0 ? { id: 'back', steps: village.FIRST_BACK } : null;
     }
+    case 'passed': {
+      const steps = CAVE_PASSED[caveOf(run)];
+      return steps ? { id: `cave-${caveOf(run)}-passed`, steps } : null;
+    }
     case 'floor': {
+      const cave = caveOf(run);
+      if (cave > 0) return CAVE_ENTER[cave] ? { id: `cave-${cave}`, steps: CAVE_ENTER[cave] } : null;
       const d = floorOf(run);
       const steps = isDen(d.region) ? denOf(d.region).enter : first ? FLOOR[d.id] : undefined;
       return steps ? { id: `floor-${d.id}`, steps } : null;
@@ -215,6 +228,7 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   if (run.notes.some((id) => !run.replied.includes(id))) return { at: 'willow', text: '버드나무에 답장을 매단다' };
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };
   if (run.party.some(canRank)) return { at: 'school', text: '서당에서 승급한다' };
+  if (caveOpen(run) && count(run, 'cave:best') === 0) return { at: 'gate', text: `성문을 나가 ${josa(CAVE.name, '을', '를')} 찾아간다` };
   const next = nextLand(run);
   return next && !cleared(run) ? { at: 'gate', text: `성문을 나가 ${josa(next.name, '으로', '로')} 간다` } : null;
 }
@@ -236,15 +250,36 @@ export function quarryOf(run: Run): MobGroup | null {
   return wild.sort((a, c) => Number(a.calm > 0) - Number(c.calm > 0) || steps.get(a)! - steps.get(c)!)[0] ?? null;
 }
 
+/** 무리를 짧게 부르는 말. 왕과 주인은 곁의 적을 세지 않는다 */
+export function packName({ mobs, boss }: MobGroup): string {
+  const { name } = MOBS[mobs[0]!];
+  if (boss || mobs.length === 1) return name;
+  return new Set(mobs).size === 1 ? `${name} ${mobs.length}마리` : `${name} 외 ${mobs.length - 1}마리`;
+}
+
 /** 바로 앞에 있는 이 사냥터의 주인 */
 export function lordAhead(run: Run): MobGroup | null {
   const lord = run.place === 'field' && run.field.groups.find((g) => g.boss);
   return lord && dist(run.pos, lord) <= 3 ? lord : null;
 }
 
+/** 굴에서 다음에 덤빌 무리. 바로 앞을 막아섰거나 이 방에 하나뿐인 것이다 */
+export function foeAhead(run: Run): MobGroup | null {
+  const { groups } = run.field;
+  return groups.find((g) => dist(run.pos, g) <= 1) ?? (groups.length === 1 ? groups[0]! : null);
+}
+
+function caveGoal(run: Run): string {
+  const { exit } = run.field;
+  if (exit) return hallOf(caveOf(run)) === 'rest' && !run.prayed ? '서낭당에서 쉰다' : leftIn(run.field) ? '길 끝의 것을 챙긴다' : slides(run.field) ? '혀를 타고 내려간다' : '문으로 내려간다';
+  const foe = foeAhead(run);
+  return foe ? `${packName(foe)}에게 덤빈다` : '길을 하나 고른다';
+}
+
 /** 화면 위에 한 줄로 적는 다음 할 일 */
 export function goalOf(run: Run): string {
   if (run.place === 'town') return errandOf(run)?.text ?? '';
+  if (caveOf(run) > 0) return caveGoal(run);
   const here = regionOf(run);
   if (beaten(run, here.id)) return cleared(run) ? '' : '서낭당에서 마을로 돌아간다';
   const boss = MOBS[here.boss].name;

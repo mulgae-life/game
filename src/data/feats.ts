@@ -1,6 +1,6 @@
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
-  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings';
+  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30';
 
 export interface FeatDef {
   id: FeatId;
@@ -24,6 +24,8 @@ export const FEATS: FeatDef[] = [
   { id: 'hauntkings', name: '탑돌이 한 바퀴', desc: '달 없는 절 둘레의 왕을 모두 이겼다', icon: 'ch_beads' },
   { id: 'swampkings', name: '셈이 맞았다', desc: '이무기 늪 둘레의 왕을 모두 이겼다', icon: 'ch_dragonscale' },
   { id: 'updatekings', name: '26년 만의 업데이트', desc: '하늘문 둘레의 왕을 모두 이겼다', icon: 'ch_starchart' },
+  { id: 'cave10', name: '호랑이에게 물려 가도', desc: '호랑이굴 10층의 호랑이를 이겼다', icon: 'ch_tigerember' },
+  { id: 'cave30', name: '정신만 차리면 산다', desc: '호랑이굴 30층의 호랑이를 이겼다', icon: 'ch_mainspring' },
   { id: 'orb', name: '깨진 구슬', desc: '여의주를 두 번 깨뜨렸다', icon: 'ch_pearl' },
   { id: 'dragon', name: '용이다!', desc: '이무기를 용이라고 불러 주었다', icon: 'ch_pearl' },
   { id: 'zero', name: '0 하나', desc: '26년 만에 불가살이를 잡았다', icon: 'ch_ironscale' },

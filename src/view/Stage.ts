@@ -80,10 +80,10 @@ export class Stage {
     canvas.addEventListener('webglcontextrestored', () => clearTimeout(timer));
   }
 
-  /** 그 사냥터를 그릴 그림이 모두 올 때까지 기다린다 */
-  async prepare(region: RegionId): Promise<void> {
+  /** 그 사냥터들을 그릴 그림이 모두 올 때까지 기다린다 */
+  async prepare(regions: readonly RegionId[]): Promise<void> {
     await this.ready;
-    if (isDen(region)) await this.boot.bring(region);
+    await Promise.all(regions.filter(isDen).map((id) => this.boot.bring(id)));
   }
 
   set calm(on: boolean) {
@@ -102,7 +102,7 @@ export class Stage {
       if (key === which && asleep) this.game.scene.wake(key);
       if (key !== which && !asleep) this.game.scene.sleep(key);
     }
-    this.fit = which === 'battle' ? (w, h, dpr) => fitBattle(w, h, dpr, this.battle.foot()) : fitField;
+    this.fit = which === 'battle' ? (w, h, dpr) => fitBattle(w, h, dpr, this.battle.foot()) : (w, h, dpr) => fitField(w, h, dpr, this.field.sight);
     this.resize();
   }
 

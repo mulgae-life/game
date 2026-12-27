@@ -11,11 +11,8 @@ import { DENS } from '../src/data/dens';
 import { firstFloor } from '../src/data/floors';
 import { BOSS_IDS } from '../src/data/mobs';
 import { questOf } from '../src/data/quests';
-import * as mates from '../src/data/story/mates';
 import { GM_NOTE, LATE, NOTES } from '../src/data/story/notes';
-import * as road from '../src/data/story/road';
 import type { Speaker, Step } from '../src/data/story/step';
-import * as summit from '../src/data/story/summit';
 import * as village from '../src/data/story/village';
 import { flat, isUser, playthrough, wordsOf, type Beat, type Choice } from './playthrough';
 
@@ -36,7 +33,8 @@ function gather(v: unknown): Step[] {
   if (isScript(v)) return flat(v).flatMap((s): Step[] => (s.t === 'either' ? [s, ...s.lines] : [s]));
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.values(v).flatMap(gather) : [];
 }
-const RAW = [mates, road, summit, village, DENS].flatMap((m) => gather({ ...m }));
+const STORIES = import.meta.glob<Record<string, unknown>>('../src/data/story/*.ts', { eager: true });
+const RAW = [...Object.values(STORIES), DENS].flatMap((m) => gather({ ...m }));
 
 describe('네 직업으로 처음부터 다음 날까지', () => {
   it.each(CLASS_IDS)('%s: 장면이 비는 곳이 없다', (cls) => {
@@ -114,6 +112,11 @@ describe('대본에 적힌 이름과 길이', () => {
     used.push(...Object.values(village.LORD_TALK).map((l) => ({ who: l.who, mood: l.mood })));
     const missing = used.filter(({ who, mood }) => (who === 'me' ? false : !faces[who] || (mood !== undefined && !faces[who].includes(mood))));
     expect(missing).toEqual([]);
+  });
+
+  it('이야기 폴더의 대본을 빠짐없이 모은다', () => {
+    const scripts = Object.entries(STORIES).filter(([, m]) => gather({ ...m }).length > 0).map(([path]) => path.split('/').at(-1)!);
+    expect(scripts).toEqual(expect.arrayContaining(['cave.ts', 'mates.ts', 'road.ts', 'summit.ts', 'village.ts']));
   });
 
   it('효과음과 음악은 소리 목록에 있는 이름이다', () => {

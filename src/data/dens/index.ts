@@ -69,6 +69,8 @@ export const DEN_CHARMS = (make: (id: CharmId, d: Omit<CharmDef, 'id' | 'icon'>)
 export const DEN_LORE = table<Dens[DenId]['mob'] | KingId, [string, string]>(
   defs.flatMap((d) => [...(Object.entries(d.mobs) as [Dens[DenId]['mob'], BeastDef][]).map(([id, m]) => [id, m.lore] as [Dens[DenId]['mob'], [string, string]]), [d.king, d.lord.lore]]),
 );
+/** 이 몹이나 왕이 사는 곁 사냥터. 큰 사냥터에 살면 없다 */
+export const denHome = (mob: MobId): DenId | undefined => DEN_IDS.find((id) => mob in DENS[id].mobs || DENS[id].king === mob);
 /** 왕이 있는 곁 사냥터 */
 export const denWith = (king: KingId): DenDef => defs.find((d) => d.king === king)!;
 /** 사냥터를 돌아다니지 않고 왕과 싸울 때만 나오는 것 */

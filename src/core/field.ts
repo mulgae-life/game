@@ -137,11 +137,11 @@ export function pursue(f: Field, from: Pt, prey: MobGroup): Dir[] {
 
 // ───────── 지도 만들기 ─────────
 
-function blank(w: number, h: number, wall: number): Field {
+export function blank(w: number, h: number, wall: number): Field {
   return { w, h, wall: new Array<number>(w * h).fill(wall), block: new Array<number>(w * h).fill(0), water: new Array<number>(w * h).fill(0), start: { x: 0, y: 0 }, exit: null, props: [], chests: [], spots: [], groups: [], mate: null };
 }
 
-function put(f: Field, kind: PropKind, x: number, y: number, solid = true): void {
+export function put(f: Field, kind: PropKind, x: number, y: number, solid = true): void {
   f.props.push({ kind, x, y });
   if (solid) f.block[at(f, x, y)] = 1;
 }

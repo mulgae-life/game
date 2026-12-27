@@ -5,13 +5,17 @@ import { int, next, shuffle, weighted, type Rng } from './rng';
 import { derive } from './party';
 import type { ClassId, Gear, Hero, Rarity } from './types';
 
+/** 어디서 나왔는지에 따라 급이 나오는 몫 */
+const GRADES = { pack: { '0': 48, '1': 34, '2': 15, '3': 3 }, boss: { '2': 70, '3': 30 }, tiger: { '3': 1 } };
+export type GearSource = keyof typeof GRADES;
+
 export interface RollOptions {
   /** 사냥터의 순서. 0이 첫 사냥터. 곁 사냥터는 큰 사냥터 사이의 값이고, 이름은 앞의 것을 따른다 */
   tier: number;
   loop: number;
   /** 지금 파티에 있는 직업 */
   classes: ClassId[];
-  boss?: boolean;
+  from?: GearSource;
   /** 이 사람의 이 자리에 새 장비가 얼마나 아쉬운지. 클수록 잘 나온다. 적지 않으면 모두 같다 */
   need?: (cls: ClassId, slot: GearSlot) => number;
 }
@@ -21,14 +25,14 @@ const SHARE: Record<GearSlot, number> = { weapon: 0.55, armor: 0.45 };
 
 /** 바퀴가 돌면 사냥터를 이어서 더 간 것과 같은 힘을 준다 */
 export const gearStep = (tier: number, loop: number): number => tier + REGION_IDS.length * loop;
-const priceOf = (step: number, rarity: Rarity): number => Math.round((12 + 14 * step) * (1 + rarity));
+export const priceOf = (step: number, rarity: Rarity): number => Math.round((12 + 14 * step) * (1 + rarity));
 /** 어느 사냥터에서 나온 장비인지 값으로 되짚는다 */
 export const stepOf = (g: Pick<Gear, 'price' | 'rarity'>): number => Math.round((g.price / (1 + g.rarity) - 12) / 14);
 
 export function rollGear(r: Rng, o: RollOptions): Gear {
   const table = Object.fromEntries(o.classes.flatMap((c) => (['weapon', 'armor'] as const).map((s) => [`${c}:${s}`, SHARE[s] * (o.need?.(c, s) ?? 1)])));
   const [cls, slot] = weighted(r, table).split(':') as [ClassId, GearSlot];
-  const rarity = Number(weighted(r, o.boss ? { '2': 70, '3': 30 } : { '0': 48, '1': 34, '2': 15, '3': 3 })) as Rarity;
+  const rarity = Number(weighted<string>(r, GRADES[o.from ?? 'pack'])) as Rarity;
   const def = RARITY[rarity];
   const step = gearStep(o.tier, o.loop);
   const scale = (1 + 0.6 * step) * def.mult * (0.9 + 0.2 * next(r));

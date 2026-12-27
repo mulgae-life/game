@@ -1,4 +1,4 @@
-import type { Run } from '../core/run';
+import { caveOf, type Run } from '../core/run';
 import { at, isFord } from '../core/field';
 import { errandOf } from '../core/story';
 import type { Pt } from '../core/types';
@@ -55,12 +55,14 @@ export class Minimap {
       g.fillStyle = color;
       g.fillRect(x - Math.floor(size / 2), y - Math.floor(size / 2), size, size);
     };
+    // 굴의 방은 작아서 넓은 지도에 맞춘 점이 옆 칸까지 덮는다
+    const fine = caveOf(run) > 0;
     const dot = (p: Pt, { color, size, rim }: Mark): void => {
-      if (rim) square(p.x, p.y, rim, size + 2);
-      square(p.x, p.y, color, size);
+      if (rim && !fine) square(p.x, p.y, rim, size + 2);
+      square(p.x, p.y, color, fine ? 1 : size);
     };
     const above = (p: Pt): Pt => ({ x: p.x, y: p.y - 1 });
-    if (!town) dot(above(f.start), MARKS.shrine);
+    for (const p of f.props) if (p.kind === 'shrine0') dot(p, MARKS.shrine);
     if (f.exit) dot(f.exit, MARKS.goal);
     if (town) {
       const errand = errandOf(run);

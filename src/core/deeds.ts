@@ -108,6 +108,8 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   hauntkings: (r) => toured(r, 'haunt'),
   swampkings: (r) => toured(r, 'lake'),
   updatekings: (r) => toured(r, 'void'),
+  cave10: (r) => count(r, 'cave:gate') >= 10,
+  cave30: (r) => count(r, 'cave:gate') >= 30,
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */

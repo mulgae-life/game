@@ -205,7 +205,7 @@
 }
 .clock,
 .purse-top,
-.acorns,
+.held,
 .folks {
   display: flex;
   align-items: center;

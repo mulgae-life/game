@@ -368,6 +368,17 @@
   background: var(--hanji-light);
   color: var(--lacquer);
 }
+/* 굴은 나중에 생겨 지도에 그려져 있지 않다. 그림을 그 자리에 얹고 이름표를 그 위에 둔다 */
+.map-hole {
+  --s: var(--m);
+  position: absolute;
+  bottom: calc(50% - 6 * var(--m));
+  left: 50%;
+  transform: translateX(-50%);
+}
+.map-hole + span {
+  position: relative;
+}
 /* 주인을 이긴 표시는 이름표의 귀퉁이에 얹어 옆의 이름을 밀지 않는다 */
 .map-done {
   position: absolute;

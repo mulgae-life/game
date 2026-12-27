@@ -1,6 +1,6 @@
 import { ACORN_PRICE, PEDDLER_MARKUP, buy, forge, forgeLimit, forgePrice, keptAcorns, restAtInn, roomPrice, sellAcorns } from '../core/market';
 import { derive, titleOf } from '../core/party';
-import type { Run } from '../core/run';
+import { bundleLeft, bundlePrice, buyBundle, type Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS, ITEM_IDS } from '../data/items';
@@ -20,11 +20,11 @@ interface Trade {
 
 const purse = (run: Run, cls = ''): HTMLElement => el('p', `purse ${cls}`, icon('it_coin'), `가진 돈 ${jeon(run.coins)}`);
 
-function goods(pic: string, name: string, desc: string, count: number, label: string, can: boolean, act: () => void): HTMLElement {
+function goods(pic: string, name: string, desc: string, count: number | null, label: string, can: boolean, act: () => void): HTMLElement {
   const b = about(name, button(label, act));
   b.disabled = !can;
   b.dataset.sound = 'none';
-  return el('div', 'goods', icon(pic), el('div', '', el('p', '', name, el('span', 'goods-count', ` ${count}개`)), el('p', 'gear-sub', desc)), b);
+  return el('div', 'goods', icon(pic), el('div', '', el('p', '', name, count !== null && el('span', 'goods-count', ` ${count}개`)), el('p', 'gear-sub', desc)), b);
 }
 
 const buyRow = (run: Run, id: ItemId, markup: number, done: () => void): HTMLElement => {
@@ -83,19 +83,31 @@ export function innWindow(run: Run, greeting: string, t: Trade): Promise<void> {
 }
 
 /** 사냥터를 떠도는 장수. 비싸지만 마을까지 가지 않아도 된다 */
-export function peddlerWindow(run: Run, t: Trade): Promise<void> {
+/** 떠돌이 장수. at은 지도에 놓인 것 가운데 몇 번째인지다. 보따리를 사면 창을 닫고 풀어 본다 */
+export function peddlerWindow(run: Run, at: number, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '떠돌이 장수',
     cls: 'sides',
     escape: { value: undefined },
-    fill: () => {
+    fill: (close) => {
       const body = el('div', 'stack duo');
+      const bundle = (): HTMLElement => {
+        const price = bundlePrice(run);
+        const row = goods('cmd_item', '보따리', '귀한 장비 한 점이 들어 있다. 누구의 것인지는 풀어 보아야 안다.', null, `${jeon(price)}에 산다`, run.coins >= price, () => {
+          if (!buyBundle(run, at)) return;
+          uiSound('buy');
+          t.onChange();
+          close();
+        });
+        row.classList.add('full');
+        return row;
+      };
       const draw = (): void => {
         const redraw = (): void => {
           t.onChange();
           keepFocus(draw);
         };
-        body.replaceChildren(purse(run, 'full'), ...shelf(run, PEDDLER_MARKUP, redraw));
+        body.replaceChildren(purse(run, 'full'), ...(bundleLeft(run, at) ? [bundle()] : []), ...shelf(run, PEDDLER_MARKUP, redraw));
       };
       draw();
       return [el('p', 'npc-say', '“여기까지 온 값이 붙었소. 그래도 죽는 것보다 싸지.”'), body];

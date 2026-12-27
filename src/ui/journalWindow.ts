@@ -7,6 +7,7 @@ import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
 import { MOBS, isBoss } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
+import { wishDef } from '../data/wishes';
 import { button, el, keepFocus, tab } from './dom';
 import { folkOf } from './guide/beasts';
 import { regionNow } from './guideWindow';
@@ -49,7 +50,7 @@ export function journalWindow(run: Run): Promise<void> {
           goal !== '' && el('p', 'goal-line full', goal),
           ...quests.map((q) => el('div', 'todo', el('p', '', q.title), el('p', 'gear-sub', fulfilled(run, q.id) ? '다 했다. 게시판에 알리면 된다.' : `${q.need.label} ${progress(run, q.id)}/${q.need.n}`))),
           quests.length === 0 && el('p', 'gear-sub full', '맡은 부탁이 없다. 버들골 게시판에 묵은 부탁이 붙어 있다.'),
-          run.wish && el('p', 'gear-sub full', `돌탑의 소원이 ${run.wish.left}번 더 이어진다`),
+          run.wish && el('p', 'gear-sub full', `돌탑의 소원이 ${run.wish.left}번 더 이어진다. ${wishDef(run.wish.kind).desc}.`),
         ]);
       };
 

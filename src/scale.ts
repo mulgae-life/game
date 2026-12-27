@@ -59,10 +59,12 @@ function fitAt(w: number, h: number, dpr: number, k: number): Fit {
   return { width: Math.ceil((w * dpr) / k), height: Math.ceil((h * dpr) / k), zoom: k / dpr };
 }
 
-export function fitField(w: number, h: number, dpr: number): Fit {
+/** sight는 한눈에 다 보여야 하는 칸 수다. 좁은 화면에서는 그만큼 멀리서 본다 */
+export function fitField(w: number, h: number, dpr: number, sight?: Room): Fit {
   const { tile, least, most } = FIELD;
   const want = whole(Math.max(tile, w / most[0], h / most[1]) / TILE, dpr, UP);
-  return fitAt(w, h, dpr, Math.min(want, whole(Math.min(w / least[0], h / least[1]) / TILE, dpr)));
+  const k = Math.min(want, whole(Math.min(w / least[0], h / least[1]) / TILE, dpr));
+  return fitAt(w, h, dpr, sight ? Math.min(k, dotFor(sight.w * TILE, sight.h * TILE, { w, h }, dpr) * dpr) : k);
 }
 
 /** foot는 아래쪽에서 단추가 덮는 높이(px). 사람은 그 위에 선다 */

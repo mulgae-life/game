@@ -1,12 +1,13 @@
+import { gatesOf } from '../core/cave';
 import { choresOf, type Chore } from '../core/market';
-import { count, leader, tally, type Run } from '../core/run';
+import { count, leader, tally, wishFor, type Run } from '../core/run';
 import type { WishKind } from '../core/types';
 import type { Hero } from '../core/types';
 import { CLASSES } from '../data/classes';
 import { FEATS } from '../data/feats';
 import { SKILLS, comboOf } from '../data/skills';
 import { FORTUNES } from '../data/story/well';
-import { WISHES } from '../data/wishes';
+import { WISHES, wishDef } from '../data/wishes';
 import { button, el, icon, keepFocus, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { closeFoot, openWindow } from './window';
@@ -21,7 +22,7 @@ export function cairnWindow(run: Run): Promise<WishKind | null> {
     cls: 'sides',
     escape: { value: null },
     fill: (close) => [
-      el('p', 'full', run.wish ? '돌 하나를 얹고 소원을 빈다. 먼저 빈 소원은 사라진다.' : '돌 하나를 얹고 소원을 빈다. 하나만 들어준다고 한다.'),
+      el('p', 'full', `돌 하나를 얹고 소원을 빈다. 하나만 골라 ${wishFor(run)}번 싸우는 동안 들어준다.${run.wish ? ` 먼저 빈 ‘${wishDef(run.wish.kind).name}’는 ${run.wish.left}번 남았고, 새로 빌면 사라진다.` : ''}`),
       el('div', 'roads duo', ...WISHES.map((w) => {
         const b = button([icon(w.icon), el('span', '', w.name), el('small', '', w.desc)], () => close(w.kind), 'btn wish');
         b.dataset.sound = 'stone';
@@ -103,7 +104,7 @@ export const featList = (run: Run): HTMLElement =>
   }));
 
 /** 결말을 미리 알려 주지 않도록 이름만 흘리는 기록 */
-const HIDDEN = new Set(['dragon', 'zero', 'orb', 'silent', 'updatekings']);
+const HIDDEN = new Set(['dragon', 'zero', 'orb', 'silent', 'updatekings', 'cave10', 'cave30']);
 const hintOf = (id: string, name: string): string => (HIDDEN.has(id) ? '아직은 아무도 모르는 이야기다' : `“${name}”`);
 
 /** 동료가 막 합류했을 때 무엇을 잘하는지. 첫 동료 때는 아직 싸워 보지 않았으므로 합격기만 알린다 */
@@ -144,6 +145,8 @@ export interface Fall {
   young: boolean;
   /** 진 주인과 그 주인에게 거듭 진 횟수 */
   lord: { name: string; times: number } | null;
+  /** 쓰러진 굴의 층. 굴 밖이면 0 */
+  cave: number;
 }
 
 /** 백 번을 지고 돌아온 사람들이라 이번이 몇 번째인지 센다 */
@@ -171,12 +174,14 @@ export function onceMoreWindow(run: Run, times: number): Promise<'again' | 'ease
 }
 
 /** 아직 하지 않은 준비가 있으면 함께 짚어 준다. 이야기 난이도로 바꾸겠다고 하면 true */
-export function fallWindow(run: Run, { lost, tips, young, lord }: Fall): Promise<boolean> {
+export function fallWindow(run: Run, { lost, tips, young, lord, cave }: Fall): Promise<boolean> {
+  const woke = cave === 0 ? '눈을 떠 보니 서낭당 앞이다. 누가 여기까지 옮겨 준 모양이다.' : run.place === 'town' ? `${cave}층에서 쓰러졌다. 눈을 떠 보니 굴 밖이다.` : `눈을 떠 보니 그대로 ${cave}층이다.`;
+  const kept = cave === 0 ? '이미 물리친 무리와 얻은 경험은 그대로다.' : run.place === 'town' ? `장비와 경험은 그대로다. ${gatesOf(run).at(-1)!}층부터 다시 내려갈 수 있다.` : '장비와 경험은 그대로다.';
   const chore = choresOf(run)[0];
   const stuck = lord !== null && lord.times >= STUCK && run.difficulty !== 'story';
   // 준비를 다 했는데도 쓰러졌으면 난이도를 바꿀 수 있다는 것을 알린다
   const grow = young && lord ? `아직 ${leader(run).level}레벨이다. 둘레의 무리를 잡고 오면 훨씬 수월하다.` : null;
-  const hint = chore ? CHORE_TEXT[chore] : grow || stuck || run.difficulty === 'story' ? null : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
+  const hint = chore ? CHORE_TEXT[chore] : grow || stuck || run.difficulty === 'story' ? null : cave > 0 ? '얕은 층부터 내려가며 자라면 수월하다. 이야기 난이도에서는 쓰러진 층에서 바로 다시 한다.' : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
   const worn = lord && run.difficulty !== 'spicy' ? `${lord.name}도 조금 지쳤다. 다음에는 체력이 줄어 있다.` : null;
   const lines = [grow, ...tips, worn, hint].filter((x) => x !== null);
   const advice = stuck || lines.length > 0;
@@ -188,11 +193,11 @@ export function fallWindow(run: Run, { lost, tips, young, lord }: Fall): Promise
       const ease = stuck && button('이야기 난이도로 바꾸고 일어선다', () => close(true));
       return [
         el('div', 'stack',
-          el('p', '', '눈을 떠 보니 서낭당 앞이다. 누가 여기까지 옮겨 준 모양이다.'),
-          el('p', '', `${lost > 0 ? `주머니에서 ${jeon(lost)}이 사라졌다.` : '잃은 돈은 없다.'} 이미 물리친 무리와 얻은 경험은 그대로다.`)),
+          el('p', '', woke),
+          el('p', '', `${lost > 0 ? `주머니에서 ${jeon(lost)}이 사라졌다.` : '잃은 돈은 없다.'} ${kept}`)),
         advice && el('div', 'stack',
           lines.length > 0 && el('div', 'gear-sub tip', ...lines.map((x) => el('p', '', x))),
-          ease && el('p', 'gear-sub', '난이도를 낮춰도 이야기는 그대로다. 설정에서 언제든 되돌린다.')),
+          ease && el('p', 'gear-sub', `${cave > 0 ? '이야기 난이도에서는 쓰러진 층에서 바로 다시 한다.' : '난이도를 낮춰도 이야기는 그대로다.'} 설정에서 언제든 되돌린다.`)),
         el('div', 'window-foot', ease, button('다시 일어선다', () => close(false), 'btn main')),
       ];
     },

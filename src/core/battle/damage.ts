@@ -1,5 +1,5 @@
 import { HURT_LINES } from '../../data/lines';
-import { CHARMS, charmOf, type CharmDef } from '../../data/gear';
+import { CHARMS, charmOf, wears, type CharmDef } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import type { RuleDef } from '../../data/kings';
 import { MOBS, isBoss, numbTo, planted } from '../../data/mobs';
@@ -66,7 +66,7 @@ export const soaks = (u: Unit, elem: Elem | undefined): boolean => elem === 'bol
 /** 일행이 함께 쌓는 기세. 곁에서 시끄럽게 굴면 차지 않는다 */
 export function rouse(b: Battle, amount: number): void {
   if (living(b, 'enemy').some((u) => traitOf(u)?.id === 'din' && sings(u))) return;
-  const pearl = living(b, 'ally').some((u) => u.charm === 'pearl') ? CHARMS.pearl.by : 1;
+  const pearl = living(b, 'ally').some((u) => wears(u, 'pearl')) ? CHARMS.pearl.by : 1;
   b.momentum = Math.max(0, Math.min(100, b.momentum + amount * pearl * (b.boss || b.yard?.lordly ? ROUSE.boss : 1)));
 }
 
@@ -296,7 +296,7 @@ export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hi
   if (!h.raw) amount *= pierceThrough(from, to.def);
   if (h.kind === 'skill') amount *= 1 + from.power / 100;
   amount *= dealsOf(from) * takesOf(to);
-  if (to.charm === 'ironscale') amount *= 1 - CHARMS.ironscale.by;
+  if (wears(to, 'ironscale')) amount *= 1 - CHARMS.ironscale.by;
   if (to.mem.shelter) amount *= 1 - WISH.by;
   if (to.mem.still) amount *= 1 - (charmOf(to)?.still ?? 0);
   // 미룬 몫은 다음 턴이 끝날 때 돌아온다
@@ -644,7 +644,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   // 산삼 잎은 건드리기만 해도 일이 벌어지므로 쓰러지지 않는다
   if (laid || (fatal() && traitOf(to)?.id === 'bait')) dealt = to.hp - 1;
   else if (fatal()) {
-    if (to.charm === 'gat' && spend(to, 'gat')) {
+    if (wears(to, 'gat') && spend(to, 'gat')) {
       ev.push({ t: 'miss', uid: to.uid }, { t: 'log', text: `${to.name}, 갓이 대신 맞고 벗겨졌다`, tone: 'good' });
       return 0;
     }
@@ -708,7 +708,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   }
   if (h.elem === 'fire') flare(b, ev, to);
   // 부러진 엄니는 자세를 잡고 받아 낸 만큼 되돌려 준다
-  if (to.charm === 'tusk' && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) repel(b, ev, from, dealt * CHARMS.tusk.by, true, to);
+  if (wears(to, 'tusk') && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) repel(b, ev, from, dealt * CHARMS.tusk.by, true, to);
   return dealt;
 }
 
@@ -874,7 +874,7 @@ export function fall(b: Battle, ev: BattleEvent[], u: Unit): void {
   for (let i = 0; i < count; i++) b.slain.push(u.mob);
   if (b.yard) return;
   reclaim(b, ev, u);
-  b.coins += int(b.rng, m.coins[0], m.coins[1]) * (1 + b.loop) * count;
+  b.coins += Math.round(int(b.rng, m.coins[0], m.coins[1]) * (b.deep ? b.deep.level / m.level : 1 + b.loop)) * count;
   if (m.exp > 0) gainExp(b, ev, u, m.exp * (b.wish === 'exp' ? 1 + WISH.by : 1) * count);
 }
 

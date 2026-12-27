@@ -2,12 +2,12 @@ import { chooseOrders, soften } from '../core/ai';
 import { bossUnit, canAct, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
-import { closeBattle, count, flagged, leader, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
+import { caveOf, closeBattle, flagged, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
 import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
-import type { Battle, BattleEvent, BattleResult, FloorId, LinkId, MobId, Order, Rank, RegionId, StatusId, Unit } from '../core/types';
+import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, Rank, RegionId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
-import { ALL_FLOORS, REGIONS } from '../data/floors';
+import { ALL_FLOORS, REGIONS, type RegionDef } from '../data/floors';
 import { CLOSE_LINES, WIN_LINES } from '../data/lines';
 import { MOBS } from '../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCES, comboOf } from '../data/skills';
@@ -120,7 +120,7 @@ export class Fight {
   async spar(r: Rival): Promise<Drill> {
     const { run, shell, stage, sound, settings } = this.h;
     // 그림을 다 받은 뒤에 덮는다. 덮은 것은 곧 걷히므로 먼저 덮으면 받는 동안 마을이 다시 드러난다
-    await this.h.prepare(regionAt(r.floor));
+    await this.h.prepare([regionAt(r.floor)]);
     await stage.field.swallow();
     const b = openYard(run, r, (Math.random() * 0xffffffff) >>> 0);
     const ledger = new Ledger(b);
@@ -175,7 +175,7 @@ export class Fight {
     }
     if (boss) {
       sound.play('bossname');
-      const { bossTitle, bossAgain } = REGIONS[regionAt(b.floor)];
+      const { bossTitle, bossAgain } = lairOf(b.boss!);
       await shell.cutin.lord(boss.name, (run.loop > 0 && bossAgain) || bossTitle);
       shell.root.classList.remove('entering');
     }
@@ -269,7 +269,10 @@ export class Fight {
     const { run, shell, stage, sound } = this.h;
     const result = b.over!;
     tallyBattle(run, b);
+    const cave = caveOf(run);
     const spoils = closeBattle(run, b, g);
+    // 되살아나면 굴 밖이라 그 전에 센다
+    const times = b.boss ? lossesTo(run, b.boss) : 0;
     const fallen = result === 'lose' ? killerOf(b) : null;
     // 사람들이 모두 와 준 뒤의 마지막 싸움에서는 혼자 서낭당으로 돌려보내지 않는다
     const held = b.boss === 'bulgasari' && flagged(run, 'void-fixed');
@@ -294,22 +297,25 @@ export class Fight {
       await shell.cover(true, 700);
       // 지도에 돌아와서도 쓰러진 이름이 줄줄이 남아 있지 않게 한다
       shell.log.clear();
-      shell.log.add(held ? '누가 손을 잡아 일으켰다' : '서낭당 앞에서 눈을 떴다');
+      shell.log.add(held ? '누가 손을 잡아 일으켰다' : cave === 0 ? '서낭당 앞에서 눈을 떴다' : run.place === 'town' ? '굴 밖에서 눈을 떴다' : '같은 층에서 눈을 떴다');
     }
-    shell.setMode('field');
-    stage.show('field');
-    stage.field.sync();
+    if (run.place === 'town') this.h.show();
+    else {
+      shell.setMode('field');
+      stage.show('field');
+      stage.field.sync();
+    }
     this.h.refresh();
     if (result === 'lose') {
       await shell.cover(false, 300);
-      const lord = b.boss && { name: MOBS[b.boss].name, times: count(run, `lose:${b.boss}`) };
+      const lord = b.boss && times > 0 ? { name: MOBS[b.boss].name, times } : null;
       if (held) {
         const pick = await onceMoreWindow(run, lord!.times);
         if (pick === 'ease') this.ease();
         return { result, spoils, again: pick !== 'later' };
       }
       const tips = [fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null, b.boss && hindsight(leader(run).slots, this.charged)].filter((x) => x !== null);
-      if (await fallWindow(run, { lost, tips, young: quarryOf(run) !== null, lord })) this.ease();
+      if (await fallWindow(run, { lost, tips, young: quarryOf(run) !== null, lord, cave })) this.ease();
     }
     return { result, spoils };
   }
@@ -496,6 +502,8 @@ export class Fight {
 }
 
 const regionAt = (floor: FloorId): RegionId => ALL_FLOORS.find((f) => f.id === floor)!.region;
+/** 이 주인이나 왕이 사는 곳. 굴에서는 다른 곳에서 만난다 */
+const lairOf = (boss: BossId): RegionDef => Object.values(REGIONS).find((r) => r.boss === boss)!;
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 

@@ -1041,6 +1041,8 @@ SPOTS: dict[str, tuple[int, int]] = {
     "town": (56, 246), "meadow": (146, 250), "ratden": (232, 226), "foxden": (238, 154),
     "goblin": (160, 164), "haunt": (54, 158), "lake": (74, 84), "void": (176, 58),
 }
+# 나중에 생기는 곳. 지도에는 자리만 있고 그림은 화면이 얹는다
+LATER: dict[str, tuple[int, int]] = {"cave": (32, 205)}
 # 길이 지나는 점. 이름은 그곳의 발치
 TRAIL: list[str | Pt] = ["town", (100, 268), "meadow", (188, 266), "ratden", (262, 194), "foxden", (204, 176), "goblin",
                          (112, 186), "haunt", (24, 126), "lake", (124, 104), "void"]
@@ -1574,10 +1576,11 @@ def check(name: str, im: Image.Image) -> None:
 
 
 def check_map() -> None:
-    names = list(SPOTS)
+    spots = SPOTS | LATER
+    names = list(spots)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
-            if math.dist(SPOTS[a], SPOTS[b]) < 44:
+            if math.dist(spots[a], spots[b]) < 44:
                 raise SystemExit(f"지도: {a}와 {b}가 너무 가깝다")
 
 
@@ -1594,7 +1597,7 @@ def main() -> None:
         check(name, im)
     for name, im in made.items():
         save(im, name)
-    (SHEETS / "worldmap.json").write_text(json.dumps({k: list(v) for k, v in SPOTS.items()}), encoding="utf-8")
+    (SHEETS / "worldmap.json").write_text(json.dumps({k: list(v) for k, v in (SPOTS | LATER).items()}), encoding="utf-8")
     if "--preview" in sys.argv:
         to = Path(sys.argv[sys.argv.index("--preview") + 1])
         for name, im in made.items():

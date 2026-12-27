@@ -1,4 +1,6 @@
-import { AFTER, TIRED, TOLL } from '../../core/run';
+import { caveOpen } from '../../core/cave';
+import { AFTER, TIRED, TOLL, type Run } from '../../core/run';
+import { CAVE } from '../../data/cave';
 import { RANK_LEVELS, SLOTS } from '../../data/classes';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../../data/difficulty';
 import { DAYS, FORGE_MAX, FORGE_STEP } from '../../data/gear';
@@ -52,7 +54,10 @@ const odd = (): string => [
   `마력이 들지 않는 ${josa(named((s) => s.mp === 0), '은', '는')} 대신 거는 체력이 줄어든다.`,
 ].join(' ');
 
-const growth = (): Block[] => [
+/** 호랑이굴에서 달라지는 것은 굴이 열린 사람에게만 알린다 */
+const inCave = (run: Run | null, text: string): string => (run && caveOpen(run) ? ` ${CAVE.name}에서는 ${text}` : '');
+
+const growth = ({ run }: Reader): Block[] => [
   say('적을 쓰러뜨리면 경험치가 들어온다. 나보다 레벨이 높은 적일수록 많이 주고, 한참 낮은 적은 거의 주지 않는다. 레벨이 오르면 체력과 마력이 가득 찬다.'),
   say('경험치는 나누지 않고 서 있는 사람마다 그대로 받는다. 쓰러져 있으면 주인이나 왕을 이겼을 때만 받는다.'),
   {
@@ -61,7 +66,7 @@ const growth = (): Block[] => [
       { pic: { icon: 'mn_skill' }, name: '새 기술', tag: `${LEARN.join(', ')}레벨`, notes: [{ text: `싸움에는 ${SLOTS}개까지 들고 간다. 인물 창의 기술에서 바꿔 끼운다. 배운 기술이 ${SLOTS}개를 넘으면 권하는 짜임이 뜬다. 누르면 어울리는 것끼리 한꺼번에 끼운다.` }] },
       { pic: { icon: 'crown' }, name: '승급', tag: `${RANK_LEVELS.join(', ')}레벨`, notes: [{ text: '서당에서 두 갈래 가운데 하나를 고른다. 이름과 옷이 바뀌고 재주가 하나 몸에 밴다. 갈래는 언제든 다시 고른다.' }] },
       { pic: { icon: 'hammer' }, name: '벼리기', tag: `${FORGE_MAX}단까지`, notes: [{ text: `대장간에서 무기와 옷을 벼린다. 한 단마다 ${percent(FORGE_STEP)}씩 세진다.` }] },
-      { pic: { icon: 'ch_tusk' }, name: '노리개', tag: '한 사람에 하나', notes: [{ text: '사냥터의 주인과 왕이 하나씩 갖고 있다. 저마다 다른 힘이 있다.' }] },
+      { pic: { icon: 'ch_tusk' }, name: '노리개', tag: '한 사람에 하나', notes: [{ text: `사냥터의 주인과 왕이 하나씩 갖고 있다. 저마다 다른 힘이 있다.${inCave(run, '여러 개 단다.')}` }] },
     ],
   },
   head('숙련'),
@@ -78,14 +83,14 @@ const falling = ({ run }: Reader): Block[] => [
     kind: 'terms',
     of: [
       ['이겼을 때', `모두 체력 ${percent(AFTER.hp)}와 마력 ${percent(AFTER.mp)}를 되찾는다. 쓰러졌던 사람도 체력 ${percent(AFTER.up)}로 일어난다.`],
-      ['모두 쓰러지면', `서낭당에서 일어난다. 가진 돈의 ${percent(TOLL)}를 잃고, 레벨과 장비는 그대로다.`],
-      ['거듭 지면', `주인이나 왕에게 질 때마다 그쪽도 ${percent(TIRED.step)}씩 지친다. ${percent(TIRED.most)}까지 약해진다. ${DIFFICULTIES.spicy.name}에서는 지치지 않는다.`],
+      ['모두 쓰러지면', `서낭당에서 일어난다. 가진 돈의 ${percent(TOLL)}를 잃고, 레벨과 장비는 그대로다.${inCave(run, run?.difficulty === 'story' ? '쓰러진 층에서 일어난다.' : '굴 밖에서 일어난다.')}`],
+      ['거듭 지면', `주인이나 왕에게 질 때마다 그쪽도 ${percent(TIRED.step)}씩 지친다. ${percent(TIRED.most)}까지 약해진다. ${DIFFICULTIES.spicy.name}에서는 지치지 않는다.${inCave(run, '아직 이기지 못한 호랑이만 지친다.')}`],
     ],
   },
   head('난이도', '걸을 때 설정에서 바꾼다'),
   { kind: 'terms', of: DIFFICULTY_IDS.map((id) => [DIFFICULTIES[id].name, ended(DIFFICULTIES[id].desc)]) },
   // 이야기가 끝난 뒤의 일은 끝까지 본 사람에게만 알린다
-  ...(run && run.loop > 0 ? [head('다시 도는 밤'), say(`결말을 본 뒤에는 주인들이 돌아오고, 사냥터는 처음부터 다시 열린다. 온 사냥터의 레벨이 ${LOOP_LEVELS}씩 오른다. 하늘문 둘레에는 새 사냥터가 생긴다. 사람과 장비, 모은 것은 그대로다. 새 장비에는 ‘${DAYS[1]}’처럼 며칠째인지가 이름 앞에 붙는다.`)] : []),
+  ...(run && run.loop > 0 ? [head('다시 도는 밤'), say(`결말을 본 뒤에는 주인들이 돌아오고, 사냥터는 처음부터 다시 열린다. 온 사냥터의 레벨이 ${LOOP_LEVELS}씩 오른다. 하늘문 둘레에는 새 사냥터가 생긴다. 사람과 장비, 모은 것은 그대로다. 새 장비에는 ‘${DAYS[1]}’처럼 며칠째인지가 이름 앞에 붙는다.${inCave(run, '내려갈수록 더 뒷날의 것이 나온다.')}`)] : []),
 ];
 
 const saving = (): Block[] => [

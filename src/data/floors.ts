@@ -11,6 +11,7 @@ export type PropKind =
   | 'gatepiece0' | 'floating0' | 'floating1' | 'lostsign0' | 'cursor' | 'savestone0'
   | 'willow' | 'inn' | 'smithy' | 'school' | 'board' | 'gate' | 'stele' | 'well' | 'house0' | 'house1' | 'jars' | 'lamp' | 'sotdae' | 'stall0' | 'stall1' | 'stall2' | 'table' | 'haystack'
   | 'wall' | 'wall1' | 'wall2' | 'wallv' | 'lily0' | 'lily1' | 'reeds'
+  | 'maw0' | 'maw1' | 'maw2' | 'rope0' | 'rubble0'
   | DenPropKind;
 
 export interface RegionDef {

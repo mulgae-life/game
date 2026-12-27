@@ -85,6 +85,12 @@
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     gap: calc(14 * var(--u));
   }
+  /* 왼쪽이 짧은 쪽에서는 낮은 화면에서도 목록만 굴러간다 */
+  .twofold .pinned > :first-child {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
 }
 /* 왼쪽 덩이가 다 보일 만큼 높으면, 오른쪽을 굴리는 동안에도 제자리에 둔다 */
 @media (min-width: 540px) and (min-height: 560px) and (orientation: landscape), (min-width: 680px) and (min-height: 560px) {
@@ -393,7 +399,7 @@ input[type='range']::-moz-range-thumb {
     --gap: 0.4em;
   }
   /* 내용이 긴 창은 더 벌려 굴리는 일을 줄인다 */
-  .window:is(.twofold, .broad, .school) {
+  .window:is(.twofold, .broad, .school, .picks) {
     --wide: min(calc(52 * var(--fs)), calc(var(--safe-w) - 16px));
   }
   .tabs.text .tab {

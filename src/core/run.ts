@@ -1,8 +1,9 @@
 import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
-import { DEN_IDS, KING_CHARMS, denOf } from '../data/dens';
+import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
+import { DEN_IDS, KING_CHARMS, denHome, denOf } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
-import { BOSS_IDS, MOBS, escortOf, isBoss, isLord, keeperOf } from '../data/mobs';
+import { BOSS_IDS, LOOP_LEVELS, MOBS, escortOf, isBoss, isLord, keeperOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
@@ -11,9 +12,10 @@ import type { FeatId } from '../data/feats';
 import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
 import { makeField, walkable, type Field, type MobGroup } from './field';
-import { gearStep, rollGear, stepOf } from './loot';
+import { gearGain, gearStep, priceOf, rollGear, stepOf, type GearSource } from './loot';
 import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
+import { shutRoads } from './room';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
 import type { Bag, Battle, BossId, CharmId, ClassId, DenId, Difficulty, Dir, Gear, Hero, ItemId, LordId, MobId, Pt, RegionId, SkillId, StoryRegion, WishKind } from './types';
 
@@ -71,12 +73,19 @@ export interface Run {
 export const floorOf = (run: Run): FloorDef => ALL_FLOORS[run.depth]!;
 export const regionOf = (run: Run): RegionDef => REGIONS[floorOf(run).region];
 export const leader = (run: Run): Hero => run.party[0]!;
+/** 지금 있는 호랑이굴의 층. 굴 밖이면 0이다. 굴 안에서 depth는 이 층이 빌린 사냥터의 층이다 */
+export const caveOf = (run: Run): number => count(run, 'cave');
+/** 마지막으로 나선 곳이 굴이라는 깃발. 거듭 드나드는 사람이 지도에서 굴을 매번 다시 고르지 않게 한다 */
+export const LAST_CAVE = 'cave:last';
 /** 지금 있는 곳의 이름. 한 층뿐인 사냥터에는 층을 적지 않는다 */
 export function placeOf(run: Run): string {
   if (run.place === 'town') return '버들골';
+  if (caveOf(run) > 0) return caveName(caveOf(run));
   const { region, stage } = floorOf(run);
   return `${REGIONS[region].name}${floorsOf(region).length > 1 ? ` ${stage + 1}층` : ''}`;
 }
+/** 지금 있는 곳을 그리는 데 그림이 드는 사냥터. 굴에는 여러 곳의 몹이 섞여 있다 */
+export const landsHere = (run: Run): RegionId[] => [...new Set([regionOf(run).id, ...run.field.groups.flatMap((g) => g.mobs.flatMap((m) => denHome(m) ?? []))])];
 export const flagged = (run: Run, flag: string): boolean => run.flags.includes(flag);
 export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
 
@@ -167,6 +176,7 @@ export function resettle(run: Run): void {
 
 export function goTown(run: Run): Run {
   run.place = 'town';
+  delete run.tally.cave;
   resettle(run);
   run.pos = { ...TOWN_START };
   run.facing = 'down';
@@ -179,6 +189,8 @@ export function enter(run: Run, depth: number): Run {
   if (!d) throw new Error(`없는 층입니다: ${depth}`);
   const { boss } = REGIONS[d.region];
   run.place = 'field';
+  delete run.tally.cave;
+  lowerFlag(run, LAST_CAVE);
   run.depth = depth;
   if (!isDen(d.region)) run.reached = Math.max(run.reached, depth);
   run.field = makeField(run.rng, d, {
@@ -208,7 +220,8 @@ export function joinMate(run: Run): Hero | null {
 /** 걷는 동안 조금씩 기운을 되찾는다 */
 export function stepRegen(run: Run): void {
   tally(run, 'step');
-  if (count(run, 'step') % 2) return;
+  // 굴의 방은 좁아서 제자리를 맴돌며 채우는 일이 된다
+  if (caveOf(run) > 0 || count(run, 'step') % 2) return;
   for (const h of run.party) {
     const s = statsOf(h);
     h.hp = Math.min(s.maxHp, h.hp + Math.max(1, Math.round(s.maxHp * 0.007)));
@@ -263,18 +276,30 @@ export const AFTER = { hp: 0.05, mp: 0.1, up: 0.3 };
 /** 모두 쓰러졌을 때 잃는 돈의 몫 */
 export const TOLL = 0.2;
 
+/** 이 주인이나 왕에게 거듭 진 횟수를 세는 칸. 굴의 호랑이는 밖에서 만난 호랑이와 다르다. 길을 막은 왕과 이미 이긴 호랑이는 비켜 갈 수 있어 세지 않는다 */
+function losses(run: Run, boss: BossId): string | null {
+  const floor = caveOf(run);
+  if (floor === 0) return `lose:${boss}`;
+  return hallOf(floor) === 'tiger' && floor > count(run, 'cave:gate') ? 'cave:lose' : null;
+}
+export function lossesTo(run: Run, boss: BossId): number {
+  const key = losses(run, boss);
+  return key ? count(run, key) : 0;
+}
 /** 여러 번 진 사람이 막히지 않게 한다. 매운맛에서는 봐주지 않는다 */
-export const tiredOf = (run: Run, boss: BossId): number => (run.difficulty === 'spicy' ? 0 : Math.min(TIRED.most, count(run, `lose:${boss}`) * TIRED.step));
+export const tiredOf = (run: Run, boss: BossId): number => (run.difficulty === 'spicy' ? 0 : Math.min(TIRED.most, lossesTo(run, boss) * TIRED.step));
 
 /** 불가살이를 고치기 전에 나오는 장면 */
 const VOID_SCENES = ['void-confess', 'void-names', 'void-lords', 'void-fixed'].map((id) => `scene:${id}`);
 
 export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   const boss = g.boss ? (g.mobs.find(isBoss) ?? null) : null;
+  const floor = caveOf(run);
   // 고치기 전에는 지는 일이 없다. 그런데 이미 본 장면이 있으면 싸우다 창을 닫은 것이라 처음부터 다시 보여 준다
   if (boss === 'bulgasari' && !flagged(run, 'void-fixed')) run.flags = run.flags.filter((f) => !VOID_SCENES.includes(f));
   return startBattle({
-    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: loopIn(run, regionOf(run).id), difficulty: run.difficulty,
+    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: floor > 0 ? 0 : loopIn(run, regionOf(run).id), difficulty: run.difficulty,
+    ...(floor > 0 && { deep: { level: caveLevel(floor), might: caveMight(floor) }, strung: Object.fromEntries(run.party.map((h) => [h.uid, strungOf(run, h.uid)])) }),
     momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, purse: run.coins, mended: run.loop > 0 || flagged(run, 'void-fixed'), flags: run.flags,
   });
 }
@@ -316,26 +341,32 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     run.party.forEach((h) => (h.hp = Math.max(h.hp, 1)));
     return null;
   }
+  const floor = caveOf(run);
   if (b.over !== 'win') {
-    if (b.boss) tally(run, `lose:${b.boss}`);
+    const key = b.boss && losses(run, b.boss);
+    if (key) tally(run, key);
     return null;
   }
 
   for (const mob of b.slain) {
     tally(run, 'kill');
-    tally(run, `kill:${mob}`);
+    // 굴의 왕과 호랑이는 밖에서 만나는 이와 생김새만 같다
+    if (floor === 0 || !isBoss(mob)) tally(run, `kill:${mob}`);
   }
   // 왕에게 불려 나올 때만 볼 수 있는 것은 얻을 것이 없어도 도감에는 센다. 산삼 잎은 건드리면 쓰러지지 않고 진다
   for (const u of b.units) if (u.mem.hollow && (u.hp <= 0 || u.mem.spent) && keeperOf(u.mob!)) tally(run, `kill:${u.mob}`);
   run.field.groups = run.field.groups.filter((x) => x.id !== g.id);
   const got: Spoils = { coins: Math.max(0, b.coins), acorn: 0, items: {} };
+  const tiger = floor > 0 && hallOf(floor) === 'tiger';
   for (const mob of b.slain) {
     const m = MOBS[mob];
     if (chance(run.rng, m.drop?.acorn ?? 0)) got.acorn += int(run.rng, 1, 3);
     for (const id of ITEM_IDS) if (chance(run.rng, m.drop?.[id] ?? 0)) got.items[id] = (got.items[id] ?? 0) + 1;
-    if (chance(run.rng, m.gear)) run.loot.push(roll(run, isBoss(mob)));
+    // 굴의 호랑이가 지키던 것은 셋을 보여 주고 고르게 한다
+    if (chance(run.rng, m.gear) && !(tiger && isBoss(mob))) run.loot.push(roll(run, isBoss(mob) ? 'boss' : 'pack'));
   }
-  if (g.boss) beatBoss(run, b, got);
+  if (floor > 0) passGuard(run, g, floor, got);
+  else if (g.boss) beatBoss(run, b, got);
   // 쓰러졌던 동료는 전투가 끝나면 털고 일어난다
   for (const h of run.party) {
     const s = statsOf(h);
@@ -345,11 +376,39 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   return pocket(run, got);
 }
 
+/** 굴에서 고르지 않은 장비가 있다는 깃발 */
+export const PICK = 'owe:pick';
+
+/** 굴의 길을 지키던 무리를 이겼다. 호랑이였으면 다음에는 이 아래에서 시작한다 */
+function passGuard(run: Run, g: MobGroup, floor: number, got: Spoils): void {
+  shutRoads(run.field, g);
+  if (hallOf(floor) !== 'tiger') return;
+  if (floor > count(run, 'cave:gate')) {
+    run.tally['cave:gate'] = floor;
+    delete run.tally['cave:lose'];
+  }
+  got.items.ginseng = (got.items.ginseng ?? 0) + 1;
+  for (let i = 0; i < CAVE.picks; i++) run.loot.push(roll(run, 'tiger'));
+  raiseFlag(run, PICK);
+}
+
+/** 호랑이가 지키던 장비 가운데 하나만 갖는다. 지금 것보다 나으면 바로 갈아입고 그 장비를 돌려준다 */
+export function pickLoot(run: Run, i: number): Gear | null {
+  const three = run.loot.splice(-CAVE.picks);
+  const mine = three[i];
+  if (!mine) throw new Error(`고를 수 없는 장비입니다: ${i}`);
+  run.loot.unshift(mine);
+  lowerFlag(run, PICK);
+  if (gearGain(wearer(run, mine), mine) <= 0) return null;
+  takeLoot(run, true);
+  return mine;
+}
+
 function beatBoss(run: Run, b: Battle, got: Spoils): void {
   if (!b.boss) throw new Error('주인이 없는 싸움입니다');
   if (!run.beaten.includes(b.boss)) run.beaten.push(b.boss);
   run.tally[`lose:${b.boss}`] = 0;
-  run.loot.push(roll(run, true));
+  run.loot.push(roll(run, 'boss'));
   const charm = charmFrom(b.boss);
   if (!run.charms.includes(charm)) {
     run.charms.push(charm);
@@ -373,12 +432,19 @@ export const CHARM_OF: Record<LordId, CharmId> = {
 /** 이 주인이나 왕이 주는 노리개 */
 export const charmFrom = (id: BossId): CharmId => (isLord(id) ? CHARM_OF[id] : KING_CHARMS[id]);
 
+/** 지금 있는 곳에서 나오는 장비의 급. 굴에서는 그 레벨의 사냥터에서 나올 것이 나온다 */
+function gradeOf(run: Run): { tier: number; loop: number } {
+  if (caveOf(run) === 0) return { tier: regionOf(run).tier, loop: run.loop };
+  const step = ((caveLevel(caveOf(run)) - REGIONS.meadow.advise) * REGION_IDS.length) / LOOP_LEVELS;
+  return { tier: step % REGION_IDS.length, loop: Math.floor(step / REGION_IDS.length) };
+}
+
 /** 비어 있거나 오래된 자리일수록 새 장비가 잘 나온다. 운이 나빠 한 사람만 맨몸으로 남지 않게 한다 */
-function roll(run: Run, boss: boolean): Gear {
-  const { tier } = regionOf(run);
-  const here = gearStep(tier, run.loop);
+function roll(run: Run, from: GearSource): Gear {
+  const { tier, loop } = gradeOf(run);
+  const here = gearStep(tier, loop);
   return rollGear(run.rng, {
-    tier, loop: run.loop, classes: run.party.map((h) => h.cls), boss,
+    tier, loop, classes: run.party.map((h) => h.cls), from,
     need: (cls, slot) => {
       // 아직 정리하지 않은 것 가운데 같은 자리의 것이 있으면 다른 자리를 채운다
       if (run.loot.some((g) => g.cls === cls && g.slot === slot)) return 0.2;
@@ -386,6 +452,22 @@ function roll(run: Run, boss: boolean): Gear {
       return worn ? 1 + Math.min(3, Math.max(0, here - stepOf(worn))) : 5;
     },
   });
+}
+
+/** 떠돌이 장수가 굴에서만 파는 보따리. 그 깊이의 귀한 장비를 파는 값의 몇 배를 받고, 몇 번 굴려 가장 나은 것이 들어 있는지 */
+const BUNDLE = { markup: 2.5, tries: 6 };
+export function bundlePrice(run: Run): number {
+  const { tier, loop } = gradeOf(run);
+  return Math.round(priceOf(gearStep(tier, loop), 2) * BUNDLE.markup);
+}
+export const bundleLeft = (run: Run, i: number): boolean => caveOf(run) > 0 && run.field.spots[i]?.used === false;
+export function buyBundle(run: Run, i: number): boolean {
+  if (!bundleLeft(run, i) || run.coins < bundlePrice(run)) return false;
+  run.coins -= bundlePrice(run);
+  run.field.spots[i]!.used = true;
+  const gain = (g: Gear): number => gearGain(wearer(run, g), g);
+  run.loot.push(Array.from({ length: BUNDLE.tries }, () => roll(run, 'boss')).reduce((a, b) => (gain(b) > gain(a) ? b : a)));
+  return true;
 }
 
 /** 싸우며 배웠지만 아직 알리지 않은 주인공의 기술. 빈 자리가 있으면 이미 끼워져 있다 */
@@ -410,9 +492,9 @@ export function openChest(run: Run, i: number): Spoils | null {
   if (!c || c.open || c.mimic || run.field.groups.some((g) => g.id === MIMIC_ID + i)) return null;
   c.open = true;
   tally(run, 'chest');
-  const tier = gearStep(regionOf(run).tier, run.loop);
-  run.loot.push(roll(run, false));
-  return pocket(run, { coins: Math.round(int(run.rng, 12, 26) * (1 + tier)), acorn: 0, items: { meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1), talisman: chance(run.rng, 0.35) ? 1 : 0 } });
+  const { tier, loop } = gradeOf(run);
+  run.loot.push(roll(run, caveOf(run) > 0 ? 'boss' : 'pack'));
+  return pocket(run, { coins: Math.round(int(run.rng, 12, 26) * (1 + gearStep(tier, loop))), acorn: 0, items: { meat: int(run.rng, 0, 2), wine: int(run.rng, 0, 1), talisman: chance(run.rng, 0.35) ? 1 : 0 } });
 }
 
 /** 상자 속에 숨어 있던 것이 덤빈다. 이기면 상자를 열 수 있다 */
@@ -435,12 +517,18 @@ export function drinkSpring(run: Run, i: number): boolean {
   return true;
 }
 
+/** 여기서 빈 소원이 이어지는 싸움 수. 굴의 쉬는 층에서 빌면 그 묶음의 호랑이까지 간다 */
+export function wishFor(run: Run): number {
+  const floor = caveOf(run);
+  return floor > 0 && hallOf(floor) === 'rest' ? CAVE.stretch - CAVE.rest : WISH.fights;
+}
+
 export function stackCairn(run: Run, i: number, kind: WishKind): boolean {
   const s = run.field.spots[i];
   if (!s || s.used || s.kind !== 'cairn') return false;
   s.used = true;
   tally(run, 'cairn');
-  run.wish = { kind, left: WISH.fights };
+  run.wish = { kind, left: wishFor(run) };
   return true;
 }
 
@@ -486,6 +574,15 @@ export function wearCharm(run: Run, uid: string, id: CharmId | null): void {
   keepShare(h, () => (h.charm = id));
 }
 
+/** 굴에서 사람마다 더 단 노리개를 적는 깃발. 단 차례대로 남는다 */
+export const strungFlag = (uid: string, id: CharmId | ''): string => `cave:wear:${uid}:${id}`;
+/** 굴에서 이 사람이 더 단 노리개. 이 층에서 다는 수만큼만 힘을 낸다 */
+export function strungOf(run: Run, uid: string, floor = caveOf(run)): CharmId[] {
+  const own = strungFlag(uid, '');
+  const free = run.charms.filter((id) => run.party.every((h) => h.charm !== id));
+  return run.flags.filter((f) => f.startsWith(own)).flatMap((f) => free.find((id) => f === own + id) ?? []).slice(0, charmsAt(floor) - (run.party.find((h) => h.uid === uid)?.charm ? 1 : 0));
+}
+
 /** 손수 끼워 준 적이 없는 동료는 권하는 짜임을 따른다. 새 기술을 배웠을 때와, 권하는 짜임이 달라진 판을 이어 할 때 맞춘다 */
 export function followPlans(run: Run): void {
   for (const h of run.party) if (h.uid !== 'me' && !h.picked) h.slots = suggest(h.cls, h.level, run.flags);
@@ -501,12 +598,14 @@ export function takeBuild(run: Run, h: Hero, i: number): void {
 
 // ───────── 쓰러짐과 다음 바퀴 ─────────
 
-/** 모두 쓰러졌을 때. 서낭당에서 되살아나고 돈을 조금 잃는다. stay면 잃는 것 없이 쓰러진 자리에서 일어난다 */
+/** 모두 쓰러졌을 때. 서낭당에서 되살아나고 돈을 조금 잃는다. 굴에서는 밖에서 깨어난다. stay면 잃는 것 없이 쓰러진 자리에서 일어난다 */
 export function revive(run: Run, stay = false): number {
   const lost = stay ? 0 : Math.floor(run.coins * TOLL);
   run.coins -= lost;
   tally(run, 'fall');
-  if (!stay) {
+  // 이야기 난이도에서는 굴에서도 쓰러진 층에서 다시 한다
+  if (caveOf(run) > 0 && run.difficulty !== 'story') goTown(run);
+  else if (!stay) {
     run.pos = { ...run.field.start };
     run.facing = 'down';
   }

@@ -1,0 +1,125 @@
+/* ───────── 호랑이굴 ───────── */
+
+.racks {
+  display: grid;
+  gap: calc(4 * var(--u));
+}
+/* 이름 자리가 모자라면 노리개가 아랫줄로 내려간다 */
+.racks .wearer {
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u)) 0.5em;
+  padding-block: calc(2 * var(--u));
+  line-height: 1.15;
+}
+.racks .wearer > span:not(.rack) {
+  flex: 1 1 5em;
+  min-width: 0;
+}
+.racks .rack {
+  margin-left: auto;
+}
+.racks .wearer > span:not(.rack) > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 단 노리개와 빈자리 */
+.rack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u));
+}
+.rack .icon {
+  margin: 0;
+}
+.rack .blank {
+  width: calc(24 * var(--pic));
+  height: calc(24 * var(--pic));
+  border: var(--u) dashed currentcolor;
+  opacity: 0.35;
+}
+.cave .set-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cave .set-row > p {
+  flex: 1 0 auto;
+}
+.cave .choice .tab {
+  min-width: var(--tap);
+  padding-inline: calc(4 * var(--u));
+  white-space: nowrap;
+}
+/* 인물 창에서 무엇을 달았는지와 알아서 다는 단추. 긴 목록을 굴리는 동안 위에 붙어 있다 */
+.cave-worn {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(4 * var(--u)) calc(8 * var(--u));
+  padding-block: calc(2 * var(--u));
+  background: var(--sheet);
+  /* 창의 위쪽 여백으로 지나가는 줄까지 가린다 */
+  box-shadow: 0 calc(-10 * var(--u)) 0 var(--sheet);
+}
+.cave-worn > p {
+  grid-column: 1 / -1;
+}
+/* 한 줄로 이어진 창에서는 위에 붙은 칸에만 보인다 */
+.pinned .hero-card .rack {
+  display: none;
+}
+/* 셋 가운데 하나 고르기 */
+.treasures {
+  display: grid;
+  gap: calc(6 * var(--u));
+}
+.treasure {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(5 * var(--u)) calc(8 * var(--u));
+  padding: calc(8 * var(--u));
+  text-align: left;
+}
+.treasure > :is(small, .diff) {
+  grid-column: 1 / -1;
+}
+.treasure .diff {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.8em;
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+}
+.treasure .diff > span {
+  display: flex;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+/* 오르내리는 수의 빛깔이 밝은 바탕에 맞춘 것이라 고른 칸도 밝게 둔다 */
+.treasure[aria-pressed='true'] {
+  background: var(--hanji-light);
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--lacquer);
+  color: inherit;
+}
+@media (min-width: 540px) and (orientation: landscape), (min-width: 680px) {
+  /* 두 덩이로 나뉜 창에서는 왼쪽의 인물 칸에 보인다 */
+  .pinned .hero-card .rack {
+    display: flex;
+  }
+  .cave-worn .rack {
+    display: none;
+  }
+  .cave-worn > p {
+    grid-area: 1 / 1;
+  }
+  .window.picks {
+    width: var(--wide);
+  }
+  .treasures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

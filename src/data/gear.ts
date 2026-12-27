@@ -158,7 +158,21 @@ export const CHARMS = {
   ...DEN_CHARMS(H),
 } satisfies Record<CharmId, CharmDef>;
 
-export const charmOf = (u: { charm: CharmId | null }): CharmDef | null => (u.charm ? CHARMS[u.charm] : null);
+type Worn = { charm: CharmId | null; strung?: CharmId[] };
+export const wears = (u: Worn, id: CharmId): boolean => u.charm === id || u.strung?.includes(id) === true;
+
+const merged = new Map<string, CharmDef>();
+/** 달고 있는 노리개의 효과. 여러 개를 달았으면 하나로 합친다. 효과의 칸은 노리개마다 달라서 합쳐도 섞이지 않는다 */
+export function charmOf(u: Worn): CharmDef | null {
+  const one = u.charm ? CHARMS[u.charm] : null;
+  if (!u.strung?.length) return one;
+  const key = `${u.charm} ${u.strung.join(' ')}`;
+  const known = merged.get(key);
+  if (known) return known;
+  const all: CharmDef = Object.assign({}, ...u.strung.map((id) => CHARMS[id]), one);
+  merged.set(key, all);
+  return all;
+}
 
 /** 대장간에서 한 단계 벼릴 때마다 능력치가 느는 비율. 무기는 공격과 마력, 옷은 체력과 방어 */
 export const FORGE_STEP = 0.04;

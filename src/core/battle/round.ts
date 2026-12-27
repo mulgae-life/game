@@ -1,12 +1,12 @@
 import { STANCE_IDS, SKILLS } from '../../data/skills';
 import { ARTS } from '../../data/classes';
-import { CHARMS, charmOf } from '../../data/gear';
+import { CHARMS, charmOf, wears } from '../../data/gear';
 import { MOBS, numbTo, planted } from '../../data/mobs';
 import { STATUSES } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import { heroUnit, type Flags } from '../party';
 import { chance, next, type Rng } from '../rng';
-import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StatusId, Unit, WishKind } from '../types';
+import type { Bag, Battle, BattleEvent, BattleResult, BossId, CharmId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StatusId, Unit, WishKind } from '../types';
 import { react, ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
 import { hurt, lose, mend, raise, refill, seared, tickOf, wishedAtk } from './damage';
@@ -42,7 +42,11 @@ export interface BattleSetup {
   mended?: boolean;
   /** 승급하며 고른 갈래가 적힌 깃발 */
   flags?: Flags;
+  /** 호랑이굴에서 사람마다 더 단 노리개 */
+  strung?: Record<string, CharmId[]>;
   yard?: Battle['yard'];
+  /** 호랑이굴의 층이 정한 적의 레벨과 세기 */
+  deep?: Battle['deep'];
   /** 적이 설 줄. 적지 않으면 몹마다 정해진 줄에 선다 */
   rows?: (0 | 1)[];
 }
@@ -51,15 +55,15 @@ export function startBattle(s: BattleSetup): Battle {
   const b: Battle = {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
     round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [], downs: 0, landed: [], line: [],
-    wish: s.wish ?? null, growth: {}, purse: s.purse ?? 0, yard: s.yard ?? null, law: null,
+    wish: s.wish ?? null, growth: {}, purse: s.purse ?? 0, yard: s.yard ?? null, deep: s.deep ?? null, law: null,
   };
   for (const h of s.heroes) {
-    const u = heroUnit(h, s.flags);
+    const u = heroUnit(h, s.flags, s.strung?.[h.uid]);
     // 쓰러진 채 들어오지 않게 한다
     if (u.hp <= 0) u.hp = 1;
     u.lane = freeLane(b, 'ally', u.row);
     // 겨울잠 이불을 쓰면 숨은 채 시작한다
-    if (u.charm === 'gamtu') u.status.hide = CHARMS.gamtu.turns;
+    if (wears(u, 'gamtu')) u.status.hide = CHARMS.gamtu.turns;
     u.atk = wishedAtk(b, u.atk);
     if (b.wish === 'def') u.mem.shelter = 1;
     b.units.push(u);
@@ -298,7 +302,7 @@ function rescued(b: Battle, ev: BattleEvent[]): boolean {
 function coin(b: Battle, ev: BattleEvent[]): boolean {
   let back = false;
   for (const u of fallen(b, 'ally')) {
-    if (u.charm !== 'deathcoin' || !spend(u, 'deathcoin')) continue;
+    if (!wears(u, 'deathcoin') || !spend(u, 'deathcoin')) continue;
     ev.push({ t: 'log', text: `${u.name}, 노잣돈을 치르고 돌아왔다`, tone: 'gold' });
     raise(ev, u, CHARMS.deathcoin.by);
     back = true;

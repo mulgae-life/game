@@ -1,8 +1,10 @@
 import { EXP_PER_LEVEL } from '../core/battle';
+import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
 import { artsOf, awaited, knownSkills, slotSkill, statsOf, titleOf, wornBuild } from '../core/party';
-import { helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
+import { caveOf, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
 import { ARTS, BUILDS, CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
+import { charmsAt } from '../data/cave';
 import { CHARMS, FORGE_MAX, STAT, type StatId } from '../data/gear';
 import { FIELD_ITEMS, ITEMS } from '../data/items';
 import { MASTERY_NAMES, SKILLS } from '../data/skills';
@@ -18,11 +20,15 @@ function gearLine(h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
   return el('div', 'gear', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? `gear-name r${g.rarity}` : 'gear-name', g ? g.name : BARE[slot], lv > 0 && el('span', 'forged', ` ${lv >= FORGE_MAX ? '끝까지 벼림' : `${lv}단`}`)), g && el('p', 'gear-sub', gearStats(g))));
 }
 
+/** 굴에서 단 노리개와 빈자리 */
+export const rack = (worn: readonly CharmId[], most: number): HTMLElement =>
+  el('span', 'rack', ...Array.from({ length: most }, (_, i) => (worn[i] ? icon(CHARMS[worn[i]].icon) : el('i', 'blank'))));
+
 type Tab = 'body' | 'skills' | 'charm';
 const TABS: [Tab, string][] = [['body', '능력'], ['skills', '기술'], ['charm', '노리개']];
 
-/** 인물 창. 능력과 장비를 보고, 전투에 들고 갈 기술과 노리개를 고르고, 떡과 식혜를 먹인다 */
-export function heroWindow(run: Run, first: string, onChange: () => void, page: Tab = 'body'): Promise<void> {
+/** 인물 창. 능력과 장비를 보고, 전투에 들고 갈 기술과 노리개를 고르고, 떡과 식혜를 먹인다. floor는 노리개를 여러 개 다는 굴의 층이다 */
+export function heroWindow(run: Run, first: string, onChange: () => void, page: Tab = 'body', floor = caveOf(run)): Promise<void> {
   return openWindow<void>({
     title: '인물',
     cls: 'hero-window twofold paged',
@@ -33,6 +39,8 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
       let open: Tab = page;
       /** 갈아 끼우려고 고른 기술 자리 */
       let at: number | null = null;
+      /** 노리개를 늘어놓은 차례. 쪽을 열거나 사람을 바꿀 때만 단 것을 앞에 모은다. 달고 떼는 동안에는 누른 줄이 제자리에 있어야 한다 */
+      let order: CharmId[] = [];
       const people = el('div', { class: 'tabs', attrs: { role: 'tablist', 'aria-label': '일행' } });
       const pages = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
@@ -131,19 +139,35 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
 
       const charmPage = (h: Hero): HTMLElement[] => {
         if (run.charms.length === 0) return [el('p', '', '아직 노리개가 없다. 사냥터의 주인과 왕이 하나씩 갖고 있다.')];
+        const deep = floor > 0;
+        const worn = (x: Hero): CharmId[] => (deep ? wornIn(run, x.uid, floor) : x.charm ? [x.charm] : []);
+        const most = deep ? charmsAt(floor) : 1;
+        const full = deep && worn(h).length >= most;
         const row = (id: CharmId): HTMLElement => {
           const c = CHARMS[id];
-          const who = run.party.find((x) => x.charm === id);
+          const who = run.party.find((x) => worn(x).includes(id));
           const mine = who?.uid === h.uid;
-          const b = about(c.name, button(mine ? '뗀다' : '단다', () => {
-            wearCharm(run, h.uid, mine ? null : id);
+          const b = about(c.name, button(mine ? '뗀다' : full ? '바꾼다' : '단다', () => {
+            if (!deep) wearCharm(run, h.uid, mine ? null : id);
+            else if (mine) takeOff(run, id, floor);
+            else putOn(run, h.uid, id, floor);
             uiSound('equip');
             changed();
           }, mine ? 'btn main' : 'btn'));
           b.dataset.sound = 'none';
           return el('div', 'goods', icon(c.icon), el('div', '', el('p', '', c.name, who && !mine && el('span', 'info-note', ` ${who.name}`)), el('p', 'gear-sub', c.desc)), b);
         };
-        return [el('p', 'gear-sub', '한 사람에 하나씩 단다. 다른 사람 것을 고르면 서로 바꾼다.'), ...run.charms.map(row)];
+        if (!deep) return [el('p', 'gear-sub', '한 사람에 하나씩 단다. 다른 사람 것을 고르면 서로 바꾼다.'), ...run.charms.map(row)];
+        const fill = button('알아서 단다', () => {
+          fillCharms(run, floor);
+          order = [];
+          uiSound('equip');
+          changed();
+        });
+        fill.dataset.sound = 'none';
+        fill.disabled = !canFill(run, floor);
+        if (order.length === 0) order = [...worn(h), ...run.charms.filter((id) => !worn(h).includes(id))];
+        return [el('div', 'cave-worn', rack(worn(h), most), fill, el('p', 'gear-sub', `${floor}층에서는 한 사람에 ${most}개까지 단다. ${full ? '더 고르면 맨 뒤의 것과 바꾼다.' : '다른 사람 것을 고르면 가져온다.'}`)), ...order.map(row)];
       };
 
       const draw = (): void => {
@@ -154,6 +178,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
           ...run.party.map((x) => tab(face(x.cls, x.rank), x === h, () => {
             uid = x.uid;
             at = null;
+            order = [];
             redraw();
           }, { name: x.name })),
         );
@@ -161,12 +186,14 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
           ...TABS.map(([id, name]) => tab(name, id === open, () => {
             open = id;
             at = null;
+            order = [];
             redraw();
           })),
         );
-        const card = el('div', 'hero-card', heroSprite(h.cls, 'idle', h.rank), el('div', '', el('b', '', h.name), el('p', '', `${titleOf(h, run.flags)} ${h.level}레벨`), el('span', 'bar bar-exp', el('i', { class: 'fill', style: { width: `${(h.exp / EXP_PER_LEVEL) * 100}%` } })), el('p', 'gear-sub', `다음 레벨까지 ${EXP_PER_LEVEL - h.exp}`), h.charm && el('p', 'gear-sub', icon(CHARMS[h.charm].icon), CHARMS[h.charm].name)));
+        const card = el('div', 'hero-card', heroSprite(h.cls, 'idle', h.rank), el('div', '', el('b', '', h.name), el('p', '', `${titleOf(h, run.flags)} ${h.level}레벨`), el('span', 'bar bar-exp', el('i', { class: 'fill', style: { width: `${(h.exp / EXP_PER_LEVEL) * 100}%` } })), el('p', 'gear-sub', `다음 레벨까지 ${EXP_PER_LEVEL - h.exp}`), floor > 0 ? rack(wornIn(run, h.uid, floor), charmsAt(floor)) : h.charm && el('p', 'gear-sub', icon(CHARMS[h.charm].icon), CHARMS[h.charm].name)));
         const [side, main] = open === 'skills' ? skillsPage(h) : open === 'body' ? bodyPage(h) : [[], charmPage(h)];
-        body.classList.toggle('brief', open === 'skills');
+        body.classList.toggle('brief', open !== 'body');
+        body.classList.toggle('pinned', open === 'charm');
         body.replaceChildren(el('div', 'stack', people, card, pages, ...side), el('div', 'stack', ...main));
       };
       draw();

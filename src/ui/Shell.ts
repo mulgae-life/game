@@ -1,4 +1,6 @@
+import type { Wish } from '../core/run';
 import type { Dir } from '../core/types';
+import { wishDef } from '../data/wishes';
 import type { Plate } from '../scale';
 import type { Switches } from './BattlePanel';
 import { BattlePanel, type Pointer } from './BattlePanel';
@@ -277,9 +279,11 @@ export class Shell {
     return this.talk.open ? this.talkCover() : this.covered;
   }
 
-  setPurse(coins: number, acorns: number): void {
-    this.purse.replaceChildren(icon('it_coin'), digits(coins), ...(acorns > 0 ? [el('span', 'acorns', icon('it_acorn'), String(acorns))] : []));
-    this.purse.setAttribute('aria-label', `돈 ${jeon(coins)}, 도토리 ${acorns}개`);
+  /** 돈과 도토리, 돌탑에 빈 소원이 남은 수 */
+  setPurse(coins: number, acorns: number, wish: Wish | null): void {
+    const held: [string, number][] = [['it_acorn', acorns], ...(wish ? [[wishDef(wish.kind).icon, wish.left] as [string, number]] : [])];
+    this.purse.replaceChildren(icon('it_coin'), digits(coins), ...held.filter(([, n]) => n > 0).map(([pic, n]) => el('span', 'held', icon(pic), String(n))));
+    this.purse.setAttribute('aria-label', `돈 ${jeon(coins)}, 도토리 ${acorns}개${wish ? `, 돌탑의 소원 ${wish.left}번` : ''}`);
   }
 
   /** 기술 이름을 잠깐 띄운다. 주인과 싸우는 동안에는 체력 막대 안에 나온다 */

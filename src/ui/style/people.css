@@ -10,6 +10,7 @@
 }
 .hero-card > div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(3 * var(--u));
 }
 .hero-card .hero-sprite {
@@ -239,6 +240,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.6em;
+  }
+  /* 단 노리개는 한 줄로 늘어놓는다 */
+  .brief.pinned .hero-card {
+    flex-basis: 100%;
   }
   .brief .hero-card :is(.hero-sprite, .bar, .gear-sub) {
     display: none;

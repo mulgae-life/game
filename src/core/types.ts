@@ -320,6 +320,8 @@ export interface Unit {
   mastery: Partial<Record<SkillId, Mastery>>;
   arts: ArtId[];
   charm: CharmId | null;
+  /** 호랑이굴에서 더 단 노리개 */
+  strung?: CharmId[];
   /** 한 전투에 한 번뿐인 것들을 썼는지 */
   spent: string[];
   counters: number;
@@ -421,6 +423,8 @@ export interface Battle {
     /** 주인처럼 흡기공이 통하지 않고 기세가 빨리 찬다 */
     lordly?: boolean;
   } | null;
+  /** 호랑이굴에서 이 층의 적이 서는 레벨과, 무리와 왕이 그 레벨의 바깥 적보다 센 배율. 굴 밖이면 null */
+  deep: { level: number; might: Record<'pack' | 'boss', { hp: number; atk: number }> } | null;
   /** 싸우는 도중에 바뀐 세상의 규칙 */
   law: Law | null;
 }

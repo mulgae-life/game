@@ -19,8 +19,10 @@ export interface Host {
   refresh(): void;
   /** 저장했는지를 돌려준다 */
   save(): boolean;
-  /** 이 사냥터를 그릴 그림이 올 때까지 기다린다 */
-  prepare(region: RegionId): Promise<void>;
+  /** 이 사냥터들을 그릴 그림이 올 때까지 기다린다 */
+  prepare(regions: readonly RegionId[]): Promise<void>;
+  /** 지금 자리를 화면에 펼친다 */
+  show(): void;
   /** 설명서를 편다. at은 곧장 펼 쪽이다 */
   guide(at?: string): Promise<void>;
   /** 싸우는 동안의 설정 창을 연다 */

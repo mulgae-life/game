@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockedBy, called, FULL, has, LEANS, living, ready, readyLinks, skillTargets } from '../src/core/battle';
+import { enterCave } from '../src/core/cave';
 import { accept, carve, finish, finished, fulfilled, posted, progress, underway } from '../src/core/deeds';
 import type { Spot } from '../src/core/field';
 import { forge } from '../src/core/market';
@@ -7,6 +8,7 @@ import { slotSkill } from '../src/core/party';
 import { count, drinkSpring, enter, healAll, leader, nextLoop, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
 import { sceneFor } from '../src/core/story';
 import type { Difficulty, MobId, RegionId } from '../src/core/types';
+import { caveLevel } from '../src/data/cave';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { FEATS, type FeatId } from '../src/data/feats';
 import { LINKS, LINK_IDS } from '../src/data/links';
@@ -37,6 +39,14 @@ const hunt = (run: Run, mobs: MobId[], choose?: Choose): void => void fight(run,
 function visit(run: Run, kind: Spot['kind'], use: (i: number) => void): void {
   enter(run, run.reached);
   run.field.spots.forEach((s, i) => s.kind === kind && use(i));
+}
+
+/** 굴의 그 층만큼 자란 일행으로 호랑이와 붙는다 */
+function delve(run: Run, floor: number): void {
+  for (const h of run.party) h.level = Math.max(h.level, caveLevel(floor));
+  healAll(run);
+  enterCave(run, floor);
+  fight(run, run.field.groups[0]!);
 }
 
 /** 수비가 아니라 반격으로 버틴다 */
@@ -231,6 +241,8 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   hauntkings: { tier: 6, act: (r) => densIn('haunt').forEach((id) => hunt(r, [denOf(id).king])) },
   swampkings: { tier: 6, act: (r) => densIn('lake').forEach((id) => hunt(r, [denOf(id).king])) },
   updatekings: { tier: 7, act: (r) => densIn('void').forEach((id) => hunt(r, [denOf(id).king])) },
+  cave10: { tier: 7, act: (r) => delve(r, 10) },
+  cave30: { tier: 7, act: (r) => [10, 20, 30].forEach((floor) => delve(r, floor)) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */

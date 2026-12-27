@@ -20,6 +20,11 @@
   color: var(--ink);
   padding: calc(7 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
   cursor: pointer;
+  /*
+   * 크로미엄은 불투명한 상자에 가린 만큼 캔버스를 덜 그리는데, WebGL 그림이 위아래로 뒤집혀 있는 것을 셈하지 않아 거울처럼 뒤집힌 자리를 비운다(159판에서 확인).
+   * 가리는 상자가 조금이라도 비치면 덜어 내지 않는다. 화소 밀도가 1인 화면에서도 확인한다
+   */
+  opacity: 0.999;
 }
 .talk-face:empty {
   display: none;

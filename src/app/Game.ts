@@ -1,6 +1,6 @@
 import { Sound } from '../audio/Sound';
 import { carve } from '../core/deeds';
-import { flagged, followPlans, leader, newRun, placeOf, regionOf, resettle, type Run } from '../core/run';
+import { caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, resettle, type Run } from '../core/run';
 import { clockOf, goalOf, onlineOf } from '../core/story';
 import type { Dir, RegionId } from '../core/types';
 import { FEATS } from '../data/feats';
@@ -70,7 +70,7 @@ export class Game implements Host {
       onSkills: () => this.people('me', 'skills'),
       onJournal: () => this.during(() => journalWindow(this.run)),
       onMenu: () => this.menu(),
-      onMap: () => this.during(() => this.guide('land/map')),
+      onMap: () => this.during(() => this.lookMap()),
       onInfo: () => this.fight.look(),
       onAct: () => this.walk.act(),
       onGoal: () => this.walk.errand(),
@@ -198,7 +198,7 @@ export class Game implements Host {
     markRecent(slot);
     this.sound.music(null);
     const { name } = leader(run);
-    const ready = Promise.all([run.place === 'field' ? this.stage.prepare(regionOf(run).id) : this.stage.ready, fontsFor(name)]).then(() => undefined);
+    const ready = Promise.all([run.place === 'field' ? this.stage.prepare(landsHere(run)) : this.stage.ready, fontsFor(name)]).then(() => undefined);
     const lift = await connecting(this.shell.root, { name, long: hero !== null, ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
     this.title.close();
     this.title = null;
@@ -234,8 +234,8 @@ export class Game implements Host {
     this.walk.show();
   }
 
-  prepare(region: RegionId): Promise<void> {
-    return fetching(this.shell.root, this.stage.prepare(region), () => this.loaded);
+  prepare(regions: readonly RegionId[]): Promise<void> {
+    return fetching(this.shell.root, this.stage.prepare(regions), () => this.loaded);
   }
 
   /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */
@@ -264,7 +264,7 @@ export class Game implements Host {
     shell.setPlace(placeOf(run));
     shell.setClock(clockOf(run), onlineOf(run));
     shell.setGoal(goalOf(run));
-    shell.setPurse(run.coins, run.bag.acorn);
+    shell.setPurse(run.coins, run.bag.acorn, run.wish);
     shell.setNews(flagged(run, 'skill-later'));
     shell.map.draw(run);
   }
@@ -330,6 +330,11 @@ export class Game implements Host {
   guide(at?: string): Promise<void> {
     const saves = loadRuns();
     return guideWindow({ run: this.now ?? saves[slotToResume(saves) ?? 0] ?? null, inside: this.now !== null, at });
+  }
+
+  /** 작은 지도를 누르면 지금 있는 곳의 쪽을 편다 */
+  private lookMap(): Promise<void> {
+    return caveOf(this.run) > 0 ? this.guide('land/cave') : this.guide('land/map');
   }
 
   tune(): Promise<void> {
@@ -408,7 +413,7 @@ export class Game implements Host {
     else if (k === 'k') this.people('me', 'skills');
     else if (k === 'j') this.during(() => journalWindow(this.run));
     else if (k === 'h') this.during(() => this.guide());
-    else if (k === 'm') this.during(() => this.guide('land/map'));
+    else if (k === 'm') this.during(() => this.lookMap());
     else if (k === 'escape') this.menu();
     else if (k === 'enter' || k === ' ' || k === 'z') this.walk.act();
     else return;
