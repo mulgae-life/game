@@ -37,8 +37,8 @@ export interface BeastDef {
   row: 0 | 1;
   stances: Partial<Record<StanceId, number>>;
   skills?: Partial<Record<MobSkillId, number>>;
-  /** 한 턴 기를 모았다가 쓰는 큰 기술과 그 확률 */
-  windup?: { skill: MobSkillId; chance: number };
+  /** 한 턴 기를 모았다가 쓰는 큰 기술과 그 확률과, 모으는 동안 머리 위에 띄우는 말 */
+  windup?: { skill: MobSkillId; chance: number; hint?: string };
   /** 스스로 움직이지 않는 것 */
   still?: true;
   /** 체력이 이 비율보다 낮으면 달아나려 한다 */

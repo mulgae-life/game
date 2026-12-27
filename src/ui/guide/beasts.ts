@@ -7,6 +7,7 @@ import { DEN_IDS } from '../../data/dens';
 import { REGIONS, REGION_IDS, densIn, dwellers, isDen, landOf } from '../../data/floors';
 import { CHARMS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
+import type { RuleDef } from '../../data/kings';
 import { LOOP_LEVELS, MOBS, isBoss, isLord, keeperOf, planted, retinue } from '../../data/mobs';
 import { MOB_SKILLS, STANCES } from '../../data/skills';
 import { statusOf } from '../../data/status';
@@ -27,7 +28,7 @@ function trick(id: MobSkillId, slow = false): string {
   const traits = [
     slow && '한 턴 기를 모은다',
     s.reach === 'any' && '뒷줄까지', s.reach === 'front' && '앞줄 모두', s.reach === 'all' && '모두', s.reach === 'mates' && '무리 모두',
-    s.heal && `체력 ${percent(s.heal)} 회복`, s.drain && '체력을 빼앗는다', s.pulls && '앞줄로 끌어낸다', s.gives && statusOf(s.gives.status).name,
+    s.heal && `체력 ${percent(s.heal)} 회복`, s.drain && '체력을 빼앗는다', s.pulls && '앞줄로 끌어낸다', s.wraps && '곁의 적을 감싸 한 대를 막아 준다', s.rallies && '무리가 모두 한 번 더 때린다', s.gives && statusOf(s.gives.status).name,
   ].filter((x) => typeof x === 'string');
   return traits.length > 0 ? `${s.name}(${traits.join(', ')})` : s.name;
 }
@@ -71,10 +72,13 @@ function nature(id: MobId, fighting: boolean): string | null {
   return `성질: ${name}. ${fighting ? `${ended(desc)} ${ended(tip)}` : desc}`;
 }
 
-/** 잘 듣는 것과 덜 듣는 것. 둔갑하거나 뒤집히는 왕은 그 모습일 때를 따로 적고, 모습이 바뀌어도 같으면 한 번만 적는다 */
+/** 모습마다 약점이 다른 왕이 그 모습일 때를 가리키는 말 */
+const WHEN: Partial<Record<RuleDef['kind'], readonly string[]>> = { shove: ['', '뒤집히면 '], turncoat: ['뒷줄 편이면 ', '앞줄 편이면 '] };
+
+/** 잘 듣는 것과 덜 듣는 것. 모습이 바뀌는 왕은 그 모습일 때를 따로 적고, 모습이 바뀌어도 같으면 한 번만 적는다 */
 function weakness(id: MobId): string | null {
   const { bane = [], rule } = MOBS[id];
-  const list = rule?.kind === 'suitors' ? rule.guises.map((g, i) => [`${g.name} 모습에는 `, bane[i + 1] ?? {}] as const) : bane.map((x, i) => [rule?.kind === 'shove' && i === 1 ? '뒤집히면 ' : '', x] as const);
+  const list = rule?.kind === 'suitors' ? rule.guises.map((g, i) => [`${g.name} 모습에는 `, bane[i + 1] ?? {}] as const) : bane.map((x, i) => [(rule && WHEN[rule.kind]?.[i]) ?? '', x] as const);
   const said = new Set(list.flatMap(([when, x]) => {
     const how = tastes(x);
     return how ? [`${when}${how}`] : [];

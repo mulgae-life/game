@@ -25,6 +25,14 @@ export function dialOf({ mob, mem }: Unit): Dial | null {
       return { name: '흥', now, most: rule.joy };
     case 'blaze':
       return { name: '불길', now, most: rule.bursts, hot: true };
+    case 'feast':
+      return { name: '밥그릇', now, most: rule.most, hot: true };
+    case 'hoard':
+      return { name: '배', now, most: rule.cells, hot: true };
+    case 'turncoat':
+      return { name: '변덕', now, most: rule.flips };
+    case 'hex':
+      return { name: '저주', now, most: rule.layers };
     default:
       return null;
   }
@@ -51,7 +59,7 @@ export class BossBar {
 
   constructor() {
     this.job.append('운영자가 고치는 중', el('span', 'bar', this.jobFill), this.jobShare);
-    this.root.append(el('p', 'boss-top', this.name, this.plates, this.scale, this.marks, this.call, this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
+    this.root.append(el('p', 'boss-top', this.name, this.plates, this.scale, el('span', 'boss-room', this.marks, this.call), this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
   }
 
   /** 운영자가 0을 고친 만큼. 다 고쳤거나 고칠 일이 없으면 null */

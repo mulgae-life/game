@@ -7,13 +7,13 @@ import { planOf } from '../src/core/party';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { LINKS } from '../src/data/links';
 import type { Crowd } from '../src/data/kings';
-import { MOBS, escortOf } from '../src/data/mobs';
+import { KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
 import type { Battle, CharmId, ClassId, DenId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
 import { openBattle } from '../src/core/run';
-import { all, calm, cast, chooseOrder, does, foe, foes, hero, hit, stage } from './kit';
+import { all, calm, cast, chooseOrder, damage, does, foe, foes, hero, hit, stage, sum } from './kit';
 import { outfit, place, squad } from './play';
 
 // 동료의 판단. 어떤 형편에서 무엇을 골라야 하는지 하나씩 본다
@@ -890,6 +890,23 @@ describe('여우굴 둘레의 적을 알고 친다', () => {
     expect(gain('blossom', true)).toBeGreaterThan(gain(null, true));
     expect(gain('blossom', false)).toBeCloseTo(gain(null, false));
   });
+});
+
+it('어느 왕 앞에서도 손을 놓지 않는다', () => {
+  // 왕의 규칙이 때리는 것에 벌을 주어도, 때리지 않으면 이기지 못한다
+  const slack = KING_IDS.map((king) => {
+    const run = outfit(squad('warrior', MOBS[king].level, 1), 2);
+    const b = openBattle(run, place(run, [king, ...escortOf(king)]), false);
+    let dealt = 0;
+    for (let i = 0; i < 8 && !b.over; i++) {
+      const [list, whole] = [living(b, 'enemy'), foe(b).maxHp];
+      const ev = resolveRound(b, chooseOrders(b, living(b, 'ally')));
+      dealt += sum(list.flatMap((u) => damage(ev, u))) / whole / 8;
+      for (const x of b.units) if (x.hp > 0) Object.assign(x, { hp: x.maxHp, mp: x.maxMp });
+    }
+    return [king, dealt] as const;
+  }).filter(([, dealt]) => dealt < 0.02);
+  expect(slack).toEqual([]);
 });
 
 describe('체력을 걸 때는 다음 턴까지 본다', () => {

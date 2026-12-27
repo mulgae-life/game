@@ -1,0 +1,56 @@
+{
+ "graveyard_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 158,
+  "h": 142
+ },
+ "graveyard_tree": {
+  "x": 0,
+  "y": 143,
+  "w": 76,
+  "h": 88
+ },
+ "graveyard_pillar": {
+  "x": 77,
+  "y": 143,
+  "w": 28,
+  "h": 66
+ },
+ "graveyard_stele": {
+  "x": 106,
+  "y": 143,
+  "w": 44,
+  "h": 58
+ },
+ "graveyard_mound": {
+  "x": 0,
+  "y": 232,
+  "w": 68,
+  "h": 50
+ },
+ "graveyard_altar": {
+  "x": 69,
+  "y": 232,
+  "w": 62,
+  "h": 46
+ },
+ "graveyard_wisp0": {
+  "x": 132,
+  "y": 232,
+  "w": 28,
+  "h": 42
+ },
+ "graveyard_wisp1": {
+  "x": 0,
+  "y": 283,
+  "w": 28,
+  "h": 42
+ },
+ "graveyard_wisp2": {
+  "x": 29,
+  "y": 283,
+  "w": 28,
+  "h": 42
+ }
+}

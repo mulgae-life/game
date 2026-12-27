@@ -308,4 +308,88 @@ export interface Blaze extends Rule {
   down: string;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze;
+/** 곁의 것이 쓰러지면 다음 턴에 먹으러 간다. 먹는 턴에는 빈틈투성이고, 먹고 나면 아물고 세진다. 그 턴에 크게 맞으면 뱉는다 */
+export interface Feast extends Rule {
+  kind: 'feast';
+  eat: MobSkillId;
+  hint: string;
+  /** 한 번 먹을 때 아무는 몫과, 더 아프게 때리는 몫과, 쌓이는 수 */
+  heals: number;
+  fattens: number;
+  most: number;
+  /** 먹기 전에 이만큼 깎이면 뱉는다. 최대 체력에 견준 몫 */
+  spits: number;
+  /** 곁이 비면 다시 부르는 기술과, 부르는 수와, 그때 머리 위에 띄우는 말 */
+  call: MobSkillId;
+  calls: number;
+  calling: string;
+}
+
+/** 맞은 것을 배에 담았다가 몇 턴마다 모두에게 게워 낸다. 담을 수 있는 것보다 많이 맞으면 터져 비틀거린다 */
+export interface Hoard extends Rule {
+  kind: 'hoard';
+  every: number;
+  /** 배에 담을 수 있는 피해. 최대 체력에 견준 몫 */
+  holds: number;
+  belch: MobSkillId;
+  hint: string;
+  /** 배가 가득 찼을 때 게워 내는 힘에 더하는 몫 */
+  full: number;
+  /** 배가 찬 만큼을 나눠 보이는 칸 */
+  cells: number;
+  /** 터져서 비틀거리는 턴과, 그동안 머리 위에 띄우는 말 */
+  bursts: number;
+  down: string;
+}
+
+/** 두 사람을 한 실로 묶는다. 한 사람이 다치면 다른 사람도 다치고, 낫거나 북돋우면 함께 받는다. 묶인 둘이 한 턴에 함께 때리면 실이 끊겨 왕이 엉킨다 */
+export interface Tie extends Rule {
+  kind: 'tie';
+  every: number;
+  knot: MobSkillId;
+  hint: string;
+  turns: number;
+  /** 제 실에 엉켜 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  tangled: number;
+  down: string;
+}
+
+/** 이번 턴에 더 아프게 때린 줄의 편이 되어, 다음 턴에는 그 줄의 공격이 덜 듣는다. 이어서 편을 바꾸면 갈팡질팡하다가 고꾸라진다 */
+export interface Turncoat extends Rule {
+  kind: 'turncoat';
+  /** 편을 든 줄의 공격이 듣는 몫 */
+  favors: number;
+  /** 고꾸라질 때까지 이어서 편을 바꾸는 수와, 고꾸라진 턴과, 그동안 머리 위에 띄우는 말 */
+  flips: number;
+  dizzy: number;
+  down: string;
+  /** 앞줄 편일 때와 뒷줄 편일 때 쓰는 기술과 머리 위에 띄우는 말. 아직 편이 없으면 moves를 쓴다 */
+  sides: [Moves, Moves];
+  says: [string, string];
+}
+
+/** 줄을 세워 맨 먼저 움직인 사람과 맨 나중에 움직인 사람을 번갈아 들이받는다. 숨거나 다치지 않는 사람을 받으면 뿔이 박힌다 */
+export interface Queue extends Rule {
+  kind: 'queue';
+  charge: MobSkillId;
+  /** 맨 앞을 노릴 때와 맨 뒤를 노릴 때 머리 위에 띄우는 말 */
+  says: [string, string];
+  /** 뿔이 박혀 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  stuck: number;
+  down: string;
+}
+
+/** 저주를 여러 겹 지고 있다. 때린 사람에게 한 겹씩 옮고, 쉬거나 씻으면 되돌아가며 다친다. 모두 옮겨 가면 제정신이 들어 주저앉는다 */
+export interface Hex extends Rule {
+  kind: 'hex';
+  /** 처음 지고 있는 겹과, 한 겹마다 더 아프게 때리는 몫 */
+  layers: number;
+  heavier: number;
+  /** 한 겹이 되돌아갈 때 깎이는 몫. 최대 체력에 견준다 */
+  backlash: number;
+  /** 제정신이 들어 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  sane: number;
+  down: string;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex;

@@ -402,12 +402,10 @@ export class Fight {
       case 'level':
         party.patch(e.uid, { level: e.level, hp: e.hp, maxHp: e.maxHp, mp: e.mp, maxMp: e.maxMp });
         return;
-      case 'status': {
+      case 'status':
         if (lord) bar.mark(e.status, e.on);
-        const list = party.status(e.uid).filter((s) => s !== e.status);
-        party.patch(e.uid, { status: e.on ? [...list, e.status] : list });
+        party.mark(e.uid, e.status, e.on, e.n);
         return;
-      }
       case 'named':
         party.patch(e.uid, { named: e.count });
         return;

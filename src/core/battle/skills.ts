@@ -3,11 +3,12 @@ import { ARTS, CLASSES, type ArtDef } from '../../data/classes';
 import { ITEMS } from '../../data/items';
 import { LINKS_BY, type LinkDef } from '../../data/links';
 import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost, thrift, type Blow, type ComboBlow, type Give } from '../../data/skills';
+import { charmOf } from '../../data/gear';
 import { STATUSES, statusOf } from '../../data/status';
-import type { Battle, Command, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { burning, critRate, ducks, lasting, plainDamage, smart, worn, type Hit } from './damage';
+import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
+import { burning, critRate, ducks, lasting, mended, plainDamage, smart, worn, type Hit } from './damage';
 import { linksOn, timesOf } from './links';
-import { BAD, aimable, around, buried, fallen, foretold, has, living, moveNo, poised, reachable, seen, shaken, unitOf, weakest } from './state';
+import { BAD, aimable, around, bearer, buried, dozes, fallen, foretold, has, living, moveNo, poised, reachable, seen, shaken, unitOf, weakest } from './state';
 
 // 아군 기술의 값, 대상, 위력. 명령 화면의 예상치도 여기서 나온다
 
@@ -75,7 +76,7 @@ export function hpSpend(b: Battle, u: Unit, id: SkillId, to: Unit): number {
 }
 
 /** 적의 체력을 taken만큼 빨아들인 뒤의 체력. 최대치의 most배까지 분다 */
-export const feasted = (u: Unit, most: number, taken: number): number => Math.round(Math.min(u.maxHp * most, u.hp + u.maxHp + taken));
+export const feasted = (u: Unit, most: number, taken: number): number => Math.round(Math.min(u.maxHp * most, u.hp + mended(u, u.maxHp + taken)));
 
 /** 흡기공으로 빨아들일 수 없는 적. 주인과 그 곁에 있는 것, 주인을 대신하는 허수아비다 */
 export const undrained = (b: Battle, f: Unit): boolean => isLordly(f.mob) || b.yard?.lordly === true;
@@ -103,6 +104,12 @@ export function skillTargets(b: Battle, u: Unit, id: SkillId): Unit[] {
   }
 }
 
+/** 이 일이 띤 성질 */
+export const elemOf = (cmd: Command): Elem | undefined => (cmd.kind === 'skill' ? SKILLS[cmd.skill] : cmd.kind === 'combo' ? COMBOS[cmd.combo] : undefined)?.blow?.elem;
+
+/** 이 사람이 이 기술을 다시 쓸 때까지 기다리는 턴. 오래 기다리는 것을 앞당기는 노리개가 있다 */
+export const waitOf = (u: Unit, id: SkillId): number => (SKILLS[id].wait < 2 ? SKILLS[id].wait : SKILLS[id].wait - (charmOf(u)?.hastes ?? 0));
+
 /** 왕에게 빼앗겨 돌려받을 때까지 쓰지 못하는 기술인지 */
 export const robbed = (u: Unit, id: SkillId): boolean => u.mem.robbed === 1 + SKILL_IDS.indexOf(id);
 
@@ -112,6 +119,7 @@ export function blockedBy(b: Battle, u: Unit, id: SkillId): string | null {
   if (!u.cls || s.cls !== u.cls || s.learn > u.level) return '아직 배우지 않았다';
   if (!u.slots.includes(id)) return '끼우지 않은 기술이다';
   if (robbed(u, id)) return '빼앗긴 기술이다';
+  if (has(u, 'sealed')) return '부적이 붙었다';
   const wait = u.cooldown[id] ?? 0;
   if (wait > 0) return `${wait}턴 뒤에`;
   const ink = inkCost(u, id);
@@ -151,7 +159,7 @@ export function pierced(b: Battle, u: Unit, id: SkillId, to: Unit, pose: StanceI
 }
 
 /** 인과응보를 익힌 도사가 고칠 때 다치는 적. 가장 약해진 적이다 */
-export const karmaTo = (b: Battle, u: Unit): Unit | null => (u.arts.includes('karma') ? weakest(aimable(b, u, 'any')) : null);
+export const karmaTo = (b: Battle, u: Unit): Unit | null => (u.arts.includes('karma') ? weakest(aimable(b, u, 'any').filter((x) => !dozes(x))) : null);
 
 /** 맞은 적이 턴마다 입을 피해와, 꺼질 때까지 모두 더한 것 */
 export function searOf(u: Unit, id: SkillId, to: Unit): { tick: number; all: number } {
@@ -254,7 +262,7 @@ export function forecast(b: Battle, u: Unit, { cmd, stance }: Order): number | n
   const total = blows.reduce((n, x) => n + x, 0);
   if (cmd.kind !== 'skill' || !cmd.target || SKILLS[cmd.skill].follows) return blows.length > 0 ? Math.round(total) : null;
   const to = seen(unitOf(b, cmd.target));
-  const sear = evades(b, u, cmd.skill, to) ? 0 : searOf(u, cmd.skill, to).all;
+  const sear = evades(b, u, cmd.skill, to) || bearer(b, to).uid !== to.uid ? 0 : searOf(u, cmd.skill, to).all;
   if (blows.length === 0) return sear ? Math.round(sear) : null;
   return Math.round(total + (SKILLS[cmd.skill].later ? 0 : burstBy(sparked(b, u, cmd.skill, to), to)) + sear);
 }

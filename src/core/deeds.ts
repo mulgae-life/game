@@ -99,6 +99,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   barnkings: (r) => toured(r, 'ratden'),
   foxkings: (r) => toured(r, 'foxden'),
   passkings: (r) => toured(r, 'goblin'),
+  hauntkings: (r) => toured(r, 'haunt'),
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */

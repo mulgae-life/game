@@ -206,6 +206,8 @@ describe('설명서의 글', () => {
         if (trait?.id === 'lazy') u.mem.stirred = 1;
         // 땅속으로 숨기로 했으면 다음 턴에 솟구친다
         u.status.under = u.plan?.kind === 'skill' && MOB_SKILLS[u.plan.skill].buries ? 1 : 0;
+        // 턴마다 번갈아 자세를 바꾸는 것이 있다
+        b.round += 1;
       }
       const want = habitsOf(id as MobId);
       for (const s of Object.keys(STANCES) as StanceId[]) expect(Math.abs((want[s] ?? 0) - (seen[s] ?? 0)), `${id} ${s}`).toBeLessThan(0.04);

@@ -102,6 +102,18 @@ export interface CharmDef {
   keeps?: number;
   /** 불이 더 아픈 몫과, 화상이 더 가는 턴 */
   fires?: { by: number; turns: number };
+  /** 적을 쓰러뜨리면 남은 적 모두에게 거는 상태 */
+  scares?: { status: StatusId; turns: number };
+  /** 받은 피해에서 다음 턴의 끝으로 미루는 몫 */
+  defers?: number;
+  /** 기술로 얻는 좋은 상태를 가장 약해진 동료와 나누는 턴 */
+  binds?: number;
+  /** 가까이서 치는 공격이 앞줄을 넘어 뒷줄까지 닿는다. 그때 약해지는 몫이다 */
+  spans?: number;
+  /** 두 턴 이상 기다리는 기술이 일찍 돌아오는 턴 */
+  hastes?: number;
+  /** 적의 기술로 나쁜 상태에 걸리면 그 적도 함께 걸린다. 무엇이 되돌아가는지는 foes.ts의 MIRRORED에 있다 */
+  mirrors?: true;
   desc: string;
 }
 

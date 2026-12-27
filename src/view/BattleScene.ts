@@ -42,6 +42,8 @@ const WORD = 56;
 const HEEL = 16;
 /** 머리 위의 세모가 다 보이는 높이(도트) */
 const ARROW = 16;
+/** 두 사람을 잇는 실이 매인 높이와, 가운데가 처지는 깊이(도트) */
+const THREAD = { waist: 20, sag: 9 };
 
 export class BattleScene extends Phaser.Scene {
   battle!: Battle;
@@ -54,6 +56,8 @@ export class BattleScene extends Phaser.Scene {
   private sides: Phaser.GameObjects.Graphics | null = null;
   /** 하늘문의 배경 위로 이어지는 별. 다른 곳에서는 null */
   private stars: Phaser.GameObjects.Graphics | null = null;
+  /** 한 실에 묶인 두 사람을 잇는 붉은 실 */
+  private thread: Phaser.GameObjects.Graphics | null = null;
   private cursor!: Phaser.GameObjects.Text;
   private more: Phaser.GameObjects.Text[] = [];
   private leaderMark!: Phaser.GameObjects.Text;
@@ -105,6 +109,29 @@ export class BattleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.relayout, this));
   }
 
+  /** 묶인 두 사람은 움직이는 동안에도 실로 이어져 있다 */
+  update(): void {
+    this.thread?.clear();
+    const [a, c] = [...this.views.values()].filter((v) => v.status.includes('tied') && !v.down && !v.hidden);
+    if (a && c) this.tether(a, c);
+  }
+
+  /** 허리께에서 허리께로 늘어진 실을 도트로 찍는다 */
+  private tether({ sprite: a }: Fighter, { sprite: c }: Fighter): void {
+    const g = this.thread!.setDepth(Math.max(a.depth, c.depth) + 0.5);
+    const steps = Math.ceil(Math.max(Math.abs(c.x - a.x), Math.abs(c.y - a.y))) || 1;
+    const dots = Array.from({ length: steps + 1 }, (_, i) => {
+      const k = i / steps;
+      return [Math.round(a.x + (c.x - a.x) * k), Math.round(a.y + (c.y - a.y) * k - THREAD.waist + Math.sin(Math.PI * k) * THREAD.sag)] as const;
+    });
+    for (const [color, grow] of [[0x181010, 1], [0xc83c2c, 0]] as const) {
+      g.fillStyle(color);
+      for (const [x, y] of dots) g.fillRect(x - grow, y - grow, 1 + grow * 2, 1 + grow * 2);
+      // 두 끝에 맨 매듭
+      for (const [x, y] of [dots[0]!, dots.at(-1)!]) g.fillRect(x - 1 - grow, y - 1 - grow, 3 + grow * 2, 3 + grow * 2);
+    }
+  }
+
   // ───────── 열고 닫기 ─────────
 
   /** ready는 모두 자리에 선 뒤, 아직 화면이 밝아지기 전에 부른다 */
@@ -121,6 +148,7 @@ export class BattleScene extends Phaser.Scene {
     this.shades = LOOKS[region].sunlit ? [] : Array.from({ length: SHADES }, () => this.add.rectangle(0, 0, 1, 1, 0x08060c, 0.2).setOrigin(0).setDepth(-2));
     this.sides = this.add.graphics().setDepth(-0.9);
     this.stars = LOOKS[region].stars ? this.add.graphics().setDepth(-1.5) : null;
+    this.thread = this.add.graphics();
     for (const u of b.units) this.addView(u);
     this.relayout();
     this.refreshIntents();
@@ -155,6 +183,7 @@ export class BattleScene extends Phaser.Scene {
     this.shades = [];
     this.sides = null;
     this.stars = null;
+    this.thread = null;
     this.warnings.forEach((w) => w.setVisible(false));
     const keep = new Set<Phaser.GameObjects.GameObject>([this.cursor, this.leaderMark, ...this.more, ...this.warnings]);
     for (const o of [...this.children.list]) if (!keep.has(o)) o.destroy();
@@ -316,6 +345,8 @@ export class BattleScene extends Phaser.Scene {
     if (has(u, 'stun') && u.side === 'enemy') return 'stun';
     const p = u.plan;
     if (p?.kind === 'skill' && MOB_SKILLS[p.skill].duel) return (['ready', 'lean', 'back'] as const)[u.mem.lean ?? 1] ?? 'lean';
+    const eager = p?.kind === 'skill' ? MOB_ACTS[p.skill].eager : undefined;
+    if (eager) return eager;
     return u.charging ? (MOB_ACTS[u.charging.skill].brew ?? 'cast') : 'idle';
   }
 

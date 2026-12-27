@@ -1,15 +1,18 @@
-import { FULL, HUSH_MAX, LEANS, ORB_FULL, aimable, around, beatOf, encore, blockedBy, bossUnit, brimming, called, canAct, eyed, forecast, has, healPower, holding, living, loaded, mpCost, nextLit, pierces, posture, pushed, ratio, ready, readyLinks, setStatus, skillNo, skillTargets, slips, traitOf, unitOf, veiled, wanted, wastesHide, weakest } from '../core/battle';
+import { FULL, HUSH_MAX, LEANS, ORB_FULL, aimable, around, beatOf, borne, encore, blockedBy, bossUnit, brimming, called, canAct, dive, eyed, filled, forecast, hangs, has, healPower, holding, knotted, living, loaded, mpCost, nextLit, pierces, placed, posture, pushed, ratio, ready, readyLinks, setStatus, skillNo, skillTargets, slips, tiedTo, traitOf, unitOf, veiled, wanted, wastesHide, watched, weakest } from '../core/battle';
+import { SURE } from '../core/ai/foresee';
 import type { Battle, Elem, MobSkillId, SkillId, StanceId, TraitId, Unit } from '../core/types';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { MOBS, type Bane } from '../data/mobs';
 import { COMBOS, ELEMS, MOB_SKILLS, SKILLS, STANCES, comboOf, type SkillDef } from '../data/skills';
-import { statusOf } from '../data/status';
+import { STATUSES, statusOf } from '../data/status';
 import { TRAITS, traitDef } from '../data/traits';
 import { WASHERS, ended, josa, listed, percent, subject } from './words';
 
 // 적의 예고를 풀어 쓴 도움말. 명령을 고르는 동안 설명 칸에 나온다
 
 export const COWED = `겁을 먹어 보통 자세밖에 잡지 못한다. ${josa(WASHERS, '으로', '로')} 씻는다`;
+/** 이마에 부적이 붙었을 때 */
+export const SEALED = `부적이 붙어 기술을 쓰지 못한다. 한 턴 쉬거나 ${josa(WASHERS, '으로', '로')} 씻으면 떨어진다`;
 /** 수를 읽는 왕에게 지난 턴과 같은 수로 치려 할 때 */
 export const FORETOLD = '지난 턴과 같은 수라 읽힌다. 때리지 못하고 되받아 맞는다';
 /** 이 적의 큰 한 방을 받는 법. 막아도 뚫는 적이 있다 */
@@ -53,15 +56,26 @@ function fruit(id: MobSkillId): string {
   return power > 0 ? `모두 ${state ? `다치고 ${state}에 걸린다` : '다친다'}` : `적이 모두 ${josa(state!, '을', '를')} 얻는다`;
 }
 
-/** 타고난 성질이 이미 제 몫을 다했는지. 다 깨진 껍데기, 갈라진 반쪽, 들통난 위장, 깨어난 느긋한 것, 한 번 살아난 불씨가 그렇다 */
-const done = ({ mem, spent }: Unit, id: TraitId): boolean =>
-  mem.half === 1 || (id === 'shell' && !mem.shell) || (id === 'lurk' && !mem.lurk) || (id === 'lazy' && mem.stirred === 1) || (id === 'rise' && spent.includes(id) && !mem.embers);
+/** 타고난 성질이 이미 제 몫을 다했는지. 다 깨진 껍데기, 갈라진 반쪽, 들통난 위장, 깨어난 느긋한 것, 한 번 살아난 불씨, 다 뭉친 덩이가 그렇다 */
+const done = ({ mem, spent, form }: Unit, id: TraitId): boolean =>
+  mem.half === 1 || (id === 'clump' && form > 0) || (id === 'shell' && !mem.shell) || (id === 'lurk' && !mem.lurk) || (id === 'lazy' && mem.stirred === 1) || (id === 'rise' && spent.includes(id) && !mem.embers);
 /** 겨눈 적이 타고난 성질과 맞서는 법 */
 export function readNature(b: Battle, f: Unit): string | null {
   const trait = traitOf(f);
+  if (watched(b, f)) {
+    const lamp = living(b, 'enemy').find((x) => traitOf(x)?.id === 'vigil')!;
+    return `등불이 켜진 동안에는 쓰러지지 않고 체력 1로 버틴다. ${lamp.name}부터 잡거나 얼린다`;
+  }
+  if (f.mem.silk && f.mem.shell) return '실에 감싸여 다음 한 대를 막는다. 가벼운 공격으로 먼저 벗긴다';
   if (!trait || done(f, trait.id)) return null;
   const { name, tip } = traitDef(trait.id);
   if (trait.id === 'nimble' && !slips(b, f)) return `${name}. 지금은 피하지 못한다`;
+  if (trait.id === 'cling' && !hangs(f)) return `${name}. 지금은 바닥에 있어 가까이서도 닿는다`;
+  const next = trait.id === 'queue' ? placed(b, f) : undefined;
+  if (next) {
+    const end = trait.id === 'queue' && trait.last ? '맨 뒤' : '맨 앞';
+    return has(next, 'hide') ? `${name}. ${end}에 선 ${josa(next.name, '이', '가')} 숨어 있어 다른 사람을 문다` : `${name}. ${end}에 선 사람만 문다. 지금대로면 ${josa(next.name, '이다', '다')}`;
+  }
   return `${name}. ${trait.id === 'bloom' ? `피면 ${fruit(trait.skill)}. ` : ''}${ended(tip)}`;
 }
 
@@ -149,6 +163,23 @@ export function pickedOff(b: Battle, u: Unit): string | null {
   return rule?.kind === 'robber' && eyed(b, lord!)?.uid === u.uid ? '내 손놀림을 엿본다. 내가 쓰는 기술은 다음 턴에 빼앗긴다. 아쉽지 않은 기술을 보여 준다' : null;
 }
 
+/** 불을 쓰면 몸을 던질 적이 있을 때 */
+export function lures(b: Battle, u: Unit, skill: SkillId, { stance, target }: { stance: StanceId; target?: string }): string | null {
+  const s = SKILLS[skill];
+  if (s.blow?.elem !== 'fire') return null;
+  /** 그 불에 먼저 쓰러질 것은 달려들지 못한다 */
+  const falls = (f: Unit): boolean => !s.later && (s.target === 'foes' || f.uid === target) && (forecast(b, u, { stance, cmd: { kind: 'skill', skill, target: f.uid } }) ?? 0) * SURE >= f.hp;
+  const dives = living(b, 'enemy').flatMap((f) => {
+    const d = falls(f) ? null : dive(b, f, u);
+    return d ? [{ ...d, name: f.name }] : [];
+  });
+  const [first] = dives;
+  if (!first) return null;
+  const { to, name } = first;
+  const n = Math.round(dives.reduce((sum, d) => sum + d.n, 0));
+  return `${name} ${dives.length}마리가 ${to.uid === u.uid ? '나' : to.name}에게 온몸을 던지고 진다. ${n > 0 ? `약 ${n}만큼 다친다` : '무적이라 다치지 않는다'}`;
+}
+
 /** 지금 권하는 기술. 단추를 반짝이고, 도사에게는 처음부터 골라 둔다 */
 export function urge(b: Battle, u: Unit): SkillId | null {
   if (called(b, u)) return null;
@@ -231,13 +262,41 @@ function menace(b: Battle, u: Unit, f: Unit, eye: Eye): string | null {
   if (rule?.kind === 'shuffle' && p.skill === rule.dig) return `${rule.hint}. 숨고 나면 똑같은 잎이 ${rule.leaves}개 돋는다. 떨고 있는 것이 진짜다`;
   if (rule?.kind === 'sky' && p.skill === rule.plunge) return parry(u, to, eye, (name) => `${name}에게 내리꽂는다`, ['떨어진다', '부리가 땅에 박힌다']);
   if (rule?.kind === 'sky' && p.skill === rule.soar) return `날아오르려 한다. 다음 턴에 한 사람을 덮친다${eye.brace(f, '. 수비로 받는다')}`;
-  const calls = rule?.kind === 'brood' ? rule.call : rule?.kind === 'regrow' ? rule.sow : null;
-  if (rule && 'calls' in rule && p.skill === calls) return eye.hold && !has(f, 'steady') ? `${rule.hint}. 움직이기 전에 ${josa(SKILLS[eye.hold].name, '을', '를')} 걸면 막는다` : `${rule.hint}. 앞으로 ${rule.calls - (f.mem.called ?? 0)}번 남았다`;
+  /** 마비로 막는 길. 막을 수 없으면 otherwise */
+  const halt = (otherwise: string): string => (eye.hold && !has(f, 'steady') ? `움직이기 전에 ${josa(SKILLS[eye.hold].name, '을', '를')} 걸면 막는다` : otherwise);
+  const [calls, how] = rule?.kind === 'brood' ? [rule.call, rule.hint] : rule?.kind === 'regrow' ? [rule.sow, rule.hint] : rule?.kind === 'feast' ? [rule.call, rule.calling] : [];
+  if (rule && 'calls' in rule && p.skill === calls) return `${how}. ${halt(`앞으로 ${rule.calls - (f.mem.called ?? 0)}번 남았다`)}`;
   if (rule?.kind === 'molt' && p.skill === rule.shed) return `${rule.hint}. 걸어 둔 것이 모두 씻긴다. 지금은 거는 것보다 때리는 것이 낫다`;
   if (rule?.kind === 'dark' && p.skill === rule.lid) return `${rule.hint}. 다음 턴부터 하려는 일이 보이지 않는다`;
   if (trait?.id === 'burrow' && p.skill === trait.strike) return `땅이 들썩인다. ${eye.who(to)}에게 솟구친다. 수비로 받는다`;
   if (trait?.id === 'mayfly' && p.skill === trait.skill) return `${subject(f.name)} 마지막 잔치를 벌인다. 그 전에 잡거나 수비로 받는다`;
   if (rule?.kind === 'robber' && p.skill === rule.grab) return snatch(b, u, f, to, eye);
+  if (rule?.kind === 'feast' && p.skill === rule.eat) {
+    const left = Math.ceil(f.maxHp * rule.spits - (f.mem.struck ?? 0));
+    return `빈틈투성이로 먹으러 간다. ${left > 0 ? `이번 턴에 모두 ${left}만큼 때리면` : '이만하면'} 도로 뱉는다`;
+  }
+  if (rule?.kind === 'hoard' && p.skill === rule.belch) {
+    const left = Math.ceil((1 - filled(f, rule)) * f.maxHp * rule.holds);
+    return `모두에게 게워 내려 한다. ${left > 0 ? `먼저 ${left}만큼 더 때리면 배가 터진다. 아니면 수비로 받는다` : '이만하면 그 전에 배가 터진다'}`;
+  }
+  if (rule?.kind === 'tie' && p.skill === rule.knot) {
+    return `두 사람을 실로 묶으려 한다. ${eye.cut ? `선공 자세로 ${josa(eye.cut, '을', '를')} 쓰면 끊긴다` : '묶인 둘이 한 턴에 함께 왕을 때리면 실이 끊긴다'}`;
+  }
+  if (rule?.kind === 'queue' && p.skill === rule.charge) {
+    const prey = placed(b, f);
+    return `${f.mem.back === 1 ? '맨 뒤' : '맨 앞'}에 선 사람을 받는다. ${prey ? `지금대로면 ${josa(eye.who(prey.uid), '이다', '다')}. ` : ''}숨거나 무적이면 뿔이 박힌다`;
+  }
+  if (MOB_SKILLS[p.skill].rallies) {
+    if (p.kind === 'charge') return `종을 치려 한다. 다음 턴에 적이 모두 한 번 더 때린다${eye.brace(f, '. 그 전에 잡는다')}`;
+    return `종이 울리면 적이 모두 한 번 더 때린다. ${eye.cut ? `선공 자세로 ${josa(eye.cut, '을', '를')} 쓰면 끊긴다` : '먼저 움직여 잡거나 수비로 받는다'}`;
+  }
+  if (trait && 'skill' in trait && p.skill === trait.skill) {
+    const way = halt('먼저 움직여 잡으면 막는다');
+    if (trait.id === 'feed') return `${subject(f.name)} 쓰러진 것을 먹으러 간다. ${way}`;
+    if (trait.id === 'raiser') return `${subject(f.name)} 쓰러진 것을 일으키려 한다. ${way}`;
+    if (trait.id === 'envy') return `${subject(f.name)} 우리가 얻은 힘을 따라 하려 한다. ${way}`;
+    if (trait.id === 'omen') return `${subject(f.name)} ${eye.who(to)}에게 부고를 돌리려 한다. ${way}`;
+  }
   if (rule?.kind === 'shove' && p.skill === rule.toss) return '모두 들어 모래판 밖으로 던지려 한다. 수비로 받는다';
   if (rule?.kind === 'blaze' && p.skill === rule.inferno) {
     const chill = usable(b, u, (s) => s.blow?.elem === 'ice')[0];
@@ -357,11 +416,40 @@ function court(b: Battle, u: Unit, f: Unit): string | null {
       if (close) return `가까이서 때리면 불이 옮는다. ${rule.bursts}칸이 되기 전에 쉬어서 끈다. 한 턴에 ${rule.most}칸까지 꺼진다`;
       return `불길이 ${rule.bursts}칸이 되면 모두를 덮친다. 쉬면 ${rule.dirt}칸${chill ? `, ${josa(chill, '은', '는')} ${rule.ice}칸` : ''}을 끄고, 한 턴에 ${rule.most}칸까지 꺼진다`;
     }
+    case 'feast':
+      return b.round <= EARLY && living(b, 'enemy').length > 1 ? '곁의 적이 쓰러지면 다음 턴에 먹으러 간다. 그때가 빈틈이다. 센 기술을 아껴 둔다' : null;
+    case 'hoard': {
+      const left = Math.ceil((1 - filled(f, rule)) * f.maxHp * rule.holds);
+      return `배에 담은 것을 ${rule.every - (f.mem.clock ?? 0)}턴 뒤 게워 낸다. ${left}만큼 더 때려 터뜨리거나, 손을 멈추고 고친다`;
+    }
+    case 'tie': {
+      const [a, c] = knotted(b);
+      if (!a || !c) return b.round <= EARLY ? `${rule.every}턴마다 두 사람을 한 실로 묶는다. 묶인 둘이 한 턴에 함께 왕을 때리면 실이 끊긴다` : null;
+      const mate = tiedTo(b, u);
+      if (!mate) return `${josa(a.name, '과', '와')} ${josa(c.name, '이', '가')} 한 실에 묶여 함께 다치고 함께 낫는다. 둘이 같이 왕을 때려야 끊긴다`;
+      const ready = b.struck[f.uid]?.includes(mate.uid);
+      return `${josa(mate.name, '과', '와')} 한 실에 묶였다. ${ready ? '나까지 왕을 때리면' : '둘이 한 턴에 함께 왕을 때리면'} 실이 끊겨 왕이 엉킨다`;
+    }
+    case 'turncoat': {
+      const { friend } = f.mem;
+      if (friend === undefined) return `더 아프게 때린 줄의 편이 된다. 다음 턴에는 그 줄의 공격이 ${percent(rule.favors)}만 듣는다`;
+      const [own, other] = friend === 0 ? ['앞줄', '뒷줄'] : ['뒷줄', '앞줄'];
+      return `${own} 편이라 ${u.row === friend ? '내' : '그 줄의'} 공격은 ${percent(rule.favors)}만 듣는다. ${other}이 더 때려 ${rule.flips - (f.mem.gauge ?? 0)}번 더 갈아타게 하면 고꾸라진다`;
+    }
+    case 'hex': {
+      const { stacks = 1 } = STATUSES.hexed;
+      // 마지막 한 겹을 덜 때는 세 겹째여도 홀리지 않는다
+      if (f.mem.gauge === 1) return `저주가 한 겹 남았다. 한 번 더 때리면 제정신이 들어 ${rule.sane}턴 동안 주저앉는다`;
+      if (borne(u) === stacks - 1) return `저주를 ${borne(u)}겹 졌다. 한 겹 더 지면 홀린다. 쉬면 털어 내고, 그만큼 왕이 다친다`;
+      return `왕을 때리면 저주가 한 겹 옮는다. ${stacks}겹이면 홀리니 나눠 진다. 모두 덜면 제정신이 든다`;
+    }
     default:
       return null;
   }
 }
 
+/** 부고의 날이 이만큼 남으면 알린다 */
+const DUE = 2;
 /** 지금 잡아야 하는 적. 이 사람이 닿지 못하는 적은 말하지 않는다 */
 function urgent(b: Battle, u: Unit, f: Unit): string | null {
   const trait = traitOf(f);
@@ -375,6 +463,11 @@ function urgent(b: Battle, u: Unit, f: Unit): string | null {
     const rule = lord && MOBS[lord.mob!].rule;
     if (rule?.kind === 'sky' && rule.nest === f.mob && !has(lord!, 'rage')) return `${soon}. ${holds ? `${josa(SKILLS[holds].name, '을', '를')} 걸면 멎는다` : `그 전에 깨뜨리면 ${subject(lord!.name)} 성을 낸다`}`;
     return `${soon}. 그 전에 쓰러뜨린다${holds ? `. ${josa(SKILLS[holds].name, '을', '를')} 걸어도 멎는다` : ''}`;
+  }
+  if (trait?.id === 'clump' && f.form === 0 && living(b, 'enemy').some((x) => x !== f && traitOf(x)?.id === 'clump' && x.form === 0)) return `둘이 턴 끝까지 서 있으면 하나로 뭉쳐 커진다. ${f.name} 하나를 먼저 잡는다`;
+  if (trait?.id === 'omen') {
+    const prey = living(b, 'ally').find((x) => (x.status.doomed ?? Infinity) <= DUE);
+    if (prey) return `${prey.name}의 부고가 ${prey.status.doomed === 1 ? '이번 턴' : '다음 턴'}에 온다. ${josa(f.name, '을', '를')} 잡거나 ${josa(WASHERS, '으로', '로')} 씻는다`;
   }
   if (trait?.id === 'thief' && f.mem.loot) return `${subject(f.name)} 훔친 돈을 들고 달아난다. 지금 잡으면 ${TRAITS.thief.by}배로 돌려받는다`;
   if (trait?.id === 'runner' && (f.mem.left ?? 0) <= 0) {
@@ -394,6 +487,7 @@ export function advice(b: Battle, u: Unit, command: boolean): string | null {
     return `이름이 불렸다. ${last ? '이번에도 대답이 없으면 붓을 놓는다' : '공격하거나 기술을 쓰면 대답한 것이 된다'}. 쉬거나 반격 자세로 기다린다`;
   }
   if (has(u, 'fear')) return COWED;
+  if (has(u, 'sealed')) return SEALED;
   const other = living(b, 'ally').find((x) => called(b, x));
   if (other) return `${other.name}의 이름이 불렸다. ${command ? '그 사람은 쉬게 한다' : '대답하지 않고 넘길 것이다'}. ${b.momentum >= FULL && ready(b, u, other) ? '둘이 합격기만 쓰지 않으면 된다' : '나는 쳐도 된다'}`;
   const best = urge(b, u);

@@ -265,6 +265,10 @@ export interface MobSkillDef {
   sips?: number;
   /** 치고 나서 곁에 떨구는 것과, 한 싸움에 떨구는 수 */
   drops?: { mob: MobId; most: number };
+  /** 곁의 적 하나를 감싸 막아 주는 수 */
+  wraps?: number;
+  /** 곁의 적이 모두 이 힘으로 한 번 더 때린다 */
+  rallies?: number;
 }
 
 export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {

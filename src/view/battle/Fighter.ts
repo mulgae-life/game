@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet, POSE } from '../../assets';
+import { hangs } from '../../core/battle';
 import type { MobId, Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { MOBS, isBoss } from '../../data/mobs';
 import { statusOf } from '../../data/status';
 import { stack } from '../../fonts';
 import { flairOf } from './acts';
+import { SWAY } from './Effects';
 import { formsOf, type Box, type Head, type Stood, type Tag } from './tags';
 
-export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance';
+export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck';
 
 export interface Spot {
   x: number;
@@ -31,6 +33,8 @@ export interface Body {
   tint: number | null;
   /** 땅에서 떠 있는 높이. 그림자가 그만큼 아래에 진다 */
   hover: number;
+  /** 막대에 매달려 바닥에서 떨어진 높이. 서는 자리는 바닥 그대로고 그림만 올라간다 */
+  lift: number;
   /** 아래쪽을 잘라 내는 높이. 갈라진 반쪽은 윗몸만 땅 위로 나와 있다 */
   cut?: number;
 }
@@ -48,17 +52,19 @@ const PLATE = { w: 5, gap: 7, up: 6 };
 const MARKS = 16;
 /** 머리 위의 글 앞에 붙는 자세 그림의 너비 */
 const TELL = 14;
+/** 매달린 것이 떨어진 높이와, 바닥에서 막대의 아래 끝까지. 막대의 너비와 굵기, 줄을 맨 자리에서 막대 끝까지 */
+const PERCH = { lift: 18, up: 56, w: 30, h: 5, end: 4 };
 /** 갈라진 반쪽이 땅 위로 내놓는 몸의 몫 */
 const HALF = 0.62;
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
-const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle' };
+const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle', burst: 'hurt', tangled: 'hurt', dizzy: 'hurt', stuck: 'hurt' };
 
 const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
 function heroBody(cls: keyof typeof HERO_ROW, rank: Rank, mimic: boolean): Body {
   const base = HERO_ROW[cls] * 8;
   return {
-    sheet: costume('heroes_battle', rank), ox: 0.5, oy: 61 / 64, flip: mimic, tall: 52, wide: [14, 14], shadow: 26, tint: mimic ? 0xd8b8e8 : null, hover: 0,
+    sheet: costume('heroes_battle', rank), ox: 0.5, oy: 61 / 64, flip: mimic, tall: 52, wide: [14, 14], shadow: 26, tint: mimic ? 0xd8b8e8 : null, hover: 0, lift: 0,
     frame: (p) => base + (p in POSE ? POSE[p as keyof typeof POSE] : POSE[(INSTEAD[p] ?? 'idle') as keyof typeof POSE] ?? 0),
   };
 }
@@ -80,7 +86,7 @@ function bossBody(scene: Phaser.Scene, id: MobId, form: number): Body {
     const own = (row as Partial<Record<Pose, number>>)[p];
     return own ?? (INSTEAD[p] ? at(INSTEAD[p]!) : (row.idle ?? 0));
   };
-  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.tall, wide: wideOf(b.box, b.ox), shadow: hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, hover, frame: (p) => r * cols + at(p) };
+  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.tall, wide: wideOf(b.box, b.ox), shadow: hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, hover, lift: 0, frame: (p) => r * cols + at(p) };
 }
 
 function mobBody(u: Unit): Body {
@@ -90,10 +96,11 @@ function mobBody(u: Unit): Body {
   const { tall, box } = grown ?? m;
   const { sunk, hover = 0 } = MOBS[u.mob!];
   const cut = u.mem.half ? Math.round(tall * (1 - HALF)) : 0;
+  const lift = hangs(u) ? PERCH.lift : 0;
   const base = (m.row + (grown ? u.form : 0)) * MOB_POSES;
   const pose = { ...MOB_POSE, ready: MOB_POSE.move, cast: MOB_POSE.move } as Partial<Record<Pose, number>>;
   const at = (p: Pose): number => pose[p] ?? (INSTEAD[p] ? at(INSTEAD[p]!) : 0);
-  return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut) / m.fh, flip: false, tall: tall - cut, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : 26, tint: null, hover, cut, frame: (p) => base + at(p) };
+  return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, cut, frame: (p) => base + at(p) };
 }
 
 export function bodyOf(scene: Phaser.Scene, u: Unit, rankOf: (cls: keyof typeof HERO_ROW) => Rank): Body {
@@ -129,6 +136,8 @@ export class Fighter {
   readonly tag: Phaser.GameObjects.Text;
   readonly tagIcon: Phaser.GameObjects.Image;
   private marks: Phaser.GameObjects.Image[] = [];
+  /** 매달리는 것이 붙잡는 막대와 줄. 내려와 있는 동안에도 남아, 다시 오를 것을 알린다 */
+  private readonly perch: Phaser.GameObjects.Graphics | null;
   /** 숨어 있는 자리를 알리는 그림 */
   private trace: Phaser.GameObjects.Sprite | null = null;
   status: StatusId[] = [];
@@ -177,6 +186,7 @@ export class Fighter {
     this.maxMp = u.maxMp;
     this.body = body;
     this.shadow = scene.add.ellipse(0, 0, 10, 4, 0x181010, 0.4);
+    this.perch = u.mob && MOBS[u.mob].trait?.id === 'cling' ? scene.add.graphics() : null;
     this.sprite = scene.add.sprite(0, 0, body.sheet, body.frame('idle'));
     this.tag = scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#fff', stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9000);
     this.tagIcon = scene.add.image(0, 0, sheetOfIcon('tell_assault'), 'tell_assault').setDepth(9000).setVisible(false);
@@ -285,6 +295,7 @@ export class Fighter {
     this.sprite.setPosition(this.home.x, this.home.y).setDepth(this.depth);
     this.shadow.setPosition(this.home.x, this.home.y + this.body.hover).setDepth(this.depth - 1);
     this.placeTrace();
+    this.drawPerch();
     this.drawBar();
   }
 
@@ -298,6 +309,24 @@ export class Fighter {
   /** 발이 화면 아래로 내려선 큰 주인도 숨은 자리는 보이게 한다 */
   private placeTrace(): void {
     this.trace?.setPosition(this.home.x, Math.min(this.home.y + 4, this.scene.scale.height - 6)).setDepth(this.depth - 0.5);
+  }
+
+  /** 천장에서 드리운 두 줄과 막대. 몸보다 뒤에 그려 발이 막대를 쥔 것으로 보이게 한다 */
+  drawPerch(): void {
+    const g = this.perch?.clear();
+    if (!g || this.down) return;
+    const { x } = this.home;
+    const left = x - PERCH.w / 2;
+    const top = this.home.y - PERCH.up - PERCH.h;
+    g.setDepth(this.depth - 0.5);
+    // 화면이 흔들려도 줄의 끝이 드러나지 않게 위로 더 뻗는다
+    for (const at of [left + PERCH.end, left + PERCH.w - PERCH.end - 1]) {
+      g.fillStyle(0x181010).fillRect(at - 1, -SWAY, 3, top + SWAY);
+      g.fillStyle(0xa07c50).fillRect(at, -SWAY, 1, top + SWAY);
+    }
+    g.fillStyle(0x181010).fillRect(left, top, PERCH.w, PERCH.h);
+    g.fillStyle(0x83603c).fillRect(left + 1, top + 1, PERCH.w - 2, PERCH.h - 2);
+    g.fillStyle(0xbc9c68).fillRect(left + 1, top + 1, PERCH.w - 2, 1);
   }
 
   /** 머리 꼭대기. 숨어 있으면 흙더미나 물결의 꼭대기다 */
@@ -325,9 +354,9 @@ export class Fighter {
     return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
   }
 
-  /** 체력 막대의 왼쪽 위 */
+  /** 체력 막대의 왼쪽 위. 매달린 것은 바닥이 아니라 몸 바로 아래에 둔다. 바닥에 두면 앞에 선 몹의 것으로 보인다 */
   private get barAt(): { x: number; y: number } {
-    return { x: this.home.x - BAR.w / 2, y: this.home.y + (this.body.hover > 0 ? BAR.float : BAR.down) };
+    return { x: this.home.x - BAR.w / 2, y: this.home.y - this.body.lift + (this.body.hover > 0 ? BAR.float : BAR.down) };
   }
 
   /** 체력 막대와 그 위의 껍데기, 그 아래의 상태 그림이 차지한 네모 */
@@ -356,6 +385,7 @@ export class Fighter {
   }
 
   drawBar(): void {
+    if (this.down) this.drawPerch();
     if (!this.bar) return;
     this.bar.clear();
     const seen = !this.down && !this.hidden && !this.away;

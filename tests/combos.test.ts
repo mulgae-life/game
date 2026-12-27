@@ -345,6 +345,16 @@ describe('승급의 재주', () => {
     expect(u.hp).toBe(0);
   });
 
+  it('체력이 1만 남은 채 버티면 깎인 것이 없으므로, 0을 띄우지 않고 막은 것으로 알린다', () => {
+    const b = yard(['warrior', 'taoist'], [FRONT], { rank: 2 });
+    const u = hero(b, 'warrior');
+    u.hp = 1;
+    strikeWith(b, 99999, 'warrior');
+    const ev = turn(b);
+    expect([damage(ev, u), all(ev, 'block').map((e) => e.uid)]).toEqual([[], ['warrior']]);
+    expect(u.hp).toBeGreaterThan(0);
+  });
+
   it('날랜 발은 첫 턴에 선공하는 적보다도 먼저 움직인다', () => {
     const first = (rank: Rank): string => {
       const b = yard(['rogue'], [FRONT], { rank });

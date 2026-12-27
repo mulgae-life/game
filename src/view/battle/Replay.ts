@@ -8,7 +8,7 @@ import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { COMBO_ACTS, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type Weight } from './acts';
+import { COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type Weight } from './acts';
 import type { Effects } from './Effects';
 import type { Body, Fighter, Spot } from './Fighter';
 import { arrange, isHit, partOf } from './order';
@@ -63,9 +63,9 @@ const auraOf = (v: Fighter): number => (v.cls ? AURA[v.cls] : (flairOf(v).aura ?
 type Held = Extract<StatusId, 'gulped' | 'wrapped'>;
 
 /** 피해가 덜 들어간 까닭 */
-const DULLED = new Set<Edge>(['guard', 'dull', 'shell', 'cover']);
+const DULLED = new Set<Edge>(['guard', 'dull', 'shell', 'cover', 'lit']);
 /** 숫자 곁에 함께 띄우는 까닭. 수비는 스스로 고른 것이라 적지 않는다 */
-const EDGES: Partial<Record<Edge, string>> = { weak: '약점!', broken: '빈틈!', shell: '껍데기', cover: '가려졌다', dull: '덜 듣는다' };
+const EDGES: Partial<Record<Edge, string>> = { weak: '약점!', broken: '빈틈!', shell: '껍데기', cover: '가려졌다', dull: '덜 듣는다', lit: '등불이 지킨다' };
 
 /** 규칙이 돌려준 사건을 몸짓, 효과, 소리로 보여 준다 */
 export class Replay {
@@ -86,6 +86,8 @@ export class Replay {
   private left = 0;
   /** 기술이 이미 제 소리를 냈다. 뒤따르는 회복과 상태가 같은 소리를 또 내지 않는다 */
   private voiced = false;
+  /** 이어서 나타나는 것에 틀 그림. 적지 않으면 연기가 오른다 */
+  private entrance: string | null = null;
   /** 이 기술에서 터진 연계를 이미 알렸다 */
   private linked = false;
   /** 동작이 끝난 뒤 쉬어 가는 시간(ms) */
@@ -161,7 +163,8 @@ export class Replay {
   }
 
   private body(v: Fighter): Spot {
-    return { x: v.home.x, y: v.home.y - Math.round(Math.min(v.tall, 110) * 0.5) };
+    const { lift } = v.body;
+    return { x: v.home.x, y: v.home.y - lift - Math.round(Math.min(v.tall - lift, 110) * 0.5) };
   }
 
   /** 바닥에 닿는 효과의 아래 끝. 바닥과 상관없으면 null */
@@ -234,6 +237,7 @@ export class Replay {
     this.spark = null;
     this.voiced = false;
     this.linked = false;
+    this.entrance = null;
   }
 
   /** 큰 기술이 끝나면 한숨 돌리고 배경을 다시 밝힌다 */
@@ -275,18 +279,20 @@ export class Replay {
           void this.fxOn('mpup', v);
           this.fx.pop(v, `마력 +${e.gain}`, '#90b4e8');
           await this.fx.wait(together ? 40 : 160);
-        }
+        } else if (v && e.from && e.gain > 0) this.fx.pop(v, `마력 +${e.gain}`, '#90b4e8');
         return;
       case 'item':
         return v ? this.showItem(v, e) : undefined;
       case 'block':
-        return this.showBlock(v, e.read === true, together);
+        return this.showBlock(v, e.read ? 'read' : e.lit ? 'lit' : null, together);
       case 'miss':
         if (v) this.fx.pop(v, '빗나감', '#ccc4b4');
         this.cue('miss');
         return this.fx.wait(together ? 45 : 120);
       case 'status':
-        return v ? this.showStatus(v, e.status, e.on, together) : undefined;
+        return v ? this.showStatus(v, e, together) : undefined;
+      case 'due':
+        return v ? this.showDue(v, e.status) : undefined;
       case 'row':
         if (v) await this.showRow(v, e.row, e.lane);
         return;
@@ -333,7 +339,7 @@ export class Replay {
       case 'become':
         return v ? this.showBecome(v, e.unit) : undefined;
       case 'shell':
-        if (v) this.showShell(v, e.left);
+        if (v) this.showShell(v, e.left, e.silk === true);
         return;
       case 'look':
         return v ? this.showLook(v, e.look) : undefined;
@@ -362,7 +368,7 @@ export class Replay {
         const n = this.board.addView(e.unit);
         for (const x of this.board.views.values()) if (x.side === n.side && !x.busy) x.home = this.board.slot(x);
         this.board.rehome(n);
-        void this.fxOn('poof', n);
+        void this.fxOn(this.entrance ?? 'poof', n);
         this.cue('smoke');
         return this.fx.wait(260);
       }
@@ -767,7 +773,8 @@ export class Replay {
     } else {
       if (act.how !== 'self' && !act.pose) v.pose(v.boss ? 'cast' : 'strike');
       if (act.veil === 'down') this.submerge(v);
-      await this.strew(act.how, s.fx, v, act.how === 'self' ? [v] : targets, at);
+      if (act.joins) this.entrance = s.fx;
+      else await this.strew(act.how, s.fx, v, act.how === 'self' ? [v] : targets, at);
       if (!hits) this.land();
     }
     this.later(v, 240, () => this.home(v));
@@ -779,7 +786,7 @@ export class Replay {
       this.fx.pop(to, '넘어갔다', '#e87848', 1);
       return this.fx.wait(160);
     }
-    this.fx.pop(to, note === 'win' ? '되치기!' : '버텼다!', '#f0d870', 1);
+    this.fx.pop(to, note === 'win' ? '되치기!' : to.status.includes('hide') ? '빈자리다!' : '버텼다!', '#f0d870', 1);
     this.cue('interrupt');
     this.cue('block', { rate: 0.8 });
     v.rest = note === 'win' ? 'fall' : (flairOf(v).broken?.pose ?? 'stun');
@@ -926,7 +933,7 @@ export class Replay {
   }
 
   private strikeSound(v: Fighter, e: Extract<BattleEvent, { t: 'damage' }>, force: Weight, first: boolean): void {
-    if (e.edge === 'guard' || e.edge === 'shell') return this.cue('block', { volume: 0.5 });
+    if (e.edge === 'guard' || e.edge === 'shell' || e.edge === 'lit') return this.cue('block', { volume: 0.5 });
     if (!first) return this.cue('hurt', { rate: 1.15, volume: 0.4 });
     if (force === 3) {
       this.cue('crit', { rate: 0.7 });
@@ -953,11 +960,11 @@ export class Replay {
   }
 
   /** 빼앗은 기운이 맞은 쪽에서 때린 쪽으로 날아든다. 많이 빼앗았을 때만 다 날아올 때까지 기다린다 */
-  private async siphon(from: Fighter, to: Fighter, much: boolean): Promise<void> {
+  private async siphon(from: Fighter, to: Fighter, much: boolean, tint = 0xffffff): Promise<void> {
     const a = this.body(from);
     const b = this.body(to);
     for (let i = 0; i < (much ? 6 : 2); i++) {
-      const drop = this.board.add.sprite(a.x + Phaser.Math.Between(-14, 14), a.y + Phaser.Math.Between(-16, 16), ATLAS.fx.siphon!.sheet, 'siphon:0').setDepth(9150).play({ key: 'fx:siphon', repeat: -1, startFrame: i % 4 });
+      const drop = this.board.add.sprite(a.x + Phaser.Math.Between(-14, 14), a.y + Phaser.Math.Between(-16, 16), ATLAS.fx.siphon!.sheet, 'siphon:0').setDepth(9150).setTint(tint).play({ key: 'fx:siphon', repeat: -1, startFrame: i % 4 });
       this.board.tweens.add({ targets: drop, x: b.x, y: b.y, delay: this.fx.ms(i * 35), duration: this.fx.ms(260), ease: 'Quad.easeIn', onComplete: () => drop.destroy() });
     }
     if (much) await this.fx.wait(300);
@@ -992,7 +999,7 @@ export class Replay {
     await this.fx.wait(200);
   }
 
-  private async showStatus(v: Fighter, s: StatusId, on: boolean, together: boolean): Promise<void> {
+  private async showStatus(v: Fighter, { status: s, on, n = 1 }: Extract<BattleEvent, { t: 'status' }>, together: boolean): Promise<void> {
     v.setStatus(on ? [...v.status.filter((x) => x !== s), s] : v.status.filter((x) => x !== s));
     if (s === 'hide') {
       this.board.dim(v, on);
@@ -1010,9 +1017,12 @@ export class Replay {
     if (s === 'sprawled') return on ? this.showSprawl(v) : this.showRise(v);
     const t = statusOf(s);
     if (!on || !t.icon) return;
-    const word = t.shout ?? t.name;
+    // 겹겹이 쌓이는 것은 몇 겹째인지 알린다
+    const word = n > 1 ? `${t.name} ${n}겹` : (t.shout ?? t.name);
     const own = STATUS_ACTS[s];
     if (own) void this.fxOn(own.fx, v);
+    const lord = own?.drifts === undefined ? undefined : [...this.board.views.values()].find((x) => x.boss);
+    if (lord) void this.siphon(lord, v, false, own!.drifts);
     if (s === 'broken') {
       const { broken } = flairOf(v);
       this.fx.pop(v, broken?.word ?? word, '#f0d870', 1, -10);
@@ -1030,9 +1040,21 @@ export class Replay {
     await this.fx.wait(together ? 40 : own ? 320 : 140);
   }
 
+  /** 걸려 있던 것이 때가 되어 터진다 */
+  private async showDue(v: Fighter, s: StatusId): Promise<void> {
+    const due = DUES[s];
+    if (!due) return;
+    this.begin(1);
+    void this.fxOn(due.fx, v);
+    this.fx.pop(v, due.word, '#b084c8', 1);
+    this.cue(due.sfx);
+    await this.fx.wait(this.impact(due.fx) + 200);
+  }
+
   /** 막아 낸다. 수를 읽고 흘려 낼 때는 받아 내는 몸짓이 따로 있다 */
-  private async showBlock(v: Fighter | undefined, read: boolean, together: boolean): Promise<void> {
-    if (v) this.fx.pop(v, read ? '흘려 냈다!' : '막음', '#f0d870');
+  private async showBlock(v: Fighter | undefined, why: 'read' | 'lit' | null, together: boolean): Promise<void> {
+    const read = why === 'read';
+    if (v) this.fx.pop(v, read ? '흘려 냈다!' : why === 'lit' ? EDGES.lit! : '막음', '#f0d870');
     this.cue('block', read ? { rate: 1.35 } : {});
     this.land(0.5);
     if (v && read) {
@@ -1218,13 +1240,15 @@ export class Replay {
   private async scatter(v: Fighter): Promise<void> {
     // 지워지는 것들은 네모난 조각으로 흩어진다
     const broken = v.mob !== undefined && MOBS[v.mob].erased === true;
+    // 몸을 던지고 지는 것은 제자리가 아니라 남의 앞에서 쓰러진다
+    const { y } = v.sprite;
     const x = v.sprite.x + (broken ? 8 : 26);
     this.board.tweens.add({ targets: v.sprite, x, duration: this.fx.ms(180), ease: 'Quad.easeOut' });
-    if (!broken) this.board.tweens.add({ targets: v.sprite, y: v.home.y - 8, duration: this.fx.ms(90), yoyo: true, ease: 'Sine.easeOut' });
+    if (!broken) this.board.tweens.add({ targets: v.sprite, y: y - 8, duration: this.fx.ms(90), yoyo: true, ease: 'Sine.easeOut' });
     await this.fx.wait(broken ? 60 : 170);
     this.cue('ko');
     const name = broken ? 'delete' : 'poof';
-    void this.fx.strip(name, x, v.home.y - Math.round(Math.min(v.tall, 110) * 0.5));
+    void this.fx.strip(name, x, y - Math.round(Math.min(v.tall, 110) * 0.5));
     // 조각이 몸을 다 덮은 뒤에 감춘다
     if (broken) this.board.time.delayedCall(this.fx.ms(250), () => v.sprite.setAlpha(0));
     else this.board.tweens.add({ targets: v.sprite, alpha: 0, duration: this.fx.ms(120) });
@@ -1321,13 +1345,42 @@ export class Replay {
     if (night !== undefined) this.fx.night(night);
     if (sfx) this.cue(sfx, { rate });
     if (reveal) return this.reveal(v, next, reveal, wait, hooks);
+    const rise = next.lift - v.body.lift;
     v.wear(next);
+    if (rise !== 0) this.swing(v, rise);
     // 숨은 동안에는 가라앉던 움직임을 끊지 않는다
-    if (!v.hidden) this.home(v);
+    else if (!v.hidden) this.home(v);
     if (fx) void this.fxOn(fx, v);
     if (shake) this.fx.shake(...shake);
     if (flash) this.fx.flash(260, flash);
     await this.fx.wait(wait);
+  }
+
+  /** 막대에서 떨어지거나 다시 오른다. 있던 높이에서 이어서 움직인다 */
+  private swing(v: Fighter, rise: number): void {
+    this.engage(v);
+    v.stop?.();
+    this.board.tweens.killTweensOf(v.sprite);
+    v.pose(rise > 0 ? 'ready' : 'hurt');
+    v.sprite.setPosition(v.home.x, v.home.y + rise);
+    v.shadow.setPosition(v.home.x, v.home.y);
+    if (rise < 0) this.board.time.delayedCall(this.fx.ms(90), () => void this.fx.strip('smoke', v.home.x, v.home.y - 8, { depth: v.depth - 0.5, scale: 0.75 }));
+    const { act } = v;
+    const tween = this.board.tweens.add({
+      targets: v.sprite, y: v.home.y, duration: this.fx.ms(rise > 0 ? 200 : 280), ease: rise > 0 ? 'Quad.easeOut' : 'Bounce.easeOut',
+      onComplete: () => {
+        v.stop?.();
+        if (v.act !== act || v.down) return;
+        v.busy = false;
+        v.pose(v.rest);
+        v.settle();
+      },
+    });
+    // 내려서자마자 때리러 나서면 여기서 끊는다. 남겨 두면 때리는 자리의 높이가 제자리로 되돌아간다
+    v.stop = () => {
+      v.stop = null;
+      tween.stop();
+    };
   }
 
   /** 둔갑이 풀려 본모습을 드러낸다. 옛 모습과 새 모습이 번갈아 비친다 */
@@ -1363,13 +1416,13 @@ export class Replay {
   }
 
   /** 껍데기가 한 겹 벗겨지거나 새로 선다 */
-  private showShell(v: Fighter, left: number): void {
+  private showShell(v: Fighter, left: number, silk: boolean): void {
     const was = v.shell;
     v.shell = left;
     v.drawBar();
-    if (left === 0 && was > 0) void this.fxOn('shatter', v, { tint: 0xe0c890 });
-    // 왕의 껍데기는 모습이 바뀌는 연출이 보여 준다
-    else if (left > was && !v.boss) void this.fxOn('vajra', v);
+    if (left === 0 && was > 0) void this.fxOn('shatter', v, { tint: silk ? 0xf0e8d8 : 0xe0c890 });
+    // 왕의 껍데기는 모습이 바뀌는 연출이, 실은 감싸는 기술의 그림이 보여 준다
+    else if (left > was && !v.boss && !silk) void this.fxOn('vajra', v);
   }
 }
 

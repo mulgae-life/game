@@ -30,6 +30,12 @@ export interface Dens {
   pinepass: { mob: 'pinecat' | 'pinecone' | 'treesquirrel' | 'woodpecker'; king: 'hornking'; charm: 'beetlehorn'; skill: 'needleflick' | 'slingshot' | 'drumpeck' | 'hornlift' | 'sandwave' | 'ringout' };
   cicadavale: { mob: 'nymph' | 'cicada' | 'mayfly' | 'katydid'; king: 'cicadaking'; charm: 'drumstick'; skill: 'trumpet' | 'partypop' | 'fiddlecut' | 'fanfold' | 'highnote' };
   burntpass: { mob: 'firelizard' | 'ashcrane' | 'charstump' | 'clickbeetle'; king: 'flametiger'; charm: 'tigerember'; skill: 'coalspit' | 'ashsweep' | 'sparkbump' | 'pestledrop' | 'flameclaw' | 'flameroar' | 'firesea' };
+  graveyard: { mob: 'hyena' | 'vulture' | 'burier' | 'jackdaw'; king: 'laughing'; charm: 'hyenafang'; skill: 'sobbite' | 'pickmeat' | 'gobbleup' | 'bierbell' | 'earlynotice' | 'bigbite' | 'hollowlaugh' | 'clearplate' | 'callmourners' };
+  oldhouse: { mob: 'dustbug' | 'gecko' | 'bedbug' | 'moneybug'; king: 'beamtoad'; charm: 'toadbelly'; skill: 'dustroll' | 'trowelslap' | 'snuggle' | 'ticklelegs' | 'palmpress' | 'belchout' };
+  silkhouse: { mob: 'silkworm' | 'pupa' | 'firemoth' | 'mulberry'; king: 'silklady'; charm: 'redstring'; skill: 'silkwrap' | 'popout' | 'metoo' | 'wingpowder' | 'lovedive' | 'servemore' | 'longneedle' | 'silkwave' | 'tieknot' };
+  belltower: { mob: 'fruitbat' | 'bellrat' | 'woodfish' | 'windfish'; king: 'batlord'; charm: 'twofacefan'; skill: 'persimmon' | 'tollbell' | 'bodyknock' | 'chimewind' | 'furclaw' | 'stompwave' | 'beakdart' | 'featherstorm' };
+  lanternyard: { mob: 'lotuslamp' | 'kaloula' | 'stonelion' | 'stoneturtle'; king: 'haetae'; charm: 'beads'; skill: 'bloomlight' | 'bellyram' | 'pawpress' | 'stretchbite' | 'hornrush' | 'ropeflick' };
+  shrine: { mob: 'talismoth' | 'candlesnail' | 'papermagpie' | 'driedfish'; king: 'cursetiger'; charm: 'torntalisman'; skill: 'sealbrow' | 'hotwax' | 'foldcut' | 'bodyslap' | 'cakefling' | 'maskroar' | 'crouchclaw' };
 }
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
@@ -60,7 +66,8 @@ export type MobId =
 /** 몹의 성질. 같은 답으로 두 무리를 이기지 못하게 하는 것 */
 export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff' | 'shell' | 'burrow' | 'regen' | 'slippery' | 'thief' | 'split' | 'burst' | 'sturdy' | 'blind' | 'flurry' | 'decoy'
   | 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'grow' | 'runner' | 'bloom' | 'wrap' | 'kin' | 'bait'
-  | 'seer' | 'glide' | 'lurk' | 'filch' | 'twin' | 'train' | 'lazy' | 'tinder' | 'peck' | 'din' | 'mayfly' | 'choir' | 'ignite' | 'rise';
+  | 'seer' | 'glide' | 'lurk' | 'filch' | 'twin' | 'train' | 'lazy' | 'tinder' | 'peck' | 'din' | 'mayfly' | 'choir' | 'ignite' | 'rise'
+  | 'cackle' | 'feed' | 'raiser' | 'omen' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'envy' | 'lured' | 'chime' | 'vigil' | 'seesaw' | 'queue' | 'melt' | 'paper' | 'scapegoat';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -143,7 +150,17 @@ export type StatusId =
   /** 갑옷에 금이 갔다. 겹겹이 쌓이고, 쌓인 수는 mem에 적는다 */
   | 'cracked'
   /** 눈에 재가 들어갔다. 기본 공격이 자주 빗나간다 */
-  | 'sooty';
+  | 'sooty'
+  /** 부고를 받았다. 턴이 다하면 크게 다친다 */
+  | 'doomed'
+  /** 빈대가 붙었다. 되찾는 체력이 준다 */
+  | 'mites'
+  /** 이마에 부적이 붙었다. 기술을 쓰지 못한다 */
+  | 'sealed'
+  /** 두 사람이 한 실에 묶였다. 다치는 것도 낫는 것도 나눈다 */
+  | 'tied'
+  /** 왕의 저주를 나눠 졌다. 겹겹이 쌓이고, 쌓인 수는 mem에 적는다 */
+  | 'hexed';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -336,6 +353,8 @@ export interface Battle {
   downs: number;
   /** 이번 턴에 맞은 쪽마다 누가 쳤는지 */
   struck: Record<string, string[]>;
+  /** 이번 턴에 우리가 움직이는 차례. 맨 앞이나 맨 뒤의 사람을 노리는 적이 본다 */
+  line: string[];
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
   wish: WishKind | null;
   growth: Record<string, Growth>;
@@ -357,8 +376,8 @@ export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
-/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다 */
-export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover';
+/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다, lit 등불이 비춰 버텼다 */
+export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover' | 'lit';
 
 export type BattleEvent =
   | { t: 'act'; uid: string }
@@ -371,12 +390,16 @@ export type BattleEvent =
   | { t: 'damage'; uid: string; amount: number; hp: number; crit?: boolean; kind: 'hit' | 'skill' | 'poison' | 'burn' | 'cost'; edge?: Edge }
   /** from은 체력을 빼앗긴 쪽, by는 움직이지 않고도 고쳐 준 사람 */
   | { t: 'heal'; uid: string; amount: number; hp: number; from?: string; by?: string }
-  | { t: 'mp'; uid: string; mp: number; gain: number }
+  /** from은 두드려 마력을 얻은 적 */
+  | { t: 'mp'; uid: string; mp: number; gain: number; from?: string }
   | { t: 'momentum'; value: number }
-  /** read는 수를 읽고 흘려 낸 것이다 */
-  | { t: 'block'; uid: string; read?: true }
+  /** read는 수를 읽고 흘려 낸 것이고, lit은 등불이 비춰 버틴 것이다 */
+  | { t: 'block'; uid: string; read?: true; lit?: true }
   | { t: 'miss'; uid: string }
-  | { t: 'status'; uid: string; status: StatusId; on: boolean }
+  /** n은 겹겹이 쌓이는 상태의 겹 */
+  | { t: 'status'; uid: string; status: StatusId; on: boolean; n?: number }
+  /** 걸려 있던 것이 때가 되어 터진다. 이어서 다친다 */
+  | { t: 'due'; uid: string; status: StatusId }
   | { t: 'row'; uid: string; row: 0 | 1; lane: number }
   | { t: 'down'; uid: string }
   /** 쓰러지며 터졌다 */
@@ -386,8 +409,8 @@ export type BattleEvent =
   | { t: 'leave'; uid: string; fades?: true }
   /** 알이나 애벌레가 다른 것이 되었다 */
   | { t: 'become'; uid: string; unit: Unit }
-  /** 껍데기가 막아 줄 남은 수 */
-  | { t: 'shell'; uid: string; left: number }
+  /** 껍데기가 막아 줄 남은 수. silk는 실로 감싼 것이다 */
+  | { t: 'shell'; uid: string; left: number; silk?: true }
   | { t: 'mastery'; uid: string; skill: SkillId; lv: number }
   | { t: 'level'; uid: string; level: number; hp: number; maxHp: number; mp: number; maxMp: number }
   | { t: 'exp'; uid: string; exp: number; gain: number }

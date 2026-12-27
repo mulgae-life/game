@@ -14,6 +14,8 @@ export interface TraitDef {
   turns?: number;
   /** 아무리 세져도 넘지 않는 배율 */
   most?: number;
+  /** 턴마다 잃는 제 체력의 몫 */
+  ebbs?: number;
   desc: string;
   /** 어떻게 맞서는지 */
   tip: string;
@@ -66,6 +68,23 @@ export const TRAITS = {
   choir: T({ name: '합창', by: 0.06, desc: '우는 벌레가 곁에 또 있으면, 턴이 끝날 때마다 적이 모두 체력의 {by%}를 되찾는다', tip: '우는 벌레를 하나만 남긴다. 겁을 주거나 마비시키면 입을 다문다.' }),
   ignite: T({ name: '불가죽', turns: 2, desc: '가까이서 때린 사람에게 불이 옮아 {turns}턴 동안 화상을 입는다', tip: '멀리서 치는 기술이나 얼음을 쓴다' }),
   rise: T({ name: '불씨', by: 0.5, desc: '쓰러져도 한 번은 불씨로 남았다가, 턴이 끝날 때 체력 {by%}로 되살아난다', tip: '그 턴이 끝나기 전에 한 번 더 친다. 얼려 두거나 얼음, 독, 화상으로 끝내면 남지 않는다.' }),
+  cackle: T({ name: '비웃음', by: 0.3, most: 2, desc: '곁의 적이 쓰러질 때마다 {by%} 더 아프게 때린다. {most}배를 넘지는 않는다.', tip: '이것부터 잡거나, 나머지와 함께 쓰러뜨린다' }),
+  feed: T({ name: '먹어 치우기', by: 0.3, most: 1.6, desc: '쓰러진 적을 먹으러 간다. 먹고 나면 체력이 아물고 {by%} 더 아프게 때린다.', tip: '먼저 잡는다. 불로 쓰러뜨린 것은 먹지 못한다.' }),
+  raiser: T({ name: '일으키기', by: 0.4, desc: '쓰러진 적 하나를 체력 {by%}로 다시 일으킨다', tip: '먼저 잡는다. 불로 쓰러뜨린 것은 일으키지 못한다.' }),
+  omen: T({ name: '흉조', desc: '한 사람에게 부고를 돌린다. 턴이 다하면 크게 다친다.', tip: '이것을 잡거나 정화하면 없던 일이 된다' }),
+  clump: T({ name: '뭉치기', by: 2.2, desc: '둘이 턴 끝까지 함께 서 있으면 하나로 뭉쳐 {by}배로 때린다', tip: '하나를 먼저 잡는다. 얼거나 마비되면 뭉치지 못한다.' }),
+  cling: T({ name: '매달림', desc: '높이 매달려 있어 가까운 공격이 닿지 않는다. 때리러 내려오면 한 턴 뒤에 다시 오른다.', tip: '멀리서 맞히거나 땅울림을 쓰면 떨어져, 그 턴 동안 무너진다' }),
+  fortune: T({ name: '복덩이', by: 8, desc: '혼자 남으면 레벨의 {by}배만큼 돈을 두고 떠난다', tip: '견딜 만하면 나머지부터 잡는다' }),
+  swaddle: T({ name: '감싸기', desc: '곁의 적을 실로 감싸 다음 한 대를 막아 준다', tip: '먼저 잡거나, 가벼운 공격으로 실을 벗긴다' }),
+  envy: T({ name: '시샘', turns: 2, desc: '우리에게 걸린 강신, 철옹성, 무적, 연막을 저도 {turns}턴 동안 얻는다', tip: '북돋우기 전에 먼저 잡는다. 따라 하려 할 때 마비시켜도 좋다.' }),
+  lured: T({ name: '불나방', desc: '불을 쓴 사람에게 곧바로 온몸을 던지고 진다', tip: '견딜 만한 사람이 불을 쓰면 한꺼번에 끝난다. 호령한 사람이 있으면 그쪽으로 쏠린다.' }),
+  chime: T({ name: '목어', by: 0.06, desc: '맞을 때마다 때린 사람의 마력이 {by%} 찬다', tip: '마력이 모자라면 나중까지 남겨 두고 두드린다' }),
+  vigil: T({ name: '연등', desc: '등불이 켜져 있는 동안 곁의 적은 쓰러지지 않고 체력 1로 버틴다', tip: '등불부터 끈다. 얼려도 꺼진다.' }),
+  seesaw: T({ name: '맹과 꽁', desc: '한 턴은 맹공, 한 턴은 수비를 되풀이한다. 둘이면 엇갈린다.', tip: '맹공인 쪽을 친다' }),
+  queue: T({ name: '줄 세우기', desc: '맨 먼저나 맨 나중에 움직인 사람만 문다. 호령해도 듣지 않는다.', tip: '누가 앞뒤에 설지 자세로 정한다. 선공이 맨 앞, 수비와 반격이 맨 뒤다.' }),
+  melt: T({ name: '녹아내림', by: 0.35, ebbs: 0.2, desc: '턴마다 체력의 {ebbs%}가 녹아내리고, 녹을수록 {by%}씩 더 아프게 때린다', tip: '얼른 잡거나, 막으면서 다 녹기를 기다린다. 얼면 녹지 않는다.' }),
+  paper: T({ name: '그림', by: 0.5, desc: '종이라서 불, 얼음, 번개가 깃들지 않은 공격은 {by%}만 듣는다', tip: '불과 얼음, 번개 기술을 쓰거나 독을 묻힌다' }),
+  scapegoat: T({ name: '액막이', desc: '곁의 적에게 걸릴 나쁜 상태를 모두 대신 받는다', tip: '걸 것이 있으면 먼저 잡는다' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -93,6 +112,11 @@ export type Trait =
   | { id: 'bloom'; skill: MobSkillId; turns: number }
   | { id: 'mayfly'; skill: MobSkillId; turns: number }
   | { id: 'seer' | 'glide' | 'twin' | 'train' | 'tinder' | 'peck' | 'din' | 'choir' | 'ignite' | 'rise' }
+  | { id: 'cackle' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'chime' | 'vigil' | 'seesaw' | 'melt' | 'paper' | 'scapegoat' }
+  /** 쓰러진 것을 먹거나 일으킬 때, 부고를 돌릴 때, 우리를 따라 할 때, 불에 몸을 던질 때 쓰는 기술 */
+  | { id: 'feed' | 'raiser' | 'omen' | 'envy' | 'lured'; skill: MobSkillId }
+  /** 맨 나중에 움직인 사람을 무는지, 맨 먼저 움직인 사람을 무는지 */
+  | { id: 'queue'; last: boolean }
   /** 숨어 있는 동안 머리 위에 띄우는 말과, 튀어나오며 쓰는 기술과, 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
   | { id: 'lurk'; hint: string; pounce: MobSkillId; leaps: string }
   /** 훔치는 기술 */

@@ -1,0 +1,62 @@
+{
+ "lanternyard_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 158,
+  "h": 144
+ },
+ "lanternyard_pagoda": {
+  "x": 0,
+  "y": 145,
+  "w": 56,
+  "h": 88
+ },
+ "lanternyard_stonelamp0": {
+  "x": 57,
+  "y": 145,
+  "w": 38,
+  "h": 66
+ },
+ "lanternyard_stonelamp1": {
+  "x": 96,
+  "y": 145,
+  "w": 38,
+  "h": 66
+ },
+ "lanternyard_rope": {
+  "x": 0,
+  "y": 234,
+  "w": 60,
+  "h": 40
+ },
+ "lanternyard_lotus0": {
+  "x": 61,
+  "y": 234,
+  "w": 42,
+  "h": 38
+ },
+ "lanternyard_lotus1": {
+  "x": 104,
+  "y": 234,
+  "w": 42,
+  "h": 38
+ },
+ "lanternyard_lotus2": {
+  "x": 0,
+  "y": 275,
+  "w": 42,
+  "h": 38
+ },
+ "lanternyard_basin": {
+  "x": 43,
+  "y": 275,
+  "w": 48,
+  "h": 36
+ },
+ "lanternyard_stool": {
+  "x": 92,
+  "y": 275,
+  "w": 54,
+  "h": 28
+ }
+}

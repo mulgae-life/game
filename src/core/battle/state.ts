@@ -59,6 +59,8 @@ export const ratio = (u: Unit): number => u.hp / u.maxHp;
 export const weakest = (list: readonly Unit[]): Unit | null => list.reduce<Unit | null>((a, x) => (a === null || ratio(x) < ratio(a) ? x : a), null);
 /** 붙잡은 사람과 자세로 겨루려는 적인지 */
 export const dueling = (f: Unit): boolean => f.plan?.kind === 'skill' && MOB_SKILLS[f.plan.skill].duel === true;
+/** 높이 매달려 있어 가까이서 치는 공격이 닿지 않는 적인지. 떨어지면 모습이 바뀐다 */
+export const hangs = (u: Unit): boolean => traitOf(u)?.id === 'cling' && u.form === 0;
 /** 모은 기를 끊을 만한 적인지 */
 export const loaded = (f: Unit): boolean => f.charging !== null && !has(f, 'grit') && !dueling(f);
 
@@ -80,13 +82,13 @@ const unmasked = (list: Unit[]): Unit[] => {
   return plain.length > 0 ? plain : list;
 };
 
-/** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다. 떠 있는 적에게도 닿지 않는다 */
+/** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다. 앞줄을 넘어 닿게 하는 노리개도 있다. 떠 있거나 매달린 적에게는 닿지 않는다 */
 export function reachable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   const foes = open(b, from).filter((u) => !has(u, 'under'));
   if (reach === 'any') return foes;
-  const low = unmasked(foes.filter((u) => !has(u, 'aloft')));
+  const low = unmasked(foes.filter((u) => !has(u, 'aloft') && !hangs(u)));
   const front = inFront(low);
-  return front.length > 0 ? front : low;
+  return front.length > 0 && !charmOf(from)?.spans ? front : low;
 }
 
 /** 하나만 골라 칠 때 겨눌 수 있는 적. 대신 맞는 허물이 있으면 그것뿐이고, 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
@@ -96,6 +98,21 @@ export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   if (husks.length > 0) return husks;
   const front = inFront(foes);
   return front.some((u) => traitOf(u)?.id === 'guard' && canAct(u)) ? front : foes;
+}
+
+/** 이번 턴에 줄의 어느 끝을 노리는지. 0이면 맨 앞, −1이면 맨 뒤이고, 줄을 보지 않는 적이면 없다 */
+function endOf(f: Unit): 0 | -1 | undefined {
+  const [trait, rule] = [traitOf(f), f.mob && MOBS[f.mob].rule];
+  if (trait?.id === 'queue') return trait.last ? -1 : 0;
+  if (!rule || rule.kind !== 'queue' || f.plan?.kind !== 'skill' || f.plan.skill !== rule.charge) return undefined;
+  return f.mem.back === 1 ? -1 : 0;
+}
+/** 줄의 맨 앞이나 맨 뒤를 노리는 적인지 */
+export const queues = (f: Unit): boolean => endOf(f) !== undefined;
+/** 그런 적이면, 이번 턴에 그 자리에 선 사람 */
+export function placed(b: Battle, f: Unit): Unit | undefined {
+  const end = endOf(f);
+  return end === undefined ? undefined : b.line.map((uid) => unitOf(b, uid)).filter((x) => x.hp > 0).at(end);
 }
 
 /** 적이 노릴 수 있는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노린다. 달빛을 따라가는 왕은 비친 사람이 뒷줄에 있어도 날아가 덮친다 */
@@ -123,7 +140,10 @@ export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u
 // ───────── 상태 ─────────
 
 /** 정화와 부적으로 씻기는 것 */
-export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked', 'cracked', 'sooty'];
+export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked', 'cracked', 'sooty', 'doomed', 'mites', 'sealed', 'hexed'];
+
+/** 이 적에게 걸릴 나쁜 것을 실제로 받는 쪽. 액막이가 서 있으면 그것이 대신 받는다 */
+export const bearer = (b: Battle, to: Unit): Unit => (to.side === 'enemy' && living(b, 'enemy').find((x) => traitOf(x)?.id === 'scapegoat')) || to;
 
 /** 허물을 단 사람은 전투마다 한 번, 처음 걸리는 나쁜 것을 벗어 버린다 */
 function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
@@ -131,6 +151,9 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
   ev.push({ t: 'log', text: `${u.name}, 허물을 벗어 던지고 빠져나왔다`, tone: 'good' });
   return true;
 }
+
+/** 이 상태가 걸리지 않는 사람. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이 걸리지 않는다 */
+export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && u.charm === 'foxbead');
 
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
   // 뻗어 있는 것에는 아무것도 닿지 않는다
@@ -140,7 +163,7 @@ export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
   u.status[s] = Math.max(u.status[s] ?? 0, turns + 1);
   if (statusOf(s).pose === 'drop') u.stance = 'normal';
-  ev.push({ t: 'status', uid: u.uid, status: s, on: true });
+  ev.push({ t: 'status', uid: u.uid, status: s, on: true, ...(stacks ? { n: u.mem[s] } : {}) });
 }
 
 export function clearStatus(b: Battle, ev: BattleEvent[], u: Unit, s: StatusId): void {
@@ -208,6 +231,11 @@ function goHome(b: Battle, ev: BattleEvent[], u: Unit): void {
   u.row = 1;
   ev.push({ t: 'row', uid: u.uid, row: u.row, lane: u.lane });
 }
+
+// ───────── 쓰러진 것 ─────────
+
+/** 쓰러진 채 남아 있어 먹거나 일으킬 수 있는 것. 불에 탄 것과 이미 손댄 것은 없다 */
+export const remains = (b: Battle): Unit[] => fallen(b, 'enemy').filter((u) => !u.mem.ashes && !u.mem.used);
 
 // ───────── 적 만들기 ─────────
 

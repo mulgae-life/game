@@ -27,8 +27,8 @@ export interface MobDef {
   skills: Partial<Record<MobSkillId, number>>;
   /** 체력이 이 비율보다 낮으면 달아나려 한다 */
   coward?: number;
-  /** 한 턴 기를 모았다가 쓰는 큰 기술과 그 확률 */
-  windup?: { skill: MobSkillId; chance: number };
+  /** 한 턴 기를 모았다가 쓰는 큰 기술과 그 확률과, 모으는 동안 머리 위에 띄우는 말 */
+  windup?: { skill: MobSkillId; chance: number; hint?: string };
   /** 얼굴이 없거나 가려 무엇을 하려는지 보이지 않는다 */
   faceless?: boolean;
   /** 한 턴에 두 번 움직이거나 쉬는 확률 */

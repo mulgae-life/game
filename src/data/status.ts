@@ -19,6 +19,8 @@ export interface StatusDef {
   stacks?: number;
   /** 자세를 잡지 못한다. drop은 걸리는 순간 잡고 있던 것까지 풀리고, lock은 다음 턴부터다 */
   pose?: 'drop' | 'lock';
+  /** 남에게 옮지 않는다. 좋은 상태를 나누는 노리개와 실이 본다 */
+  own?: true;
   /** 걸리는 순간 머리 위에 띄우는 말. 이름과 다를 때만 적는다 */
   shout?: string;
   desc: string;
@@ -31,7 +33,7 @@ const T = <D extends Omit<StatusDef, 'icon'> & { icon?: null }>(id: StatusId, d:
 export const STATUSES = {
   double: T('double', { name: '연타', good: true, hits: 3, by: 2, desc: '기본 공격을 {by}배 힘으로 {hits}번 이어 한다' }),
   hide: T('hide', { name: '매복', good: true, by: 5, desc: '적이 따로 노리지 못한다. 숨어 있다가 치는 기본 공격은 {by}배로 들어간다.' }),
-  taunt: T('taunt', { name: '호령', good: true, takes: 0.8, desc: '적이 이 사람만 노린다. 받는 피해가 {takes%} 줄어든다.' }),
+  taunt: T('taunt', { name: '호령', good: true, own: true, takes: 0.8, desc: '적이 이 사람만 노린다. 받는 피해가 {takes%} 줄어든다.' }),
   dodge: T('dodge', { name: '연막', good: true, by: 0.35, desc: '적의 공격을 {by%} 더 피한다' }),
   vamp: T('vamp', { name: '흡혈', good: true, by: 0.4, desc: '준 피해의 {by%}를 체력으로 되찾는다' }),
   venom: T('venom', { name: '독칼', good: true, desc: '기본 공격과 월영보, 매복에 독이 묻는다' }),
@@ -49,19 +51,26 @@ export const STATUSES = {
   charm: T('charm', { name: '홀림', good: false, pose: 'lock', desc: '넋을 놓고 서 있거나 동료를 친다' }),
   dragged: T('dragged', { name: '끌려 나옴', good: false, desc: '뒷줄에서 앞줄로 끌려 나와 가까이서 때리는 적에게 맞는다' }),
   eaten: T('eaten', { name: '빈손', good: false, deals: 0.5, shout: '무기를 뺏겼다', desc: '무기를 빼앗겨, 주는 피해가 {deals%} 줄어든다' }),
-  steady: T('steady', { name: '버팀', icon: null, good: true, desc: '한동안 마비가 듣지 않는다' }),
-  grit: T('grit', { name: '오기', good: true, desc: '모으던 기를 한 번 끊겨 이를 악물었다. 다음 한 번은 끊기지 않는다.' }),
-  rage: T('rage', { name: '성남', good: true, deals: TRAITS.enrage.by, desc: '성이 나서 주는 피해가 {deals%} 늘어난다' }),
-  under: T('under', { name: '숨음', icon: null, good: true, desc: '물속이나 땅속에 있어 아무것도 닿지 않는다' }),
-  aloft: T('aloft', { name: '날아오름', icon: null, good: true, desc: '하늘에 떠 있어 가까이서 치는 공격이 닿지 않는다' }),
+  steady: T('steady', { name: '버팀', icon: null, good: true, own: true, desc: '한동안 마비가 듣지 않는다' }),
+  grit: T('grit', { name: '오기', good: true, own: true, desc: '모으던 기를 한 번 끊겨 이를 악물었다. 다음 한 번은 끊기지 않는다.' }),
+  rage: T('rage', { name: '성남', good: true, own: true, deals: TRAITS.enrage.by, desc: '성이 나서 주는 피해가 {deals%} 늘어난다' }),
+  under: T('under', { name: '숨음', icon: null, good: true, own: true, desc: '물속이나 땅속에 있어 아무것도 닿지 않는다' }),
+  aloft: T('aloft', { name: '날아오름', icon: null, good: true, own: true, desc: '하늘에 떠 있어 가까이서 치는 공격이 닿지 않는다' }),
   gulped: T('gulped', { name: '삼켜짐', good: false, pose: 'drop', shout: '삼켜졌다!', desc: '산 채로 삼켜져 움직이지 못한다. 세게 때리면 뱉는다.' }),
   wrapped: T('wrapped', { name: '감김', good: false, pose: 'drop', shout: '감겼다!', desc: '실에 감겨 움직이지 못한다. 실뭉치를 깨뜨리면 풀려난다.' }),
   sprawled: T('sprawled', { name: '뻗음', icon: null, good: false, pose: 'drop', desc: '뻗어 있어 아무도 건드리지 않는다. 형제가 서 있으면 곧 다시 일어난다.' }),
   marked: T('marked', { name: '표적', good: false, shout: '표적!', desc: '적이 모두 이 사람을 노린다. 호령한 사람이 있으면 그쪽으로 쏠린다.' }),
-  moonlit: T('moonlit', { name: '달빛', good: true, desc: '달빛이 비춘다. 왕이 이 사람을 노리고, 이 사람도 왕을 또렷이 보아 더 아프게 때린다. 숨지는 못한다.' }),
+  moonlit: T('moonlit', { name: '달빛', good: true, own: true, desc: '달빛이 비춘다. 왕이 이 사람을 노리고, 이 사람도 왕을 또렷이 보아 더 아프게 때린다. 숨지는 못한다.' }),
   cracked: T('cracked', { name: '금', good: false, takes: 1.15, stacks: 3, shout: '금이 갔다', desc: '갑옷에 금이 갔다. 한 겹마다 받는 피해가 {takes%} 늘고, {stacks}겹까지 쌓인다.' }),
-  sooty: T('sooty', { name: '재', good: false, by: 0.4, shout: '눈에 재가!', desc: '눈에 재가 들어가 기본 공격이 {by%} 더 빗나간다' }),
+  sooty: T('sooty', { name: '흐린 눈', good: false, by: 0.4, shout: '앞이 안 보인다!', desc: '눈앞이 흐려 기본 공격이 {by%} 더 빗나간다' }),
+  doomed: T('doomed', { name: '부고', good: false, by: 0.35, shout: '부고를 받았다', desc: '턴이 다하면 체력의 {by%}를 잃는다. 갈까마귀를 잡거나 씻어 내면 없던 일이 된다.' }),
+  mites: T('mites', { name: '빈대', good: false, by: 0.5, shout: '빈대가 붙었다', desc: '빈대가 붙어 되찾는 체력이 {by%} 줄어든다' }),
+  sealed: T('sealed', { name: '봉인', good: false, shout: '부적이 붙었다', desc: '이마에 부적이 붙어 기술을 쓰지 못한다. 한 턴 쉬면 떨어진다.' }),
+  tied: T('tied', { name: '묶임', good: false, own: true, by: 0.6, shout: '묶였다!', desc: '두 사람이 한 실에 묶였다. 한 사람이 다치면 다른 사람도 그 {by%}만큼 다치고, 낫거나 북돋우면 함께 받는다.' }),
+  hexed: T('hexed', { name: '저주', good: false, takes: 1.07, stacks: 3, shout: '저주가 옮았다', desc: '한 겹마다 받는 피해가 {takes%} 늘고, {stacks}겹이 되면 홀린다. 쉬거나 씻으면 되돌아간다.' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];
 export const STATUS_IDS = Object.keys(STATUSES) as StatusId[];
+/** 다른 사람과 나눌 수 있는 좋은 상태인지 */
+export const lendable = (s: StatusId): boolean => statusOf(s).good && !statusOf(s).own;

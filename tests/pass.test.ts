@@ -3,7 +3,7 @@ import { FULL, aimable, beatOf, blockedBy, casts, coolOf, drawn, eyed, forecast,
 import { lose, rouse } from '../src/core/battle/damage';
 import { chooseOrders } from '../src/core/ai';
 import { ideasOf } from '../src/core/ai/ideas';
-import { look } from '../src/core/ai/view';
+import { blowWorth, look } from '../src/core/ai/view';
 import { openBattle } from '../src/core/run';
 import { CHARMS } from '../src/data/gear';
 import { ITEM_IDS } from '../src/data/items';
@@ -273,6 +273,16 @@ describe('느긋함', () => {
     last.hp = 1;
     const ev = turn(b, { mage: cast(quick(hero(b, 'mage')), 'fire', last), warrior: does({ kind: 'combo', combo: 'cross', mate: 'rogue', target: last.uid }) });
     expect([last.hp, damage(ev, lazy).length, all(ev, 'combo').length, b.over, b.momentum]).toEqual([0, 0, 0, 'win', FULL]);
+  });
+
+  it('다른 적이 먼저 쓰러진 턴에 고쳐도, 인과응보가 대신 깨우지 않는다', () => {
+    const b = pit(['warrior', 'taoist'], ['panda', 'badger']);
+    const [lazy, last, t] = [foe(b), foe(b, 1), hero(b, 'taoist')];
+    t.arts = ['karma'];
+    hero(b, 'warrior').hp = 1;
+    last.hp = 1;
+    const ev = turn(b, { warrior: { stance: 'first', cmd: hit(last).cmd }, taoist: cast(t, 'heal', hero(b, 'warrior')) });
+    expect([all(ev, 'heal').some((e) => e.uid === 'warrior'), damage(ev, lazy).length, has(lazy, 'rage'), b.over]).toEqual([true, 0, false, 'win']);
   });
 
   it('깨운 것은 혼자 남아도 떠나지 않는다', () => {
@@ -1204,6 +1214,48 @@ describe('동료의 판단', () => {
         expect(aimOf(choose(b)[cls]!), cls).toBe(foe(b, full).uid);
       }
     }
+  });
+
+  it('짝 하나를 먼저 쓰러뜨리면 남은 짝이 성을 내는 만큼 낮게 친다', () => {
+    /** 다 죽어 가는 하나를 쓰러뜨리는 값. 다른 하나는 체력이 이만큼 남았다 */
+    const worth = (mob: DenMob, share: number): number => {
+      const b = scene(['warrior'], [mob, mob]);
+      foe(b).hp = 1;
+      foe(b, 1).hp = Math.round(foe(b, 1).maxHp * share);
+      const v = look(b, hero(b, 'warrior'), {});
+      return blowWorth(v, v.foes[0]!, 50);
+    };
+    const loss = (mob: DenMob): number => worth(mob, 0.1) - worth(mob, 1);
+    expect(loss('marten')).toBeGreaterThan(loss('treesquirrel') + 0.01);
+  });
+
+  it('노래하는 것과 시끄러운 것은 입을 다물게 하는 값까지 친다', () => {
+    const worth = (mobs: DenMob[], hurt: number): number => {
+      const b = scene(['warrior'], mobs);
+      for (const f of foes(b)) Object.assign(f, { hp: 4_000, maxHp: 4_000, atk: 100 });
+      foe(b).hp = 1;
+      for (const f of foes(b).slice(1)) f.hp = Math.round(f.maxHp * (1 - hurt));
+      const v = look(b, hero(b, 'warrior'), {});
+      return blowWorth(v, v.foes[0]!, 50);
+    };
+    // 둘이 우는 동안에는 다친 적이 턴마다 낫는다. 하나만 울면 낫지 않는다
+    const heals = (mobs: DenMob[]): number => worth(mobs, 0.5) - worth(mobs, 0);
+    expect(heals(['katydid', 'katydid', 'owl'])).toBeGreaterThan(heals(['katydid', 'owl', 'owl']) + 0.005);
+    expect(worth(['cicada', 'owl'], 0)).toBeGreaterThan(worth(['owl', 'owl'], 0) + 0.01);
+  });
+
+  it('가까이서 치면 불이 옮거나 옻이 오르는 만큼 낮게 친다', () => {
+    const gain = (mob: DenMob, status: Partial<Unit['status']> = {}): number => {
+      const b = scene(['warrior'], [mob]);
+      const u = hero(b, 'warrior');
+      Object.assign(u.status, status);
+      u.slots = ['double'];
+      return ideasOf(look(b, u, {}), false).find((i) => i.cmd.kind === 'attack')!.gain;
+    };
+    // 이미 걸려 있으면 더 잃을 것이 없다
+    expect(gain('firelizard', { burn: 5 })).toBeGreaterThan(gain('firelizard'));
+    expect(gain('pinecat', { curse: 5 })).toBeGreaterThan(gain('pinecat'));
+    expect(gain('owl', { burn: 5 })).toBeCloseTo(gain('owl'));
   });
 
   it('줄지어 다니는 것은 맨 앞을 멈춰 세운다', () => {

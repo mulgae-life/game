@@ -110,10 +110,11 @@ describe('장면', () => {
   it('들어설 때, 왕을 만날 때, 이겼을 때 한 번씩 나온다', () => {
     for (const hero of CLASS_IDS) {
       const run = past();
-      // 첫 동료는 직업마다 정해져 있다
-      run.party = squad(hero, 8).party.filter((h) => h.cls === hero || h.cls === CLASSES[hero].mates[0]);
+      const { party } = squad(hero, 8);
       for (const id of DEN_IDS) {
-        const { king } = denOf(id);
+        const { king, land } = denOf(id);
+        // 땅을 하나 지날 때마다 직업마다 정해진 차례로 한 사람씩 는다
+        run.party = [hero, ...CLASSES[hero].mates].slice(0, REGIONS[land].tier + 2).map((cls) => party.find((h) => h.cls === cls)!);
         enter(run, firstFloor(id));
         for (const m of [{ at: 'floor' }, { at: 'before', boss: king }, { at: 'after', boss: king }] as const) {
           const scene = sceneFor(run, m)!;

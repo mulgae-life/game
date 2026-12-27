@@ -16,7 +16,7 @@ import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/ski
 import { STATUSES } from '../src/data/status';
 import { TOWN_ROWS } from '../src/data/town';
 import { GEAR_ICON } from '../src/ui/words';
-import { COMBO_ACTS, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, strikeOf } from '../src/view/battle/acts';
+import { COMBO_ACTS, DUES, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, strikeOf } from '../src/view/battle/acts';
 import { fieldTile, roadOf, townTile, type Tile } from '../src/view/ground';
 
 // 이름이 틀리면 그 순간이 와야 드러나는 것(그림, 효과, 소리)을 미리 찾는다
@@ -46,7 +46,7 @@ describe('소리', () => {
   it('기술마다 정한 효과음이 모두 있다', () => {
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined)), ...CLASS_IDS.map((c) => strikeOf(undefined, c))];
     const growls = Object.values(FLAIR).flatMap((f) => [f.growl, f.dials?.up?.sfx, f.dials?.down?.sfx].filter((n) => n !== undefined));
-    expect(missing([...growls, ...Object.values(STATUS_ACTS).map((a) => a.sfx), ...CHANGES.flatMap((c) => c.sfx ?? []), ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
+    expect(missing([...growls, ...[...Object.values(STATUS_ACTS), ...Object.values(DUES)].map((a) => a.sfx), ...CHANGES.flatMap((c) => c.sfx ?? []), ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
   });
 
   it('부르는 곡이 모두 있다', () => {
@@ -72,7 +72,7 @@ describe('그림', () => {
   it('효과가 모두 있다', () => {
     const skills = [...Object.values(SKILLS), ...Object.values(MOB_SKILLS)].map((s) => s.fx).filter((f): f is string => typeof f === 'string' && f !== '');
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx)];
-    const flairs = [...Object.keys(FLAIR).flatMap(flair), ...SPORES, ...Object.values(STATUS_ACTS).map((a) => a.fx)].filter((n) => n !== undefined);
+    const flairs = [...Object.keys(FLAIR).flatMap(flair), ...SPORES, ...[...Object.values(STATUS_ACTS), ...Object.values(DUES)].map((a) => a.fx)].filter((n) => n !== undefined);
     expect(missing([...skills, ...strikes, ...flairs, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
   });
 

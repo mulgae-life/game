@@ -65,6 +65,13 @@ const DENS: Partial<Record<DenId, Kind>> = {
   pinepass: { ...POLLEN, count: 24, colors: [0xf0d870, 0xe8c050], vx: [10, 22], vy: [-2, 4] },
   cicadavale: FIREFLY,
   burntpass: { count: 22, colors: [0xfcc038, 0xf07c18, 0xc83c10], size: [1, 2], vx: [-4, 8], vy: [-26, -10], sway: 6, blink: 1.8, alpha: 0.9 },
+  // 안개, 달빛 받은 먼지, 실오라기, 금빛 먼지, 연등의 불빛, 향불
+  graveyard: { count: 20, colors: [0x98d0b8, 0x7ca8a0], size: [3, 6], vx: [4, 12], vy: [-1, 1], sway: 3, blink: 0.5, alpha: 0.45, streak: 'mist' },
+  oldhouse: { ...DUST, count: 18, colors: [0x90b4e8, 0xa08868] },
+  silkhouse: { count: 16, colors: [0xf0e8d8, 0xe0d0f0], size: [1, 2], vx: [-4, 4], vy: [2, 7], sway: 12, blink: 0.6, alpha: 0.85 },
+  belltower: { ...DUST, count: 18, colors: [0xd0a838, 0x806858] },
+  lanternyard: { count: 20, colors: [0xf0a8b8, 0xf0d870, 0x98d0b8, 0x90b4e8], size: [1, 2], vx: [-4, 4], vy: [-10, -3], sway: 8, blink: 0.8, alpha: 0.9 },
+  shrine: { count: 14, colors: [0xfcc038, 0xe87848], size: [1, 2], vx: [-3, 3], vy: [-14, -5], sway: 8, blink: 1.4, alpha: 0.85 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

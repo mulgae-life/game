@@ -1,9 +1,10 @@
-import type { Blaze, Robber, Shove, Song } from '../../data/kings';
+import type { Blaze, Hex, Robber, Shove, Song, Tie, Turncoat } from '../../data/kings';
 import { MOBS } from '../../data/mobs';
-import { SKILLS } from '../../data/skills';
-import { around, beatOf, blockedBy, casts, coolOf, eyed, holding, poised, pushed, unitOf } from '../battle';
-import type { Command, Order, SkillId, Unit } from '../types';
-import { castWorth, danger, dazeWorth, harmWorth, menace, rateOf, sooner, type View } from './view';
+import { COMBOS, SKILLS } from '../../data/skills';
+import { STATUSES } from '../../data/status';
+import { around, beatOf, blockedBy, borne, canAct, casts, coolOf, eyed, filled, holding, poised, pushed, surgeOf, tiedTo, unitOf } from '../battle';
+import type { Order, SkillId, Unit } from '../types';
+import { bite, castWorth, danger, dazeWorth, harmWorth, menace, rateOf, sooner, type View } from './view';
 
 // 저마다 다른 것을 겨루는 왕들. 때려서 깎는 값어치 말고, 왕의 규칙이 이 일에 매기는 값을 셈한다
 
@@ -70,13 +71,67 @@ function blaze(v: View, boss: Unit, d: Blaze, { stance, cmd }: Order): number {
 }
 /** 이번 턴에 끌 수 있는 만큼을 다 끄는지. 아직 정하지 않은 사람은 함께 끌 것으로 본다 */
 const enough = (v: View, d: Blaze, cool: number, heat: number): boolean => around(v.b, 'ally').some((x) => x.uid !== v.me.uid && !v.given[x.uid]) || cool >= Math.min(d.most, heat);
-/** 큰 불을 일으키려는 왕의 불길을 끄는 일이면 그 왕. 끌 수 있는 만큼을 왕보다 먼저 꺼야 큰 불이 일지 않는다 */
-export function dousedBy(v: View, cmd: Command): Unit | undefined {
+
+/** 이 명령이 이번 턴에 이 적을 때리는 것인지. 늦게 떨어지는 것은 아니다 */
+function strikes({ stance, cmd }: Order, to: Unit): boolean {
+  if (cmd.kind === 'attack') return stance !== 'counter' && cmd.target === to.uid;
+  if (cmd.kind === 'combo') return COMBOS[cmd.combo].target === 'foes' || cmd.target === to.uid;
+  if (cmd.kind !== 'skill') return false;
+  const { blow, follows, later, target } = SKILLS[cmd.skill];
+  return (blow !== undefined || follows === true) && !later && (target === 'foes' || cmd.target === to.uid);
+}
+/** 두 사람을 한 실로 묶는 왕. 묶인 둘이 한 턴에 함께 때려야 실이 끊긴다. 짝이 아직 정하지 않았으면 반반으로 본다 */
+function tie(v: View, boss: Unit, d: Tie, order: Order, dealt: number): number {
+  const mate = tiedTo(v.b, v.me);
+  if (!mate || dealt <= 0 || !strikes(order, boss)) return 0;
+  // 합격기에 따라나선 짝은 그 합격기로 때린다
+  const led = [order, ...Object.values(v.given)].find((o) => o.cmd.kind === 'combo' && o.cmd.mate === mate.uid) ?? v.given[mate.uid];
+  const odds = led ? Number(strikes(led, boss)) : canAct(mate) ? 0.5 : 0;
+  return odds * slumpWorth(v, boss, d.tangled);
+}
+
+/** 더 아프게 때린 줄에 붙는 왕. 편을 들지 않는 줄이 더 때려야 갈아타고, 이어서 갈아타게 하면 고꾸라진다 */
+function turncoat(v: View, boss: Unit, d: Turncoat, _: Order, dealt: number): number {
+  const { friend, fore = 0, rear = 0, gauge = 0, down } = boss.mem;
+  if (down || friend === undefined || dealt <= 0) return 0;
+  const mine = dealt / (v.me.row === friend ? d.favors : 1);
+  /** 편을 들지 않는 줄이 이만큼 앞설 때 갈아탈 확률 */
+  const turns = (lead: number, all: number): number => Math.max(0, Math.min(1, 0.5 + (2 * lead) / Math.max(1, all)));
+  const lead = friend === 0 ? rear - fore : fore - rear;
+  const odds = turns(lead + (v.me.row === friend ? -mine : mine), fore + rear + mine) - turns(lead, fore + rear);
+  return (odds * (gauge + 1) * slumpWorth(v, boss, d.dizzy)) / d.flips;
+}
+
+/** 왕에게서 저주를 한 겹 덜어 내는 값어치 */
+const eased = (v: View, boss: Unit, d: Hex): number => slumpWorth(v, boss, d.sane) / d.layers;
+/** 이 사람이 진 저주를 털어 내는 값어치. 왕이 다치지만, 덜어 낸 만큼이 되돌아간다 */
+function shedWorth(v: View, x: Unit): number {
+  const boss = v.foes.find((f) => f.mob === v.b.boss);
+  const rule = boss && MOBS[boss.mob!].rule;
+  return rule?.kind === 'hex' ? borne(x) * (harmWorth(v, boss!.maxHp * rule.backlash) - eased(v, boss!, rule)) : 0;
+}
+/** 저주를 나눠 져야 하는 왕. 때리면 한 겹이 옮고, 세 겹째에는 홀려 지고 있던 것까지 되돌아간다 */
+function hex(v: View, boss: Unit, d: Hex, { cmd }: Order, dealt: number): number {
+  if (boss.mem.down) return 0;
+  if (cmd.kind === 'rest') return shedWorth(v, v.me);
+  if (dealt <= 0 || v.me.mem.tainted === v.b.round) return 0;
+  const mine = borne(v.me);
+  const breaks = mine + 1 >= STATUSES.hexed.stacks && (boss.mem.gauge ?? 0) > 1;
+  return breaks ? -mine * eased(v, boss, d) - harmWorth(v, rateOf(v, v.me)) - bite(v, v.me.atk) : eased(v, boss, d);
+}
+
+/** 왕이 이번 턴에 터뜨리려는 큰 한 방을 함께 막아 내는 일이면 그 왕과 막아 낼 확률, 막지 못했을 때 그 한 방이 세지는 배율. 불길을 끌 수 있는 만큼 왕보다 먼저 끄거나, 맞은 것을 담은 배를 터뜨린다 */
+export function foiled(v: View, order: Order, dealt: number): { boss: Unit; odds: number; swells: number } | null {
   const boss = v.acting.find((f) => f.mob === v.b.boss);
   const rule = boss && MOBS[boss.mob!].rule;
-  if (rule?.kind !== 'blaze' || !casts(boss!, rule.inferno)) return undefined;
-  const cool = coolOf(v.b, cmd);
-  return cool > 0 && enough(v, rule, (boss!.mem.doused ?? 0) + cool, rule.bursts) ? boss : undefined;
+  if (rule?.kind === 'hoard' && dealt > 0 && strikes(order, boss!) && casts(boss!, rule.belch)) {
+    const mine = dealt / (boss!.maxHp * rule.holds);
+    const now = filled(boss!, rule);
+    return { boss: boss!, odds: over(now + mine), swells: surgeOf(rule, now + mine) / surgeOf(rule, now) };
+  }
+  if (rule?.kind !== 'blaze' || !casts(boss!, rule.inferno)) return null;
+  const cool = coolOf(v.b, order.cmd);
+  return cool > 0 && enough(v, rule, (boss!.mem.doused ?? 0) + cool, rule.bursts) ? { boss: boss!, odds: 1, swells: 1 } : null;
 }
 
 /** 왕의 규칙이 이 명령에 매기는 값. dealt는 왕에게 주는 피해다 */
@@ -92,6 +147,12 @@ export function courtWorth(v: View, order: Order, dealt: number): number {
       return song(v, boss!, rule, order);
     case 'blaze':
       return blaze(v, boss!, rule, order);
+    case 'tie':
+      return tie(v, boss!, rule, order, dealt);
+    case 'turncoat':
+      return turncoat(v, boss!, rule, order, dealt);
+    case 'hex':
+      return hex(v, boss!, rule, order, dealt);
     default:
       return 0;
   }

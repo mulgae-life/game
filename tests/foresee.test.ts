@@ -4,7 +4,7 @@ import { incoming, look, sooner } from '../src/core/ai/view';
 import { NAMED_MAX, ORB_FULL, forecast, has, linksOn, living, react, readyLinks, resolveRound, slips, startBattle, unitOf } from '../src/core/battle';
 import { castCombo } from '../src/core/battle/combos';
 import { heroAct } from '../src/core/battle/heroes';
-import { regroup } from '../src/core/battle/foes';
+import { flutter, regroup } from '../src/core/battle/foes';
 import { dragOut, moveNo } from '../src/core/battle/state';
 import { makeHero, planOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
@@ -15,7 +15,7 @@ import { LINKS } from '../src/data/links';
 import { COMBOS, SKILLS, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import type { ArtId, Battle, ClassId, ItemId, KingId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
-import { calm, cast, does, foe, foes, hero, hit, near, stage, still, sum, damage } from './kit';
+import { calm, cast, does, foe, foes, hero, hit, near, rule, stage, still, sum, damage } from './kit';
 
 // 뒷사람은 앞사람이 고른 일이 벌어진 뒤를 그려 보고 명령을 고른다. 그린 것이 실제 규칙과 어긋나면 연계와 예상치가 틀린다
 
@@ -396,6 +396,147 @@ describe('앞사람의 일을 미리 그린 것', () => {
         expect(rest.map((x) => unitOf(v.b, x.uid).plan?.kind), `${early}`).toEqual(rest.map(() => (early ? 'idle' : 'attack')));
         const ev = resolveRound(b, { mage: cast(m, 'fire', head), warrior: does({ kind: 'rest' }) });
         expect(ev.filter((e) => e.t === 'trip')).toHaveLength(early ? rest.length : 0);
+      }
+    });
+  });
+
+  describe('달 없는 절 둘레의 성질과 왕', () => {
+    /** 그린 싸움과 치른 싸움에서 왕이 적어 둔 것 */
+    const notes = ([, drawn, real]: Trio, keys: string[]): number[][] => [drawn, real].map((b) => keys.map((k) => Math.round(foe(b).mem[k] ?? 0)));
+    /** 운에 따라 달라지는 피해를 빼고 견준다 */
+    const same = (trio: Trio, keys: string[], slack = 0): void => {
+      const [guess, done] = notes(trio, keys) as [number[], number[]];
+      for (const [i, k] of keys.entries()) expect(Math.abs(guess[i]! - done[i]!), `${k}: ${guess[i]}, ${done[i]}`).toBeLessThanOrEqual(slack * done[i]!);
+    };
+
+    it('매달린 적이 떨어지는 것과, 빈대 때문에 덜 낫는 것과, 액막이가 대신 받는 것까지 그린다', () => {
+      const hung = both('mage', [], (b, u) => cast(u, 'fire', foe(b)), undefined, ['gecko', 'lostrogue', 'lostmage']);
+      alike(hung, '도마뱀붙이');
+      expect(hung.map((b) => foe(b).form)).toEqual([0, 1, 1]);
+      alike(both('taoist', [], (b, u) => {
+        // 빈대가 없었으면 넘칠 만큼 고친다
+        Object.assign(hero(b, 'mage'), { hp: 1 }).status.mites = 3;
+        return cast(u, 'heal', hero(b, 'mage'));
+      }), '빈대');
+      for (const [cls, id] of [['taoist', 'curse'], ['mage', 'ember'], ['rogue', 'venom']] as const) {
+        const trio = both(cls, [], (b, u) => cast(u, id, foe(b, 1)), undefined, ['driedfish', 'lostrogue', 'lostmage']);
+        alike(trio, SKILLS[id].name);
+        expect(Object.keys(foe(trio[2]).status), SKILLS[id].name).toHaveLength(1);
+      }
+    });
+
+    it('목어를 두드려 마력을 얻는 것과, 쓰러뜨린 적에게 걸 것은 액막이가 받지 않는 것까지 그린다', () => {
+      for (const [cls, id] of [['mage', 'thunder'], ['warrior', 'double'], ['rogue', null]] as const) {
+        alike(both(cls, [], (b, u) => (id ? cast(u, id, foe(b)) : hit(foe(b))), undefined, ['woodfish', 'lostrogue', 'woodfish']), `${cls}, ${id}`);
+      }
+      for (const id of ['judge', 'frost'] as const) {
+        const trio = both(SKILLS[id].cls, [], (b, u) => {
+          Object.assign(foe(b, 1), { hp: 3, charging: null, plan: { kind: 'idle' } });
+          return cast(u, id, foe(b, 1));
+        }, undefined, ['driedfish', 'lostrogue', 'lostmage']);
+        alike(trio, SKILLS[id].name);
+        expect([foe(trio[2], 1).hp, Object.keys(foe(trio[2]).status)], SKILLS[id].name).toEqual([0, []]);
+      }
+    });
+
+    it('합격기는 모두를 때린 뒤에 남길 것을 남긴다. 먼저 쓰러진 액막이는 대신 받지 못하고, 쇠약해지기 전에 맞는다', () => {
+      for (const [id, cls, mate] of [['flamesword', 'warrior', 'mage'], ['stormcall', 'mage', 'taoist']] as const) {
+        for (const hp of [3, 1_000_000]) {
+          const trio = both(cls, [], (b) => {
+            b.momentum = 100;
+            for (const f of foes(b)) Object.assign(f, { charging: null, plan: { kind: 'idle' } });
+            foe(b, 1).hp = hp;
+            return does({ kind: 'combo', combo: id, mate });
+          }, (b, u) => void castCombo(b, [], u, hero(b, mate), id), ['lostrogue', 'driedfish', 'lostmage']);
+          alike(trio, `${COMBOS[id].name}, ${hp}`);
+          // 먼저 맞은 적의 것까지 액막이가 받고 나서 맞으면, 쓰러지는 액막이에게 걸리고 더 아프게 맞는다
+          expect(foes(trio[2]).map((f) => f.hp > 0 && (has(f, 'burn') || has(f, 'curse'))), `${id}, ${hp}`).toEqual(hp === 3 ? [true, false, true] : [false, true, false]);
+        }
+      }
+    });
+
+    it('등불이 붙든 적은 제 불씨를 쓰지 않고, 스스로 지는 불나방은 등불도 붙들지 못하는 것까지 그린다', () => {
+      const [, drawn, real] = both('mage', [], (b, u) => {
+        foe(b).hp = 3;
+        return cast(u, 'thunder', foe(b));
+      }, undefined, ['charstump', 'lostrogue', 'lotuslamp']);
+      expect([drawn, real].map((b) => [foe(b).hp, foe(b).spent])).toEqual([[1, []], [1, []]]);
+      const moth = both('mage', [], (b, u) => cast(u, 'fire', foe(b, 1)), (b, u, o) => {
+        heroAct(b, [], u, o.cmd as never);
+        flutter(b, [], u);
+      }, ['firemoth', 'lostrogue', 'lotuslamp']);
+      alike(moth);
+      expect(moth.map((b) => foe(b).hp > 0)).toEqual([true, false, false]);
+    });
+
+    it('불을 본 불나방이 몸을 던지고 지는 것까지 그린다', () => {
+      for (const id of ['fire', 'frost'] as const) {
+        const trio = both('mage', [], (b, u) => cast(u, id, foe(b, 1)), (b, u, o) => {
+          heroAct(b, [], u, o.cmd as never);
+          if (id === 'fire') flutter(b, [], u);
+        }, ['firemoth', 'lostrogue', 'lostmage']);
+        alike(trio, SKILLS[id].name);
+        expect(living(trio[2], 'enemy')).toHaveLength(id === 'fire' ? 2 : 3);
+      }
+    });
+
+    it('붉은 실을 단 사람이 얻은 것을 가장 약해진 동료도 얻는 것까지 그린다', () => {
+      const trio = both('taoist', [], (b, u) => {
+        hero(b, 'warrior').charm = 'redstring';
+        return cast(u, 'might', hero(b, 'warrior'));
+      });
+      alike(trio);
+      expect(living(trio[2], 'ally').filter((u) => has(u, 'might'))).toHaveLength(2);
+    });
+
+    it('맞은 것이 배에 차는 것과, 다 차서 터지는 것까지 그린다', () => {
+      for (const share of [0, 1]) {
+        const trio = against('beamtoad', ['lostrogue'], 'warrior', (b) => {
+          Object.assign(foe(b), { mem: { gauge: 0, surge: 1, struck: foe(b).maxHp * rule('beamtoad', 'hoard').holds * share } });
+          return hit(foe(b));
+        });
+        same(trio, ['struck'], 0.08);
+        expect(has(foe(trio[2]), 'broken')).toBe(share === 1);
+      }
+    });
+
+    it('묶인 둘이 함께 때려 실이 끊기는 것까지 그린다. 합격기도 함께 때린 것이다', () => {
+      const bind = (b: Battle): Unit => {
+        const king = foe(b);
+        for (const cls of ['warrior', 'mage'] as const) Object.assign(hero(b, cls), { status: { tied: 3 }, mem: { knot: hero(b, cls).hp } });
+        king.mem.knots = 1;
+        return king;
+      };
+      for (const mate of [true, false]) {
+        const [, , real] = against('silklady', ['lostrogue'], 'warrior', (b) => {
+          const king = bind(b);
+          if (mate) b.struck[king.uid] = ['mage'];
+          return hit(king);
+        });
+        expect(has(foe(real), 'broken'), `${mate}`).toBe(mate);
+      }
+      const [, drawn, real] = both('warrior', [], (b) => {
+        Object.assign(b, { boss: 'silklady', momentum: 100 });
+        bind(b);
+        return does({ kind: 'combo', combo: 'flamesword', mate: 'mage' });
+      }, (b, u, o) => {
+        castCombo(b, [], u, hero(b, 'mage'), 'flamesword');
+        react(b, [], u, o.cmd);
+      }, ['silklady', 'lostrogue']);
+      expect([drawn, real].map((b) => has(foe(b), 'broken'))).toEqual([true, true]);
+    });
+
+    it('때린 사람에게 저주가 옮는 것과, 어느 줄이 때렸는지까지 그린다', () => {
+      const curse = against('cursetiger', ['lostrogue'], 'warrior', (b) => hit(foe(b)));
+      same(curse, ['gauge']);
+      expect([has(hero(curse[1], 'warrior'), 'hexed'), foe(curse[2]).mem.gauge]).toEqual([true, rule('cursetiger', 'hex').layers - 1]);
+      for (const friend of [0, 1]) {
+        const side = against('batlord', ['lostrogue'], 'warrior', (b) => {
+          Object.assign(foe(b), { form: 1 - friend, mem: { gauge: 0, favor: 0.5, friend, fore: 0, rear: 0 } });
+          return hit(foe(b));
+        });
+        same(side, ['fore', 'rear'], 0.08);
+        expect(foe(side[2]).mem.fore).toBeGreaterThan(0);
       }
     });
   });

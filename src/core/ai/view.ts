@@ -3,7 +3,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, backing, blockedBy, bringsOf, canAct, caught, choirOf, critMean, dozes, drawn, ducks, encore, forecast, has, healPower, living, masteryLv, missOf, pierces, plainDamage, pricks, prizeOf, quarry, reachable, seen, sings, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley } from '../battle';
+import { aimable, around, backing, belled, blockedBy, bringsOf, canAct, caught, choirOf, critMean, dozes, drawn, ducks, encore, forecast, has, healPower, living, masteryLv, missOf, pierces, placed, plainDamage, powerOf, pricks, prizeOf, quarry, reachable, seen, sings, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf } from '../battle';
 import type { Battle, Command, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -80,11 +80,13 @@ export const lifeWorth = (v: View, r: number): number => (W.alive + W.hp * worth
 /** 적에게 주는 피해 하나의 값어치 */
 export const harmWorth = (v: View, amount: number): number => (W.foe * v.zeal * amount) / v.foeHp;
 
-/** 이 적이 한 사람을 노릴 때 맞을 사람. 누가 호령했거나 표적이 되었으면 그 사람이다. 예고하지 않았거나 그 사람이 숨었으면 없다 */
+/** 이 적이 한 사람을 노릴 때 맞을 사람. 줄을 보는 적이면 그 자리에 선 사람이고, 누가 호령했거나 표적이 되었으면 그 사람이다. 예고하지 않았거나 그 사람이 숨었으면 없다 */
 export function markOf(b: Battle, f: Unit): Unit | undefined {
   // 저승 까마귀의 예고에 적힌 사람은 이름이 불린 사람이라 계획을 본다
   const told = f.tell && f.plan && 'target' in f.plan ? f.plan.target : undefined;
-  return drawn(b, f) ?? reachable(b, f, 'any').find((m) => m.uid === told);
+  const open = reachable(b, f, 'any');
+  const spot = placed(b, f);
+  return (spot && open.includes(spot) ? spot : drawn(b, f)) ?? open.find((m) => m.uid === told);
 }
 
 /** 이 적이 이번 턴에 누구를 얼마나 때릴지. chance는 쓰러지기 전에 움직일 확률이다. 껍데기를 두른 사람은 shelled로 따로 깎는다 */
@@ -110,10 +112,16 @@ function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number): Threat[] 
     return pool.map((m) => blow(m, 1 / pool.length));
   };
   const s = plan?.kind === 'skill' ? MOB_SKILLS[plan.skill] : null;
+  // 뿔로 받는 왕은 그 자리에 선 사람만 받는다. 숨었거나 무적이면 뿔이 박힐 뿐이다
+  const spot = b.boss === f.mob ? placed(b, f) : undefined;
+  if (spot && has(spot, 'hide')) return [];
   // 반격 자세면 맞을 때까지 기다린다
   const hits = s ? s.power > 0 : (!plan || plan.kind === 'attack') && seen(f).stance !== 'counter';
   const more = dim ? [] : encore(f);
-  return [...(hits ? blows(s, s?.power ?? BLIND * volley(f)[0]) : []), ...more.flatMap((rate) => blows(null, rate))];
+  // 종이 울리면 곁의 적이 모두 한 번 더 때린다
+  const band = s?.rallies ? belled(b, f) : [];
+  const rung = band.flatMap((x) => threatsOf(b, { ...x, stance: 'normal', plan: null, tell: null }, mates, chance).map((t) => ({ ...t, from: f.uid, blow: t.blow * s!.rallies!, amount: t.amount * s!.rallies! })));
+  return [...(hits ? blows(s, plan?.kind === 'skill' ? powerOf(f, plan.skill) : BLIND * volley(f)[0]) : []), ...more.flatMap((rate) => blows(null, rate)), ...rung];
 }
 /** 사람이 두른 껍데기는 남은 수만큼의 타격만 막는다. 누가 먼저 때릴지 모르므로 맞을 것으로 보이는 수로 나눠 깎는다 */
 function shelled(list: Threat[], mates: readonly Unit[]): Threat[] {
@@ -139,7 +147,7 @@ export function output(b: Battle, u: Unit): number {
     const s = SKILLS[skill];
     if (!s.blow) return [];
     // 체력과 마력을 모두 거는 기술은 다시 모일 때까지 오래 걸린다
-    const every = s.wait + 1 + ((s.mpShare ?? 0) >= 1 || (s.hpCost ?? 0) >= 1 ? 3 : 0);
+    const every = waitOf(u, skill) + 1 + ((s.mpShare ?? 0) >= 1 || (s.hpCost ?? 0) >= 1 ? 3 : 0);
     return [{ n: hit({ kind: 'skill', skill, target: to.uid }) * (s.target === 'foes' ? Math.min(3, living(b, 'enemy').length) : 1), every }];
   }).filter((x) => x.n > basic).sort((a, c) => c.n - a.n);
   /** 아직 기본 공격으로 보내는 턴의 비율 */
@@ -193,8 +201,8 @@ const PATIENCE = 25;
 /** 내다보는 턴의 끝 */
 const FAR = 25;
 
-/** 쓰러뜨려야 싸움이 끝나는 적인지. 주인과 싸울 때는 주인뿐이지만, 삼 형제는 모두 쓰러뜨려야 한다. 건드리지 않은 느긋한 것은 그대로 두면 떠난다 */
-const counts = (b: Battle, f: Unit): boolean => (b.boss ? f.mob === b.boss || traitOf(f)?.id === 'kin' : !dozes(f));
+/** 쓰러뜨려야 싸움이 끝나는 적인지. 주인과 싸울 때는 주인뿐이지만, 삼 형제는 모두 쓰러뜨려야 한다. 건드리지 않은 느긋한 것과 복덩이는 그대로 두면 떠난다 */
+const counts = (b: Battle, f: Unit): boolean => (b.boss ? f.mob === b.boss || traitOf(f)?.id === 'kin' : !dozes(f) && traitOf(f)?.id !== 'fortune');
 
 /** 타격마다 받는 배율 */
 type Take = (t: Threat) => number;
@@ -213,6 +221,9 @@ export function peril(v: View, uid: string, hp: number, { take = PLAINLY, more =
   const mean = Math.max(0, list.reduce((n, t) => n + t.blow * t.odds, more));
   return Math.max(shaky(hp, mean), ...list.map((t) => t.odds * shaky(hp, mean + t.blow * (1 - t.odds))));
 }
+/** 이번 턴에 다른 사람들이 입을 상처와 쓰러질 위험 */
+export const onOthers = (v: View): number =>
+  v.mates.reduce((n, m) => n + (m.uid === v.me.uid ? 0 : hpWorth(v, m, m.hp - incoming(v, m.uid), m.hp) + lifeWorth(v, 0.3) * peril(v, m.uid, m.hp)), 0);
 const wound = (v: View, list: Threat[]): number =>
   list.reduce((n, t) => {
     const to = v.mates.find((m) => m.uid === t.to);
@@ -364,8 +375,14 @@ export const tollOf = (v: View, f: Unit, amount: number, { near = false, last = 
   !near || has(v.me, 'vajra') ? 0 : Math.min(f.hp, amount) * pricks(f) + (traitOf(f)?.id === 'burst' ? fells(f, amount - last) * v.me.maxHp * TRAITS.burst.by : 0);
 /** 모두가 이만큼의 턴 동안 비틀거리는 왕을 때려 더 넣는 피해의 값어치 */
 export const dazeWorth = (v: View, turns: number): number => harmWorth(v, v.pace * Math.min(v.long, turns) * (STATUSES.broken.takes - 1));
+/** 부고에 적힌 날이 오면 잃는 것. 그 전에 싸움이 끝날 것 같으면 없다 */
+function dated(v: View, x: Unit): number {
+  const loss = x.maxHp * STATUSES.doomed.by;
+  return (x.status.doomed ?? 0) > v.long + 1 ? 0 : hpWorth(v, x, x.hp - loss, x.hp) + (x.hp <= loss ? lifeWorth(v, 0.3) : 0);
+}
 /** 이 상태가 앞으로 한 사람에게 끼칠 해. 더 다치고, 덜 아프게 때리거나 빗나간다 */
 export function ails(v: View, x: Unit, s: StatusId, turns: number): number {
+  if (s === 'doomed') return dated(v, x);
   const { deals = 1 } = statusOf(s);
   const [foe] = v.foes;
   const miss = (left: number): number => (foe ? missOf({ ...x, status: { ...x.status, [s]: left } }, foe) : 0);

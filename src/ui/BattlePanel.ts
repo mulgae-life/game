@@ -1,14 +1,14 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, blockedBy, bossUnit, called, canAct, delves, dodges, dozes, forecast, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, readerOf, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, canAct, delves, dodges, dozes, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, readerOf, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, bolt, breaks, chain, choosing, COWED, dueFoe, FORETOLD, pickedOff, readNature, readStance, urge } from './advice';
+import { advice, bolt, breaks, chain, choosing, COWED, dueFoe, FORETOLD, lures, pickedOff, readNature, readStance, urge } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -284,7 +284,7 @@ export class BattlePanel {
       return '숨어 있다';
     }
     if (a.kind !== 'attack' && (a.kind !== 'skill' || SKILLS[a.skill].target !== 'enemy')) {
-      if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : null;
+      if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : hangs(foe) ? '너무 높다' : null;
       this.lastTarget.set(u.uid, uid);
       this.page = 'skills';
       this.choose({ kind: 'attack' }, true);
@@ -300,11 +300,12 @@ export class BattlePanel {
     const husk = front.find((x) => traitOf(x)?.id === 'decoy');
     const wall = front.find((x) => traitOf(x)?.id === 'guard' && canAct(x));
     const why = has(foe, 'aloft') ? '하늘에 떠 있다. 어디든 닿는 기술로 때린다'
+      : hangs(foe) ? '높이 매달려 있다. 어디든 닿는 기술로 맞히면 떨어져 버둥거린다'
       : husk ? `${josa(husk.name, '이', '가')} 대신 맞는다. 먼저 치우거나, 모두를 때리는 기술을 쓴다`
       : wall && a.kind === 'skill' && SKILLS[a.skill].reach === 'any' ? `${josa(wall.name, '이', '가')} 앞을 막아선다. 먼저 쓰러뜨리거나 마비시킨다`
       : '앞줄이 막고 있다. 앞줄을 먼저 쓰러뜨리거나, 어디든 닿는 기술로 때린다';
     this.describe(a, null, why);
-    return '닿지 않는다';
+    return hangs(foe) ? '너무 높다' : '닿지 않는다';
   }
 
   private blocked(a: Action): string | null {
@@ -586,8 +587,12 @@ export class BattlePanel {
     }
     if (this.reads({ kind: 'skill', skill: id }, this.aimed)) return FORETOLD;
     if (to && dodges(soon.turn, u, id, to)) return `${subject(to.name)} 이 한 대를 피한다. 가벼운 공격이나 모두를 때리는 기술을 먼저 쓴다`;
+    const moths = lures(soon.turn, soon.me, id, { stance: this.stance, target: this.aimed ?? undefined });
+    if (moths) return moths;
     const links = this.linksAt(id);
     if (links.length > 0) return links.map((l) => `${l.name}! ${l.then}`).join('. ');
+    const goat = to?.side === 'enemy' && s.gives && !s.blow ? bearer(soon.b, to) : to;
+    if (goat && goat !== to) return `${subject(goat.name)} 걸릴 것을 대신 받는다. 걸 것이 있으면 이것부터 잡는다`;
     const cut = s.cuts ? breaks(soon.b, s.target === 'enemy' ? to : null, (f) => leads(b, u, this.stance, { kind: 'skill', skill: id, target: f.uid }, f), skillTargets(soon.b, soon.me, id)) : null;
     return cut ?? pickedOff(soon.turn, u) ?? (stuns && to && to.mob === b.boss && b.boss !== null ? `${josa(to.name, '은', '는')} 이번 턴만 묶인다. 선공으로 먼저 걸어야 덕을 본다` : s.tell(masteryLv(u, id)));
   }

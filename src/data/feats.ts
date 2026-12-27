@@ -1,6 +1,6 @@
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
-  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings';
+  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings';
 
 export interface FeatDef {
   id: FeatId;
@@ -21,6 +21,7 @@ export const FEATS: FeatDef[] = [
   { id: 'barnkings', name: '곳간 한 바퀴', desc: '쥐굴 둘레의 왕을 모두 이겼다', icon: 'ch_strawshoes' },
   { id: 'foxkings', name: '골짜기 한 바퀴', desc: '여우굴 둘레의 왕을 모두 이겼다', icon: 'ch_wolfcollar' },
   { id: 'passkings', name: '고개 한 바퀴', desc: '반달 고개 둘레의 왕을 모두 이겼다', icon: 'ch_beetlehorn' },
+  { id: 'hauntkings', name: '탑돌이 한 바퀴', desc: '달 없는 절 둘레의 왕을 모두 이겼다', icon: 'ch_beads' },
   { id: 'orb', name: '깨진 구슬', desc: '여의주를 두 번 깨뜨렸다', icon: 'ch_pearl' },
   { id: 'dragon', name: '용이다!', desc: '이무기를 용이라고 불러 주었다', icon: 'ch_pearl' },
   { id: 'zero', name: '0 하나', desc: '26년 만에 불가살이를 잡았다', icon: 'ch_ironscale' },

@@ -12,6 +12,7 @@ import den_anthill
 import den_badgerden
 import den_bamboo
 import den_beehill
+import den_belltower
 import den_burntpass
 import den_cabbage
 import den_centden
@@ -23,12 +24,17 @@ import den_flowerbed
 import den_frogpond
 import den_ginsengvale
 import den_granary
+import den_graveyard
+import den_lanternyard
 import den_molehill
 import den_mushroom
+import den_oldhouse
 import den_oldwell
 import den_owlwood
 import den_pinepass
 import den_ricefield
+import den_shrine
+import den_silkhouse
 import den_snakepit
 import den_spiderwood
 import den_wolfden
@@ -45,6 +51,8 @@ CHARMS = {
     "pollen": den_flowerbed.charm, "eaglefeather": den_cliffnest.charm, "oldroot": den_ginsengvale.charm,
     "owleye": den_owlwood.charm, "debtpaper": den_badgerden.charm, "mantisscythe": den_bamboo.charm, "beetlehorn": den_pinepass.charm,
     "drumstick": den_cicadavale.charm, "tigerember": den_burntpass.charm,
+    "hyenafang": den_graveyard.charm, "toadbelly": den_oldhouse.charm, "redstring": den_silkhouse.charm, "twofacefan": den_belltower.charm,
+    "beads": den_lanternyard.charm, "torntalisman": den_shrine.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
@@ -138,6 +146,71 @@ STATUS = {
         "f..122..f.",
         ".f..f.f...",
     ], ramp_legend(P["ivory"], f=P["fire"][2])),
+    # 검은 테를 두르고 붉게 봉한 봉투
+    "s_doomed": ([
+        "##########",
+        "#13333331#",
+        "#21333312#",
+        "#32133123#",
+        "#331rr133#",
+        "#333rr333#",
+        "#33133133#",
+        "#31333313#",
+        "#13333332#",
+        "##########",
+    ], ramp_legend(P["ivory"], r=P["red"][2])),
+    # 다리 여섯에 배가 둥근 빈대
+    "s_mites": ([
+        "..1....1..",
+        "...1331...",
+        "1..3##3..1",
+        ".12333321.",
+        "..344443..",
+        "1133333311",
+        "..344443..",
+        "1133333311",
+        "..122221..",
+        ".1......1.",
+    ], ramp_legend(P["lacquer"])),
+    # 붉은 획을 그은 누런 부적
+    "s_sealed": ([
+        ".33333333.",
+        ".3rrrrrr2.",
+        ".333rr332.",
+        ".3rrrrrr2.",
+        ".3r3rr3r2.",
+        ".3rrrrrr2.",
+        ".333rr332.",
+        ".3rr33rr2.",
+        ".33333332.",
+        ".22.222.2.",
+    ], ramp_legend(P["brass"], r=P["red"][2])),
+    # 양옆으로 고를 낸 붉은 매듭
+    "s_tied": ([
+        "33......33",
+        "3233..3323",
+        "3.32333.23",
+        "3..3rr3..3",
+        "3..3rr3..3",
+        "3.332233.3",
+        "3233..3323",
+        "33.3..3.33",
+        "..33..33..",
+        ".33....33.",
+    ], {"3": P["red"][3], "2": P["red"][2], "r": P["red"][1]}),
+    # 검은 기운 속에서 뜬 외눈
+    "s_hexed": ([
+        "...3....3.",
+        ".3.33..33.",
+        ".3323.332.",
+        "3322333223",
+        "3221111223",
+        "31yy##yy13",
+        "31yy##yy13",
+        "3221111223",
+        ".32222223.",
+        "..333333..",
+    ], ramp_legend(P["purple"], y=P["fire"][3])),
 }
 
 

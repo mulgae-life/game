@@ -108,7 +108,7 @@
 
 .boss-bar {
   flex: 1 1 calc(280 * var(--u));
-  max-width: calc(380 * var(--u));
+  max-width: min(calc(380 * var(--u)), 100%);
   padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
   background: var(--glass);
   box-shadow: inset 0 0 0 var(--u) var(--glass-line);
@@ -126,6 +126,8 @@
   gap: calc(6 * var(--u));
   margin-bottom: calc(3 * var(--u));
   line-height: 1.1;
+  /* 글이 꺾일 수 있으면 막대의 최소 너비가 한 글자로 셈해져, 자리가 모자라도 단추가 아랫줄로 내려가지 않는다 */
+  white-space: nowrap;
 }
 .boss-top b {
   color: var(--brass-light);
@@ -134,10 +136,21 @@
 .boss-marks .icon {
   flex: none;
 }
+/* 이름과 눈금과 숫자를 다 놓고 남은 자리. 넘치는 상태 그림은 아랫줄로 밀려나 보이지 않는다 */
+.boss-room {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  contain: inline-size;
+}
+.boss-room > * {
+  grid-area: 1 / 1;
+}
 .boss-marks {
   display: flex;
-  flex: 0 1000 auto;
-  min-width: 0;
+  flex-wrap: wrap;
+  height: calc(12 * var(--pic));
+  overflow: hidden;
 }
 /* 껍데기가 막아 줄 남은 수 */
 .boss-shell {
@@ -156,8 +169,10 @@
 }
 /* 왕마다 다른 것을 겨루는 눈금 */
 .boss-dial {
-  display: flex;
-  flex: none;
+  display: grid;
+  grid-template-columns: auto;
+  grid-auto-columns: minmax(calc(2 * var(--u)), calc(5 * var(--u)));
+  grid-auto-flow: column;
   align-items: center;
   gap: calc(2 * var(--u));
   color: var(--brass-light);
@@ -168,7 +183,6 @@
   display: none;
 }
 .boss-dial i {
-  width: calc(5 * var(--u));
   height: calc(7 * var(--u));
   background: var(--hole, rgb(255 240 200 / 16%));
   box-shadow: 0 0 0 var(--u) var(--ink);
@@ -182,18 +196,18 @@
 .boss-dial.hot .on {
   background: #ff8c50;
 }
-/* 상태 그림 위에 겹쳐 뜬다. 주인의 이름과 숫자는 가리지 않고, 자리가 모자라면 덧붙인 말이 아랫줄로 밀려나 보이지 않는다 */
+/* 상태 그림 위에 겹쳐 뜬다. 그 자리가 가장 긴 기술 이름보다 좁으면 왼쪽의 눈금까지 잠깐 덮는다. 덧붙인 말은 자리가 모자라면 아랫줄로 밀려나 보이지 않는다 */
 .boss-call {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
+  justify-self: end;
   z-index: 1;
+  max-width: max(100%, 10.5em);
   height: 1.25em;
-  margin-left: auto;
   overflow: hidden;
   line-height: 1.25;
   opacity: 0;
-  white-space: nowrap;
 }
 .boss-call > * {
   padding-inline: calc(3 * var(--u));
@@ -207,9 +221,6 @@
   font-family: var(--ff-s);
   font-size: var(--fs-s);
   line-height: calc(1.25 * var(--fs));
-}
-.boss-digits {
-  margin-left: calc(4 * var(--u));
 }
 .boss-bar .bar {
   position: relative;
@@ -559,6 +570,19 @@
 }
 .marks .icon {
   --s: var(--u);
+}
+.marks .ail {
+  position: relative;
+}
+/* 겹겹이 쌓인 상태의 겹 */
+.marks .ail b {
+  position: absolute;
+  right: calc(-1 * var(--u));
+  bottom: calc(-2 * var(--u));
+  color: var(--brass-light);
+  font-size: var(--fs-s);
+  line-height: 1;
+  text-shadow: var(--rimmed);
 }
 .board .mate.low .mate-hp {
   color: #ff9c80;

@@ -66,7 +66,7 @@ const STORY: Record<StoryRegion, Look> = {
   },
 };
 
-/** 딸린 땅은 굴이지만 저는 바깥에 있는 곁 사냥터. 바깥 색은 벽 윗면의 빛깔에 맞춘다 */
+/** 바깥 색이나 밟는 소리가 딸린 땅이나 보통 굴과 다른 곁 사냥터. 바깥 색은 벽 윗면의 빛깔에 맞춘다 */
 const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
   wolfden: { backdrop: '#241c1c', footing: 'step_grass' },
   deerwood: { backdrop: '#2c4828', footing: 'step_grass' },
@@ -80,6 +80,12 @@ const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
   pinepass: { backdrop: '#241c1c', footing: 'step_grass' },
   cicadavale: { backdrop: '#1c3020', footing: 'step_grass' },
   burntpass: { backdrop: '#241c1c', footing: 'step_grass' },
+  graveyard: { backdrop: '#0c2830', footing: 'step_grass' },
+  oldhouse: { backdrop: '#241c1c', footing: 'step_wood' },
+  silkhouse: { backdrop: '#4c2c60', footing: 'step_grass' },
+  belltower: { backdrop: '#181028', footing: 'step_stone' },
+  lanternyard: { backdrop: '#182044', footing: 'step_stone' },
+  shrine: { backdrop: '#0c2830', footing: 'step_wood' },
 };
 
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */

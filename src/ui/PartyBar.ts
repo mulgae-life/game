@@ -19,17 +19,21 @@ export interface Vital {
   mp: number;
   maxMp: number;
   status: StatusId[];
+  /** 겹겹이 쌓이는 상태의 겹 */
+  layers: Partial<Record<StatusId, number>>;
   /** 저승 명부에 적힌 획 */
   named: number;
 }
 
 export function heroVital(h: Hero, flags: Flags): Vital {
   const s = statsOf(h);
-  return { uid: h.uid, cls: h.cls, rank: h.rank, name: h.name, title: titleOf(h, flags), level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], named: 0 };
+  return { uid: h.uid, cls: h.cls, rank: h.rank, name: h.name, title: titleOf(h, flags), level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], layers: {}, named: 0 };
 }
 
 export function unitVital(u: Unit): Vital {
-  return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, title: nameByArt(u.cls!, u.arts.at(-1)), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status: Object.keys(u.status) as StatusId[], named: u.mem.named ?? 0 };
+  const status = Object.keys(u.status) as StatusId[];
+  const layers = Object.fromEntries(status.filter((s) => statusOf(s).stacks).map((s) => [s, u.mem[s] ?? 1]));
+  return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, title: nameByArt(u.cls!, u.arts.at(-1)), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status, layers, named: u.mem.named ?? 0 };
 }
 
 interface Cell {
@@ -79,14 +83,19 @@ export class PartyBar {
     c.root.classList.toggle('down', v.hp <= 0);
     c.root.setAttribute('aria-label', `${v.name}, ${v.title} ${v.level}레벨, 체력 ${v.hp}/${v.maxHp}, 마력 ${v.mp}/${v.maxMp}`);
     if (part.status || part.named !== undefined) {
-      const marks = v.status.flatMap((s) => statusOf(s).icon ?? []);
-      if (v.named > 0) marks.push(v.named > 1 ? 's_named2' : 's_named1');
-      c.marks.replaceChildren(...marks.slice(0, 6).map((m) => icon(m)));
+      const marks = v.status.map((s) => [statusOf(s).icon, v.layers[s] ?? 1] as const);
+      if (v.named > 0) marks.push([v.named > 1 ? 's_named2' : 's_named1', 1]);
+      c.marks.replaceChildren(...marks.flatMap(([m, n]) => (m ? [el('i', 'ail', icon(m), n > 1 && el('b', '', String(n)))] : [])).slice(0, 6));
     }
   }
 
-  status(uid: string): StatusId[] {
-    return this.cells.get(uid)?.v.status ?? [];
+  /** 이 사람에게 상태가 걸리거나 풀렸다. n은 겹겹이 쌓이는 상태의 겹 */
+  mark(uid: string, s: StatusId, on: boolean, n = 1): void {
+    const c = this.cells.get(uid);
+    if (!c) return;
+    const { status, layers } = c.v;
+    const rest = status.filter((x) => x !== s);
+    this.patch(uid, { status: on ? [...rest, s] : rest, layers: { ...layers, [s]: n } });
   }
 
   /** 지금 명령을 받을 사람 */

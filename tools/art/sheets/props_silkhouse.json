@@ -1,0 +1,56 @@
+{
+ "silkhouse_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 138
+ },
+ "silkhouse_veil": {
+  "x": 0,
+  "y": 139,
+  "w": 38,
+  "h": 70
+ },
+ "silkhouse_trays": {
+  "x": 39,
+  "y": 139,
+  "w": 54,
+  "h": 66
+ },
+ "silkhouse_kettle": {
+  "x": 94,
+  "y": 139,
+  "w": 44,
+  "h": 50
+ },
+ "silkhouse_wheel": {
+  "x": 0,
+  "y": 210,
+  "w": 50,
+  "h": 48
+ },
+ "silkhouse_lamp0": {
+  "x": 51,
+  "y": 210,
+  "w": 26,
+  "h": 44
+ },
+ "silkhouse_lamp1": {
+  "x": 78,
+  "y": 210,
+  "w": 26,
+  "h": 44
+ },
+ "silkhouse_lamp2": {
+  "x": 105,
+  "y": 210,
+  "w": 26,
+  "h": 44
+ },
+ "silkhouse_bolts": {
+  "x": 0,
+  "y": 259,
+  "w": 52,
+  "h": 40
+ }
+}

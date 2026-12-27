@@ -19,6 +19,12 @@ describe('보여 주는 차례', () => {
     expect(kinds(arrange(list))).toEqual(['act:me', 'skill:me', 'damage:a', 'damage:b', 'miss:c', 'status:b', 'momentum', 'down:a', 'exp:me', 'act:b', 'damage:me']);
   });
 
+  it('맞아서 바뀐 모습은 모두 맞은 뒤에, 스스로 바꾼 모습은 그 자리에서 보여 준다', () => {
+    const list = (hurt: boolean): BattleEvent[] => [{ t: 'skill', uid: 'me', skill: 'thunder', targets: ['a', 'b'], lv: 1 }, hit('a'), { t: 'form', uid: 'a', form: 1, ...(hurt ? { hit: true } : {}) }, hit('b')];
+    expect(kinds(arrange(list(true)))).toEqual(['skill:me', 'damage:a', 'damage:b', 'form:a']);
+    expect(arrange(list(false))).toEqual(list(false));
+  });
+
   it('연계는 맞기 전에 터진다', () => {
     const list: BattleEvent[] = [{ t: 'skill', uid: 'me', skill: 'thunder', targets: ['a', 'b'], lv: 1 }, hit('a'), { t: 'link', link: 'piling', by: 'me', uid: 'b' }, hit('b')];
     expect(kinds(arrange(list))).toEqual(['skill:me', 'link:b', 'damage:a', 'damage:b']);
