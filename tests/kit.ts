@@ -6,12 +6,15 @@ import type { RuleDef } from '../src/data/kings';
 import { MOBS, escortOf } from '../src/data/mobs';
 import { SKILLS } from '../src/data/skills';
 import type { Trait } from '../src/data/traits';
-import type { Battle, BattleEvent, BossId, ClassId, Command, DenMob, Hero, KingId, MobId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import type { Bag, Battle, BattleEvent, BossId, ClassId, Command, DenMob, Hero, KingId, MobId, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../src/core/types';
 
 // 전투 테스트가 함께 쓰는 도구
 
 /** 기술을 모두 배운 레벨 */
 const ALL = Math.max(...Object.values(SKILLS).map((s) => s.learn));
+
+export const EMPTY: Bag = { meat: 0, wine: 0, ginseng: 0, talisman: 0, acorn: 0 };
+export const PARTY: ClassId[] = ['warrior', 'rogue', 'mage', 'taoist'];
 
 export type Of<T extends BattleEvent['t']> = Extract<BattleEvent, { t: T }>;
 
@@ -121,3 +124,20 @@ export const blow = (b: Battle, from: Unit, to: Unit, stance?: StanceId): number
 /** 이 적이 때린 사람 */
 export const prey = (ev: BattleEvent[], u: Unit): string[] => [...new Set([...all(ev, 'melee').filter((e) => e.uid === u.uid).map((e) => e.target), ...all(ev, 'mobskill').filter((e) => e.uid === u.uid).flatMap((e) => e.targets)])];
 export const said = (ev: BattleEvent[]): string => all(ev, 'log').map((e) => e.text).join('\n');
+/** 다른 누구보다 먼저 움직이는 사람 */
+export const quick = (u: Unit): Unit => Object.assign(u, { spd: 9_999 });
+/** 쓰러지지 않는 사람들 */
+export const hardy = (b: Battle, hp = 100_000): Battle => {
+  for (const u of living(b, 'ally')) Object.assign(u, { hp, maxHp: hp });
+  return b;
+};
+/** 한 대에 쓰러질 만큼만 남긴다 */
+export const frail = (u: Unit): Unit => Object.assign(u, { hp: 1 });
+/** 이 적이 이 기술을 쓰려 한다 */
+export const will = (u: Unit, skill: MobSkillId, target?: string): Unit => Object.assign(u, { stance: 'normal', plan: { kind: 'skill', skill, target } });
+/** 한 턴 동안 이 사람이나 적에게 벌어진 일 */
+export const fell = (ev: BattleEvent[], u: Unit): boolean => all(ev, 'down').some((e) => e.uid === u.uid);
+export const forms = (ev: BattleEvent[], u: Unit): number[] => all(ev, 'form').filter((e) => e.uid === u.uid).map((e) => e.form);
+export const used = (ev: BattleEvent[], u: Unit): string[] => all(ev, 'mobskill').filter((e) => e.uid === u.uid).map((e) => e.skill);
+/** 이 상태가 걸린(on이 false면 풀린) 이들 */
+export const marks = (ev: BattleEvent[], s: StatusId, on = true): string[] => all(ev, 'status').filter((e) => e.status === s && e.on === on).map((e) => e.uid);

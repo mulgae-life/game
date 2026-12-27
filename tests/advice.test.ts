@@ -485,6 +485,16 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     expect(urge(b, t)).toBe('curse');
   });
 
+  it.each([['cicadaking', /흥이 오른다/], ['cursetiger', /저주/], ['inkmaster', /말라고 한다/], ['carpking', /폭포/], ['millotter', /빈칸까지/]] as const)('천벌로 무너져도 규칙이 그대로 도는 왕 앞에서는 규칙부터 말한다: %s', (king, says) => {
+    const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs: [king], boss: king });
+    const [f, u] = [foe(b), hero(b, 'warrior')];
+    f.status.broken = 2;
+    expect(advice(b, u, false)).toMatch(says);
+    // 제 규칙으로 무너지면 하던 일을 멈춘다
+    f.plan = { kind: 'idle' };
+    expect(advice(b, u, false)).toContain('무너졌다');
+  });
+
   it('이어 때리는 왕은 느려지게 하는 기술이 있으면 그것을, 없으면 반격 자세를 권한다', () => {
     const { b, f, u } = until('centking', (x) => /번 때린다/.test(x.tell?.text ?? ''));
     b.round = 1;
@@ -764,7 +774,7 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
       for (const x of [w, t]) x.status.tied = 3;
       expect(advice(b, u, false)).toBe(`${w.name}과 ${t.name}이 한 실에 묶여 함께 다치고 함께 낫는다. 둘이 같이 왕을 때려야 끊긴다`);
       expect(advice(b, w, false)).toBe(`${t.name}과 한 실에 묶였다. 둘이 한 턴에 함께 왕을 때리면 실이 끊겨 왕이 엉킨다`);
-      b.struck[f.uid] = [t.uid];
+      b.landed = [{ by: t.uid, to: f.uid, bonus: false }];
       expect(advice(b, w, false)).toContain('나까지 왕을 때리면 실이 끊겨 왕이 엉킨다');
     });
 

@@ -13,21 +13,13 @@ import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
 import type { Bag, Battle, BattleEvent, CharmId, ClassId, DenMob, KingId, Order, SkillId, StanceId, Unit } from '../src/core/types';
-import { REST, all, blow, cast, court, damage, does, foe, foes, hero, hit, near, pit, plan, prey, rule, said, stage, still, sum, tough, traitIn, turn, until } from './kit';
+import { EMPTY, REST, all, blow, cast, court, damage, does, foe, foes, hardy, hero, hit, near, pit, plan, prey, quick, rule, said, stage, still, sum, tough, traitIn, turn, until } from './kit';
 import { outfit, place, squad } from './play';
 
 // 반달 고개 둘레의 사냥터에서 처음 나오는 성질과 왕과 노리개. 수치는 자료(data/traits, data/kings, data/gear)에서 읽는다
 
-const EMPTY: Bag = { meat: 0, wine: 0, ginseng: 0, talisman: 0, acorn: 0 };
 /** 가방에 든 것을 모두 센 수 */
 const load = (b: Battle): number => sum(ITEM_IDS.map((id) => b.bag[id]));
-/** 다른 누구보다 먼저 움직이는 사람 */
-const quick = (u: Unit): Unit => Object.assign(u, { spd: 9_999 });
-/** 쓰러지지 않는 사람들 */
-const hardy = (b: Battle, hp = 100_000): Battle => {
-  for (const u of living(b, 'ally')) Object.assign(u, { hp, maxHp: hp });
-  return b;
-};
 /** 한 턴 동안 이 적에게 벌어진 일 */
 const rows = (ev: BattleEvent[], u: Unit): number[] => all(ev, 'row').filter((e) => e.uid === u.uid).map((e) => e.row);
 const fades = (ev: BattleEvent[], u: Unit): boolean => all(ev, 'leave').some((e) => e.uid === u.uid && e.fades === true);

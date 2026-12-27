@@ -4,7 +4,7 @@ import { josa } from '../../korean';
 import type { BattleEvent, Unit } from '../../types';
 import { lose } from '../damage';
 import { foeAct, takeStance } from '../foes';
-import { clearStatus, has, living, proof, setStatus } from '../state';
+import { clearStatus, has, hitters, living, proof, setStatus } from '../state';
 import { gauge, getsUp, improvise, lieDown, slump, type BossRule } from './rule';
 
 /** 이 사람이 진 저주의 겹 */
@@ -50,7 +50,7 @@ export const hex = (d: Hex): BossRule => {
       }
       // 이번 턴에 왕을 때린 사람마다 한 번씩 옮는다
       for (const x of people) {
-        if (u.hp <= 0 || u.mem.gauge === 0 || x.mem.tainted === b.round || !b.struck[u.uid]?.includes(x.uid)) continue;
+        if (u.hp <= 0 || u.mem.gauge === 0 || x.mem.tainted === b.round || !hitters(b, u).includes(x.uid)) continue;
         x.mem.tainted = b.round;
         setStatus(ev, x, 'hexed', Infinity);
         load(ev, u, u.mem.gauge! - 1);

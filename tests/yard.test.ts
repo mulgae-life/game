@@ -5,7 +5,7 @@ import { rouse } from '../src/core/battle/damage';
 import { makeHero, planOf, statsOf, wayFlag } from '../src/core/party';
 import { newRun, type Run } from '../src/core/run';
 import { Ledger, openYard, rivalsOf, type Drill, type Rival } from '../src/core/yard';
-import { BUILDS, CLASS_IDS, RANK_LEVELS } from '../src/data/classes';
+import { CLASS_IDS, RANK_LEVELS } from '../src/data/classes';
 import { BOSS_IDS, KING_IDS, MOBS } from '../src/data/mobs';
 import { DUMMIES } from '../src/data/yard';
 import type { Battle, BattleEvent, ClassId, Order, Rank } from '../src/core/types';
@@ -156,30 +156,34 @@ describe('연습장의 규칙', () => {
 });
 
 describe('저마다 한 일', () => {
-  // 겨룰 왕이 늘수록 길어지므로 짜임마다 나눈다
-  it.each([0, 1, 2])('준 피해를 모두 더하면 적이 잃은 체력과 같다. 짜임 %i', (build) => {
+  /** 모두 이겨 본 판 */
+  const veteran = (build: number): Run => {
     const run = runAt(27, CLASS_IDS, build);
     run.flags = CLASS_IDS.map((c) => wayFlag(c, 0));
     for (const id of KING_IDS) run.tally[`kill:${id}`] = 1;
-    for (const r of rivalsOf(run)) {
-      const hp = new Map<string, number>();
-      let lost = 0;
-      const b0 = openYard(run, r, build + 1);
-      for (const u of b0.units) if (u.side === 'enemy') hp.set(u.uid, u.hp);
-      const { drill } = spar(run, r, build + 1, (_, ev) => {
-        for (const e of ev) {
-          if (e.t === 'join' || e.t === 'become') hp.set(e.unit.uid, e.unit.hp);
-          else if (e.t === 'heal' || e.t === 'maxhp') hp.has(e.uid) && hp.set(e.uid, e.hp);
-          else if (e.t === 'damage' && hp.has(e.uid)) {
-            lost += Math.max(0, hp.get(e.uid)! - e.hp);
-            hp.set(e.uid, e.hp);
-          }
+    return run;
+  };
+
+  // 겨룰 왕이 늘어도 한 시험이 길어지지 않게 상대마다 나눈다
+  it.each([0, 1, 2].flatMap((build) => rivalsOf(veteran(build)).map((r) => ({ build, r, name: r.name }))))('준 피해를 모두 더하면 적이 잃은 체력과 같다. 짜임 $build, $name', ({ build, r }) => {
+    const run = veteran(build);
+    const hp = new Map<string, number>();
+    let lost = 0;
+    const b0 = openYard(run, r, build + 1);
+    for (const u of b0.units) if (u.side === 'enemy') hp.set(u.uid, u.hp);
+    const { drill } = spar(run, r, build + 1, (_, ev) => {
+      for (const e of ev) {
+        if (e.t === 'join' || e.t === 'become') hp.set(e.unit.uid, e.unit.hp);
+        else if (e.t === 'heal' || e.t === 'maxhp') hp.has(e.uid) && hp.set(e.uid, e.hp);
+        else if (e.t === 'damage' && hp.has(e.uid)) {
+          lost += Math.max(0, hp.get(e.uid)! - e.hp);
+          hp.set(e.uid, e.hp);
         }
-      });
-      const dealt = Object.values(drill.people).reduce((a, p) => a + p.dealt, 0);
-      // 사람마다 반올림한 만큼은 어긋난다
-      expect(Math.abs(dealt - lost), `${r.name} ${BUILDS.warrior[build]!.name}`).toBeLessThanOrEqual(CLASS_IDS.length);
-    }
+      }
+    });
+    const dealt = Object.values(drill.people).reduce((a, p) => a + p.dealt, 0);
+    // 사람마다 반올림한 만큼은 어긋난다
+    expect(Math.abs(dealt - lost)).toBeLessThanOrEqual(CLASS_IDS.length);
   });
 
   it('배 속에서 발버둥 친 피해는 삼켜진 사람의 몫이다', () => {

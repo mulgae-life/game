@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BACKDROP } from '../assets';
+import { BACKDROP, bossSheet } from '../assets';
 import { called, has, posture, veiled } from '../core/battle';
 import type { Battle, BattleEvent, Rank, StatusId, Unit } from '../core/types';
 import { ALL_FLOORS } from '../data/floors';
@@ -288,7 +288,8 @@ export class BattleScene extends Phaser.Scene {
     const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: Math.min(this.scale.height, floor + FRONT - HEEL), floor, roof: (from, to) => this.roof(from, to) };
     const yard = yardOf(v.side, ground);
     if (v.boss) {
-      const seat = throne(yard, ground, { wide: v.body.wide, tall: v.tall, rooted: v.rooted });
+      // 모습에 따라 키가 달라져도 발은 그 자리에 둔다
+      const seat = throne(yard, ground, { wide: v.body.wide, tall: bossSheet(v.mob!).tall, rooted: v.rooted });
       return { ...seat, x: seat.x - v.near };
     }
     const lord = this.battle.boss !== null && v.side === 'enemy' ? [...this.views.values()].find((x) => x.boss) : undefined;

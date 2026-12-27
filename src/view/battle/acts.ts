@@ -77,6 +77,8 @@ const VOICE: Record<string, string> = {
   taegeuk: 'bigslash', quake: 'quake', ember: 'fire', firebolt: 'fire', talon: 'claw', ladle: 'drink', snatch: 'wind', scythe: 'bigslash', sandwave: 'quake', pinecones: 'blunt', chisel: 'stone', songring: 'cicada', drumbeat: 'deong', firecracker: 'crackers', ashcloud: 'smoke', firetide: 'bigfire',
   laughter: 'hyena', gravelift: 'stone', blackletter: 'page', dustpuff: 'smoke', belch: 'belch', silkcoil: 'debuff', redthread: 'shrine', mulberries: 'eat', lotusglow: 'spring', stonecrack: 'stone', horncharge: 'rush',
   splat: 'water', belltoll: 'toll', woodknock: 'knock', twofaces: 'wind', talisman: 'page', waxdrop: 'fire', papercut: 'slash2', ricecakes: 'blunt', hexburst: 'bigroar',
+  cut: 'slash', redsip: 'drain', redcups: 'drink', taffy: 'debuff', outrun: 'wind', chomp: 'bite', scrub: 'scrub', yawn: 'yawn', mudslap: 'mud', snipsnap: 'snip', inkstroke: 'wind',
+  caneswish: 'cane', goodmark: 'stamp', falls: 'wave', dragonup: 'bigroar', sparkcoil: 'shock', reedcut: 'slash2', sleevering: 'wind', spinripple: 'water', millpound: 'quake', weepsplash: 'sob', ricepowder: 'smoke',
 };
 const HOW: Record<Exclude<MobSkillDef['reach'], 'front' | 'all'>, How> = { near: 'close', any: 'each', mates: 'each', self: 'self' };
 /** 여럿을 덮치는 그림이 이만큼 넓으면 무리 한가운데에 하나만, 좁으면 맞는 사람마다 그린다(도트) */
@@ -138,6 +140,12 @@ export const MOB_ACTS: Record<MobSkillId, Act> = {
   hornrush: A('close', 'rush', { weight: 2, eager: 'ready', ram: true, shake: [420, 0.016] }), ropeflick: A('each', 'stone', { pose: 'cast' }),
   cakefling: A('each', 'blunt', { pose: 'strike' }), maskroar: A('wide', 'bigroar', { shake: [420, 0.01] }), crouchclaw: A('close', 'claw', { shake: [200, 0.008] }),
   coalspit: A('bolt', 'fire'), pestledrop: A('leap', 'quake', { shake: [240, 0.01] }), flameclaw: A('close', 'claw', { first: 'fire', shake: [200, 0.008] }), flameroar: A('wide', 'roar', { first: 'bigfire', shake: [420, 0.01] }), firesea: A('each', 'bigfire', { weight: 2, shake: [820, 0.016], flash: [240, 120, 40] }),
+  strawpoke: A('close', 'drain'), flagdash: A('close', 'wind', { ram: true }), lendcups: A('each', 'drink', { pose: 'cast' }), collectdue: A('each', 'drain', { weight: 2, eager: 'ready', pose: 'strike' }), longstraw: A('close', 'drain', { shake: [200, 0.008] }), buzzear: A('wide', 'buzz'),
+  chompdown: A('close', 'bite', { shake: [200, 0.008] }), toothscrub: A('each', 'scrub', { pose: 'strike' }), weepaloud: A('wide', 'sob', { eager: 'cast', shake: [420, 0.006] }), dragunder: A('each', 'water', { pose: 'strike', shake: [260, 0.01] }), bigsnap: A('close', 'bite', { shake: [240, 0.01] }), tailwave: A('wide', 'water', { pose: 'strike', shake: [260, 0.008] }), pressdown: A('wide', 'water', { pose: 'strike', shake: [260, 0.008] }),
+  sledslide: A('close', 'mud', { ram: true }), snipoff: A('each', 'snip', { pose: 'strike' }), bigbrush: A('wide', 'wind', { shake: [260, 0.008] }), legslap: A('each', 'blunt', { pose: 'strike', shake: [200, 0.008] }), caneflick: A('each', 'cane', { pose: 'strike' }), goodstamp: A('each', 'stamp', { pose: 'stamp' }),
+  headram: A('close', 'blunt', { ram: true, shake: [240, 0.01] }), finslap: A('close', 'blunt', { shake: [220, 0.01] }), fallscall: A('each', 'wave', { shake: [300, 0.008] }), dragonclaw: A('close', 'claw', { shake: [220, 0.01] }), dragonroar: A('wide', 'bigroar', { weight: 2, shake: [720, 0.014], flash: [150, 220, 220] }),
+  springneck: A('each', 'stab', { pose: 'strike', shake: [200, 0.008] }), iceglide: A('close', 'water', { ram: true }), hookpull: A('each', 'chain', { pose: 'strike' }), leaveegg: A('self', 'smoke', { joins: true }), hipshove: A('close', 'blunt', { ram: true, shake: [240, 0.01] }), reedthrust: A('close', 'slash2', { shake: [200, 0.008] }), flowback: A('each', 'slash2', { pose: 'strike' }),
+  servemeal: A('each', 'heal', { pose: 'strike' }), spinbump: A('close', 'spin', { ram: true }), backkick: A('close', 'blunt', { shake: [240, 0.01] }), poledrop: A('leap', 'quake', { weight: 2, shake: [420, 0.014] }), malletblow: A('close', 'quake', { shake: [240, 0.01] }), millpestle: A('each', 'quake', { pose: 'strike', shake: [300, 0.01] }), sluice: A('each', 'wave', { shake: [360, 0.008] }), eatcake: A('self', 'eat', { pose: 'breathe' }), grindstone: A('wide', 'stone', { shake: [520, 0.01] }),
 };
 
 /** 효과가 실제로 닿는 때(ms). 숫자, 흔들림, 번쩍임, 멈춤, 소리의 가장 큰 순간을 여기에 맞춘다 */
@@ -152,6 +160,8 @@ export const IMPACT: Record<string, number> = {
   moonbeam: 170, talon: 145, ladle: 250, snatch: 235, scythe: 200, parry: 70, sandwave: 235, pinecones: 150, chisel: 80, songring: 250, drumbeat: 20, firecracker: 155, ashcloud: 170, firetide: 235, cooldown: 250,
   laughter: 170, gravelift: 275, blackletter: 170, dustpuff: 235, belch: 160, silkcoil: 310, redthread: 415, mulberries: 155, lotusglow: 185, stonecrack: 145, horncharge: 145, splat: 145,
   belltoll: 85, woodknock: 75, twofaces: 500, talisman: 170, waxdrop: 170, papercut: 200, ricecakes: 155, hexburst: 235, hexback: 540,
+  redsip: 85, redcups: 420, paperfall: 80, taffy: 155, outrun: 100, chomp: 310, scrub: 290, yawn: 275, mudslap: 155, snipsnap: 155, inkstroke: 215,
+  caneswish: 65, goodmark: 75, falls: 145, dragonup: 330, sparkcoil: 190, reedcut: 200, sleevering: 215, spinripple: 230, millpound: 80, weepsplash: 310, ricepowder: 230,
   heal: 220, mpup: 200, vajra: 240, purify: 300, revive: 230, might: 150, healrain: 350, combo_ward: 190, combo_life: 190,
 };
 
@@ -216,8 +226,8 @@ export interface Flair {
   pops?: readonly string[];
   /** 이 모습일 때 가만히 서 있는 두 자세. 적지 않으면 서기와 숨쉬기다 */
   still?: Partial<Record<number, readonly [Pose, Pose]>>;
-  /** 자세가 무너졌을 때 뜨는 말과 주저앉는 자세 */
-  broken?: { word?: string; pose?: Pose };
+  /** 자세가 무너졌을 때 뜨는 말과 주저앉는 자세와 그림. eases는 다쳐서가 아니라 스스로 쉬는 것일 때, 부서지는 소리와 흔들림 대신 내는 소리다 */
+  broken?: { word?: string; pose?: Pose; fx?: string; eases?: string };
   /** 쓰러지며 터지는 빛깔과 그 뒤의 그림 */
   burst?: number;
   last?: string;
@@ -231,6 +241,8 @@ export interface Flair {
   change?(form: number, from: number): Change;
   /** 모습마다 쓰는 그림의 줄. 적지 않으면 모습의 번호와 같다 */
   row?(form: number): number;
+  /** 이 모습일 때 자리를 뜨지 않고 몸만 내미는지. 물이나 물레처럼 딛고 선 것이 그림에 함께 들어 있다 */
+  stays?(form: number): boolean;
 }
 export const FLAIR: Partial<Record<MobId, Flair>> = {
   tusk: { growl: 'snort', last: 'slam' },
@@ -289,18 +301,39 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   haetae: { aura: 0x90c8ff, growl: 'snort', broken: { word: '뿔이 박혔다!', pose: 'stuck' }, last: 'stonecrack', change: () => ({ wait: 60 }) },
   // 0이 저주를 뒤집어쓴 모습, 1이 절반 넘게 덜어 네 발로 엎드린 모습, 2가 제정신이 든 모습이다
   cursetiger: { aura: 0xc090f0, dials: { up: { fx: 'hexback', sfx: 'curse' } }, broken: { word: '제정신이 들었다!', pose: 'idle' }, last: 'hexburst', change: (form) => (form === 2 ? { fx: 'purify', sfx: 'holy', flash: [255, 250, 230], wait: 420 } : form === 1 ? { fx: 'hexburst', sfx: 'bigroar', shake: [420, 0.012], wait: 380 } : { sfx: 'roar', wait: 240 }) },
+  // 1이 이자로 배가 부푼 모습이다
+  bloodrich: { aura: 0xff8890, dials: { up: { sfx: 'page' } }, broken: { word: '장부를 놓쳤다!', pose: 'drop', fx: 'paperfall' }, last: 'paperfall', change: (form, from) => (form > from ? { sfx: 'drink', shake: [240, 0.008], wait: 260 } : { wait: 60 }) },
+  // 1이 물속에 엎드려 한 사람을 누르는 모습이다
+  weepcroc: { aura: 0x90c8ff, broken: { word: '벌러덩!', pose: 'gag' }, last: 'weepsplash', stays: (form) => form === 1, change: (form, from) => (form === from ? { wait: 60 } : { fx: 'splash', sfx: form === 1 ? 'wave' : 'water', shake: [280, 0.008], wait: 240 }) },
+  inkmaster: { aura: 0xc0a8f0, broken: { word: '흐뭇하다!', pose: 'tea', eases: 'drink' }, last: 'inkstroke', change: () => ({ wait: 60 }) },
+  // 1과 2가 폭포를 오르는 모습, 3이 용이 된 모습이다
+  carpking: { aura: 0x98e8e0, dials: { up: { fx: 'ripple', sfx: 'water' }, down: { sfx: 'flee' } }, broken: { word: '배를 뒤집었다!', pose: 'fall' }, last: 'falls', stays: (form) => form !== 3, change: (form, from) => (form === from ? { wait: 60 } : form === 3 ? { reveal: '용이 되었다', sfx: 'bigroar', wait: 620 } : form > from ? { fx: 'splash', sfx: 'wave', wait: 240 } : { fx: 'splash', sfx: 'quake', shake: [420, 0.014], wait: 320 }) },
+  cranescholar: { aura: 0xd8e8f8, dials: { up: { sfx: 'knock', word: '좋은 판!' } }, wards: 'sleevering', broken: { word: '맞절!', pose: 'bow', eases: 'gong' }, last: 'reedcut', change: () => ({ wait: 60 }) },
+  millotter: { aura: 0xf0d890, dials: { up: { sfx: 'mill' }, down: { sfx: 'mill' } }, broken: { word: '굴러떨어졌다!', pose: 'fall', fx: 'ricepowder' }, last: 'ricepowder', stays: () => true, change: () => ({ wait: 60 }) },
   gecko: { broken: { word: '떨어졌다!' }, change: (form) => ({ sfx: form === 1 ? 'blunt' : 'flee', wait: 90 }) },
   fruitbat: { broken: { word: '떨어졌다!' }, change: (form) => ({ sfx: form === 1 ? 'blunt' : 'flee', wait: 90 }) },
   dustbug: { change: () => ({ fx: 'poof', sfx: 'smoke', rate: 0.8, wait: 260 }) },
   candlesnail: { change: () => ({ fx: 'ember', sfx: 'hiss', rate: 1.3, wait: 140 }) },
   pinecone: { pops: ['smoke', 'hellfire'] },
+  // 1이 문 만큼 배에 모은 모습이다
+  gnat: { change: () => ({ sfx: 'drink', rate: 1.3, wait: 90 }) },
+  // 번호가 클수록 떼가 줄고 다리가 떨어진 모습이다
+  piranha: { change: () => ({ sfx: 'water', rate: 1.3, wait: 50 }) },
+  octolet: { change: () => ({ wait: 50 }) },
+  // 1이 집이 벗겨진 맨몸이다
+  hermit: { change: (form) => (form === 1 ? { sfx: 'flee', wait: 160 } : { fx: 'poof', sfx: 'stone', wait: 240 }) },
+  // 1이 붉게 물든 모습과 불이 켜진 모습이다
+  salmon: { change: (form) => (form === 1 ? { fx: 'might', sfx: 'buff', wait: 300 } : { sfx: 'water', wait: 120 }) },
+  eel: { change: (form) => (form === 1 ? { fx: 'shock', sfx: 'shock', wait: 260 } : { wait: 60 }) },
+  // 1이 장대 위에 뛰어오른 모습이다
+  longhopper: { change: () => ({ sfx: 'flee', wait: 90 }) },
   // 1이 무너져 불씨만 남은 모습이다
   charstump: { change: (form) => (form === 1 ? { fx: 'smoke', sfx: 'stone', wait: 200 } : { fx: 'hellfire', sfx: 'fire', wait: 260 }) },
 };
 /** 쓰러지며 터질 때 퍼지는 포자 */
 export const SPORES = ['smoke', 'venom'] as const;
 /** 걸리는 순간을 따로 그리는 상태. drifts는 왕에게서 옮아오는 기운의 빛깔이다 */
-export const STATUS_ACTS: Partial<Record<StatusId, { fx: string; sfx: string; drifts?: number }>> = { moonlit: { fx: 'moonbeam', sfx: 'spring' }, hexed: { fx: 'curse', sfx: 'curse', drifts: 0xb080e0 } };
+export const STATUS_ACTS: Partial<Record<StatusId, { fx: string; sfx: string; drifts?: number }>> = { moonlit: { fx: 'moonbeam', sfx: 'spring' }, hexed: { fx: 'curse', sfx: 'curse', drifts: 0xb080e0 }, beckoned: { fx: 'ripple', sfx: 'sob', drifts: 0x90c8ff } };
 /** 때가 되어 터지는 순간을 그리는 상태 */
 export const DUES: Partial<Record<StatusId, { fx: string; sfx: string; word: string }>> = { doomed: { fx: 'blackletter', sfx: 'toll', word: '부고의 날!' } };
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
@@ -330,4 +363,5 @@ export const GROUNDED: Record<string, number> = {
   levelup: 14, slam: 14, splash: 11, tidal: 7, inferno: 8, ironrain: 20, coins: 18, healrain: 14, burst: 8, roots: 6,
   moonbeam: 11, sandwave: 5, pinecones: 5, drumbeat: 14, firetide: 5, cooldown: 5,
   gravelift: 6, dustpuff: 6, belch: 8, silkcoil: 6, mulberries: 8, lotusglow: 10, horncharge: 8, ricecakes: 8,
+  ripple: 8, paperfall: 4, falls: 4, dragonup: 8, spinripple: 17, millpound: 8, weepsplash: 5, ricepowder: 4,
 };

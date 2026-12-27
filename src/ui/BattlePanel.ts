@@ -1,14 +1,14 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, canAct, delves, dodges, dozes, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, readerOf, ready, readyLinks, skillTargets, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, canAct, delves, dodges, dozes, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, skims, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, bolt, breaks, chain, choosing, COWED, dueFoe, FORETOLD, lures, pickedOff, readNature, readStance, urge } from './advice';
+import { advice, bolt, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, readNature, readStance, rebuff, SKIMMED, urge } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -516,18 +516,18 @@ export class BattlePanel {
     const skill = !dim && o.a.kind === 'skill' ? o.a.skill : null;
     const nudge = skill !== null && skill === urge(soon.b, u);
     const linked = links.some((l) => l.skill === skill);
-    const read = !dim && this.reads(o.a, bossUnit(soon.turn)?.uid);
-    const c = button([icon(o.icon), el('span', 'act-name', o.name), o.corner && el('span', 'act-cost', o.corner), o.cover && el('span', 'act-wait', o.cover), read && el('span', 'act-read', '읽힘'), linked && el('span', 'act-link', icon('ui_link'), el('span', 'aloud', '연계'))], () => this.choose(o.a), `btn act${nudge ? ' nudge' : ''}`);
+    const read = dim ? undefined : this.rebuffed(o.a, bossUnit(soon.turn)?.uid)?.tag;
+    const c = button([icon(o.icon), el('span', 'act-name', o.name), o.corner && el('span', 'act-cost', o.corner), o.cover && el('span', 'act-wait', o.cover), read && el('span', 'act-read', read), linked && el('span', 'act-link', icon('ui_link'), el('span', 'aloud', '연계'))], () => this.choose(o.a), `btn act${nudge ? ' nudge' : ''}`);
     c.dataset.sound = 'move';
     c.setAttribute('aria-pressed', String(!dim && same(o.a, this.action)));
     if (dim) c.setAttribute('aria-disabled', 'true');
     return c;
   }
 
-  /** 지난 턴과 같은 수라서 이 적이 읽고 되받아칠 명령인지 */
-  private reads(a: Action, uid: string | null = null): boolean {
+  /** 이 적이 흘려 내고 되갚을 명령이면 그 까닭 */
+  private rebuffed(a: Action, uid: string | null = null): ReturnType<typeof rebuff> {
     const { soon } = this.turn!;
-    return uid !== null && (a.kind === 'attack' || a.kind === 'skill') && readerOf(soon.turn, soon.me, { stance: this.stance, cmd: { ...a, target: uid } }) !== undefined;
+    return uid !== null && (a.kind === 'attack' || a.kind === 'skill' || a.kind === 'combo') ? rebuff(soon.turn, soon.me, { stance: this.stance, cmd: { ...a, target: uid } }) : null;
   }
 
   private skillCells(t: Turn): HTMLElement[] {
@@ -566,7 +566,7 @@ export class BattlePanel {
     const amount = this.aimed ? forecast(turn, me, this.orderFor(this.aimed)) : null;
     const healing = a.kind === 'skill' && SKILLS[a.skill].mend !== undefined;
     // 날쌘 적은 처음 오는 한 대를 피하고, 수를 읽는 왕은 흘려 낸다
-    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : '피해'} 약 ${amount}` : this.reads(a, this.aimed) ? '읽힌다' : '피한다');
+    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : '피해'} 약 ${amount}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : '피한다')));
   }
 
   /** 이 기술로 지금 겨눈 적을 치면 터지는 연계들 */
@@ -585,7 +585,11 @@ export class BattlePanel {
       const sharp = ['기본 공격', ...u.slots.filter((x) => SKILLS[x].blow?.hidden).map((x) => SKILLS[x].name)];
       return `숨은 것이 풀리기만 하고 더 세지지 않는다. 숨어서는 ${josa(sharp.join(', '), '으로', '로')} 벤다`;
     }
-    if (this.reads({ kind: 'skill', skill: id }, this.aimed)) return FORETOLD;
+    const barred = this.rebuffed({ kind: 'skill', skill: id }, this.aimed);
+    if (barred) return barred.why;
+    if (to && (s.blow || s.follows) && !s.later && skims(u, unitOf(soon.turn, to.uid), this.stance)) return SKIMMED;
+    const fed = feedsOn(soon.turn, soon.me, { kind: 'skill', skill: id, target: this.aimed ?? undefined });
+    if (fed) return fed;
     if (to && dodges(soon.turn, u, id, to)) return `${subject(to.name)} 이 한 대를 피한다. 가벼운 공격이나 모두를 때리는 기술을 먼저 쓴다`;
     const moths = lures(soon.turn, soon.me, id, { stance: this.stance, target: this.aimed ?? undefined });
     if (moths) return moths;
@@ -595,6 +599,15 @@ export class BattlePanel {
     if (goat && goat !== to) return `${subject(goat.name)} 걸릴 것을 대신 받는다. 걸 것이 있으면 이것부터 잡는다`;
     const cut = s.cuts ? breaks(soon.b, s.target === 'enemy' ? to : null, (f) => leads(b, u, this.stance, { kind: 'skill', skill: id, target: f.uid }, f), skillTargets(soon.b, soon.me, id)) : null;
     return cut ?? pickedOff(soon.turn, u) ?? (stuns && to && to.mob === b.boss && b.boss !== null ? `${josa(to.name, '은', '는')} 이번 턴만 묶인다. 선공으로 먼저 걸어야 덕을 본다` : s.tell(masteryLv(u, id)));
+  }
+
+  /** 합격기의 설명. 지금 쓰면 뜻밖의 일이 생기는 때에는 그것부터 알린다 */
+  private comboDesc(a: Extract<Action, { kind: 'combo' }>): string {
+    const { b, u, soon } = this.turn!;
+    if (called(b, unitOf(b, a.mate))) return '이름이 불린 사람이다. 함께 나서면 대답한 것이 된다';
+    const to = this.aimed ? unitOf(soon.turn, this.aimed) : null;
+    const barred = this.rebuffed(a, this.aimed)?.why ?? (to && COMBOS[a.combo].blow && skims(u, to, this.stance) ? SKIMMED : null);
+    return barred ?? feedsOn(soon.turn, soon.me, { ...a, target: this.aimed ?? undefined }) ?? COMBOS[a.combo].desc;
   }
 
   /** why는 못 쓰는 까닭, desc는 원래 설명 대신 보여 줄 글 */
@@ -608,7 +621,7 @@ export class BattlePanel {
           return { name: SKILLS[a.skill].name, note: MASTERY_NAMES[masteryLv(u, a.skill) as 1 | 2 | 3 | 4] ?? '', mp: mpSpend(u, a.skill), desc: this.skillDesc(a.skill) };
         }
         case 'combo':
-          return { name: COMBOS[a.combo].name, note: `${josa(unitOf(b, a.mate).name, '과', '와')} 함께`, desc: called(b, unitOf(b, a.mate)) ? `이름이 불린 사람이다. 함께 나서면 대답한 것이 된다` : COMBOS[a.combo].desc };
+          return { name: COMBOS[a.combo].name, note: `${josa(unitOf(b, a.mate).name, '과', '와')} 함께`, desc: this.comboDesc(a) };
         case 'item':
           return { name: ITEMS[a.item].name, note: '', desc: ITEMS[a.item].desc };
         case 'rest':
@@ -629,20 +642,22 @@ export class BattlePanel {
 
   /** 지금 알아야 할 것. 급한 것부터, 없으면 가르칠 것 */
   private guide(): string | null {
-    const { b, u, soon, links } = this.turn!;
+    const { b, u, given, soon, links } = this.turn!;
     // 앞사람이 겁을 씻어 주기로 했어도 자세는 턴이 시작될 때 정해지므로, 나는 지금의 모습으로 본다
-    return advice(soon.b, u, this.switches.command) ?? this.hint ?? chain(b, u, links);
+    return advice(soon.b, u, this.switches.command, given, soon.turn) ?? this.hint ?? chain(b, u, links);
   }
 
   private attackDesc(): string {
     const { u, soon } = this.turn!;
     const foe = this.aimed ? unitOf(soon.turn, this.aimed) : null;
-    if (this.reads({ kind: 'attack' }, this.aimed)) return FORETOLD;
+    const barred = this.rebuffed({ kind: 'attack' }, this.aimed);
+    if (barred) return barred.why;
+    if (foe && skims(u, foe, this.stance)) return SKIMMED;
     const lead = this.guide() ?? choosing(soon.turn, foe);
     if (lead) return lead;
     if (this.stance === 'counter') return '기다렸다가 맞는 순간 되받아친다';
     if (has(u, 'hide')) return `숨어 있어 이번 공격은 ${STATUSES.hide.by}배로 들어간다`;
-    return (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
+    return (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe, u))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
   }
 
   /** 턴이 끝나면 정보 창이 열린다고 단추에 불을 켜 둔다 */

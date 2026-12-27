@@ -198,8 +198,8 @@ describe('설명서의 글', () => {
         // 달아났으면 새로 만난 것이다
         const { trait } = MOBS[id];
         if (trait?.id === 'runner' && u.plan?.kind === 'flee') u.mem.left = trait.turns;
-        // 마지막 잔치를 벌이고 졌어도 새로 만난 것이다
-        if (trait?.id === 'mayfly' && u.mem.left === 0) u.mem.left = trait.turns;
+        // 마지막 잔치를 벌이고 졌거나 알을 맡기고 떠났어도 새로 만난 것이다
+        if ((trait?.id === 'mayfly' || trait?.id === 'cuckoo') && u.mem.left === 0) u.mem.left = trait.turns;
         // 숨어 있는 것은 첫 턴뿐이다. 튀어나온 뒤로는 여느 적과 같다
         delete u.mem.lurk;
         // 느긋한 것은 건드려야 자세를 잡는다

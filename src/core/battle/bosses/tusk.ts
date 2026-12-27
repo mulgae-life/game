@@ -1,11 +1,9 @@
-import { MOB_SKILLS } from '../../../data/skills';
 import { chance } from '../../rng';
-import { hurt } from '../damage';
 import { foeAct, foeTarget, lost, reaim, takeStance, unleash, windUp } from '../foes';
 import { countered } from '../heroes';
 import { has, ratio, setStatus, spend } from '../state';
 import type { BattleEvent } from '../../types';
-import { brew, intend, tick, type BossRule } from './rule';
+import { brew, intend, smite, tick, type BossRule } from './rule';
 
 /** 외엄니. 땅을 긁었다가 한 사람에게 돌진한다. 수비로 받아 내면 엄니가 박혀 버둥댄다 */
 export const tusk: BossRule = {
@@ -37,12 +35,12 @@ export const tusk: BossRule = {
     }
     ev.push({ t: 'act', uid: u.uid });
     const to = foeTarget(b, u, 'near', plan.target);
-    if (!to) return lost(ev, u);
+    if (!to) return lost(b, ev, u);
     unleash(b, ev, u);
     const held = to.stance === 'guard';
     const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill: 'rush', targets: [to.uid] };
     ev.push(hit);
-    const dealt = hurt(b, ev, u, to, u.atk * MOB_SKILLS.rush.power, { kind: 'skill', near: true });
+    const dealt = smite(b, ev, u, to, 'rush', { near: true });
     if (!held) {
       if (dealt > 0) countered(b, ev, u, to);
       return;

@@ -1,0 +1,56 @@
+{
+ "watermill_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 142
+ },
+ "watermill_gear0": {
+  "x": 0,
+  "y": 143,
+  "w": 44,
+  "h": 44
+ },
+ "watermill_gear1": {
+  "x": 45,
+  "y": 143,
+  "w": 44,
+  "h": 44
+ },
+ "watermill_lamp0": {
+  "x": 90,
+  "y": 143,
+  "w": 24,
+  "h": 44
+ },
+ "watermill_lamp1": {
+  "x": 115,
+  "y": 143,
+  "w": 24,
+  "h": 44
+ },
+ "watermill_mortar": {
+  "x": 0,
+  "y": 188,
+  "w": 62,
+  "h": 42
+ },
+ "watermill_sacks": {
+  "x": 63,
+  "y": 188,
+  "w": 52,
+  "h": 42
+ },
+ "watermill_dumplings": {
+  "x": 0,
+  "y": 231,
+  "w": 48,
+  "h": 38
+ },
+ "watermill_millstone": {
+  "x": 49,
+  "y": 231,
+  "w": 46,
+  "h": 38
+ }
+}

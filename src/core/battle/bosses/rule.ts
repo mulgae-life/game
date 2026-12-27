@@ -1,10 +1,11 @@
 import type { Moves } from '../../../data/kings';
 import { MOB_SKILLS } from '../../../data/skills';
 import { next } from '../../rng';
+import { josa } from '../../korean';
 import type { Battle, BattleEvent, Command, MobId, MobSkillId, Tell, Unit } from '../../types';
-import { hurt } from '../damage';
-import { foeTarget, lost, unleash } from '../foes';
-import { has, setStatus } from '../state';
+import { hurt, type Hit } from '../damage';
+import { blotted, foeTarget, lost, unleash } from '../foes';
+import { clearStatus, has, living, setStatus } from '../state';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
 export interface BossRule {
@@ -26,7 +27,9 @@ export interface BossRule {
   prize?(u: Unit, bait: Unit): number;
   /** 누군가 움직인 뒤마다. 아군이 움직였으면 무엇을 했는지 함께 받는다 */
   after?(b: Battle, ev: BattleEvent[], u: Unit, actor: Unit, cmd: Command | null): void;
-  /** 한 턴이 끝날 때 */
+  /** 모두 움직인 뒤, 걸린 상태가 한 턴씩 줄기 전. 턴 끝에 사람을 때리거나 붙드는 일은 여기서 한다. 그래야 무적과 마비가 그대로 듣고, 거는 상태도 적힌 턴만큼 간다 */
+  dusk?(b: Battle, ev: BattleEvent[], u: Unit): void;
+  /** 걸린 상태까지 줄고 나서 한 턴이 끝날 때 */
   end?(b: Battle, ev: BattleEvent[], u: Unit): void;
   /** 일행이 모두 쓰러졌을 때. 다시 일으켜 싸움을 이으면 true */
   save?(b: Battle, ev: BattleEvent[], u: Unit): boolean;
@@ -63,18 +66,23 @@ export function brew(u: Unit, skill: MobSkillId, target: string | undefined, tex
   u.tell = { text, tone: 'info', target };
 }
 
-/** 모은 기를 한 사람에게 터뜨린다. braced는 수비하거나 무적이라 받아 냈는지다. 겨눌 사람이 없으면 null */
-export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want, sure }: { want?: string; sure?: boolean }): { to: Unit; braced: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {
+/** 왕의 규칙이 한 사람을 기술로 직접 때린다. 먹물로 지웠으면 다치지 않는다 */
+export const smite = (b: Battle, ev: BattleEvent[], u: Unit, to: Unit, skill: MobSkillId, how: Partial<Hit> = {}): number =>
+  blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * MOB_SKILLS[skill].power, { kind: 'skill', ...how });
+
+/** 모은 기를 한 사람에게 터뜨린다. braced는 수비하거나 무적이라 받아 냈는지, erased는 먹물로 지웠는지다. 겨눌 사람이 없으면 null */
+export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want, sure }: { want?: string; sure?: boolean }): { to: Unit; braced: boolean; erased: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {
   const to = foeTarget(b, u, 'any', want);
   if (!to) {
-    lost(ev, u);
+    lost(b, ev, u);
     return null;
   }
   unleash(b, ev, u);
   const braced = to.stance === 'guard' || has(to, 'vajra');
   const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill, targets: [to.uid] };
   ev.push(hit);
-  return { to, braced, hit, dealt: hurt(b, ev, u, to, u.atk * MOB_SKILLS[skill].power, { kind: 'skill', sure }) };
+  const erased = blotted(ev, u, to, skill);
+  return { to, braced, erased, hit, dealt: erased ? 0 : smite(b, ev, u, to, skill, { sure }) };
 }
 
 /** 왕의 규칙이 세는 것을 바꾸고 화면에 알린다 */
@@ -103,6 +111,18 @@ export function getsUp(ev: BattleEvent[], u: Unit, text: string): boolean {
   u.form = 0;
   ev.push({ t: 'form', uid: u.uid, form: 0 }, { t: 'log', text, tone: 'bad' });
   return true;
+}
+
+/** 붙들고 있던 사람을 놓는다. verb는 '뱉었다'처럼 놓는 말이고, reels는 억지로 놓쳐 비틀거릴 때 덧붙이는 말이다 */
+export function letGo(b: Battle, ev: BattleEvent[], u: Unit, grip: 'gulped' | 'pinned', verb: string, reels: string | null): void {
+  const who = living(b, 'ally').find((x) => has(x, grip));
+  if (who) clearStatus(b, ev, who, grip);
+  u.form = 0;
+  if (u.hp > 0) ev.push({ t: 'form', uid: u.uid, form: 0 });
+  if (who) ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${josa(who.name, '을', '를')} ${verb}${reels ? `. ${reels}` : ''}`, tone: reels ? 'gold' : 'plain' });
+  if (!reels) return;
+  Object.assign(u, { plan: { kind: 'idle' }, tell: null });
+  setStatus(ev, u, 'broken', 1);
 }
 
 /** 몇 번째 턴인지 세는 시계. 기절해 있는 동안에는 가지 않는다 */

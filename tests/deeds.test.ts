@@ -226,6 +226,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   foxkings: { tier: 4, act: (r) => densIn('foxden').forEach((id) => hunt(r, [denOf(id).king])) },
   passkings: { tier: 5, act: (r) => densIn('goblin').forEach((id) => hunt(r, [denOf(id).king])) },
   hauntkings: { tier: 6, act: (r) => densIn('haunt').forEach((id) => hunt(r, [denOf(id).king])) },
+  swampkings: { tier: 6, act: (r) => densIn('lake').forEach((id) => hunt(r, [denOf(id).king])) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */

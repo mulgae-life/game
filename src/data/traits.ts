@@ -16,6 +16,8 @@ export interface TraitDef {
   most?: number;
   /** 턴마다 잃는 제 체력의 몫 */
   ebbs?: number;
+  /** 모습이 한 단계 줄 때마다 덜 아프게 때리는 몫 */
+  wanes?: number;
   desc: string;
   /** 어떻게 맞서는지 */
   tip: string;
@@ -85,6 +87,25 @@ export const TRAITS = {
   melt: T({ name: '녹아내림', by: 0.35, ebbs: 0.2, desc: '턴마다 체력의 {ebbs%}가 녹아내리고, 녹을수록 {by%}씩 더 아프게 때린다', tip: '얼른 잡거나, 막으면서 다 녹기를 기다린다. 얼면 녹지 않는다.' }),
   paper: T({ name: '그림', by: 0.5, desc: '종이라서 불, 얼음, 번개가 깃들지 않은 공격은 {by%}만 듣는다', tip: '불과 얼음, 번개 기술을 쓰거나 독을 묻힌다' }),
   scapegoat: T({ name: '액막이', desc: '곁의 적에게 걸릴 나쁜 상태를 모두 대신 받는다', tip: '걸 것이 있으면 먼저 잡는다' }),
+  siphon: T({ name: '빨아 모으기', by: 0.8, desc: '문 피해의 {by%}를 배에 모은다', tip: '배가 불렀을 때 쓰러뜨리면, 모인 만큼 가장 다친 사람이 되찾는다' }),
+  stick: T({ name: '들러붙기', by: 0.35, most: 2.05, desc: '한 사람에게 들러붙어, 이어서 물 때마다 {by%}씩 더 아프게 문다', tip: '물린 사람이 수비로 받으면 떨어진다. 호령하면 옮겨 붙는다.' }),
+  dart: T({ name: '앞지르기', desc: '아직 움직이지 않은 사람만 문다. 모두 움직였으면 허탕을 친다.', tip: '선공 자세로 먼저 움직이거나, 얼려서 늦춘다' }),
+  grip: T({ name: '물고 늘어지기', at: 0.12, turns: 2, desc: '물린 사람은 {turns}턴 동안 이것만 겨눌 수 있다', tip: '수비로 받으면 물지 못한다. 다른 사람이 한 번에 체력의 {at%}를 깎으면 놓는다.' }),
+  groom: T({ name: '청소', desc: '곁의 적에게 걸린 나쁜 상태를 닦아 내고 조금 고쳐 준다', tip: '걸 것이 있으면 먼저 잡는다' }),
+  shoal: T({ name: '물고기 떼', by: 0.2, wanes: 0.2, desc: '한 대에 체력의 {by%}까지만 깎인다. 수가 줄수록 덜 아프게 문다.', tip: '여러 번 때리거나, 모두를 때리는 기술로 흩는다. 독과 화상은 그대로 듣는다.' }),
+  mire: T({ name: '펄 튀기기', turns: 1, desc: '가까이서 때린 사람은 펄을 뒤집어써, 다음 턴에 맨 나중에 움직인다', tip: '멀리서 치는 기술을 쓴다' }),
+  arms: T({ name: '여러 다리', by: 0.42, hits: 3, desc: '다리 수만큼 {by%} 힘으로 이어 때린다. 맞을 때마다 하나씩 떨어지고, 턴마다 하나씩 돋는다.', tip: '먼저 움직여 여러 번 때린다' }),
+  rehome: T({ name: '집 바꾸기', turns: 2, desc: '껍데기가 깨지면 맨몸이 되었다가, {turns}턴 뒤 새 집을 주워 쓴다', tip: '여러 번 때려 벗기고, 맨몸일 때 몰아친다' }),
+  snip: T({ name: '잘라 가기', desc: '우리에게 걸린 좋은 상태를 하나씩 잘라 낸다', tip: '북돋우기 전에 먼저 잡는다. 마비시켜도 좋다.' }),
+  upstream: T({ name: '거슬러 오르기', by: 0.8, turns: 3, desc: '맞지 않은 턴마다 한 칸씩 올라, {turns}칸이면 붉게 물들어 {by%} 더 아프게 때린다', tip: '턴마다 한 대씩이라도 때려 내려오게 한다' }),
+  avenge: T({ name: '앙갚음', by: 0.6, desc: '곁의 적을 때린 사람을 턴마다 한 번 {by%} 힘으로 되문다', tip: '이것부터 잡거나, 튼튼한 사람이 먼저 때린다. 마비시키면 되물지 못한다.' }),
+  battery: T({ name: '전기', by: 0.5, turns: 1, desc: '번개에 다치지 않고 불이 켜져 {by%} 더 아프게 때린다. 켜진 뒤에 가까이서 때리면 저려서 움직이지 못한다.', tip: '번개를 쓰지 않는다. 켜졌으면 멀리서 친다.' }),
+  skate: T({ name: '미끄러지기', desc: '맹공 자세로 치면 물결에 밀려 빗나간다', tip: '맹공이 아닌 자세로 친다. 얼거나 마비되면 밀려나지 못한다.' }),
+  cuckoo: T({ name: '맡긴 알', desc: '알을 맡기고 떠난다', tip: '떠나기 전에 잡으면 알을 두지 못한다' }),
+  usurp: T({ name: '밀어내기', desc: '깨어날 때 곁에서 가장 튼튼한 적을 둥지 밖으로 밀어낸다', tip: '센 것이 곁에 있으면 깨게 두어도 된다' }),
+  cook: T({ name: '우렁각시', by: 0.12, desc: '맞지 않은 턴에는 밥을 차려, 가장 다친 사람이 체력의 {by%}를 되찾는다', tip: '건드리지 말고 나머지부터 잡는다. 혼자 남으면 밥상을 두고 떠난다.' }),
+  stubborn: T({ name: '고집', by: 0.5, desc: '마지막으로 때린 사람이 또 때리면 {by%}만 듣는다', tip: '한 사람이 이어 때리지 말고 번갈아 때린다' }),
+  vault: T({ name: '장대높이뛰기', desc: '한 턴 뛰어올랐다가 내려찍는다. 떠 있는 동안에는 가까운 공격이 닿지 않는다.', tip: '멀리서 치는 기술로 기를 끊으면 떨어진다. 못 끊으면 수비로 받는다.' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -113,8 +134,13 @@ export type Trait =
   | { id: 'mayfly'; skill: MobSkillId; turns: number }
   | { id: 'seer' | 'glide' | 'twin' | 'train' | 'tinder' | 'peck' | 'din' | 'choir' | 'ignite' | 'rise' }
   | { id: 'cackle' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'chime' | 'vigil' | 'seesaw' | 'melt' | 'paper' | 'scapegoat' }
-  /** 쓰러진 것을 먹거나 일으킬 때, 부고를 돌릴 때, 우리를 따라 할 때, 불에 몸을 던질 때 쓰는 기술 */
-  | { id: 'feed' | 'raiser' | 'omen' | 'envy' | 'lured'; skill: MobSkillId }
+  | { id: 'siphon' | 'stick' | 'dart' | 'grip' | 'shoal' | 'mire' | 'arms' | 'upstream' | 'avenge' | 'battery' | 'skate' | 'usurp' | 'stubborn' | 'vault' }
+  /** 쓰러진 것을 먹거나 일으킬 때, 부고를 돌릴 때, 우리를 따라 할 때, 불에 몸을 던질 때, 곁의 적을 닦아 줄 때, 우리의 좋은 상태를 잘라 낼 때 쓰는 기술 */
+  | { id: 'feed' | 'raiser' | 'omen' | 'envy' | 'lured' | 'groom' | 'snip'; skill: MobSkillId }
+  /** 집이 막아 주는 수와, 새 집을 쓸 때 적는 말. 이름 뒤에 이어진다 */
+  | { id: 'rehome'; hits: number; how: string }
+  /** 이만큼의 턴이 지나면 이 기술로 알을 두고 떠난다 */
+  | { id: 'cuckoo'; skill: MobSkillId; egg: MobId; turns: number }
   /** 맨 나중에 움직인 사람을 무는지, 맨 먼저 움직인 사람을 무는지 */
   | { id: 'queue'; last: boolean }
   /** 숨어 있는 동안 머리 위에 띄우는 말과, 튀어나오며 쓰는 기술과, 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
@@ -122,7 +148,9 @@ export type Trait =
   /** 훔치는 기술 */
   | { id: 'filch'; snatch: MobSkillId }
   /** 쉬는 동안 머리 위에 띄우는 말과, 성을 낼 때 적는 말, 떠나며 두고 가는 것과 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
-  | { id: 'lazy'; hint: string; wakes: string; leaves: { item: ItemId; how: string } };
+  | { id: 'lazy'; hint: string; wakes: string; leaves: { item: ItemId; how: string } }
+  /** 가만히 있는 동안 머리 위에 띄우는 말과, 밥을 차리는 기술, 떠나며 두고 가는 것과 그때 적는 말 */
+  | { id: 'cook'; hint: string; skill: MobSkillId; leaves: { item: ItemId; how: string } };
 
 /** 거꾸로 움직이는 몹이 머리 위에 내거는 자세 */
 export const MIRROR: Record<StanceId, StanceId> = { normal: 'normal', assault: 'guard', guard: 'assault', first: 'counter', counter: 'first' };

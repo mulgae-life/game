@@ -510,7 +510,7 @@ describe('앞사람의 일을 미리 그린 것', () => {
       for (const mate of [true, false]) {
         const [, , real] = against('silklady', ['lostrogue'], 'warrior', (b) => {
           const king = bind(b);
-          if (mate) b.struck[king.uid] = ['mage'];
+          if (mate) b.landed = [{ by: 'mage', to: king.uid, bonus: false }];
           return hit(king);
         });
         expect(has(foe(real), 'broken'), `${mate}`).toBe(mate);

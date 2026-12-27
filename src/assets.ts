@@ -28,7 +28,7 @@ export interface MobSheet {
   /** 싸우면서 자라는 몹의 다음 줄마다의 키와 몸 */
   grown?: Pick<MobSheet, 'tall' | 'box'>[];
 }
-export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'crack' | `glow${number}`;
+export type BossPose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow' | 'crack' | `glow${number}`;
 export interface BossSheet {
   sheet: string;
   fw: number;
@@ -36,6 +36,8 @@ export interface BossSheet {
   ox: number;
   oy: number;
   tall: number;
+  /** 모습마다 키가 다를 때, 줄마다의 키 */
+  talls?: number[];
   box: [number, number, number, number];
   /** 변신 단계마다 한 줄. 자세 이름과 칸 번호 */
   rows: Partial<Record<BossPose, number>>[];
@@ -85,7 +87,7 @@ export const BACKDROP: Record<RegionId, string> = {
 };
 
 /** 그 땅에 딸린 사냥터의 기술과 왕만 쓰는 효과 그림 */
-export const LAND_FX: Partial<Record<StoryRegion, string>> = { foxden: 'fx7', goblin: 'fx8', haunt: 'fx9' };
+export const LAND_FX: Partial<Record<StoryRegion, string>> = { foxden: 'fx7', goblin: 'fx8', haunt: 'fx9', lake: 'fx10' };
 /** 곁 사냥터에서만 쓰는 그림. 처음에 모두 받으면 오래 걸리므로 들어설 때 받는다 */
 export const denSheets = (id: DenId): string[] => {
   const { king, land } = denOf(id);

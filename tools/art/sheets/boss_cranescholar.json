@@ -1,0 +1,19 @@
+{
+ "fw": 128,
+ "fh": 144,
+ "ox": 72,
+ "oy": 142,
+ "tall": 130,
+ "rows": [
+  {
+   "idle": 0,
+   "breathe": 1,
+   "ready": 2,
+   "strike": 3,
+   "parry": 4,
+   "cast": 5,
+   "hurt": 6,
+   "bow": 7
+  }
+ ]
+}

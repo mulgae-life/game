@@ -114,6 +114,18 @@ export interface CharmDef {
   hastes?: number;
   /** 적의 기술로 나쁜 상태에 걸리면 그 적도 함께 걸린다. 무엇이 되돌아가는지는 foes.ts의 MIRRORED에 있다 */
   mirrors?: true;
+  /** 준 피해에서 가장 다친 동료에게 돌아가는 몫 */
+  pipes?: number;
+  /** 체력이 이 비율 아래면 적이 다른 사람부터 노린다 */
+  shies?: number;
+  /** 전투마다 한 번, 처음 오는 적의 기술을 지운다 */
+  blots?: true;
+  /** 턴마다 더 아프게 때리는 몫과, 쌓이는 수 */
+  ramps?: { by: number; most: number };
+  /** 되받아칠 때 한 번 더 치는 힘 */
+  echoes?: number;
+  /** 지난 턴에 쓴 기술 다음의 기본 공격과, 기본 공격 다음의 기술이 더 아픈 몫 */
+  alters?: number;
   desc: string;
 }
 

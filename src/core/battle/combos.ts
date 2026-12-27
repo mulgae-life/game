@@ -19,7 +19,7 @@ export const ready = (b: Battle, u: Unit, mate: Unit): boolean =>
 export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, target?: string): boolean {
   const c = COMBOS[id];
   const foes = reachable(b, u, 'any');
-  const to = c.target === 'enemy' ? aim(b, target, aimable(b, u, 'any')) : null;
+  const to = c.target === 'enemy' ? aim(b, u, target, aimable(b, u, 'any')) : null;
   const targets = c.target === 'allies' ? around(b, 'ally') : c.target === 'enemy' ? (to ? [to] : []) : foes;
   if (targets.length === 0) return false;
   b.momentum = leftover(u, mate);
@@ -36,7 +36,7 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
   const c = COMBOS[id];
   const { blow } = c;
   const hit = (x: Unit): number => {
-    const dealt = blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem, wide: c.target === 'foes', lit: has(mate, 'moonlit') }) : 0;
+    const dealt = blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem, wide: c.target === 'foes', lit: has(mate, 'moonlit'), duo: true }) : 0;
     // 둘이 함께 때린 것이다
     if (dealt > 0) mark(b, mate, x);
     return dealt;

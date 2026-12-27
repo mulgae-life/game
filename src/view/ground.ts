@@ -86,6 +86,12 @@ const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
   belltower: { backdrop: '#181028', footing: 'step_stone' },
   lanternyard: { backdrop: '#182044', footing: 'step_stone' },
   shrine: { backdrop: '#0c2830', footing: 'step_wood' },
+  mosquito: { backdrop: '#241c1c', footing: 'step_grass' },
+  crocriver: { backdrop: '#1c3020', footing: 'step_grass' },
+  mudflat: { backdrop: '#0c1020', footing: 'step_water' },
+  carpfalls: { backdrop: '#0c2830', footing: 'step_stone' },
+  reedbed: { backdrop: '#0c1020', footing: 'step_grass' },
+  watermill: { backdrop: '#2c2420', footing: 'step_wood' },
 };
 
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */

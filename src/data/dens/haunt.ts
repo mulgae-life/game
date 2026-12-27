@@ -362,7 +362,7 @@ const shrine: DenDef<'shrine'> = {
     crouchclaw: { name: '엎드려 할퀴기', fx: 'claw', reach: 'near', power: 1.6 },
   },
   charm: 'torntalisman',
-  gift: { name: '떼어 낸 부적', mirrors: true, desc: '적의 기술로 나쁜 상태에 걸리면 그 적도 함께 걸린다. 빈손, 부고, 빈대, 봉인은 되돌리지 못한다.' },
+  gift: { name: '떼어 낸 부적', mirrors: true, desc: '적의 기술로 나쁜 상태에 걸리면 그 적도 함께 걸린다. 빈손, 부고, 빈대, 봉인, 졸음, 어지럼, 물림, 끌려 나옴은 되돌리지 못한다.' },
   plea: { title: '문 위가 허전합니다', who: '새집장만', day: '2005.2.4', text: '북어를 걸어 두면 다음 날 걸어 나갑니다. 다섯 마리만 붙잡아 주세요.', mob: 'driedfish', n: 5, reward: { coins: 700, items: { talisman: 2 } }, thanks: '이번에는 두 번 묶었습니다. 국은 안 끓이겠습니다.' },
 };
 

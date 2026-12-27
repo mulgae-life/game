@@ -3,22 +3,13 @@ import { josa } from '../../korean';
 import type { Battle, BattleEvent, Unit } from '../../types';
 import { lose } from '../damage';
 import { foeAct, foeTarget, reaim, takeStance, windUp } from '../foes';
-import { around, clearStatus, has, living, setStatus, unitOf } from '../state';
-import { brew, improvise, intend, pounce, tick, type BossRule } from './rule';
+import { around, has, living, setStatus, unitOf } from '../state';
+import { brew, improvise, intend, letGo, pounce, tick, type BossRule } from './rule';
 
 const prey = (b: Battle): Unit | undefined => living(b, 'ally').find((x) => has(x, 'gulped'));
 
 /** 뱉는다. 억지로 뱉으면 비틀거린다 */
-function spit(b: Battle, ev: BattleEvent[], u: Unit, forced: boolean): void {
-  const who = prey(b);
-  if (who) clearStatus(b, ev, who, 'gulped');
-  u.form = 0;
-  if (u.hp > 0) ev.push({ t: 'form', uid: u.uid, form: 0 });
-  if (who) ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${josa(who.name, '을', '를')} 뱉었다${forced ? '. 속이 뒤집혀 비틀거린다!' : ''}`, tone: forced ? 'gold' : 'plain' });
-  if (!forced) return;
-  Object.assign(u, { plan: { kind: 'idle' }, tell: null });
-  setStatus(ev, u, 'broken', 1);
-}
+const spit = (b: Battle, ev: BattleEvent[], u: Unit, forced: boolean): void => letGo(b, ev, u, 'gulped', '뱉었다', forced ? '속이 뒤집혀 비틀거린다!' : null);
 
 /** 한 사람을 산 채로 삼키는 왕. 수비로 버티면 삼키지 못하고, 삼킨 뒤에는 배를 세게 맞으면 뱉는다. 홀린 사람은 제 발로 들어가므로 벼르지 않고 바로 삼킨다 */
 export const swallow = (d: Swallow): BossRule => ({
@@ -89,11 +80,11 @@ export const swallow = (d: Swallow): BossRule => ({
     if (u.hp <= 0 || alone || u.mem.belly - u.hp >= u.maxHp * d.spill) spit(b, ev, u, u.hp > 0 && !alone);
   },
 
-  end(b, ev, u) {
+  dusk(b, ev, u) {
     if (u.form !== 1) return;
     const who = prey(b);
+    if (who && who.status.gulped! > 1) lose(b, ev, who, who.maxHp * d.digest, 'hit', false);
     // 삼킨 지 오래되면 저절로 뱉는다
-    if (!who) spit(b, ev, u, false);
-    else lose(b, ev, who, who.maxHp * d.digest, 'hit', false);
+    else spit(b, ev, u, false);
   },
 });

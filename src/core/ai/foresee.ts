@@ -7,7 +7,7 @@ import { COMBOS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
-  aimable, around, backOf, bearer, bestow, blowsOf, bossUnit, bruise, burning, burstBy, canAct, clearStatus, coat, comboHeal, coolOf, crack, dazesOn, dive, ducks, elemOf, endure, evades, expose, extrasOf, fallen, favored, feasted, flit, foil, force, has, healPower, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, mpSpend, pierced, plainDamage, pop, quell, raise, reachable, react, readerOf, recoil, refill, relish, ripple, seen, seethe, setStatus, skillTargets, smear, spend, sprawl, sprawls, spread, stands, sting, traitOf, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest,
+  aimable, around, avengers, backOf, bearer, bestow, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clearStatus, coat, comboHeal, coolOf, crack, dazesOn, dive, ducks, elemOf, endure, evades, expose, extrasOf, face, fallen, favored, feasted, flinch, flit, flowOf, foil, force, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, mpSpend, pierced, plainDamage, plummet, pop, quell, raise, reachable, react, readerOf, recoil, refill, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spend, sprawl, sprawls, spread, stands, sting, strays, traitOf, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
   REST_GAIN, SWING_GAIN,
 } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
@@ -60,7 +60,7 @@ export function leads(now: Battle, u: Unit, stance: StanceId, cmd: Command, than
 }
 
 /** 인과응보를 익힌 도사가 이만큼 고칠 때 그 적이 입는 피해 */
-export const karma = (b: Battle, u: Unit, to: Unit, healed: number, stance: StanceId): number => (ducks(b, u, to) ? 0 : plainDamage(b, u, to, healed * ARTS.karma.by, { kind: 'skill', raw: true }, stance));
+export const karma = (b: Battle, u: Unit, to: Unit, healed: number, stance: StanceId): number => (ducks(b, u, to) ? 0 : plainDamage(b, u, to, healed * ARTS.karma.by, { kind: 'skill', raw: true, bonus: true }, stance));
 
 /** mine은 내가 하려는 일이다. 누구보다 먼저 움직이는지를 셈하는 데만 쓴다 */
 export function foresee(now: Battle, me: Unit, given: Orders, mine: Order): Sketch {
@@ -89,7 +89,10 @@ export function foresee(now: Battle, me: Unit, given: Orders, mine: Order): Sket
 
 function happen(d: Deed): void {
   const { b, u, stance, cmd, ahead, ev } = d;
+  // 어지러운 사람이 누구를 칠지는 알 수 없다
+  if (strays(b, u, cmd)) return;
   const { downs } = b;
+  const before = b.landed.length;
   const reader = readerOf(b, u, { stance, cmd });
   const king = bossUnit(b);
   if (ahead && king && LIVELY.some((kind) => kind === MOBS[king.mob!].rule?.kind)) d.stirs = true;
@@ -113,16 +116,24 @@ function happen(d: Deed): void {
   }
   if (reader) parried(d, reader);
   if (elemOf(cmd) === 'fire') flutter(d);
+  if (ahead) revenge(d, hitBy(b, u, before));
   douse(d);
   if (d.stirs) stir(d);
-  if (ahead) flit(b, ev);
+  // 꾀인 사람은 나보다 늦게 붙잡아도 턴이 끝나기 전이면 된다
+  const who = wooed(b);
+  if (who && holdsOn(u, cmd, who)) clearStatus(b, ev, who, 'beckoned');
+  if (ahead) {
+    flit(b, ev);
+    plummet(b, ev);
+    resent(b);
+  }
   // 줄의 맨 앞이 움직이기 전에 멈추면 뒤의 것들은 이번 턴을 쉰다
   const { head } = lineUp(b);
   if (head && intime(d, head)) tumble(b, ev);
 }
 
 /** 맞거나 나을 때마다 곧바로 달라지는 왕 */
-const LIVELY = ['hoard', 'tie', 'hex'] as const;
+const LIVELY = ['hoard', 'tie', 'hex', 'loan', 'climb'] as const;
 
 /** 불을 본 불나방들이 몸을 던지고 진다. 이것으로 쓰러지는 것까지는 그리지 않는다 */
 function flutter(d: Deed): void {
@@ -134,12 +145,23 @@ function flutter(d: Deed): void {
   }
 }
 
-/** 읽힌 수로 쳤다. 되받아 맞고, 왕의 칼끝은 도로 곧아진다 */
+/** 읽힌 수로 치거나 겨루는 데에 끼어들었다. 되받아 맞고, 왕은 처음부터 다시 센다 */
 function parried({ b, u }: Deed, by: Unit): void {
   const { rule } = MOBS[by.mob!];
-  if (rule?.kind !== 'duel') return;
-  by.mem.caught = 1;
-  if (!has(u, 'vajra')) u.hp = Math.max(1, u.hp - plainDamage(b, by, u, by.atk * rule.riposte, { kind: 'hit' }));
+  if (rule?.kind !== 'duel' && rule?.kind !== 'bout') return;
+  by.mem[rule.kind === 'duel' ? 'caught' : 'cut'] = 1;
+  suffer(u, rule.kind === 'duel' ? plainDamage(b, by, u, by.atk * rule.riposte, { kind: 'hit' }) : flowOf(b, by, rule, u));
+}
+/** 앞사람이 되받아 맞는다. 이것으로 쓰러지는 것까지는 그리지 않는다 */
+const suffer = (u: Unit, n: number): void => {
+  if (!has(u, 'vajra')) u.hp = Math.max(1, u.hp - n);
+};
+/** 곁의 적을 때린 사람을 가물치가 되문다 */
+function revenge({ b, u }: Deed, hit: string[]): void {
+  for (const f of avengers(b, u, hit)) {
+    f.mem.bit = b.round;
+    suffer(u, plainDamage(b, f, u, f.atk * TRAITS.avenge.by, { kind: 'hit' }));
+  }
 }
 
 /** 왕의 불길을 끈다. 나보다 늦게 끄는 것은 불길만 줄여 두고, 왕이 늘어지는 것은 아직 그리지 않는다 */
@@ -172,6 +194,12 @@ const intime = ({ now, u, stance, cmd }: Deed, to: Unit): boolean => leads(now, 
 const outruns = (d: Deed): boolean =>
   living(d.now, 'enemy').map((f) => unitOf(d.b, f.uid)).every((f) => has(f, 'stun') || intime(d, f) || (f.hp <= 0 && !d.slip.get(f.uid)));
 
+/** 이번 턴에 빚을 거두거나 담은 것을 게워 내려는 왕인지. 그러고 나면 맞은 것을 처음부터 다시 센다 */
+function settles(f: Unit): boolean {
+  const { rule } = MOBS[f.mob!];
+  return (rule?.kind === 'loan' && casts(f, rule.collect)) || (rule?.kind === 'hoard' && casts(f, rule.belch));
+}
+
 type Doing<K extends Command['kind']> = Extract<Command, { kind: K }>;
 /** 그 적에게 한 대씩 들어갈 피해의 어림 */
 const guess = ({ b, u, stance }: Deed, cmd: Doing<'attack' | 'skill' | 'combo'>, to: Unit): number[] => blowsOf(b, u, { ...cmd, target: to.uid }, stance);
@@ -201,10 +229,14 @@ interface Blow {
   back?: boolean;
   /** 다가가서 때리는 것 */
   near?: boolean;
+  /** 이번 턴에 치는 수. 한 사람하고만 겨루는 왕의 맞수가 된다 */
+  own?: boolean;
+  /** 고치면서 덤으로 들어간 것 */
+  bonus?: boolean;
   elem?: Elem;
 }
 /** 적의 체력을 깎고, 그 피해에서 되찾을 것을 되찾는다. n이 0이고 burst만 있으면 곁에서 터진 것에 휩쓸린 것이다. 연계로 나눠 줄 수 있게, 들어간 만큼을 돌려준다 */
-function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst = 0, back = true, near = false, elem }: Blow = {}): number {
+function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst = 0, back = true, near = false, own = false, bonus = false, elem }: Blow = {}): number {
   const { now, b, u, stance, cmd, ahead, onTurn, slip } = d;
   if (n + burst <= 0) {
     // 날쌘 적은 이 한 대를 피하느라 숨이 차서, 다음 사람부터는 맞는다
@@ -223,7 +255,14 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   const lies = stood && dead(to.hp) && sprawls(b, to);
   // 버티거나 뻗기만 하는 적에게는 남은 체력만큼만 들어간다
   const took = held || lies ? to.hp - 1 : n;
-  if (ahead && back) lift(u, took * backOf(u));
+  // 나보다 늦게 치더라도 그 사람이 맞수가 된다. 그 전에 내가 나서면 자리를 빼앗는 셈이다
+  if (own && n > 0) face(b, u, to, { kind: 'hit' });
+  if (ahead && back) {
+    lift(u, took * backOf(u));
+    const { pipes = 0 } = charmOf(u) ?? {};
+    const low = pipes > 0 ? weakest(around(b, u.side).filter((x) => x.uid !== u.uid)) : null;
+    if (low) lift(low, took * pipes);
+  }
   if (ahead && held && !lit) {
     const { plan, tell } = to;
     endure(d.ev, to, elem);
@@ -231,13 +270,14 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
     if (!intime(d, to)) Object.assign(to, { plan, tell });
   }
   const dealt = Math.min(to.hp, n);
-  bruise(to, n + burst, u, n / favored(u, to) + burst);
+  // 왕이 셈을 끝낸 뒤에 때릴 수 있는 것은 그 셈에 넣지 않는다
+  if (!settles(to) || intime(d, to)) bruise(to, n + burst, u, n / favored(u, to) + burst);
   to.hp = lies ? 1 : left(to.hp, n + burst);
   slip.set(to.uid, Math.max(slip.get(to.uid) ?? 0, 1 - leads(now, u, stance, cmd, to)));
   if (ahead && stood && near) recoil(b, d.ev, u, to, dealt);
   if (ahead && n > 0) {
     expose(d.ev, to);
-    if (id === 'glide' && to.hp > 0) to.mem.glided = 1;
+    if (to.hp > 0) flinch(b, d.ev, u, to, took, cmd.kind === 'combo');
   }
   // 훔친 것을 안은 왕은 크게 얻어맞는 순간 떨어뜨린다
   if (ahead && (id === 'bait' || (id === 'wrap' && to.hp <= 0) || to.mem.hold)) d.stirs = true;
@@ -250,7 +290,7 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   if (to.hp <= 0 && id === 'kin') for (const x of living(b, 'enemy')) if (traitOf(x)?.id === 'kin') x.hp = 0;
   if (ahead) {
     onTurn.set(to.uid, left(onTurn.get(to.uid)!, least));
-    if (n > 0) mark(b, u, to);
+    if (n > 0) mark(b, u, to, bonus);
     if (n > 0 && id === 'chime') refill(d.ev, u, u.maxMp * TRAITS.chime.by);
     if (to.hp > 0) {
       if (n > 0) crack(d.ev, to);
@@ -283,7 +323,7 @@ function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
   const { b, u, ahead, ev } = d;
   const blows = guess(d, cmd, to);
   for (const n of blows) {
-    land(d, to, n, { near: true });
+    land(d, to, n, { near: true, own: true });
     if (ahead && n > 0 && to.hp > 0) coat(ev, u, bearer(b, to));
   }
   refill(ev, u, u.maxMp * SWING_GAIN * blows.filter((n) => n > 0).length);
@@ -316,7 +356,8 @@ function together(d: Deed, cmd: Doing<'combo'>): void {
   if (c.raise) for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
   const foes = reachable(b, u, 'any');
   const list = c.target === 'allies' ? around(b, 'ally') : c.target === 'foes' ? foes : aimable(b, u, 'any').filter((x) => x.uid === cmd.target);
-  for (const { x, blows } of list.map((x) => ({ x, blows: guess(d, cmd, x) }))) {
+  const hits = list.map((x) => ({ x, blows: guess(d, cmd, x) }));
+  for (const { x, blows } of hits) {
     for (const n of blows) {
       // 불쏘시개에 휩쓸려 이미 쓰러진 적에게서는 되찾을 것이 없다
       land(d, x, n, { back: x.hp > 0, elem });
@@ -324,9 +365,9 @@ function together(d: Deed, cmd: Doing<'combo'>): void {
       if (n > 0 && elem === 'fire') blast(d, x);
     }
   }
-  // 모두 맞은 뒤에 남길 것을 남긴다
-  for (const x of list) {
-    if (x.hp <= 0) continue;
+  // 모두 맞은 뒤에 남길 것을 남긴다. 한 대도 맞지 않은 적에게는 남지 않는다
+  for (const { x, blows } of hits) {
+    if (x.hp <= 0 || (c.blow && !blows.some((n) => n > 0))) continue;
     if (c.washes) rinse(d, x);
     if (c.heals) lift(x, comboHeal(u, mate, cmd.combo, x));
     if (c.cuts && intime(d, x)) interrupt(ev, x);
@@ -351,7 +392,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   const targets = s.target === 'enemy' || s.target === 'ally' || s.target === 'fallen' ? pool.filter((x) => x.uid === cmd.target) : pool;
   const to = targets[0];
   if (!to) return;
-  const missed = evades(b, u, id, to);
+  const missed = targets.filter((x) => evades(b, u, id, x, stance));
   const elem = s.blow?.elem;
   // 힘은 값을 치르기 전의 체력과 마력에서 나온다
   const hits = s.blow && !s.later ? [...targets.map((x) => ({ to: x, blows: guess(d, cmd, x) })), ...pierced(b, u, id, to, stance).map((x) => ({ to: x.to, blows: [x.n] }))] : [];
@@ -367,12 +408,12 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   }
   let longer = 0;
   for (const h of hits) {
-    const links = missed && h.to === to ? [] : linksOn(b, u, id, h.to);
+    const links = missed.includes(h.to) ? [] : linksOn(b, u, id, h.to);
     const burst = burstBy(links, h.to);
     h.blows.forEach((n, i) => {
       // 분신은 한 번 더 따라 치지만, 이미 쓰러진 적에게서는 되찾을 것이 없다
       const back = h.to.hp > 0;
-      const took = land(d, h.to, n, { burst: i === 0 && n > 0 ? burst : 0, back, near: s.reach === 'near', elem });
+      const took = land(d, h.to, n, { burst: i === 0 && n > 0 ? burst : 0, back, near: s.reach === 'near', own: true, elem });
       if (n > 0 && elem === 'fire') blast(d, h.to);
       if (!ahead || n <= 0) return;
       release(d, h.to, links, back ? took : 0);
@@ -387,7 +428,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   if (s.shows && ahead) clearStatus(b, ev, u, 'hide');
   if (s.feasts) {
     const taken = to.hp;
-    land(d, to, missed ? 0 : taken, { all: true });
+    land(d, to, missed.includes(to) ? 0 : taken, { all: true });
     // 한 번 버틴 적에게서는 아무것도 빼앗지 못한다
     if (ahead && to.hp <= 0) u.hp = feasted(u, s.feasts, taken);
   }
@@ -399,18 +440,19 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
     const { spills } = charmOf(u) ?? {};
     if (spills && s.target === 'ally') for (const x of around(b, 'ally')) if (!targets.includes(x)) lift(x, amount * spills);
     const foe = karmaTo(b, u);
-    if (foe) land(d, foe, karma(b, u, foe, healed, stance));
+    if (foe) land(d, foe, karma(b, u, foe, healed, stance), { bonus: true });
   }
   if (s.raise) raise(ev, to, raisedAt(s, lv));
-  if (s.sting && ahead && !missed && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * masteryBoost(lv));
-  for (const x of missed && !s.own ? [] : targets) {
+  if (s.sting && ahead && !missed.includes(to) && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * masteryBoost(lv));
+  for (const x of targets) {
+    if (missed.includes(x) && !s.own) continue;
     // 쓰러뜨린 적에게 걸 것을 액막이가 대신 받지는 않는다
     if (x.hp <= 0 && !s.own) continue;
     const early = intime(d, x);
     // 적을 묶거나 덜 아프게 때리게 하는 것은, 나보다 늦어도 적이 움직이기 전이면 덕을 본다
     if (s.own !== 'first' && (s.gives?.status === 'stun' ? early : ahead)) bestow(ev, u, id, lv, s.own ? u : bearer(b, x), longer);
     else if (early && !ahead) for (const g of extrasOf(u, id, x)) if (statusOf(g.status).deals) setStatus(ev, bearer(b, x), g.status, g.turns);
-    if (s.cuts && !missed && early) interrupt(ev, x);
+    if (s.cuts && !missed.includes(x) && early) interrupt(ev, x);
   }
   if (ahead) lend(b, ev, id, s.own ? [u] : targets);
   if (s.follows) swing(d, cmd, to);

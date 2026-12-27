@@ -10,7 +10,7 @@ import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
 import { burning, hurt, lasting, lose, mend, raise, refill, rouse, wager } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, burstOf, counterPower, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
+import { behind, blockedBy, burstOf, counterBlows, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
 import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, setStatus, sting, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
@@ -81,42 +81,39 @@ function share(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (resting) for (const x of around(b, u.side)) mend(ev, x, x.maxHp * resting, { by: u.uid });
 }
 
-/** 붙들린 사람이 저를 가둔 것을 안에서 때린다. 왕의 배 속이거나 실뭉치다 */
+/** 붙들린 사람이 저를 가둔 것을 안에서 때린다. 왕의 배 속이거나 실뭉치거나 물속이다 */
 export function struggle(b: Battle, ev: BattleEvent[], u: Unit): void {
   const wound = has(u, 'wrapped');
   const cage = wound ? living(b, 'enemy').find((x) => traitOf(x)?.id === 'wrap') : bossUnit(b);
   if (!cage) return;
   const { rule } = MOBS[cage.mob!];
-  ev.push({ t: 'act', uid: u.uid }, { t: 'log', text: `${u.name}, ${rule?.kind === 'swallow' ? rule.maw.inside : '실뭉치 속'}에서 발버둥 친다`, tone: 'plain' });
+  ev.push({ t: 'act', uid: u.uid }, { t: 'log', text: `${u.name}, ${rule?.kind === 'swallow' ? rule.maw.inside : wound ? '실뭉치 속' : '물속'}에서 발버둥 친다`, tone: 'plain' });
   hurt(b, ev, u, cage, u.atk, { kind: 'hit', sure: true });
 }
 
-/** 고른 상대가 이미 쓰러졌으면 닿는 상대 가운데 하나로 바꾼다. 건드리지 않은 느긋한 적을 대신 깨우지는 않는다 */
-export function aim(b: Battle, target: string | undefined, pool: Unit[]): Unit | null {
+/** 고른 상대가 이미 쓰러졌거나, 어지러워서 적을 가려 치지 못하면 닿는 상대 가운데 하나로 바꾼다. 건드리지 않은 느긋한 적을 대신 깨우지는 않는다 */
+export function aim(b: Battle, u: Unit, target: string | undefined, pool: Unit[]): Unit | null {
   const others = pool.filter((x) => !dozes(x));
-  return pool.find((x) => x.uid === target) ?? (others.length > 0 ? pick(b.rng, others) : null);
+  const to = pool.find((x) => x.uid === target && !(has(u, 'dizzy') && x.side !== u.side));
+  return to ?? (others.length > 0 ? pick(b.rng, others) : null);
 }
-/** 느긋한 적만 남아 칠 것이 없다 */
-const spare = (ev: BattleEvent[], u: Unit): void => void ev.push({ t: 'log', text: `${u.name}, 더 칠 적이 없다`, tone: 'plain' });
+/** 칠 것이 없다. 느긋한 적만 남아 아끼는 것인지, 닿지 않는 것인지 알린다 */
+const spare = (b: Battle, ev: BattleEvent[], u: Unit): void => void ev.push({ t: 'log', text: `${u.name}, ${living(b, 'enemy').every(dozes) ? '더 칠' : '닿는'} 적이 없다`, tone: 'plain' });
 
-export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string): void {
+/** follows는 연타처럼 기본 공격을 잇는 기술로 치는 것인지다 */
+export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, follows = false): void {
   // 노리던 적이 먼저 숨거나 날아오를 수 있다
-  const open = aimable(b, u, 'near');
-  if (open.length === 0) {
-    ev.push({ t: 'log', text: `${u.name}, 닿는 적이 없다`, tone: 'plain' });
-    return;
-  }
-  if (open.every((x) => dozes(x) && x.uid !== target)) return spare(ev, u);
+  if (aimable(b, u, 'near').every((x) => dozes(x) && x.uid !== target)) return spare(b, ev, u);
   const hidden = has(u, 'hide');
   let landed = 0;
   const { extra = 0 } = charmOf(u) ?? {};
   // 짚신을 단 사람은 가끔 한 발 더 나간다. 달지 않은 사람은 운을 쓰지 않는다
   const more = extra > 0 && chance(b.rng, extra) ? [1] : [];
   [...swings(u), ...more].forEach((share, i) => {
-    const to = aim(b, target, aimable(b, u, 'near'));
+    const to = aim(b, u, target, aimable(b, u, 'near'));
     if (!to || u.hp <= 0) return;
     ev.push({ t: 'melee', uid: u.uid, target: to.uid });
-    const dealt = hurt(b, ev, u, to, u.atk * share, { kind: 'hit' });
+    const dealt = hurt(b, ev, u, to, u.atk * share, { kind: 'hit', follows });
     if (dealt > 0) {
       landed += 1;
       if (to.hp > 0) coat(ev, u, bearer(b, to));
@@ -159,7 +156,7 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
   to.counters += 1;
   ev.push({ t: 'melee', uid: to.uid, target: from.uid, counter: true });
   const { downs } = b;
-  for (const x of struckBack(b, to, from)) hurt(b, ev, to, x, counterPower(to), { kind: 'hit' });
+  for (const x of struckBack(b, to, from)) for (const power of counterBlows(to)) hurt(b, ev, to, x, power, { kind: 'hit' });
   relish(b, ev, to, downs);
   if (to.side === 'ally') rouse(b, 2);
 }
@@ -197,8 +194,8 @@ interface Cast {
   base: number;
   /** 연계 덕에 거는 상태가 더 가는 턴 */
   longer: number;
-  /** 적이 이 한 대를 피하거나 흘려 내, 묻는 것도 걸리는 것도 없다 */
-  dodged: boolean;
+  /** 이 한 대를 피하거나 흘려 내, 묻는 것도 걸리는 것도 없는 적들 */
+  dodged: Unit[];
 }
 
 /** 저승 명부에 적힌 이름을 하나 지운다 */
@@ -212,11 +209,11 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   const s = SKILLS[id];
   const pool = skillTargets(b, u, id);
   const wide = s.target === 'allies' || s.target === 'foes';
-  const to = s.target === 'self' ? u : wide ? pool[0] : aim(b, target, pool);
-  if (!to) return spare(ev, u);
+  const to = s.target === 'self' ? u : wide ? pool[0] : aim(b, u, target, pool);
+  if (!to) return spare(b, ev, u);
   const targets = wide ? pool : [to];
   const { lv, up } = practice(b, ev, u, id);
-  const c: Cast = { b, ev, u, id, s, to, targets, lv, boost: masteryBoost(lv), hp: u.hp, base: s.blow ? force(u, s.blow) : 0, longer: 0, dodged: evades(b, u, id, to) };
+  const c: Cast = { b, ev, u, id, s, to, targets, lv, boost: masteryBoost(lv), hp: u.hp, base: s.blow ? force(u, s.blow) : 0, longer: 0, dodged: targets.filter((x) => evades(b, u, id, x)) };
   const eased = pay(c, up);
   const wait = waitOf(u, id);
   if (wait > 0) u.cooldown[id] = wait + 1;
@@ -236,11 +233,12 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (s.washes) for (const x of targets) wash(b, ev, x);
   if (s.mend) nurse(c);
   if (s.raise) raise(ev, to, raisedAt(s, lv));
-  if (s.sting && !c.dodged && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * c.boost);
-  if (s.own !== 'first') for (const x of s.own ? [u] : c.dodged ? [] : targets) if (x.hp > 0) bestow(ev, u, id, lv, bearer(b, x), c.longer);
+  const met = targets.filter((x) => !c.dodged.includes(x));
+  if (s.sting && met.includes(to) && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * c.boost);
+  if (s.own !== 'first') for (const x of s.own ? [u] : met) if (x.hp > 0) bestow(ev, u, id, lv, bearer(b, x), c.longer);
   lend(b, ev, id, s.own ? [u] : targets);
-  if (s.cuts && !c.dodged && s.gives?.status !== 'stun') for (const x of targets) if (x.hp > 0) interrupt(ev, x);
-  if (s.follows) attack(b, ev, u, to.uid);
+  if (s.cuts && s.gives?.status !== 'stun') for (const x of met) if (x.hp > 0) interrupt(ev, x);
+  if (s.follows) attack(b, ev, u, to.uid, true);
   if (s.blow && !s.later && has(u, 'echo') && targets.some((x) => x.hp > 0)) {
     ev.push({ t: 'skill', uid: u.uid, skill: id, targets: targets.filter((x) => x.hp > 0).map((x) => x.uid), lv, echo: true });
     strike(c, STATUSES.echo.by);
@@ -270,7 +268,7 @@ function strike(c: Cast, share = 1): void {
   const { raw, elem, crit } = s.blow!;
   const hit = (x: Unit, base: number, wide: boolean): void => {
     if (x.hp <= 0) return;
-    const links = c.dodged && x === to ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
+    const links = c.dodged.includes(x) ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
     if (share === 1) for (const l of links) ev.push({ t: 'link', link: l.id, by: u.uid, uid: x.uid });
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
     const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide });

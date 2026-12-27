@@ -269,6 +269,8 @@ export interface MobSkillDef {
   wraps?: number;
   /** 곁의 적이 모두 이 힘으로 한 번 더 때린다 */
   rallies?: number;
+  /** 맞은 사람에게 걸린 좋은 상태를 하나 잘라 낸다 */
+  snips?: true;
 }
 
 export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {

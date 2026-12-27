@@ -21,7 +21,8 @@ OUT = ROOT / "src" / "atlas.json"
 DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill", "snakepit", "centden", "mushroom", "oldwell", "granary",
         "wolfden", "deerwood", "spiderwood", "chestnut", "flowerbed", "cliffnest", "ginsengvale",
         "owlwood", "badgerden", "bamboo", "pinepass", "cicadavale", "burntpass",
-        "graveyard", "oldhouse", "silkhouse", "belltower", "lanternyard", "shrine")
+        "graveyard", "oldhouse", "silkhouse", "belltower", "lanternyard", "shrine",
+        "mosquito", "crocriver", "mudflat", "carpfalls", "reedbed", "watermill")
 REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots", *(f"_{den}" for den in DENS))
 # 먼저 그린 그림이라 이름에 boss_가 붙지 않고, 좌표도 여기에 적는다
 GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 82, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}
@@ -85,13 +86,19 @@ def mobs() -> dict:
     return out
 
 
+def talls(b: dict) -> dict:
+    """모습마다 키가 다르면 줄마다 적는다. 첫 줄과의 차이만 그림에서 잰다"""
+    tops = [box(b["sheet"], b["fw"], b["fh"], r)[1] for r in range(len(b["rows"]))]
+    return {"talls": [b["tall"] + tops[0] - top for top in tops]} if len(set(tops)) > 1 else {}
+
+
 def bosses() -> dict:
     out = {**{p.stem.removeprefix("boss_"): {"sheet": p.stem, **json.loads(p.read_text())} for p in sorted(SHEETS.glob("boss_*.json"))}, "gumiho": GUMIHO}
-    return {name: {**b, "box": box(b["sheet"], b["fw"], b["fh"])} for name, b in out.items()}
+    return {name: {**b, **talls(b), "box": box(b["sheet"], b["fw"], b["fh"])} for name, b in out.items()}
 
 
 def main() -> None:
-    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7", "8", "9"))
+    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7", "8", "9", "10"))
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),

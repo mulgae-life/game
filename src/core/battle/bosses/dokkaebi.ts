@@ -1,10 +1,9 @@
-import { MOB_SKILLS } from '../../../data/skills';
 import { int, weighted } from '../../rng';
 import type { MobId, MobSkillId, StanceId } from '../../types';
-import { hurt, rouse } from '../damage';
+import { rouse } from '../damage';
 import { foeAct, foeTarget, lost, reaim, takeStance, unleash, windUp } from '../foes';
 import { ratio, setStatus, spend, summon } from '../state';
-import { brew, casts, intend, tick, type BossRule } from './rule';
+import { brew, casts, intend, smite, tick, type BossRule } from './rule';
 
 const FIRES: MobId[] = ['dokbul', 'dokbul'];
 
@@ -61,7 +60,7 @@ export const dokkaebi: BossRule = {
     }
     ev.push({ t: 'act', uid: u.uid });
     const to = foeTarget(b, u, 'any', plan.target);
-    if (!to) return lost(ev, u);
+    if (!to) return lost(b, ev, u);
     unleash(b, ev, u);
     const won = to.stance === LEANS[u.mem.lean ?? 1]!.beat;
     ev.push({ t: 'mobskill', uid: u.uid, skill: 'wrestle', targets: [to.uid], note: won ? 'win' : 'lose' });
@@ -72,7 +71,7 @@ export const dokkaebi: BossRule = {
       setStatus(ev, u, 'broken', 1);
       return;
     }
-    const dealt = hurt(b, ev, u, to, u.atk * MOB_SKILLS.wrestle.power, { kind: 'skill', sure: true });
+    const dealt = smite(b, ev, u, to, 'wrestle', { sure: true });
     if (dealt > 0 && to.hp > 0) setStatus(ev, to, 'stun', 0);
   },
 };

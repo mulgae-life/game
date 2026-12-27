@@ -836,7 +836,7 @@ describe('노리개', () => {
 describe('제자리를 떠나지 못하는 것', () => {
   it('허수아비, 여의주, 알, 꽃봉오리, 실뭉치, 산삼 잎이다', () => {
     const ids = Object.keys(MOBS) as MobId[];
-    expect(ids.filter(planted).sort()).toEqual(['straw', 'orb', 'antegg', 'snakeegg', 'redbud', 'whitebud', 'goldbud', 'bobbin', 'sprout'].sort());
+    expect(ids.filter(planted).sort()).toEqual(['straw', 'orb', 'antegg', 'snakeegg', 'cuckooegg', 'redbud', 'whitebud', 'goldbud', 'bobbin', 'sprout'].sort());
   });
 
   it('왕을 이기면 제 발로 달아나지 않고 옅어지며 진다', () => {

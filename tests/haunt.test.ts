@@ -12,31 +12,14 @@ import { MOBS, escortOf } from '../src/data/mobs';
 import { MOB_SKILLS, SKILLS } from '../src/data/skills';
 import { STATUSES, STATUS_IDS, statusOf } from '../src/data/status';
 import { TRAITS, traitDef } from '../src/data/traits';
-import type { Bag, Battle, BattleEvent, BossId, CharmId, ClassId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StatusId, Unit } from '../src/core/types';
-import { REST, all, at, blow, cast, court, damage, does, foe, foes, freeze, hero, hit, near, pit, plan, prey, rule, said, stage, still, sum, tough, turn, until } from './kit';
+import type { Battle, BattleEvent, BossId, CharmId, ClassId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StatusId, Unit } from '../src/core/types';
+import { EMPTY, PARTY, REST, all, at, blow, cast, court, damage, does, fell, foe, foes, forms, frail, freeze, hardy, hero, hit, marks, near, pit, plan, prey, quick, rule, said, stage, still, sum, tough, turn, until, used, will } from './kit';
 import { outfit, place, squad } from './play';
 
 // 달 없는 절 둘레의 사냥터에서 처음 나오는 성질과 왕과 노리개. 수치는 자료(data/traits, data/kings, data/gear, data/status)에서 읽는다
 
-const EMPTY: Bag = { meat: 0, wine: 0, ginseng: 0, talisman: 0, acorn: 0 };
-const PARTY: ClassId[] = ['warrior', 'rogue', 'mage', 'taoist'];
-/** 다른 누구보다 먼저 움직이는 사람 */
-const quick = (u: Unit): Unit => Object.assign(u, { spd: 9_999 });
-/** 쓰러지지 않는 사람들 */
-const hardy = (b: Battle, hp = 100_000): Battle => {
-  for (const u of living(b, 'ally')) Object.assign(u, { hp, maxHp: hp });
-  return b;
-};
-/** 이 적이 이 기술을 쓰려 한다 */
-const will = (u: Unit, skill: MobSkillId, target?: string): Unit => Object.assign(u, { stance: 'normal', plan: { kind: 'skill', skill, target } });
 /** 쓰러진 것에 쓰는 기술 */
 const TRAIT_SKILL = { vulture: 'gobbleup', burier: 'bierbell' } as const;
-/** 한 대에 쓰러질 만큼만 남긴다 */
-const frail = (u: Unit): Unit => Object.assign(u, { hp: 1 });
-const fell = (ev: BattleEvent[], u: Unit): boolean => all(ev, 'down').some((e) => e.uid === u.uid);
-const forms = (ev: BattleEvent[], u: Unit): number[] => all(ev, 'form').filter((e) => e.uid === u.uid).map((e) => e.form);
-const marks = (ev: BattleEvent[], s: StatusId, on = true): string[] => all(ev, 'status').filter((e) => e.status === s && e.on === on).map((e) => e.uid);
-const used = (ev: BattleEvent[], u: Unit): string[] => all(ev, 'mobskill').filter((e) => e.uid === u.uid).map((e) => e.skill);
 
 describe('비웃음', () => {
   it('곁의 적이 쓰러질 때마다 더 아프게 때리되, 끝이 있다', () => {
@@ -1514,6 +1497,18 @@ describe('동료의 판단', () => {
     Object.assign(u.mem, { clock: d.every, struck: u.maxHp * d.holds * share, surge: surgeOf(d, share) });
     const halts = (id: SkillId): boolean => foiled(look(b, m, {}), cast(m, id, u), u.maxHp) !== null;
     expect([halts('fire'), halts('meteor')]).toEqual([true, false]);
+  });
+
+  it('게워 내려는 턴에 왕보다 늦게 때릴 사람의 몫은 배에 담기지 않는 것으로 본다', () => {
+    const d = rule('beamtoad', 'hoard') as Hoard;
+    const belly = (spd: number): number => {
+      const b = court('beamtoad', ['warrior', 'mage']);
+      const u = will(foe(b), d.belch);
+      Object.assign(u.mem, { clock: d.every, struck: 0, surge: 1 });
+      hero(b, 'warrior').spd = spd;
+      return look(b, hero(b, 'mage'), { warrior: hit(u) }).foes[0]!.mem.struck!;
+    };
+    expect([belly(9_999) > 0, belly(1)]).toEqual([true, 0]);
   });
 
   it('게워 내기 직전의 배를 제가 크게 채우면, 그만큼 세게 맞을 것까지 본다', () => {

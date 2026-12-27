@@ -36,6 +36,12 @@ export interface Dens {
   belltower: { mob: 'fruitbat' | 'bellrat' | 'woodfish' | 'windfish'; king: 'batlord'; charm: 'twofacefan'; skill: 'persimmon' | 'tollbell' | 'bodyknock' | 'chimewind' | 'furclaw' | 'stompwave' | 'beakdart' | 'featherstorm' };
   lanternyard: { mob: 'lotuslamp' | 'kaloula' | 'stonelion' | 'stoneturtle'; king: 'haetae'; charm: 'beads'; skill: 'bloomlight' | 'bellyram' | 'pawpress' | 'stretchbite' | 'hornrush' | 'ropeflick' };
   shrine: { mob: 'talismoth' | 'candlesnail' | 'papermagpie' | 'driedfish'; king: 'cursetiger'; charm: 'torntalisman'; skill: 'sealbrow' | 'hotwax' | 'foldcut' | 'bodyslap' | 'cakefling' | 'maskroar' | 'crouchclaw' };
+  mosquito: { mob: 'gnat' | 'wriggler' | 'horsefly' | 'dragonfly'; king: 'bloodrich'; charm: 'strawtube'; skill: 'strawpoke' | 'stickyhug' | 'flagdash' | 'lendcups' | 'collectdue' | 'longstraw' | 'buzzear' };
+  crocriver: { mob: 'croc' | 'plover' | 'hippo' | 'piranha'; king: 'weepcroc'; charm: 'croctear'; skill: 'chompdown' | 'toothscrub' | 'bigyawn' | 'bitewhole' | 'weepaloud' | 'dragunder' | 'bigsnap' | 'tailwave' | 'pressdown' };
+  mudflat: { mob: 'mudskipper' | 'octolet' | 'hermit' | 'fiddler'; king: 'inkmaster'; charm: 'inkstone'; skill: 'sledslide' | 'clawnip' | 'snipoff' | 'bigbrush' | 'legslap' | 'caneflick' | 'goodstamp' };
+  carpfalls: { mob: 'salmon' | 'mandarin' | 'snakehead' | 'eel'; king: 'carpking'; charm: 'dragonscale'; skill: 'giftswing' | 'punchticket' | 'headram' | 'coilshock' | 'finslap' | 'fallscall' | 'dragonclaw' | 'dragonroar' };
+  reedbed: { mob: 'bittern' | 'strider' | 'fishspider' | 'cuckoo' | 'cuckooegg' | 'chick'; king: 'cranescholar'; charm: 'cranesleeve'; skill: 'springneck' | 'iceglide' | 'hookpull' | 'leaveegg' | 'hipshove' | 'reedthrust' | 'sleevedance' | 'flowback' };
+  watermill: { mob: 'pondsnail' | 'whirligig' | 'donkey' | 'longhopper'; king: 'millotter'; charm: 'millwheel'; skill: 'servemeal' | 'spinbump' | 'backkick' | 'poledrop' | 'malletblow' | 'millpestle' | 'sluice' | 'eatcake' | 'branblow' | 'grindstone' };
 }
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
@@ -67,7 +73,8 @@ export type MobId =
 export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff' | 'shell' | 'burrow' | 'regen' | 'slippery' | 'thief' | 'split' | 'burst' | 'sturdy' | 'blind' | 'flurry' | 'decoy'
   | 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'grow' | 'runner' | 'bloom' | 'wrap' | 'kin' | 'bait'
   | 'seer' | 'glide' | 'lurk' | 'filch' | 'twin' | 'train' | 'lazy' | 'tinder' | 'peck' | 'din' | 'mayfly' | 'choir' | 'ignite' | 'rise'
-  | 'cackle' | 'feed' | 'raiser' | 'omen' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'envy' | 'lured' | 'chime' | 'vigil' | 'seesaw' | 'queue' | 'melt' | 'paper' | 'scapegoat';
+  | 'cackle' | 'feed' | 'raiser' | 'omen' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'envy' | 'lured' | 'chime' | 'vigil' | 'seesaw' | 'queue' | 'melt' | 'paper' | 'scapegoat'
+  | 'siphon' | 'stick' | 'dart' | 'grip' | 'groom' | 'shoal' | 'mire' | 'arms' | 'rehome' | 'snip' | 'upstream' | 'avenge' | 'battery' | 'skate' | 'cuckoo' | 'usurp' | 'cook' | 'stubborn' | 'vault';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -160,7 +167,19 @@ export type StatusId =
   /** 두 사람이 한 실에 묶였다. 다치는 것도 낫는 것도 나눈다 */
   | 'tied'
   /** 왕의 저주를 나눠 졌다. 겹겹이 쌓이고, 쌓인 수는 mem에 적는다 */
-  | 'hexed';
+  | 'hexed'
+  /** 왕에게 체력을 꾸었다. 꾼 만큼은 mem에 적는다 */
+  | 'owing'
+  /** 울음소리에 꾀였다. 이번 턴 안에 누가 붙잡지 않으면 끌려간다 */
+  | 'beckoned'
+  /** 물속에 눌렸다. 움직이지 못하고 누구의 손도 닿지 않는다 */
+  | 'pinned'
+  /** 물렸다. 문 것만 겨눌 수 있다. 문 것은 mem에 적는다 */
+  | 'bitten'
+  /** 졸리다. 쉬거나 막기만 하면 잠든다 */
+  | 'drowsy'
+  /** 어지럽다. 하나만 겨눈 공격이 아무 적에게나 간다 */
+  | 'dizzy';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -315,6 +334,13 @@ export interface Order {
 
 export type BattleResult = 'win' | 'lose' | 'flee';
 
+/** 타격 하나. 누가 누구를 때렸는지다. bonus는 인과응보나 별똥별처럼, 이번 턴에 나서서 친 것이 아니라 덤으로 들어간 것이다 */
+export interface Landed {
+  by: string;
+  to: string;
+  bonus: boolean;
+}
+
 /** 다음 턴 끝에 떨어지는 별똥별처럼 늦게 오는 피해 */
 export interface Pending {
   from: string;
@@ -351,8 +377,8 @@ export interface Battle {
   slain: MobId[];
   /** 지금까지 쓰러뜨린 적의 수. 얻을 것이 없는 적은 slain에 적지 않아도 여기에는 센다 */
   downs: number;
-  /** 이번 턴에 맞은 쪽마다 누가 쳤는지 */
-  struck: Record<string, string[]>;
+  /** 이번 턴에 들어간 타격을 차례대로 */
+  landed: Landed[];
   /** 이번 턴에 우리가 움직이는 차례. 맨 앞이나 맨 뒤의 사람을 노리는 적이 본다 */
   line: string[];
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
@@ -376,8 +402,8 @@ export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
-/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다, lit 등불이 비춰 버텼다 */
-export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover' | 'lit';
+/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다, lit 등불이 비춰 버텼다, rival 맞수로 겨룬다 */
+export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover' | 'lit' | 'rival';
 
 export type BattleEvent =
   | { t: 'act'; uid: string }

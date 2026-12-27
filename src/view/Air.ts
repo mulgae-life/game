@@ -72,6 +72,13 @@ const DENS: Partial<Record<DenId, Kind>> = {
   belltower: { ...DUST, count: 18, colors: [0xd0a838, 0x806858] },
   lanternyard: { count: 20, colors: [0xf0a8b8, 0xf0d870, 0x98d0b8, 0x90b4e8], size: [1, 2], vx: [-4, 4], vy: [-10, -3], sway: 8, blink: 0.8, alpha: 0.9 },
   shrine: { count: 14, colors: [0xfcc038, 0xe87848], size: [1, 2], vx: [-3, 3], vy: [-14, -5], sway: 8, blink: 1.4, alpha: 0.85 },
+  // 등빛 받은 날벌레, 물안개, 바다의 반짝임, 물보라, 갈대 솜털, 쌀가루
+  mosquito: { count: 18, colors: [0xe87848, 0xf0d870], size: [1, 2], vx: [-8, 8], vy: [-7, 5], sway: 16, blink: 1.2, alpha: 0.9 },
+  crocriver: { count: 16, colors: [0xa8dcd4, 0x90b4e8], size: [3, 6], vx: [5, 13], vy: [-1, 1], sway: 3, blink: 0.5, alpha: 0.4, streak: 'mist' },
+  mudflat: { count: 18, colors: [0x90b4e8, 0xe0c0f0], size: [1, 1], vx: [-2, 2], vy: [-2, 2], sway: 3, blink: 1.6, alpha: 0.95 },
+  carpfalls: { count: 26, colors: [0xa8dcd4, 0xf0e8d8], size: [1, 2], vx: [-6, 6], vy: [-14, 8], sway: 8, blink: 0.9, alpha: 0.85 },
+  reedbed: { count: 22, colors: [0xf0e8d8, 0xccc4b4], size: [1, 2], vx: [10, 22], vy: [-4, 3], sway: 10, blink: 0, alpha: 0.85 },
+  watermill: { ...DUST, count: 20, colors: [0xf0e8d8, 0xccc4b4], vy: [4, 11], sway: 8 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

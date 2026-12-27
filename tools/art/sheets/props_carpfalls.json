@@ -1,0 +1,62 @@
+{
+ "carpfalls_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 168
+ },
+ "carpfalls_flags": {
+  "x": 0,
+  "y": 169,
+  "w": 68,
+  "h": 64
+ },
+ "carpfalls_lamp0": {
+  "x": 69,
+  "y": 169,
+  "w": 34,
+  "h": 64
+ },
+ "carpfalls_lamp1": {
+  "x": 104,
+  "y": 169,
+  "w": 34,
+  "h": 64
+ },
+ "carpfalls_rockpile": {
+  "x": 0,
+  "y": 234,
+  "w": 38,
+  "h": 54
+ },
+ "carpfalls_lucky": {
+  "x": 39,
+  "y": 234,
+  "w": 54,
+  "h": 46
+ },
+ "carpfalls_spray0": {
+  "x": 94,
+  "y": 234,
+  "w": 44,
+  "h": 40
+ },
+ "carpfalls_spray1": {
+  "x": 0,
+  "y": 289,
+  "w": 44,
+  "h": 40
+ },
+ "carpfalls_spray2": {
+  "x": 45,
+  "y": 289,
+  "w": 44,
+  "h": 40
+ },
+ "carpfalls_papers": {
+  "x": 90,
+  "y": 289,
+  "w": 48,
+  "h": 34
+ }
+}

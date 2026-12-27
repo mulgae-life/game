@@ -33,6 +33,17 @@ export function dialOf({ mob, mem }: Unit): Dial | null {
       return { name: '변덕', now, most: rule.flips };
     case 'hex':
       return { name: '저주', now, most: rule.layers };
+    case 'loan':
+      return { name: '장부', now, most: rule.cells };
+    case 'lesson':
+      return { name: '도장', now, most: rule.marks };
+    case 'climb':
+      return { name: '폭포', now, most: rule.top, hot: true };
+    case 'bout':
+      return { name: '판', now, most: rule.bouts };
+    case 'wheel':
+      // 마지막 칸이 빈칸이라 눈금이 다 차면 굴러떨어진다
+      return { name: '물레', now, most: rule.slots.length - 1 };
     default:
       return null;
   }

@@ -15,10 +15,12 @@ import den_beehill
 import den_belltower
 import den_burntpass
 import den_cabbage
+import den_carpfalls
 import den_centden
 import den_chestnut
 import den_cicadavale
 import den_cliffnest
+import den_crocriver
 import den_deerwood
 import den_flowerbed
 import den_frogpond
@@ -27,16 +29,20 @@ import den_granary
 import den_graveyard
 import den_lanternyard
 import den_molehill
+import den_mosquito
+import den_mudflat
 import den_mushroom
 import den_oldhouse
 import den_oldwell
 import den_owlwood
 import den_pinepass
+import den_reedbed
 import den_ricefield
 import den_shrine
 import den_silkhouse
 import den_snakepit
 import den_spiderwood
+import den_watermill
 import den_wolfden
 from icons_new import ramp_legend, small
 from pix import INK, PAL, Cv, atlas, off_palette, preview, save
@@ -53,6 +59,8 @@ CHARMS = {
     "drumstick": den_cicadavale.charm, "tigerember": den_burntpass.charm,
     "hyenafang": den_graveyard.charm, "toadbelly": den_oldhouse.charm, "redstring": den_silkhouse.charm, "twofacefan": den_belltower.charm,
     "beads": den_lanternyard.charm, "torntalisman": den_shrine.charm,
+    "strawtube": den_mosquito.charm, "croctear": den_crocriver.charm, "inkstone": den_mudflat.charm, "dragonscale": den_carpfalls.charm,
+    "cranesleeve": den_reedbed.charm, "millwheel": den_watermill.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
@@ -211,6 +219,84 @@ STATUS = {
         ".32222223.",
         "..333333..",
     ], ramp_legend(P["purple"], y=P["fire"][3])),
+    # 줄을 그은 장부 위의 붉은 방울
+    "s_owing": ([
+        "333333333.",
+        "3######32.",
+        "333333332.",
+        "3####3r32.",
+        "33333rr32.",
+        "3##3rrrr2.",
+        "333rrwrrr.",
+        "323rwrrrr.",
+        "222rrrrrr.",
+        "....rrrr..",
+    ], ramp_legend(P["ivory"], r=P["red"][2], w="#ffffff")),
+    # 눈물을 뚝뚝 흘리는 눈
+    "s_beckoned": ([
+        "..22222...",
+        ".2222222..",
+        "2wwwwwww2.",
+        "wwb##bwww2",
+        "wwb##bwww2",
+        ".wwbbwwb..",
+        "...www.bb.",
+        "......bwbb",
+        "......bbb3",
+        ".......33.",
+    ], {"2": P["steel"][2], "3": P["blue"][2], "b": P["blue"][3], "w": "#ffffff", "#": INK}),
+    # 물 위로 내민 손
+    "s_pinned": ([
+        "...h.h....",
+        ".h.h.h.h..",
+        ".h.h.h.h..",
+        ".hhhhhhh..",
+        ".ghhhhhg..",
+        "..ghhhg...",
+        "bb.ghg.bbb",
+        "3bbbbbbb33",
+        "2333bb3332",
+        ".22333322.",
+    ], {"h": P["skin"][3], "g": P["skin"][1], "b": P["water"][4], "3": P["water"][3], "2": P["water"][2]}),
+    # 맞물린 이빨에 물린 것
+    "s_bitten": ([
+        "3333333333",
+        "3w33w33w33",
+        "2ww2ww2ww2",
+        ".wwrwwrww.",
+        "..rrrrrr..",
+        "..rrrrrr..",
+        ".wwrwwrww.",
+        "2ww2ww2ww2",
+        "3w33w33w33",
+        "3333333333",
+    ], ramp_legend(P["teal"], w="#ffffff", r=P["red"][2])),
+    # 크고 작은 콧소리
+    "s_drowsy": ([
+        "4444444...",
+        "....44....",
+        "...44.....",
+        "..44......",
+        ".44.......",
+        "4444444...",
+        "......3333",
+        "........3.",
+        ".......3..",
+        "......3333",
+    ], ramp_legend(P["blue"])),
+    # 뱅뱅 도는 소용돌이
+    "s_dizzy": ([
+        "..333333..",
+        ".33222233.",
+        "332....233",
+        "32.3333.23",
+        "32.32.3323",
+        "32.322..23",
+        "332.33333.",
+        ".332......",
+        "..3333333.",
+        "....2222..",
+    ], ramp_legend(P["fire"])),
 }
 
 

@@ -162,6 +162,17 @@ describe('삼키는 왕', () => {
     expect([turns, u.form, has(u, 'broken')]).toEqual([r.turns, 0, false]);
   });
 
+  it('때가 되어 저절로 나오는 턴에는 소화하지 않고, 뱉었다고 알린다', () => {
+    const [b, u, prey] = swallowed();
+    const turns: [number, boolean][] = [];
+    while (has(prey, 'gulped')) {
+      u.mem.belly = u.hp;
+      const ev = turn(b);
+      turns.push([damage(ev, prey).length, all(ev, 'log').some((e) => e.text.includes('뱉었다'))]);
+    }
+    expect(turns).toEqual([...Array.from({ length: turns.length - 1 }, () => [1, false]), [0, true]]);
+  });
+
   it('밖에 선 사람이 모두 쓰러지면 뱉고, 혼자 남은 사람은 삼키지 않는다', () => {
     const [b, u, prey] = swallowed();
     const other = living(b, 'ally').find((x) => x !== prey)!;

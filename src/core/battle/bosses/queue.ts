@@ -1,11 +1,9 @@
 import type { Queue } from '../../../data/kings';
-import { MOB_SKILLS } from '../../../data/skills';
 import { josa } from '../../korean';
 import type { BattleEvent } from '../../types';
-import { hurt } from '../damage';
 import { foeAct, lost, takeStance } from '../foes';
 import { has, placed } from '../state';
-import { casts, getsUp, improvise, lieDown, slump, type BossRule } from './rule';
+import { casts, getsUp, improvise, lieDown, slump, smite, type BossRule } from './rule';
 
 /** 줄을 세워 맨 먼저 움직인 사람과 맨 나중에 움직인 사람을 번갈아 들이받는 왕. 숨거나 무적인 사람이 그 자리에 서 있으면 뿔이 박힌다 */
 export const queue = (d: Queue): BossRule => ({
@@ -34,13 +32,13 @@ export const queue = (d: Queue): BossRule => ({
     ev.push({ t: 'act', uid: u.uid });
     const to = placed(b, u);
     if (!to) {
-      lost(ev, u);
+      lost(b, ev, u);
       return;
     }
     const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill: d.charge, targets: [to.uid] };
     ev.push(hit);
     if (!has(to, 'hide') && !has(to, 'vajra')) {
-      hurt(b, ev, u, to, u.atk * MOB_SKILLS[d.charge].power, { kind: 'skill' });
+      smite(b, ev, u, to, d.charge);
       return;
     }
     hit.note = 'stuck';

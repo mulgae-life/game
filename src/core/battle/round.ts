@@ -10,10 +10,10 @@ import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficult
 import { react, ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
 import { hurt, lose, mend, raise, refill, seared, tickOf, wishedAtk } from './damage';
-import { amass, arise, chorus, climb, drift, flutter, foeAct, gutter, planFoe, recall, regroup, rekindle, ripen, takeStance } from './foes';
-import { alone, charmed, heroAct, instead, kindle, relish, struggle } from './heroes';
+import { amass, arise, avenge, chorus, climb, drift, flutter, foeAct, gutter, planFoe, recall, regroup, rekindle, resent, restore, ripen, serve, takeStance } from './foes';
+import { alone, charmed, heroAct, instead, kindle, relish, struggle, stun } from './heroes';
 import { elemOf } from './skills';
-import { around, bearer, bossUnit, buried, canAct, caught, clearStatus, fallen, flit, freeLane, has, held, living, mobUnit, moveNo, poised, spend, unitOf, weakest } from './state';
+import { around, bearer, bossUnit, buried, canAct, caught, clearStatus, fallen, flit, freeLane, has, held, hitBy, living, mobUnit, moveNo, poised, spend, unitOf, weakest } from './state';
 
 // 싸움의 시작과 한 턴의 흐름
 
@@ -53,7 +53,7 @@ export interface BattleSetup {
 export function startBattle(s: BattleSetup): Battle {
   const b: Battle = {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
-    round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [], downs: 0, struck: {}, line: [],
+    round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [], downs: 0, landed: [], line: [],
     wish: s.wish ?? null, growth: {}, purse: s.purse ?? 0, yard: s.yard ?? null,
   };
   for (const h of s.heroes) {
@@ -87,7 +87,7 @@ export function startBattle(s: BattleSetup): Battle {
 /** 적이 자세와 행동을 정한다. 플레이어는 이 예고를 보고 고른다 */
 function beginRound(b: Battle, ev: BattleEvent[]): void {
   b.round += 1;
-  b.struck = {};
+  b.landed = [];
   for (const u of living(b, 'ally')) delete u.mem.still;
   // 주인이 다른 적의 머리 위에 예고를 띄우기도 하므로 먼저 모두 비운다
   for (const u of living(b, 'enemy')) {
@@ -134,6 +134,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     if (!o) throw new Error(`명령이 빠졌습니다: ${u.name}`);
     u.stance = poised(u) ? o.stance : 'normal';
     u.counters = 0;
+    u.mem.dozy = Number(has(u, 'drowsy'));
     let cmd = o.cmd;
     if (cmd.kind === 'combo') {
       // 기세는 한 번 쓸 만큼뿐이다. 서로를 짝으로 고르면 먼저 선 사람의 것만 남긴다
@@ -165,11 +166,13 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     if (u.side === 'ally' && (!canAct(u) || has(u, 'charm'))) u.mem.move = 0;
     if (u.hp <= 0 || u.gone || u.uid === partner) continue;
     if (has(u, 'stun')) {
-      ev.push({ t: 'log', text: `${u.name}, 몸이 굳어 움직이지 못한다`, tone: u.side === 'ally' ? 'bad' : 'plain' });
+      ev.push({ t: 'log', text: `${u.name}, ${u.mem.slept === b.round - 1 ? '깊이 잠들어' : '몸이 굳어'} 움직이지 못한다`, tone: u.side === 'ally' ? 'bad' : 'plain' });
       continue;
     }
     if (has(u, 'sprawled')) continue;
     let done: Command | null = null;
+    const before = b.landed.length;
+    if (u.side === 'ally') u.mem.acted = b.round;
     if (held(u)) struggle(b, ev, u);
     else if (has(u, 'charm')) charmed(b, ev, u);
     else if (u.side === 'enemy') {
@@ -179,6 +182,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     } else {
       const cmd = cmds.get(u.uid)!;
       done = allyAct(b, ev, u, cmd);
+      if (u.mem.dozy && (done?.kind === 'rest' || u.stance === 'guard')) u.mem.lulled = b.round;
       // 함께 나서지 못했으면 짝은 제 할 일을 한다
       if (cmd.kind === 'combo' && done?.kind !== 'combo') {
         partner = null;
@@ -187,6 +191,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     }
     if (!b.over) {
       if (done && elemOf(done) === 'fire') flutter(b, ev, u);
+      if (u.side === 'ally') avenge(b, ev, u, hitBy(b, u, before));
       react(b, ev, u, done);
       regroup(b, ev);
     }
@@ -237,6 +242,7 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command |
   if (ready(b, u, mate)) {
     const { downs } = b;
     if (castCombo(b, ev, u, mate, cmd.combo, cmd.target)) {
+      mate.mem.acted = b.round;
       for (const x of [u, mate]) relish(b, ev, x, downs);
       return cmd;
     }
@@ -295,7 +301,7 @@ function coin(b: Battle, ev: BattleEvent[]): boolean {
 function finish(b: Battle, ev: BattleEvent[], result: BattleResult): void {
   b.over = result;
   // 붙들고 있던 것이 독이나 화상에 쓰러져도 풀려난다
-  for (const u of living(b, 'ally')) for (const s of ['gulped', 'wrapped'] as const) clearStatus(b, ev, u, s);
+  for (const u of living(b, 'ally')) for (const s of ['gulped', 'wrapped', 'pinned'] as const) clearStatus(b, ev, u, s);
   if (result === 'win') {
     for (const u of living(b, 'enemy')) {
       u.gone = true;
@@ -311,21 +317,26 @@ export const SEEP = 0.02;
 function endRound(b: Battle, ev: BattleEvent[]): void {
   fallStars(b, ev);
   flit(b, ev);
+  resent(b);
   settle(b, ev);
   if (b.over) return;
   const boss = bossUnit(b);
   for (const u of b.units) if (u.hp > 0 && !u.gone) linger(b, ev, u);
   // 상태가 줄기 전에 마무리해야, 턴 끝에 무너지거나 홀린 것도 적힌 턴만큼만 간다
   if (boss && boss.hp > 0) react(b, ev, boss, null);
+  if (boss && boss.hp > 0) ruleOf(boss)?.dusk?.(b, ev, boss);
   for (const u of b.units) {
     if (u.hp <= 0 || u.gone) continue;
     climb(b, ev, u);
+    restore(b, ev, u);
+    nod(b, ev, u);
     if (!ripen(b, ev, u)) fade(b, ev, u);
     arise(ev, u);
     rekindle(ev, u);
   }
   chorus(b, ev);
   amass(b, ev);
+  serve(b, ev);
   drift(b, ev);
   care(b, ev);
   coin(b, ev);
@@ -354,6 +365,14 @@ function linger(b: Battle, ev: BattleEvent[], u: Unit): void {
   knit(b, ev, u);
   gutter(b, ev, u);
   repay(b, ev, u);
+}
+
+/** 졸린 채로 쉬거나 수비 자세로 있었으면 그대로 잠든다. 무적이거나, 방금 묶였다 풀려 버티는 사람은 잠들지 않는다 */
+function nod(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (u.mem.lulled !== b.round || !has(u, 'drowsy') || has(u, 'steady') || has(u, 'vajra')) return;
+  ev.push({ t: 'log', text: `${u.name}, 꾸벅꾸벅 졸다가 잠들었다`, tone: 'bad' });
+  u.mem.slept = b.round;
+  stun(ev, u, 1);
 }
 
 /** 저절로 아무는 적. 곁에 선 것만큼 아무는 왕도 있다. 이번 턴에 불에 데었으면 아물지 않는다 */
@@ -391,7 +410,7 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
     const { raw, elem } = SKILLS[p.skill].blow!;
     const { downs } = b;
     for (const x of targets) {
-      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem, wide: true });
+      const dealt = hurt(b, ev, { ...from, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem, wide: true, bonus: true });
       if (dealt > 0 && x.hp > 0 && elem === 'fire') kindle(ev, from, bearer(b, x));
     }
     relish(b, ev, from, downs);

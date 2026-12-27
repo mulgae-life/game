@@ -392,4 +392,107 @@ export interface Hex extends Rule {
   down: string;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex;
+/** 몇 턴마다 다친 사람을 모두 고쳐 주고, 고친 만큼을 빚으로 적는다. 기한이 되면 이자를 얹어 빨아 간다. 그 전에 크게 맞으면 장부를 떨어뜨려 빚이 모두 없던 일이 된다 */
+export interface Loan extends Rule {
+  kind: 'loan';
+  every: number;
+  /** 꾸어 주는 기술과, 그때 머리 위에 띄우는 말과, 고쳐 주는 몫. 최대 체력에 견준다 */
+  lend: MobSkillId;
+  hint: string;
+  heals: number;
+  /** 거두기까지의 턴과, 거두는 기술과, 그때 머리 위에 띄우는 말. 거두는 것은 꾸어 준 것의 이만큼 배다 */
+  due: number;
+  collect: MobSkillId;
+  calling: string;
+  interest: number;
+  /** 거둘 때마다 더 아프게 때리는 몫과, 쌓이는 수 */
+  fattens: number;
+  most: number;
+  /** 꾸어 준 뒤 이만큼 깎이면 장부를 떨어뜨린다. 최대 체력에 견준 몫 */
+  drop: number;
+  /** 장부가 흔들린 만큼을 나눠 보이는 칸 */
+  cells: number;
+  /** 장부를 줍는 턴과, 그동안 머리 위에 띄우는 말 */
+  gathers: number;
+  down: string;
+}
+
+/** 몇 턴마다 울어서 한 사람을 꾄다. 그 턴에 다른 사람이 붙잡지 않으면 물속으로 끌고 가 누르고, 붙잡으면 헛물어 나뒹군다 */
+export interface Lure extends Rule {
+  kind: 'lure';
+  every: number;
+  weep: MobSkillId;
+  hint: string;
+  /** 끌고 갈 때의 기술과, 누르고 있는 동안 쓰는 기술과, 그동안 머리 위에 띄우는 말 */
+  drag: MobSkillId;
+  press: MobSkillId;
+  says: string;
+  /** 누르고 있는 턴과, 눌린 사람이 턴마다 잃는 체력의 몫과, 이만큼 맞으면 놓치는 몫. 모두 최대 체력에 견준다 */
+  turns: number;
+  squeeze: number;
+  spill: number;
+  /** 헛물어 나뒹구는 턴과, 그동안 머리 위에 띄우는 말 */
+  gagged: number;
+  down: string;
+}
+
+/** 하지 말라는 것. 기술 쓰기, 쉬기와 막기, 맹공과 선공, 남과 같은 자세 */
+export type BanId = 'craft' | 'idle' | 'rash' | 'alike';
+/** 턴마다 하지 말라는 것이 하나 있다. 어긴 사람만 회초리를 맞고, 모두 지키면 도장을 찍어 준다. 도장이 다 모이면 흐뭇해서 차를 마신다 */
+export interface Lesson extends Rule {
+  kind: 'lesson';
+  /** 하지 말라는 것과, 그때 머리 위에 띄우는 말 */
+  bans: { id: BanId; says: string }[];
+  cane: MobSkillId;
+  stamp: MobSkillId;
+  /** 다 모아야 하는 도장 */
+  marks: number;
+  /** 차를 마시는 턴과, 그동안 머리 위에 띄우는 말 */
+  rests: number;
+  down: string;
+}
+
+/** 턴마다 폭포를 한 칸씩 오른다. 높이 오르면 가까운 공격이 닿지 않는다. 한 턴에 크게 맞으면 떨어지고, 높은 데서 떨어질수록 크게 다친다. 끝까지 오르면 용이 되어 날뛰다가 지쳐 떨어진다 */
+export interface Climb extends Rule {
+  kind: 'climb';
+  /** 가까운 공격이 닿지 않는 칸과, 용이 되는 칸 */
+  clear: number;
+  top: number;
+  /** 한 턴에 이만큼 깎이면 떨어진다. 최대 체력에 견준 몫 */
+  hold: number;
+  /** 떨어질 때 한 칸마다 다치는 몫과, 칸마다 뒤집혀 있는 턴 */
+  crash: number;
+  flips: number[];
+  down: string;
+  /** 용이 되어 있는 턴과, 그동안 쓰는 기술과, 더 아프게 때리는 몫과, 지쳐 떨어져 있는 턴 */
+  reign: number;
+  storms: Moves;
+  fattens: number;
+  spent: number;
+}
+
+/** 한 턴에 한 사람하고만 겨룬다. 맨 먼저 나선 사람의 공격이 크게 듣고, 끼어든 사람의 것은 흘려 내고 되갚는다. 방금 겨룬 사람은 이어서 받아 주지 않는다 */
+export interface Bout extends Rule {
+  kind: 'bout';
+  /** 맞수의 공격이 듣는 배율 */
+  honors: number;
+  /** 흘려 내고 되갚는 기술 */
+  flow: MobSkillId;
+  /** 한 사람하고만 겨룬 턴이 이만큼 이어지면 졌다고 절한다 */
+  bouts: number;
+  /** 절하고 물러나 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  bows: number;
+  down: string;
+}
+
+/** 타고 있는 물레가 턴마다 왕을 때린 사람의 수만큼 돈다. 턴이 끝날 때 멈춘 칸의 일을 하고, 빈칸이면 굴러떨어진다 */
+export interface Wheel extends Rule {
+  kind: 'wheel';
+  /** 물레의 칸. 첫 칸에서 시작한다. 기술이 없으면 빈칸이다 */
+  slots: { name: string; skill?: MobSkillId }[];
+  /** 굴러떨어져 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  falls: number;
+  down: string;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel;

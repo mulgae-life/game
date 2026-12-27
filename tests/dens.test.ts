@@ -145,12 +145,14 @@ describe('저장본', () => {
 
   // 저장본의 depth는 이 배열의 번호다. 차례가 바뀌면 이미 공개한 판이 엉뚱한 곳에서 열린다
   it('공개한 층의 번호가 바뀌지 않는다', () => {
-    expect(ALL_FLOORS.slice(0, FLOORS.length + 24).map((f) => f.id)).toEqual([
+    expect(ALL_FLOORS.slice(0, FLOORS.length + 36).map((f) => f.id)).toEqual([
       'meadow1', 'meadow2', 'ratden1', 'ratden2', 'foxden1', 'foxden2', 'goblin1', 'goblin2', 'haunt1', 'haunt2', 'lake1', 'lake2', 'void1',
       'beehill1', 'frogpond1', 'anthill1', 'cabbage1', 'ricefield1', 'molehill1',
       'snakepit1', 'centden1', 'mushroom1', 'oldwell1', 'granary1',
       'wolfden1', 'deerwood1', 'spiderwood1', 'chestnut1', 'flowerbed1', 'cliffnest1', 'ginsengvale1',
       'owlwood1', 'badgerden1', 'bamboo1', 'pinepass1', 'cicadavale1', 'burntpass1',
+      'graveyard1', 'oldhouse1', 'silkhouse1', 'belltower1', 'lanternyard1', 'shrine1',
+      'mosquito1', 'crocriver1', 'mudflat1', 'carpfalls1', 'reedbed1', 'watermill1',
     ]);
   });
 });

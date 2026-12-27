@@ -68,6 +68,12 @@ export const STATUSES = {
   sealed: T('sealed', { name: '봉인', good: false, shout: '부적이 붙었다', desc: '이마에 부적이 붙어 기술을 쓰지 못한다. 한 턴 쉬면 떨어진다.' }),
   tied: T('tied', { name: '묶임', good: false, own: true, by: 0.6, shout: '묶였다!', desc: '두 사람이 한 실에 묶였다. 한 사람이 다치면 다른 사람도 그 {by%}만큼 다치고, 낫거나 북돋우면 함께 받는다.' }),
   hexed: T('hexed', { name: '저주', good: false, takes: 1.07, stacks: 3, shout: '저주가 옮았다', desc: '한 겹마다 받는 피해가 {takes%} 늘고, {stacks}겹이 되면 홀린다. 쉬거나 씻으면 되돌아간다.' }),
+  owing: T('owing', { name: '빚', good: false, own: true, shout: '빚을 졌다', desc: '체력을 꾸었다. 기한이 되면 이자를 얹어 빨린다. 씻어 낼 수 없다.' }),
+  beckoned: T('beckoned', { name: '꾀임', good: false, own: true, shout: '꾀였다!', desc: '울음소리에 끌린다. 이번 턴 안에 동료가 붙잡지 않으면 물속으로 끌려간다.' }),
+  pinned: T('pinned', { name: '눌림', good: false, pose: 'drop', shout: '끌려갔다!', desc: '물속에 눌려 움직이지 못한다. 세게 때리면 놓친다.' }),
+  bitten: T('bitten', { name: '물림', good: false, shout: '물렸다!', desc: '문 것만 겨눌 수 있다. 그것을 잡거나 씻어 내면 풀려난다.' }),
+  drowsy: T('drowsy', { name: '졸음', good: false, shout: '졸음이 온다', desc: '쉬거나 수비 자세를 잡으면 잠들어 다음 턴에 움직이지 못한다. 다른 자세로 움직이면 깬다.' }),
+  dizzy: T('dizzy', { name: '어지럼', good: false, shout: '어지럽다!', desc: '하나만 겨눈 공격이 아무 적에게나 간다. 모두를 때리는 기술은 그대로다.' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];

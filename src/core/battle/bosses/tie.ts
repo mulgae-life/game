@@ -5,7 +5,7 @@ import { pick } from '../../rng';
 import type { Battle, BattleEvent, StatusId, Unit } from '../../types';
 import { lose, mend } from '../damage';
 import { foeAct, foeTarget, takeStance } from '../foes';
-import { around, clearStatus, has, living, setStatus } from '../state';
+import { around, clearStatus, has, hitters, living, setStatus } from '../state';
 import { casts, getsUp, improvise, intend, lieDown, pounce, slump, tick, type BossRule } from './rule';
 
 /** 한 실에 묶인 두 사람 */
@@ -63,9 +63,11 @@ export const tie = (d: Tie): BossRule => {
       }
       ev.push({ t: 'act', uid: u.uid });
       u.mem.clock = 0;
-      const to = pounce(b, ev, u, d.knot, { want: plan?.kind === 'skill' ? plan.target : undefined, sure: true })?.to;
-      const others = around(b, 'ally').filter((x) => x.uid !== to?.uid);
-      if (!to || to.hp <= 0 || u.hp <= 0 || others.length === 0) return;
+      const got = pounce(b, ev, u, d.knot, { want: plan?.kind === 'skill' ? plan.target : undefined, sure: true });
+      if (!got || got.erased) return;
+      const { to } = got;
+      const others = around(b, 'ally').filter((x) => x.uid !== to.uid);
+      if (to.hp <= 0 || u.hp <= 0 || others.length === 0) return;
       const two = [to, pick(b.rng, others)];
       // 앞의 실이 남아 있으면 누가 누구와 묶였는지 알 수 없다
       untie(b, ev, u);
@@ -73,7 +75,7 @@ export const tie = (d: Tie): BossRule => {
       note(two);
       u.mem.knots = 1;
       // 묶기 전에 때린 것은 치지 않는다
-      delete b.struck[u.uid];
+      b.landed = b.landed.filter((x) => x.to !== u.uid);
       ev.push({ t: 'log', text: `${josa(two[0]!.name, '과', '와')} ${josa(two[1]!.name, '이', '가')} 붉은 실로 묶였다`, tone: 'bad' });
     },
 
@@ -85,7 +87,7 @@ export const tie = (d: Tie): BossRule => {
         return;
       }
       share(b, ev, [a, c]);
-      if (u.hp <= 0 || ![a, c].every((x) => x.hp > 0 && b.struck[u.uid]?.includes(x.uid))) return;
+      if (u.hp <= 0 || ![a, c].every((x) => x.hp > 0 && hitters(b, u).includes(x.uid))) return;
       untie(b, ev, u);
       slump(ev, u, 0, d.tangled, `실이 툭 끊어져 ${josa(u.name, '이', '가')} 제 실에 엉켰다!`, true);
     },

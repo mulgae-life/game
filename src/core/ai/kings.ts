@@ -1,15 +1,19 @@
-import type { Blaze, Hex, Robber, Shove, Song, Tie, Turncoat } from '../../data/kings';
+import type { Blaze, Bout, Climb, Hex, Lesson, Loan, Lure, Robber, Shove, Song, Tie, Turncoat, Wheel } from '../../data/kings';
 import { MOBS } from '../../data/mobs';
-import { COMBOS, SKILLS } from '../../data/skills';
+import { COMBOS, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { around, beatOf, blockedBy, borne, canAct, casts, coolOf, eyed, filled, holding, poised, pushed, surgeOf, tiedTo, unitOf } from '../battle';
-import type { Order, SkillId, Unit } from '../types';
-import { bite, castWorth, danger, dazeWorth, harmWorth, menace, rateOf, sooner, type View } from './view';
+import { around, bannedBy, beatOf, blockedBy, borne, braceOf, canAct, casts, coolOf, debtors, eyed, filled, flouts, flowOf, footing, has, holding, holdsOn, plainDamage, poised, pushed, rattled, seated, spurns, surgeOf, tiedTo, turned, unitOf, wooed } from '../battle';
+import type { Battle, Command, Order, SkillId, StanceId, Unit } from '../types';
+import { partnerIn, type Orders } from './foresee';
+import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, menace, rateOf, sooner, type View } from './view';
 
 // 저마다 다른 것을 겨루는 왕들. 때려서 깎는 값어치 말고, 왕의 규칙이 이 일에 매기는 값을 셈한다
 
 /** 왕이 이만큼의 턴 동안 무너져 있는 값어치. 더 아프게 맞고, 그동안 때리지도 못한다 */
 const slumpWorth = (v: View, boss: Unit, turns: number): number => dazeWorth(v, turns) + danger(v, boss) * Math.min(turns, v.long);
+
+/** 이 명령까지 나가면 턴이 끝날 때 왕이 굳어 있는지. 그러면 턴 끝에 벌일 일을 벌이지 못한다 */
+const numbs = (boss: Unit, { cmd }: Order): boolean => !canAct(boss) || (cmd.kind === 'skill' && SKILLS[cmd.skill].gives?.status === 'stun' && cmd.target === boss.uid && !has(boss, 'steady'));
 
 /** 넘어서야 할 것에 견준 몫이 이만할 때, 운까지 따져 넘어설 확률 */
 const over = (share: number): number => Math.max(0, Math.min(1, (share - 0.9) / 0.2));
@@ -80,6 +84,16 @@ function strikes({ stance, cmd }: Order, to: Unit): boolean {
   const { blow, follows, later, target } = SKILLS[cmd.skill];
   return (blow !== undefined || follows === true) && !later && (target === 'foes' || cmd.target === to.uid);
 }
+/** 정해 둔 명령대로면 이번 턴에 이 적을 때릴 사람들. 합격기로 나선 둘은 함께 센다 */
+export function strikers(b: Battle, to: Unit, given: Orders): Unit[] {
+  const partner = partnerIn(given);
+  return Object.entries(given).filter(([uid, o]) => uid !== partner && strikes(o, to)).flatMap(([uid, { cmd }]) => (cmd.kind === 'combo' ? [uid, cmd.mate] : [uid])).map((uid) => unitOf(b, uid));
+}
+/** 정해 둔 명령대로면 반격 자세로 기다릴 사람들. 이 적이 다가와 때리면 되받아쳐, 때린 사람이 하나 는다 */
+export function waiters(b: Battle, to: Unit, given: Orders): Unit[] {
+  const out = strikers(b, to, given);
+  return Object.entries(given).filter(([, o]) => o.stance === 'counter').map(([uid]) => unitOf(b, uid)).filter((x) => canAct(x) && !out.includes(x));
+}
 /** 두 사람을 한 실로 묶는 왕. 묶인 둘이 한 턴에 함께 때려야 실이 끊긴다. 짝이 아직 정하지 않았으면 반반으로 본다 */
 function tie(v: View, boss: Unit, d: Tie, order: Order, dealt: number): number {
   const mate = tiedTo(v.b, v.me);
@@ -120,6 +134,96 @@ function hex(v: View, boss: Unit, d: Hex, { cmd }: Order, dealt: number): number
   return breaks ? -mine * eased(v, boss, d) - harmWorth(v, rateOf(v, v.me)) - bite(v, v.me.atk) : eased(v, boss, d);
 }
 
+/** 아직 정하지 않았고, 이번 턴에 나설 수 있는 다른 사람들 */
+const undecided = (v: View): Unit[] => around(v.b, 'ally').filter((x) => x.uid !== v.me.uid && !v.given[x.uid] && canAct(unitOf(v.now, x.uid)) && !has(x, 'charm'));
+
+/** 꾸어 준 것을 거두려는 왕. 거두기 전에 함께 몰아쳐야 장부를 떨어뜨린다. 이번 턴에 거두려 하면 왕보다 먼저 떨어뜨려야 한다 */
+function loan(v: View, boss: Unit, d: Loan, { stance, cmd }: Order, dealt: number): number {
+  const poor = debtors(v.b);
+  if (boss.mem.down || poor.length === 0) return 0;
+  const now = casts(boss, d.collect);
+  const owed = poor.reduce((n, x) => n + hpWorth(v, x, x.hp - x.mem.debt! * d.interest, x.hp), 0);
+  const prize = slumpWorth(v, boss, d.gathers) + owed + danger(v, boss) * d.fattens * Math.min(v.long, 5);
+  return tips(rattled(boss, d), dealt / (boss.maxHp * d.drop)) * prize * (now ? sooner(v, stance, cmd, boss) : 1);
+}
+
+/** 울어서 한 사람을 꾀는 왕. 턴이 끝나기 전에 누가 붙잡아야 한다. 덜 아쉬운 사람이 아직 정하지 않았으면 그 사람에게 맡긴다. 굳히면 끌고 가지 못하지만, 붙잡아 두었어도 헛물지 않는다 */
+function lure(v: View, boss: Unit, d: Lure, order: Order): number {
+  if (!canAct(boss)) return 0;
+  const [who, numb, gags] = [wooed(v.b), numbs(boss, order), slumpWorth(v, boss, d.gagged)];
+  if (!who) return numb && wooed(v.now) ? -gags : 0;
+  const saved = freed(v, who, d.turns, d.squeeze);
+  if (numb || !holdsOn(v.me, order.cmd, who)) return numb ? saved : 0;
+  const spare = order.cmd.kind === 'rest' && undecided(v).some((x) => x.uid !== who.uid && rateOf(v, x) < rateOf(v, v.me));
+  return spare ? 0 : gags + saved;
+}
+
+/** 턴마다 하지 말라는 것이 있는 왕. 어기면 회초리를 맞고, 모두 지켜야 도장을 찍어 준다. 아직 정하지 않은 사람은 지킬 것으로 본다 */
+function lesson(v: View, boss: Unit, d: Lesson, order: Order): number {
+  const ban = bannedBy(boss, d);
+  if (!ban || numbs(boss, order)) return 0;
+  const { stance } = order;
+  /** 합격기에 따라나선 사람이 하는 일은 채워 둔 쉬기가 아니라 그 합격기다 */
+  const doing = (uid: string, own: Command): Command => Object.values(v.given).find((o) => o.cmd.kind === 'combo' && o.cmd.mate === uid)?.cmd ?? own;
+  const cmd = doing(v.me.uid, order.cmd);
+  const others = Object.entries(v.given).filter(([uid]) => uid !== v.me.uid);
+  const poses = (but?: string): StanceId[] => others.filter(([uid]) => uid !== but).map(([, o]) => o.stance);
+  /** 이 사람이 이 자세로 회초리를 맞아 잃는 값 */
+  const cane = (x: Unit, pose: StanceId): number =>
+    has(x, 'vajra') || (cmd.kind === 'skill' && SKILLS[cmd.skill].gives?.status === 'vajra') ? 0 : hpWorth(v, x, x.hp - plainDamage(v.b, boss, x, boss.atk * MOB_SKILLS[d.cane].power, { kind: 'skill' }) * braceOf(x, pose), x.hp);
+  if (flouts(ban, stance, cmd, poses())) {
+    // 남과 같은 자세를 잡으면 그 사람도 함께 맞고, 합격기로 어기면 데려간 사람도 함께 맞는다
+    const mate = ban === 'craft' && cmd.kind === 'combo' && cmd.mate !== v.me.uid ? unitOf(v.b, cmd.mate) : undefined;
+    return -cane(v.me, stance) * (ban === 'alike' ? 2 : 1) - (mate ? cane(mate, v.given[mate.uid]?.stance ?? 'normal') : 0);
+  }
+  return others.some(([uid, o]) => flouts(ban, o.stance, doing(uid, o.cmd), poses(uid))) ? 0 : slumpWorth(v, boss, d.rests) / d.marks;
+}
+
+/** 폭포를 오르는 왕. 한 턴에 크게 때려야 떨어진다. 꼭대기가 가까울수록 용이 되지 못하게 막는 몫이 크다 */
+function climb(v: View, boss: Unit, d: Climb, { stance, cmd }: Order, dealt: number): number {
+  const left = footing(boss, d);
+  if (left === null) return 0;
+  const [step, need] = [boss.mem.gauge!, boss.maxHp * d.hold];
+  const reign = (danger(v, boss) * d.fattens * Math.min(d.reign, v.long) * step) / d.top;
+  const flips = d.flips[step]!;
+  // 낮은 데서 떨어지면 뒤집히지 않아, 하려던 일을 그대로 한다
+  const halts = flips > 0 ? slumpWorth(v, boss, flips) + menace(v, boss) * sooner(v, stance, cmd, boss) : 0;
+  return tips(1 - left / need, dealt / need) * (harmWorth(v, boss.maxHp * d.crash * step) + reign + halts);
+}
+
+/** 한 사람하고만 겨루는 왕. 겨룰 사람은 하나면 되고, 끼어들면 되갚음을 당한다. 더 세게 겨룰 사람이 아직 정하지 않았으면 그 사람에게 맡긴다 */
+function bout(v: View, boss: Unit, d: Bout, order: Order, dealt: number): number {
+  // 누가 뒤이어 굳히기로 했어도 내 차례에는 아직 사람을 가린다
+  const now = atTurn(v, boss);
+  if (boss.mem.down || !canAct(now) || !strikes(order, boss)) return 0;
+  const fresh = { ...now, mem: { ...now.mem, rival: 0 } };
+  const eligible = (x: Unit): boolean => !spurns(v.b, x, fresh);
+  // 턴이 끝날 때 굳어 있으면 판으로 치지 않는다
+  const step = canAct(boss) ? slumpWorth(v, boss, d.bows) / d.bouts : 0;
+  const rival = seated(v.b, boss.mem.rival);
+  if (rival || !eligible(v.me) || order.cmd.kind === 'combo') {
+    const back = hpWorth(v, v.me, v.me.hp - flowOf(v.b, boss, d, v.me) * braceOf(v.me, order.stance), v.me.hp);
+    // 나보다 늦게 겨루려던 사람의 차례까지 빼앗는다
+    return -back - step * ((boss.mem.gauge ?? 0) + 1) - (rival && dealt > 0 ? harmWorth(v, rateOf(v, rival) * d.honors) : 0);
+  }
+  // 아직 정하지 않은 사람이 있으면 그 사람이 맞수로 때릴 만큼을 빼앗는 셈이다. 판은 누가 겨뤄도 쌓인다
+  const best = Math.max(0, ...undecided(v).filter(eligible).map((x) => rateOf(v, x) * d.honors));
+  return best > 0 ? -harmWorth(v, best) : boss.mem.cut ? 0 : step;
+}
+
+/** 물레를 탄 왕. 때린 사람의 수만큼 돌아 멈춘 칸의 일이 벌어진다. 아직 정하지 않은 사람은 가장 나은 칸에 멈추게 맞출 것으로 본다 */
+function wheel(v: View, boss: Unit, d: Wheel, order: Order): number {
+  if (boss.mem.down) return 0;
+  const sure = strikers(v.b, boss, { ...v.given, [v.me.uid]: order }).length;
+  const numb = numbs(boss, order);
+  const worth = (hits: number): number => {
+    const { skill } = d.slots[turned(boss, d, hits)]!;
+    // 굳은 왕의 물레는 돌기만 한다. 빈칸이면 그래도 굴러떨어진다
+    return !skill ? slumpWorth(v, boss, d.falls) : numb ? 0 : -castWorth(v, boss, skill);
+  };
+  return Math.max(...[...undecided(v), null].map((_, i) => worth(sure + i)));
+}
+
 /** 왕이 이번 턴에 터뜨리려는 큰 한 방을 함께 막아 내는 일이면 그 왕과 막아 낼 확률, 막지 못했을 때 그 한 방이 세지는 배율. 불길을 끌 수 있는 만큼 왕보다 먼저 끄거나, 맞은 것을 담은 배를 터뜨린다 */
 export function foiled(v: View, order: Order, dealt: number): { boss: Unit; odds: number; swells: number } | null {
   const boss = v.acting.find((f) => f.mob === v.b.boss);
@@ -153,6 +257,18 @@ export function courtWorth(v: View, order: Order, dealt: number): number {
       return turncoat(v, boss!, rule, order, dealt);
     case 'hex':
       return hex(v, boss!, rule, order, dealt);
+    case 'loan':
+      return loan(v, boss!, rule, order, dealt);
+    case 'lure':
+      return lure(v, boss!, rule, order);
+    case 'lesson':
+      return lesson(v, boss!, rule, order);
+    case 'climb':
+      return climb(v, boss!, rule, order, dealt);
+    case 'bout':
+      return bout(v, boss!, rule, order, dealt);
+    case 'wheel':
+      return wheel(v, boss!, rule, order);
     default:
       return 0;
   }
