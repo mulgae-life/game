@@ -13,6 +13,7 @@ import den_badgerden
 import den_bamboo
 import den_beehill
 import den_belltower
+import den_blankfield
 import den_burntpass
 import den_cabbage
 import den_carpfalls
@@ -20,8 +21,11 @@ import den_centden
 import den_chestnut
 import den_cicadavale
 import den_cliffnest
+import den_cloudsea
 import den_crocriver
 import den_deerwood
+import den_dinovale
+import den_dunes
 import den_flowerbed
 import den_frogpond
 import den_ginsengvale
@@ -41,9 +45,12 @@ import den_ricefield
 import den_shrine
 import den_silkhouse
 import den_snakepit
+import den_snowfield
 import den_spiderwood
+import den_testroom
 import den_watermill
 import den_wolfden
+import tiger_clocktiger
 from icons_new import ramp_legend, small
 from pix import INK, PAL, Cv, atlas, off_palette, preview, save
 
@@ -61,6 +68,8 @@ CHARMS = {
     "beads": den_lanternyard.charm, "torntalisman": den_shrine.charm,
     "strawtube": den_mosquito.charm, "croctear": den_crocriver.charm, "inkstone": den_mudflat.charm, "dragonscale": den_carpfalls.charm,
     "cranesleeve": den_reedbed.charm, "millwheel": den_watermill.charm,
+    "lagtusk": den_blankfield.charm, "mainspring": tiger_clocktiger.charm, "tagflag": den_dinovale.charm, "snowscarf": den_snowfield.charm,
+    "drycanteen": den_dunes.charm, "starchart": den_cloudsea.charm, "patchnote": den_testroom.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
@@ -297,6 +306,32 @@ STATUS = {
         "..3333333.",
         "....2222..",
     ], ramp_legend(P["fire"])),
+    # 여섯 갈래로 뻗은 눈꽃
+    "s_chilled": ([
+        "....ww....",
+        ".b.wwww.b.",
+        "..w.ww.w..",
+        ".w.wbbw.w.",
+        "wwwb33bwww",
+        "wwwb33bwww",
+        ".w.wbbw.w.",
+        "..w.ww.w..",
+        ".b.wwww.b.",
+        "....ww....",
+    ], {"w": "#ffffff", "b": P["water"][4], "3": P["water"][3]}),
+    # 크고 작은 물방울
+    "s_wet": ([
+        "...b......",
+        "...bb.....",
+        "..bbbb....",
+        ".bbwbbb...",
+        ".bwbbbb.b.",
+        ".bbbbb3.bb",
+        "..b333.bbb",
+        "......bwbb",
+        "......bbb3",
+        ".......33.",
+    ], {"w": "#ffffff", "b": P["blue"][3], "3": P["blue"][2]}),
 }
 
 

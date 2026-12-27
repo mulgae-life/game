@@ -1,4 +1,5 @@
 import type { BattleEvent } from '../../core/types';
+import { QUIRKS } from './acts';
 
 // 기술 하나가 벌인 일을 보여 주는 차례
 
@@ -17,6 +18,8 @@ export function partOf(e: BattleEvent): number | null {
       return 1;
     case 'form':
       return e.hit ? 2 : null;
+    case 'quirk':
+      return QUIRKS[e.trait]?.alone ? null : 2;
     case 'status':
     case 'interrupt':
     case 'momentum':

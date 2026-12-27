@@ -4,11 +4,11 @@ import { LINK_IDS } from '../data/links';
 import { QUESTS, QUEST_LIMIT, questOf, type QuestDef, type QuestId } from '../data/quests';
 import { ITEM_IDS } from '../data/items';
 import { CLASSES } from '../data/classes';
-import { denOf } from '../data/dens';
+import { DEN_IDS, denOf } from '../data/dens';
 import { densIn } from '../data/floors';
 import { COMBOS } from '../data/skills';
 import { bossUnit } from './battle';
-import { count, flagged, leader, tally, type Run } from './run';
+import { count, flagged, leader, madeRegions, tally, type Run } from './run';
 import type { Battle, BattleEvent, StoryRegion } from './types';
 
 // 무엇을 몇 번 했는지 세고, 의뢰와 기록을 매긴다
@@ -72,6 +72,12 @@ export function finish(run: Run, id: QuestId): void {
 
 // ───────── 기록 ─────────
 
+/** 이 바퀴까지 나온 부탁을 모두 들어주었는지. 나중에 생기는 사냥터의 부탁은 그곳이 생긴 뒤부터 센다 */
+function helped(r: Run): boolean {
+  const made = madeRegions(r);
+  const coming: readonly string[] = DEN_IDS.filter((id) => !made.includes(id));
+  return QUESTS.every(({ id }) => r.quests[id]?.done || coming.includes(id));
+}
 /** 이 땅에 딸린 왕을 모두 이겼는지 */
 const toured = (r: Run, land: StoryRegion): boolean => densIn(land).every((id) => count(r, `kill:${denOf(id).king}`) > 0);
 
@@ -92,7 +98,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   mastery: (r) => count(r, 'mastery4') >= 1,
   counter: (r) => count(r, 'counter') >= 30,
   forge: (r) => r.party.some((h) => h.forge.weapon >= FORGE_MAX || h.forge.armor >= FORGE_MAX),
-  quests: (r) => QUESTS.every((q) => r.quests[q.id]?.done),
+  quests: helped,
   level: (r) => leader(r).level >= 25,
   spicy: (r) => count(r, 'spicy') >= 1,
   meadowkings: (r) => toured(r, 'meadow'),
@@ -101,6 +107,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   passkings: (r) => toured(r, 'goblin'),
   hauntkings: (r) => toured(r, 'haunt'),
   swampkings: (r) => toured(r, 'lake'),
+  updatekings: (r) => toured(r, 'void'),
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */

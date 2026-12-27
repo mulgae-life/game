@@ -69,7 +69,7 @@ export class BattleScene extends Phaser.Scene {
   private lastTap = 0;
   private askedAt = 0;
   private ranks: Partial<Record<string, Rank>> = {};
-  readonly fx = new Effects(this, (x) => this.ceiling(x));
+  readonly fx = new Effects(this, (x) => this.ceiling(x), () => this.signs().map((p) => ({ left: p.left / this.scale.zoom, right: p.right / this.scale.zoom, bottom: p.bottom / this.scale.zoom })));
   private readonly replay: Replay;
   private readonly crowd = new Crowd(this, {
     y: () => this.bg[0]!.y - this.bg[0]!.height + HORIZON,
@@ -84,6 +84,9 @@ export class BattleScene extends Phaser.Scene {
 
   /** 캔버스 위쪽에 얹힌 판들을 왼쪽 것부터 알려 준다. 글자가 그 밑에 숨지 않게 한다 */
   plates: () => Plate[] = () => [];
+
+  /** 그 판들과, 잠깐 떴다 사라지는 기술 이름 띠. 띠는 자주 바뀌어 사람들의 자리는 정하지 않고 말풍선만 비켜 간다 */
+  signs: () => Plate[] = () => [];
 
   /** 캔버스 아래쪽에서 단추가 덮는 높이(CSS 픽셀)를 알려 준다. 사람이 그 위에 선다 */
   foot: () => number = () => 0;
@@ -424,13 +427,14 @@ export class BattleScene extends Phaser.Scene {
     const p = this.picking;
     if (!p) return;
     const list = p.wide ? p.uids : [uid];
-    const tags = [...this.views.values()].flatMap((v) => v.tagAt ?? []);
+    const all = [...this.views.values()];
+    const tags = all.flatMap((v) => v.tagAt ?? []);
     [this.cursor, ...this.more].forEach((c, i) => {
       const v = list[i] ? this.views.get(list[i]) : undefined;
       this.tweens.killTweensOf(c);
       c.setVisible(v !== undefined);
       if (!v) return;
-      c.setPosition(v.home.x, arrowOf(v.head, v.tagAt, tags, this.sky));
+      c.setPosition(v.home.x, arrowOf(v.head, v.tagAt, tags, all.flatMap((o) => (o === v || o.down || o.hidden ? [] : o.box)), this.sky));
       this.tweens.add({ targets: c, y: '-=4', duration: 280, yoyo: true, repeat: -1 });
     });
   }

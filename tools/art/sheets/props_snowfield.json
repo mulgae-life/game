@@ -1,0 +1,56 @@
+{
+ "snowfield_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 147
+ },
+ "snowfield_stove0": {
+  "x": 0,
+  "y": 148,
+  "w": 38,
+  "h": 52
+ },
+ "snowfield_stove1": {
+  "x": 39,
+  "y": 148,
+  "w": 38,
+  "h": 52
+ },
+ "snowfield_snowman": {
+  "x": 78,
+  "y": 148,
+  "w": 40,
+  "h": 44
+ },
+ "snowfield_icehole": {
+  "x": 0,
+  "y": 201,
+  "w": 50,
+  "h": 42
+ },
+ "snowfield_buckets": {
+  "x": 51,
+  "y": 201,
+  "w": 48,
+  "h": 36
+ },
+ "snowfield_sled": {
+  "x": 100,
+  "y": 201,
+  "w": 56,
+  "h": 36
+ },
+ "snowfield_lamp0": {
+  "x": 0,
+  "y": 244,
+  "w": 28,
+  "h": 34
+ },
+ "snowfield_lamp1": {
+  "x": 29,
+  "y": 244,
+  "w": 28,
+  "h": 34
+ }
+}

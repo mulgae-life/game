@@ -106,6 +106,34 @@ export const TRAITS = {
   cook: T({ name: '우렁각시', by: 0.12, desc: '맞지 않은 턴에는 밥을 차려, 가장 다친 사람이 체력의 {by%}를 되찾는다', tip: '건드리지 말고 나머지부터 잡는다. 혼자 남으면 밥상을 두고 떠난다.' }),
   stubborn: T({ name: '고집', by: 0.5, desc: '마지막으로 때린 사람이 또 때리면 {by%}만 듣는다', tip: '한 사람이 이어 때리지 말고 번갈아 때린다' }),
   vault: T({ name: '장대높이뛰기', desc: '한 턴 뛰어올랐다가 내려찍는다. 떠 있는 동안에는 가까운 공격이 닿지 않는다.', tip: '멀리서 치는 기술로 기를 끊으면 떨어진다. 못 끊으면 수비로 받는다.' }),
+  late: T({ name: '늦은 통증', desc: '맞은 피해가 다음 턴이 끝날 때 한꺼번에 들어간다. 독과 화상은 바로 듣는다.', tip: '넉넉히 때려 두었으면 다른 적을 친다' }),
+  undo: T({ name: '되돌리기', at: 0.5, desc: '체력이 {at%} 아래로 내려간 턴이 끝나면, 체력이 그 턴이 시작될 때로 되돌아간다. 한 번뿐이다.', tip: '한 턴에 끝내거나, 살짝 건드려 먼저 쓰게 한다' }),
+  overflow: T({ name: '넘침', by: 2, desc: '남은 체력의 {by}배가 넘는 한 방을 맞으면 숫자가 넘쳐 체력이 가득 찬다. 한 번뿐이다.', tip: '거의 쓰러졌으면 가벼운 공격이나 독, 화상으로 끝낸다' }),
+  leftover: T({ name: '남은 명령', desc: '쓰러져도 그 턴에 하려던 일은 마저 한다', tip: '먼저 굳히거나, 이미 움직인 뒤에 쓰러뜨린다' }),
+  unwind: T({ name: '태엽', most: 1.8, by: 0.4, turns: 4, desc: '처음에는 {most}배로 때리고 턴마다 약해진다. {turns}턴이면 다 풀려 한 턴 멎는다.', tip: '처음에 막고, 태엽을 감느라 멎었을 때 친다' }),
+  scrapon: T({ name: '부품', hits: 2, desc: '쓰러지면 곁의 기계에 붙어 {hits}번 막아 주는 껍데기가 된다', tip: '맨 나중에 잡거나 한꺼번에 잡는다' }),
+  magnet: T({ name: '자석', desc: '서 있는 동안 우리의 가까운 공격은 이것에게만 닿는다', tip: '멀리서 치는 기술을 쓰거나 이것부터 잡는다. 마비시키면 그친다.' }),
+  charger: T({ name: '충전', turns: 2, desc: '턴마다 곁의 기계 하나를 더 사납게 한다. 번개를 맞으면 {turns}턴 동안 꺼진다.', tip: '먼저 잡거나 번개로 끈다' }),
+  probe: T({ name: '빈틈 찾기', by: 1.6, desc: '보통 자세인 사람만 {by}배로 문다. 그런 사람도, 호령한 사람도 없으면 맴돌기만 한다.', tip: '보통 자세로 서 있지 않는다' }),
+  herald: T({ name: '나팔', desc: '기를 모아 나팔을 불면 공룡이 하나 더 온다', tip: '불기 전에 기를 끊는다' }),
+  thick: T({ name: '두꺼운 등딱지', by: 0.06, desc: '최대 체력의 {by%}가 안 되는 공격은 튕겨 낸다. 독과 화상은 듣는다.', tip: '약하게 여러 번 치지 말고 센 한 방으로 친다' }),
+  gale: T({ name: '날갯바람', desc: '맞은 사람은 그 턴의 자세가 풀려 보통 자세가 된다', tip: '먼저 잡거나 굳힌다' }),
+  share: T({ name: '체온 나누기', desc: '턴이 끝나면 같은 것들끼리 체력을 고르게 나눈다', tip: '한 턴에 하나를 끝내거나, 모두를 때린다' }),
+  chiller: T({ name: '찬 입김', turns: 3, desc: '맞은 사람에게 한기가 한 겹씩 쌓인다. 다 차면 언다.', tip: '쉬거나 불 기술을 쓰면 녹는다' }),
+  domino: T({ name: '줄줄이 넘어지기', desc: '쓰러뜨리고 남은 피해가 다음 것에게 넘어간다', tip: '하나에게 가장 센 한 방을 쓴다' }),
+  skittish: T({ name: '놀람', desc: '모두를 때리는 기술이나 합격기에 놀라 모두를 들이받는다. 턴마다 한 번이다.', tip: '하나씩 조용히 친다' }),
+  mirage: T({ name: '신기루', desc: '저보다 먼저 움직인 사람이 저만 겨눈 공격은 빗나간다', tip: '수비나 반격 자세로 늦게 움직여 친다. 굳히면 그친다.' }),
+  waterskin: T({ name: '물주머니', by: 0.2, desc: '쓰러뜨리면 우리 모두의 마력이 {by%} 찬다', tip: '마력이 모자랄 때 잡는다' }),
+  lookout: T({ name: '망보기', desc: '턴마다 하나만 겨눈 첫 공격은 누구를 겨눴든 피한다', tip: '가벼운 공격을 먼저 보내거나 모두를 때린다. 굳히면 그친다.' }),
+  rolling: T({ name: '공 굴리기', by: 0.2, most: 2, desc: '앞줄과 뒷줄을 번갈아 덮친다. 구를 때마다 {by%}씩 세지고, {most}배를 넘지는 않는다.', tip: '덮칠 줄이 모두 수비로 받으면 공이 부서져 나뒹군다' }),
+  counting: T({ name: '양 세기', turns: 5, desc: '우리가 움직일 때마다 한 마리씩 센다. {turns}번째로 움직인 사람은 잠든다. 쉬는 것은 세지 않는다.', tip: '누가 {turns}번째가 될지 정한다. 반격 자세로 기다려도 세지 않는다.' }),
+  headwind: T({ name: '맞바람', by: 0.7, desc: '서 있는 동안 우리가 멀리서 치는 기술이 {by%}만 듣는다', tip: '가까이서 먼저 잡는다. 굳히면 그친다.' }),
+  rainy: T({ name: '비구름', turns: 2, desc: '비를 뿌려 우리도 적도 {turns}턴 동안 젖는다. 젖으면 번개가 더 아프고 불이 덜 듣는다.', tip: '번개를 쓰고 불은 아껴 둔다' }),
+  stray: T({ name: '아무 데나 벼락', desc: '기를 모아 북을 치면 누구에게든 벼락이 떨어진다. 젖은 것부터 맞고, 저희끼리도 맞는다.', tip: '기를 끊거나, 저희 머리에 떨어지게 둔다' }),
+  testrun: T({ name: '시험 표적', turns: 3, desc: '턴이 끝나면 체력이 도로 가득 찬다. {turns}번까지다.', tip: '한 턴 안에 쓰러뜨린다' }),
+  adapt: T({ name: '적응', by: 0.35, desc: '한 번 맞은 수는 그 뒤로 {by%}만 듣는다', tip: '아직 쓰지 않은 기술로 친다' }),
+  paste: T({ name: '붙여넣기', by: 0.6, turns: 2, desc: '{turns}턴마다 곁의 적 하나를 체력 {by%}로 베껴 붙인다', tip: '먼저 잡는다' }),
+  todo: T({ name: '미정', desc: '아직 정해지지 않아 턴마다 성질이 바뀐다', tip: '그 턴의 성질을 읽고 친다' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -139,6 +167,13 @@ export type Trait =
   | { id: 'feed' | 'raiser' | 'omen' | 'envy' | 'lured' | 'groom' | 'snip'; skill: MobSkillId }
   /** 집이 막아 주는 수와, 새 집을 쓸 때 적는 말. 이름 뒤에 이어진다 */
   | { id: 'rehome'; hits: number; how: string }
+  | { id: 'late' | 'undo' | 'overflow' | 'leftover' | 'scrapon' | 'magnet' | 'probe' | 'herald' | 'thick' | 'gale' | 'share' | 'chiller' | 'domino' | 'waterskin' | 'lookout' | 'counting' | 'headwind' | 'stray' | 'testrun' | 'adapt' }
+  /** 태엽을 감는 동안과 신기루로 서 있는 동안 머리 위에 띄우는 말 */
+  | { id: 'unwind' | 'mirage'; hint: string }
+  /** 곁의 기계를 돋울 때, 놀라 들이받을 때, 줄을 덮칠 때, 비를 뿌릴 때, 베껴 붙일 때 쓰는 기술 */
+  | { id: 'charger' | 'skittish' | 'rolling' | 'rainy' | 'paste'; skill: MobSkillId }
+  /** 턴마다 돌아가며 지니는 성질 */
+  | { id: 'todo'; draws: Trait[] }
   /** 이만큼의 턴이 지나면 이 기술로 알을 두고 떠난다 */
   | { id: 'cuckoo'; skill: MobSkillId; egg: MobId; turns: number }
   /** 맨 나중에 움직인 사람을 무는지, 맨 먼저 움직인 사람을 무는지 */

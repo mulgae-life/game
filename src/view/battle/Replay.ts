@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
 import { REST_GAIN } from '../../core/battle';
-import type { Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, Unit } from '../../core/types';
+import type { Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
 import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
 import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type Weight } from './acts';
+import { COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
 import type { Effects } from './Effects';
 import type { Body, Fighter, Spot } from './Fighter';
 import { arrange, isHit, partOf } from './order';
@@ -65,9 +65,13 @@ type Held = Extract<StatusId, 'gulped' | 'pinned' | 'wrapped'>;
 const GRIPS: Record<Held, { take: string; free: string; rate: number }> = { gulped: { take: 'drink', free: 'wave', rate: 1.4 }, pinned: { take: 'water', free: 'wave', rate: 1.4 }, wrapped: { take: 'flee', free: 'slash2', rate: 0.8 } };
 
 /** 피해가 덜 들어간 까닭 */
-const DULLED = new Set<Edge>(['guard', 'dull', 'shell', 'cover', 'lit']);
+const DULLED = new Set<Edge>(['guard', 'dull', 'shell', 'cover', 'lit', 'late']);
 /** 숫자 곁에 함께 띄우는 까닭. 수비는 스스로 고른 것이라 적지 않는다 */
-const EDGES: Partial<Record<Edge, string>> = { weak: '약점!', broken: '빈틈!', shell: '껍데기', cover: '가려졌다', dull: '덜 듣는다', lit: '등불이 지킨다', rival: '맞수!' };
+const EDGES: Partial<Record<Edge, string>> = { weak: '약점!', broken: '빈틈!', shell: '껍데기', cover: '가려졌다', dull: '덜 듣는다', lit: '등불이 지킨다', rival: '맞수!', late: '나중에!' };
+/** 막아 낸 까닭마다 띄우는 말. 따로 없으면 그냥 막은 것이다 */
+const WARDS = { read: '흘려 냈다!', lit: EDGES.lit!, thick: '튕겼다!' };
+/** 껍데기가 깨지며 흩어지는 빛깔. 제 껍데기가 아니면 감싼 것의 빛깔이다 */
+const SHARDS: Record<Wrap | 'own', number> = { own: 0xe0c890, silk: 0xf0e8d8, scrap: 0xb8b8c8 };
 
 /** 규칙이 돌려준 사건을 몸짓, 효과, 소리로 보여 준다 */
 export class Replay {
@@ -144,6 +148,11 @@ export class Replay {
   private engage(v: Fighter): void {
     v.act += 1;
     v.busy = true;
+  }
+
+  /** 다가가지 않는 기술은 제자리에서 쓴다. 방금 때리고 돌아가던 중이면 돌아오면서 쓴다 */
+  private stay(v: Fighter, how: How): void {
+    if (how !== 'close' && how !== 'leap' && v.sprite.x !== v.home.x) void this.move(v, v.home.x, v.home.y, 130);
   }
 
   /** 그사이 새 동작을 시작하지 않았을 때만 실행한다 */
@@ -286,7 +295,7 @@ export class Replay {
       case 'item':
         return v ? this.showItem(v, e) : undefined;
       case 'block':
-        return this.showBlock(v, e.read ? 'read' : e.lit ? 'lit' : null, together);
+        return this.showBlock(v, e.read ? 'read' : e.lit ? 'lit' : e.thick ? 'thick' : null, together);
       case 'miss':
         if (v) this.fx.pop(v, '빗나감', '#ccc4b4');
         this.cue('miss');
@@ -338,10 +347,14 @@ export class Replay {
         return v ? this.showBeat(v, e.nth) : undefined;
       case 'trip':
         return v ? this.showTrip(v, together) : undefined;
+      case 'quirk':
+        return v ? this.showQuirk(v, e.trait) : undefined;
+      case 'even':
+        return this.showEven(e.shares);
       case 'become':
         return v ? this.showBecome(v, e.unit) : undefined;
       case 'shell':
-        if (v) this.showShell(v, e.left, e.silk === true);
+        if (v) this.showShell(v, e.left, e.wrap);
         return;
       case 'look':
         return v ? this.showLook(v, e.look) : undefined;
@@ -551,6 +564,7 @@ export class Replay {
     if (!again) hooks.onBanner(s.name, MASTERY_NAMES[e.lv as 1 | 2 | 3 | 4] ?? '');
     if (!e.echo) {
       this.engage(v);
+      if (!s.coats) this.stay(v, act.how);
       v.pose('cast');
     }
     const heavy = this.weight >= 2 && !again;
@@ -744,6 +758,7 @@ export class Replay {
     v.tell('');
     v.rest = 'idle';
     this.engage(v);
+    this.stay(v, act.how);
     v.pose(act.pose ?? (act.how === 'close' || act.how === 'leap' ? 'ready' : 'cast'));
     if (act.veil === 'up') this.surface(v);
     const heavy = this.weight >= 2;
@@ -911,7 +926,8 @@ export class Replay {
       else if (force >= 2 || e.crit) this.fx.shake(170, force >= 2 ? 0.01 : 0.006);
     }
     this.strikeSound(v, e, force, first);
-    this.recoil(v, force, e.hp === 0, Math.max(60, this.fx.still(stop)));
+    // 뒤늦게 아파하는 것은 맞는 순간에 꿈쩍도 하지 않는다
+    if (e.edge !== 'late') this.recoil(v, force, e.hp === 0, Math.max(60, this.fx.still(stop)));
     await this.fx.freeze(stop);
     await this.fx.wait(together ? (this.spark?.gap ?? 45) : force >= 2 ? 200 : 150);
   }
@@ -1060,10 +1076,10 @@ export class Replay {
   }
 
   /** 막아 낸다. 수를 읽고 흘려 낼 때는 받아 내는 몸짓이 따로 있다 */
-  private async showBlock(v: Fighter | undefined, why: 'read' | 'lit' | null, together: boolean): Promise<void> {
+  private async showBlock(v: Fighter | undefined, why: keyof typeof WARDS | null, together: boolean): Promise<void> {
     const read = why === 'read';
-    if (v) this.fx.pop(v, read ? '흘려 냈다!' : why === 'lit' ? EDGES.lit! : '막음', '#f0d870');
-    this.cue('block', read ? { rate: 1.35 } : {});
+    if (v) this.fx.pop(v, why ? WARDS[why] : '막음', '#f0d870');
+    this.cue('block', read ? { rate: 1.35 } : why === 'thick' ? { rate: 0.75 } : {});
     this.land(0.5);
     if (v && read) {
       this.engage(v);
@@ -1076,20 +1092,45 @@ export class Replay {
     await this.fx.wait(together ? 45 : read ? 220 : 90);
   }
 
+  /** 성질이 제 몫을 한다 */
+  private async showQuirk(v: Fighter, id: TraitId): Promise<void> {
+    const q = QUIRKS[id];
+    if (!q) return;
+    if (q.alone) this.begin(1);
+    if (q.fx) void this.fxOn(q.fx, v);
+    this.fx.pop(v, q.word, q.good ? '#f0d870' : '#b084c8', 1, -10);
+    this.cue(q.sfx);
+    await this.fx.wait(q.fx ? this.impact(q.fx) : 200);
+  }
+
+  /** 붙어 선 것들이 체력을 고르게 나눈다 */
+  private async showEven(shares: Extract<BattleEvent, { t: 'even' }>['shares']): Promise<void> {
+    this.cue('heal', { rate: 1.3, volume: 0.5 });
+    for (const [i, v] of this.views2(shares.map((s) => s.uid)).entries()) {
+      v.hp = shares.find((s) => s.uid === v.uid)!.hp;
+      v.drawBar();
+      v.wash(0x4878a0);
+      this.board.time.delayedCall(this.fx.ms(260), () => v.wash(null));
+      if (i === 0) this.fx.pop(v, '고르게!', '#b084c8', 0, -10);
+    }
+    await this.fx.wait(280);
+  }
+
   /** 왕의 눈금이 바뀐다. 모래판에서는 한 걸음 다가오거나 밀려난다 */
   private async showGauge(v: Fighter, now: number, up: boolean): Promise<void> {
     const { stride = 0, dials } = flairOf(v);
-    const sign = up ? dials?.up : dials?.down;
+    // 무너지면서 비워진 눈금은 따로 알리지 않는다
+    const sign = up ? dials?.up : now === 0 && v.status.includes('broken') ? undefined : dials?.down;
     if (sign) {
       // 말을 띄우며 거둘 마지막 한 방의 숫자를 읽을 틈을 준다
       if (sign.word) await this.fx.wait(280);
-      this.cue(sign.sfx, { volume: 0.6 });
+      this.cue(sign.sfx, { rate: 1 + (sign.climbs ?? 0) * now, volume: 0.6 });
       if (sign.fx) void this.fxOn(sign.fx, v);
       if (sign.word) {
         this.fx.sweep(v);
         this.fx.pop(v, sign.word, '#f0d870', 1);
       }
-      await this.fx.wait(200);
+      if (!sign.brisk) await this.fx.wait(200);
     }
     if (v.near === now * stride) return;
     v.near = now * stride;
@@ -1424,13 +1465,16 @@ export class Replay {
   }
 
   /** 껍데기가 한 겹 벗겨지거나 새로 선다 */
-  private showShell(v: Fighter, left: number, silk: boolean): void {
+  private showShell(v: Fighter, left: number, wrap?: Wrap): void {
     const was = v.shell;
     v.shell = left;
     v.drawBar();
-    if (left === 0 && was > 0) void this.fxOn('shatter', v, { tint: silk ? 0xf0e8d8 : 0xe0c890 });
+    if (left === 0 && was > 0) void this.fxOn('shatter', v, { tint: SHARDS[wrap ?? 'own'] });
     // 왕의 껍데기는 모습이 바뀌는 연출이, 실은 감싸는 기술의 그림이 보여 준다
-    else if (left > was && !v.boss && !silk) void this.fxOn('vajra', v);
+    else if (left > was && wrap !== 'silk' && (!v.boss || wrap)) {
+      void this.fxOn('vajra', v);
+      if (wrap === 'scrap') this.cue('equip');
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import { DIFFICULTIES } from '../../data/difficulty';
 import { curveAt } from '../../data/curve';
 import { charmOf } from '../../data/gear';
-import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss } from '../../data/mobs';
+import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss, numbTo } from '../../data/mobs';
 import { MOB_SKILLS, SKILL_IDS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { MIRROR, TRAITS, type Trait } from '../../data/traits';
@@ -37,8 +37,11 @@ export const bossUnit = (b: Battle): Unit | null => b.units.find((u) => u.mob !=
 
 export const has = (u: Unit, s: StatusId): boolean => (u.status[s] ?? 0) > 0;
 export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun') && !has(u, 'sprawled') && !held(u);
-/** 몹이 타고난 성질 */
-export const traitOf = (u: Unit): Trait | undefined => (u.mob ? MOBS[u.mob].trait : undefined);
+/** 몹이 지닌 성질. 아직 정해지지 않은 몹은 턴마다 다른 것을 빌려 지닌다 */
+export function traitOf(u: Unit): Trait | undefined {
+  const trait = u.mob ? MOBS[u.mob].trait : undefined;
+  return trait?.id === 'todo' ? trait.draws[u.mem.guise ?? 0] : trait;
+}
 /** 건드리기 전에는 아무것도 하지 않는 적이 아직 쉬고 있는지. 우렁이는 건드려도 덤비지 않는다 */
 export const dozes = (u: Unit): boolean => (traitOf(u)?.id === 'lazy' && !u.mem.stirred) || traitOf(u)?.id === 'cook';
 /** 소리를 내고 있는지. 굳거나 겁을 먹거나 홀리면 입을 다문다 */
@@ -51,6 +54,8 @@ export const skillNo = (n: number): SkillId | undefined => SKILL_IDS[n - 3];
 export const foretold = (u: Unit, to: Unit, move = 0): boolean => to.mem.reads === 1 && move > 0 && move === u.mem.last && canAct(to) && !has(to, 'broken');
 /** 뒤를 잡힌 적들이 쉬는 첫 턴인지 */
 export const caught = (b: Battle): boolean => b.ambush && b.round === 1;
+/** 맹공과 수비를 맞바꾼 동안, 이 자세가 실제로 주고받는 만큼을 읽을 자세 */
+export const readAs = (b: Battle, pose: StanceId): StanceId => (b.law?.id !== 'swap' ? pose : pose === 'assault' ? 'guard' : pose === 'guard' ? 'assault' : pose);
 /** 자세를 골라 잡을 수 있는지 */
 export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[]).some((s) => has(u, s) && statusOf(s).pose);
 /** 얼굴을 가렸거나 어둠에 숨어, 자세와 하려는 일이 화면에 보이지 않는 적 */
@@ -106,13 +111,15 @@ export function reachable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] 
 /** 이 사람을 물고 있는 적. 쓰러지거나 떠나면 저절로 풀린다 */
 export const biterOf = (b: Battle, u: Unit): Unit | undefined => (has(u, 'bitten') ? living(b, 'enemy').find((x) => x.uid === `e${u.mem.biter}`) : undefined);
 
-/** 하나만 골라 칠 때 겨눌 수 있는 적. 물렸으면 문 것뿐이고, 대신 맞는 허물이 있으면 그것뿐이고, 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
+/** 하나만 골라 칠 때 겨눌 수 있는 적. 물렸으면 문 것뿐이고, 대신 맞는 허물이 있으면 그것뿐이고, 가까이서는 자석에 끌리고, 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
 export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   const foes = unmasked(reachable(b, from, reach));
   const biter = biterOf(b, from);
   if (biter && foes.includes(biter)) return [biter];
   const husks = foes.filter((u) => traitOf(u)?.id === 'decoy');
   if (husks.length > 0) return husks;
+  const irons = reach === 'near' ? foes.filter((u) => traitOf(u)?.id === 'magnet' && canAct(u)) : [];
+  if (irons.length > 0) return irons;
   const front = inFront(foes);
   return front.some((u) => traitOf(u)?.id === 'guard' && canAct(u)) ? front : foes;
 }
@@ -149,9 +156,10 @@ export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const front = inFront(heroes);
   return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !buried(x) && !has(x, 'aloft'))];
 }
-/** 그 가운데 적이 고를 만한 쪽. 눈물을 단 사람이 크게 다쳤으면 다른 사람부터 노린다. 앞을 못 보는 적은 그것도 보지 못한다 */
+/** 그 가운데 적이 고를 만한 쪽. 눈물을 단 사람이 크게 다쳤으면 다른 사람부터 노린다. 앞을 못 보는 적은 그것도 보지 못한다. 빈틈을 찾는 적은 보통 자세인 사람만 고른다 */
 export function quarry(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const list = rangeOf(b, u, reach);
+  if (traitOf(u)?.id === 'probe') return list.filter((x) => x.stance === 'normal');
   const rest = traitOf(u)?.id === 'blind' ? list : list.filter((x) => ratio(x) >= (charmOf(x)?.shies ?? 0));
   return rest.length > 0 ? rest : list;
 }
@@ -164,7 +172,7 @@ export const shaken = (b: Battle, from: Unit): Unit[] => open(b, from).filter((u
 // ───────── 상태 ─────────
 
 /** 정화와 부적으로 씻기는 것 */
-export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked', 'cracked', 'sooty', 'doomed', 'mites', 'sealed', 'hexed', 'bitten', 'drowsy', 'dizzy'];
+export const BAD: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'dragged', 'eaten', 'broken', 'marked', 'cracked', 'sooty', 'doomed', 'mites', 'sealed', 'hexed', 'bitten', 'drowsy', 'dizzy', 'chilled'];
 
 /** 이 적에게 걸릴 나쁜 것을 실제로 받는 쪽. 액막이가 서 있으면 그것이 대신 받는다 */
 export const bearer = (b: Battle, to: Unit): Unit => (to.side === 'enemy' && living(b, 'enemy').find((x) => traitOf(x)?.id === 'scapegoat')) || to;
@@ -176,12 +184,12 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
   return true;
 }
 
-/** 이 상태가 걸리지 않는 사람. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이 걸리지 않는다 */
-export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && u.charm === 'foxbead');
+/** 이 상태가 걸리지 않는 쪽. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이, 기계면 살아 있는 것에게나 듣는 것이 걸리지 않는다 */
+export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && u.charm === 'foxbead') || numbTo(u.mob, s);
 
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
   // 뻗어 있는 것에는 아무것도 닿지 않는다
-  if ((has(u, 'sprawled') && BAD.includes(s)) || molts(ev, u, s)) return;
+  if ((has(u, 'sprawled') && BAD.includes(s)) || numbTo(u.mob, s) || molts(ev, u, s)) return;
   const { stacks } = statusOf(s);
   if (stacks) u.mem[s] = has(u, s) ? Math.min(stacks, (u.mem[s] ?? 1) + 1) : 1;
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
@@ -207,7 +215,7 @@ export function cleanse(b: Battle, ev: BattleEvent[], u: Unit): boolean {
 
 /** 턴마다 피해를 주는 상태. 더 센 쪽이 남는다 */
 export function sting(ev: BattleEvent[], u: Unit, s: 'burn' | 'poison', turns: number, amount: number): void {
-  if (has(u, 'vajra') || has(u, 'sprawled') || u.hp <= 0 || molts(ev, u, s)) return;
+  if (has(u, 'vajra') || has(u, 'sprawled') || u.hp <= 0 || numbTo(u.mob, s) || molts(ev, u, s)) return;
   u.sting[s] = Math.max(u.sting[s] ?? 0, Math.max(1, Math.round(amount)));
   setStatus(ev, u, s, turns);
 }
@@ -272,6 +280,7 @@ function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   if (trait?.id === 'lurk') return { lurk: 1 };
   // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
   if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };
+  if (trait?.id === 'todo') return { guise: int(b.rng, 0, trait.draws.length - 1) };
   return {};
 }
 

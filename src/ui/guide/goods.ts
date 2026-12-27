@@ -1,8 +1,7 @@
 import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP } from '../../core/market';
-import { charmFrom, knownRegions } from '../../core/run';
+import { charmFrom, knownRegions, madeRegions } from '../../core/run';
 import type { Rarity, RegionId } from '../../core/types';
 import { CLASS_IDS } from '../../data/classes';
-import { DEN_IDS } from '../../data/dens';
 import { REGIONS, REGION_IDS, isDen } from '../../data/floors';
 import { AFFIX, ARMORS, CHARMS, FORGE_MAX, FORGE_STEP, RARITY, WEAPONS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
@@ -58,8 +57,9 @@ function charms({ run }: Reader): Block[] {
     if (run?.charms.includes(id)) return { pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, tag: MOBS[boss].name, notes: [{ text: CHARMS[id].desc }] };
     return { pic: { icon: 'ui_lock' }, name: '아직 얻지 못한 것', notes: [{ text: known.includes(r) ? `${name}의 ${josa(MOBS[boss].name, '이', '가')} 갖고 있다.` : '아직 모르는 곳에 있다.' }] };
   };
-  const dens = DEN_IDS.filter((id) => known.includes(id));
-  const left = DEN_IDS.length - dens.length;
+  const all = madeRegions(run).filter(isDen);
+  const dens = all.filter((id) => known.includes(id));
+  const left = all.length - dens.length;
   return [
     say('사냥터의 주인과 왕을 이기면 하나씩 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
     { kind: 'list', of: REGION_IDS.map(entry) },

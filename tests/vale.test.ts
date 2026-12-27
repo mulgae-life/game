@@ -653,6 +653,16 @@ describe('똑같은 잎 사이에 숨는 왕', () => {
     expect([real.tell?.text, ...new Set(fakes.map((x) => x.tell?.text))]).toEqual(['떨고 있다', '살랑거린다']);
   });
 
+  it('숨으려고 마음먹은 턴에 저절로 다치지 않는다', () => {
+    const b = court('oldginseng', ['warrior'], { alone: true });
+    const king = foe(b);
+    king.hp -= Math.ceil(king.maxHp * r.each);
+    king.mem.mark = king.maxHp;
+    const { hp } = king;
+    const ev = turn(b);
+    expect([plan(king), king.hp, damage(ev, king).length]).toEqual([r.dig, hp, 0]);
+  });
+
   it('진짜를 건드리면 끌려 나와 다치고 무너진다. 가짜는 모두 진다', () => {
     const [b, king, real, fakes] = hidden();
     Object.assign(king, { plan: { kind: 'idle' } });

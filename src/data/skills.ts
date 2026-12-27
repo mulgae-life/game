@@ -227,6 +227,8 @@ export const COMBOS: Record<ComboId, ComboDef> = {
   stormcall: C('stormcall', { pair: ['mage', 'taoist'], name: '천둥기도', target: 'foes', blow: { rate: 3.4, elem: 'bolt', gather: true }, cuts: true, gives: { status: 'curse', turns: 4 }, desc: '적 모두에게 벼락을 내려 쇠약하게 만들고, 모으던 기를 끊는다. 적이 적을수록 세다.' }),
 };
 
+export const COMBO_IDS = Object.keys(COMBOS) as ComboId[];
+
 export function comboOf(a: ClassId, b: ClassId): ComboDef {
   const c = Object.values(COMBOS).find((x) => x.pair.includes(a) && x.pair.includes(b));
   if (!c || a === b) throw new Error(`합격기가 없는 짝입니다: ${a}, ${b}`);
@@ -271,6 +273,8 @@ export interface MobSkillDef {
   rallies?: number;
   /** 맞은 사람에게 걸린 좋은 상태를 하나 잘라 낸다 */
   snips?: true;
+  /** 깃든 성질. 젖은 것에게 벼락이 더 아프다 */
+  elem?: Elem;
 }
 
 export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {

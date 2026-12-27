@@ -167,13 +167,14 @@ export function tagsOf(all: readonly Stood[], sky: Sky): (Tag | null)[] {
 /** 세모의 폭과, 위아래로 까딱이는 높이 */
 const ARROW = { w: 13, sway: 4 };
 
-/** 겨눈 적을 가리키는 세모의 아래 끝. 머리 바로 위, 제 글의 위, 제 글의 아래 가운데 글을 가장 덜 덮는 자리다 */
-export function arrowOf(s: Head, own: Tag | null, tags: readonly Tag[], { roof }: Sky): number {
+/** 겨눈 적을 가리키는 세모의 아래 끝. 머리 바로 위, 제 글의 위, 제 글의 아래 가운데 글과 남의 몸을 가장 덜 덮는 자리다. 남의 몸에 놓이면 그쪽을 겨눈 것으로 읽힌다 */
+export function arrowOf(s: Head, own: Tag | null, tags: readonly Tag[], others: readonly Box[], { roof }: Sky): number {
   const x = s.x - ARROW.w / 2;
   const least = roof(x, x + ARROW.w) + INK;
+  const shy = [...tags.map(inked), ...others];
   const cost = (y: number): number => {
     const ink = { x, y: y - INK - ARROW.sway, w: ARROW.w, h: INK - 1 + ARROW.sway };
-    return tags.reduce((n, t) => n + shared(ink, inked(t)), 0) + Math.abs(s.top - CLEAR - y);
+    return shy.reduce((n, b) => n + shared(ink, b), 0) + Math.abs(s.top - CLEAR - y);
   };
   return [s.top - CLEAR, ...(own ? [own.y - INK, own.y + INK + ARROW.sway] : [])].map((y) => Math.max(least, y)).reduce((p, c) => (cost(c) < cost(p) ? c : p));
 }

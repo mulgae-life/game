@@ -82,6 +82,7 @@ export class Game implements Host {
     this.stage = new Stage(this.shell.stageBox, { sfx: (name, o) => this.sound.play(name, o), onProgress: (share, cut) => (this.loaded = { share, cut }), onLost: () => this.blackout(), fonts });
     this.shell.connect(this.stage.battle, this.switches);
     this.stage.battle.plates = () => this.shell.plates();
+    this.stage.battle.signs = () => this.shell.signs();
     this.stage.battle.notch = () => this.shell.notch();
     this.stage.field.lids = () => this.shell.lids();
     this.stage.field.headCover = () => this.shell.headCover();

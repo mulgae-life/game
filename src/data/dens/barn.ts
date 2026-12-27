@@ -94,7 +94,7 @@ const centden: DenDef<'centden'> = {
   },
   king: 'centking',
   lord: {
-    name: '천 년 지네', title: '짚신 마흔 켤레로 천 년을 걸어온', level: 13, hp: 7, atk: 1.45, def: 8, spd: 13, exp: 22, strike: 'bite', gait: 'slide', stances: { normal: 5, first: 2, assault: 2 }, bane: [{ fire: 1.2 }],
+    name: '천 년 지네', title: '짚신 마흔 켤레로 천 년을 걸어온', level: 13, hp: 6.5, atk: 1.45, def: 8, spd: 13, exp: 22, strike: 'bite', gait: 'slide', stances: { normal: 5, first: 2, assault: 2 }, bane: [{ fire: 1.2 }],
     rule: { kind: 'segments', at: [0.66, 0.33], more: [[0.5, 0.5], [0.5], []], moves: { venomjaw: 0.35, stampede: 0.25 } },
     lore: ['발마다 사연이 있다. 다 들으려면 천 년이 걸린다.', '마디가 남은 만큼 이어 때린다. 느려지게 하면 한 번만 때리고, 마디가 떨어질 때마다 비틀거린다.'],
     before: [
@@ -152,7 +152,7 @@ const mushroom: DenDef<'mushroom'> = {
   },
   king: 'reishi',
   lord: {
-    name: '영지 영감', title: '그늘에서 오백 년을 앉아 있는', level: 13, hp: 5, atk: 1.6, def: 8, spd: 7, exp: 22, feeds: 0.02, strike: 'bash', stances: { normal: 5, guard: 2, assault: 2 }, bane: [{ fire: 1.25, venom: 0.5 }],
+    name: '영지 영감', title: '그늘에서 오백 년을 앉아 있는', level: 13, hp: 5, atk: 1.4, def: 8, spd: 7, exp: 22, feeds: 0.02, strike: 'bash', stances: { normal: 5, guard: 2, assault: 2 }, bane: [{ fire: 1.25, venom: 0.5 }],
     rule: { kind: 'regrow', every: 4, sow: 'sowspore', hint: '포자를 심으려 한다', escort: ['puffball', 'mold'], calls: 2, frail: 0.6, spent: '더는 포자를 심지 못한다', moves: { staffblow: 0.4, sporerain: 0.25 } },
     lore: ['일어나려고 마음먹은 지 오백 년째다.', '곁에 선 버섯만큼 턴마다 아물고, 쓰러진 버섯을 다시 돋게 한다. 불에 태운 버섯은 돋지 않는다.'],
     before: [
@@ -213,7 +213,7 @@ const oldwell: DenDef<'oldwell'> = {
   },
   king: 'wellfrog',
   lord: {
-    name: '우물 안 개구리', title: '하늘이 동그란 줄 아는', level: 14, hp: 6.5, atk: 1.75, def: 6, spd: 12, exp: 24, strike: 'bash', gait: 'hop', stances: { normal: 5, assault: 2, first: 2 }, bane: [{ bolt: 1.2 }],
+    name: '우물 안 개구리', title: '하늘이 동그란 줄 아는', level: 14, hp: 5.5, atk: 1.35, def: 6, spd: 12, exp: 24, strike: 'bash', gait: 'hop', stances: { normal: 5, assault: 2, first: 2 }, bane: [{ bolt: 1.2 }],
     rule: {
       kind: 'dark', every: 4, lid: 'welllid', hint: '뚜껑을 당긴다', turns: 2, moves: { bucketsmash: 0.4, royalcroak: 0.25 }, night: { nightleap: 0.6 },
       covers: '우물 뚜껑이 덮였다. 캄캄해서 아무것도 보이지 않는다!', clears: '뚜껑이 열리고 하늘이 돌아왔다',
@@ -276,14 +276,14 @@ const granary: DenDef<'granary'> = {
       lore: ['책을 좋아한다. 어느 쪽이 맛있는지도 안다.', '갉히면 한동안 더 아프게 맞는다. 몸이 여리니 빨리 잡는다.'],
     },
     roachling: {
-      name: '새끼바퀴', level: 13, role: 'throng', spd: 17, row: 0, strike: 'bash', stances: { normal: 4, first: 4 }, trait: { id: 'swarm' }, bane: [{ ice: 1.3 }],
+      name: '새끼바퀴', level: 11, role: 'throng', spd: 17, row: 0, strike: 'bash', stances: { normal: 4, first: 4 }, trait: { id: 'swarm' }, bane: [{ ice: 1.3 }],
       lore: ['대왕의 품에서 튀어나온다. 몇째인지는 대왕도 모른다.', '모이면 아프다. 대왕이 뒤집혀 있는 동안에는 튀어나오지 않는다.'],
     },
   },
   king: 'roachking',
   lord: {
-    name: '바퀴 대왕', title: '밟아도 밟아도 일어나는', level: 14, hp: 5.5, atk: 1.75, def: 8, spd: 11, exp: 24, strike: 'bash', stances: { normal: 5, assault: 2, guard: 2 }, bane: [{ ice: 1.2 }],
-    rule: { kind: 'crowd', pup: 'roachling', pups: 6, flip: 0.12, moves: { cloakslam: 0.35, bellydrum: 0.2 } },
+    name: '바퀴 대왕', title: '밟아도 밟아도 일어나는', level: 14, hp: 5.5, atk: 1.5, def: 8, spd: 11, exp: 24, strike: 'bash', stances: { normal: 5, assault: 2, guard: 2 }, bane: [{ ice: 1.2 }],
+    rule: { kind: 'crowd', pup: 'roachling', pups: 4, flip: 0.12, moves: { cloakslam: 0.35, bellydrum: 0.2 } },
     lore: ['세상이 끝나도 저는 남는다고 큰소리친다. 아직 확인된 바는 없다.', '맞을 때마다 품에서 새끼가 튀어나온다. 한 사람이 한 번에 크게 때리면 뒤집혀 비틀거린다.'],
     before: [
       say('roachking', '하하하! 이 몸은 천 번 밟히고 천한 번 일어났다!'),

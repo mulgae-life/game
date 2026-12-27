@@ -9,7 +9,7 @@ import { flairOf } from './acts';
 import { SWAY } from './Effects';
 import { formsOf, type Box, type Head, type Stood, type Tag } from './tags';
 
-export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow';
+export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow' | 'hang' | 'buried' | 'fix';
 
 export interface Spot {
   x: number;
@@ -57,7 +57,7 @@ const PERCH = { lift: 18, up: 56, w: 30, h: 5, end: 4 };
 /** 갈라진 반쪽이 땅 위로 내놓는 몸의 몫 */
 const HALF = 0.62;
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
-const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle', burst: 'hurt', tangled: 'hurt', dizzy: 'hurt', stuck: 'hurt', drop: 'hurt', gag: 'hurt', stamp: 'cast', tea: 'idle', bow: 'ready' };
+const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle', burst: 'hurt', tangled: 'hurt', dizzy: 'hurt', stuck: 'hurt', drop: 'hurt', gag: 'hurt', stamp: 'cast', tea: 'idle', bow: 'ready', hang: 'hurt', buried: 'hurt', fix: 'hurt' };
 
 const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
@@ -72,7 +72,7 @@ function heroBody(cls: keyof typeof HERO_ROW, rank: Rank, mimic: boolean): Body 
 function bossBody(scene: Phaser.Scene, id: MobId, form: number): Body {
   const b = bossSheet(id);
   const { sheet } = b;
-  const { hover = 0 } = MOBS[id];
+  const { hover = 0, sunk } = MOBS[id];
   const cols = Math.floor(scene.textures.get(sheet).source[0]!.width / b.fw);
   const flair = flairOf({ mob: id });
   const r = Math.min(flair.row?.(form) ?? form, b.rows.length - 1);
@@ -86,7 +86,7 @@ function bossBody(scene: Phaser.Scene, id: MobId, form: number): Body {
     const own = (row as Partial<Record<Pose, number>>)[p];
     return own ?? (INSTEAD[p] ? at(INSTEAD[p]!) : (row.idle ?? 0));
   };
-  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.talls?.[r] ?? b.tall, wide: wideOf(b.box, b.ox), shadow: hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, hover, lift: 0, frame: (p) => r * cols + at(p) };
+  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.talls?.[r] ?? b.tall, wide: wideOf(b.box, b.ox), shadow: sunk ? 0 : hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, hover, lift: 0, frame: (p) => r * cols + at(p) };
 }
 
 function mobBody(u: Unit): Body {
@@ -352,7 +352,7 @@ export class Fighter {
   }
 
   /** 제자리에 선 몸의 네모 */
-  private get box(): Box {
+  get box(): Box {
     const { x, y } = this.home;
     const [l, r] = this.laid ? [this.body.tall / 2, this.body.tall / 2] : this.body.wide;
     return { x: x - l, y: y - this.tall, w: l + r, h: this.tall };

@@ -8,7 +8,7 @@ import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, bolt, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, readNature, readStance, rebuff, SKIMMED, urge } from './advice';
+import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, SKIMMED, startles, stunSays, thwarted, urge } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -403,7 +403,7 @@ export class BattlePanel {
     this.lastStance.set(t.u.uid, id);
     Object.assign(t, foreseen(t.b, t.u, t.given, id));
     this.draw();
-    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain(STANCES[id].desc));
+    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain(poseSays(t.b, id)));
   }
 
   private commit(target: string): void {
@@ -516,8 +516,10 @@ export class BattlePanel {
     const skill = !dim && o.a.kind === 'skill' ? o.a.skill : null;
     const nudge = skill !== null && skill === urge(soon.b, u);
     const linked = links.some((l) => l.skill === skill);
-    const read = dim ? undefined : this.rebuffed(o.a, bossUnit(soon.turn)?.uid)?.tag;
-    const c = button([icon(o.icon), el('span', 'act-name', o.name), o.corner && el('span', 'act-cost', o.corner), o.cover && el('span', 'act-wait', o.cover), read && el('span', 'act-read', read), linked && el('span', 'act-link', icon('ui_link'), el('span', 'aloud', '연계'))], () => this.choose(o.a), `btn act${nudge ? ' nudge' : ''}`);
+    const lord = dim ? undefined : bossUnit(soon.turn)?.uid;
+    const read = this.rebuffed(o.a, lord)?.tag;
+    const gain = lord && !read && (o.a.kind === 'attack' || o.a.kind === 'skill' || o.a.kind === 'combo') ? boon(soon.turn, soon.me, this.stance, { ...o.a, target: lord }) : undefined;
+    const c = button([icon(o.icon), el('span', 'act-name', o.name), o.corner && el('span', 'act-cost', o.corner), o.cover && el('span', 'act-wait', o.cover), read && el('span', 'act-read', read), gain && el('span', 'act-read boon', gain), linked && el('span', 'act-link', icon('ui_link'), el('span', 'aloud', '연계'))], () => this.choose(o.a), `btn act${nudge ? ' nudge' : ''}`);
     c.dataset.sound = 'move';
     c.setAttribute('aria-pressed', String(!dim && same(o.a, this.action)));
     if (dim) c.setAttribute('aria-disabled', 'true');
@@ -566,7 +568,13 @@ export class BattlePanel {
     const amount = this.aimed ? forecast(turn, me, this.orderFor(this.aimed)) : null;
     const healing = a.kind === 'skill' && SKILLS[a.skill].mend !== undefined;
     // 날쌘 적은 처음 오는 한 대를 피하고, 수를 읽는 왕은 흘려 낸다
-    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : '피해'} 약 ${amount}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : '피한다')));
+    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : '피해'} 약 ${amount}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : (this.hitch(a)?.sum ?? '피한다'))));
+  }
+
+  /** 겨눈 적에게 들어가지 않거나 덜 듣는 까닭 */
+  private hitch(a: Action): ReturnType<typeof thwarted> {
+    const { soon } = this.turn!;
+    return this.aimed && (a.kind === 'attack' || a.kind === 'skill' || a.kind === 'combo') ? thwarted(soon.turn, soon.me, this.stance, { ...a, target: this.aimed }, unitOf(soon.turn, this.aimed)) : null;
   }
 
   /** 이 기술로 지금 겨눈 적을 치면 터지는 연계들 */
@@ -590,15 +598,19 @@ export class BattlePanel {
     if (to && (s.blow || s.follows) && !s.later && skims(u, unitOf(soon.turn, to.uid), this.stance)) return SKIMMED;
     const fed = feedsOn(soon.turn, soon.me, { kind: 'skill', skill: id, target: this.aimed ?? undefined });
     if (fed) return fed;
+    const hitch = this.hitch({ kind: 'skill', skill: id });
+    if (hitch?.sum) return hitch.why;
     if (to && dodges(soon.turn, u, id, to)) return `${subject(to.name)} 이 한 대를 피한다. 가벼운 공격이나 모두를 때리는 기술을 먼저 쓴다`;
     const moths = lures(soon.turn, soon.me, id, { stance: this.stance, target: this.aimed ?? undefined });
     if (moths) return moths;
+    const din = startles(soon.turn, soon.me, this.stance, { kind: 'skill', skill: id, target: this.aimed ?? undefined }) ?? hitch?.why;
+    if (din) return din;
     const links = this.linksAt(id);
     if (links.length > 0) return links.map((l) => `${l.name}! ${l.then}`).join('. ');
     const goat = to?.side === 'enemy' && s.gives && !s.blow ? bearer(soon.b, to) : to;
     if (goat && goat !== to) return `${subject(goat.name)} 걸릴 것을 대신 받는다. 걸 것이 있으면 이것부터 잡는다`;
     const cut = s.cuts ? breaks(soon.b, s.target === 'enemy' ? to : null, (f) => leads(b, u, this.stance, { kind: 'skill', skill: id, target: f.uid }, f), skillTargets(soon.b, soon.me, id)) : null;
-    return cut ?? pickedOff(soon.turn, u) ?? (stuns && to && to.mob === b.boss && b.boss !== null ? `${josa(to.name, '은', '는')} 이번 턴만 묶인다. 선공으로 먼저 걸어야 덕을 본다` : s.tell(masteryLv(u, id)));
+    return cut ?? pickedOff(soon.turn, u) ?? belated(b, id) ?? (stuns && to && to.mob === b.boss && b.boss !== null ? stunSays(b, to) : s.tell(masteryLv(u, id)));
   }
 
   /** 합격기의 설명. 지금 쓰면 뜻밖의 일이 생기는 때에는 그것부터 알린다 */
@@ -607,7 +619,8 @@ export class BattlePanel {
     if (called(b, unitOf(b, a.mate))) return '이름이 불린 사람이다. 함께 나서면 대답한 것이 된다';
     const to = this.aimed ? unitOf(soon.turn, this.aimed) : null;
     const barred = this.rebuffed(a, this.aimed)?.why ?? (to && COMBOS[a.combo].blow && skims(u, to, this.stance) ? SKIMMED : null);
-    return barred ?? feedsOn(soon.turn, soon.me, { ...a, target: this.aimed ?? undefined }) ?? COMBOS[a.combo].desc;
+    const own = { ...a, target: this.aimed ?? undefined };
+    return barred ?? feedsOn(soon.turn, soon.me, own) ?? this.hitch(a)?.why ?? startles(soon.turn, soon.me, this.stance, own) ?? COMBOS[a.combo].desc;
   }
 
   /** why는 못 쓰는 까닭, desc는 원래 설명 대신 보여 줄 글 */
@@ -653,11 +666,13 @@ export class BattlePanel {
     const barred = this.rebuffed({ kind: 'attack' }, this.aimed);
     if (barred) return barred.why;
     if (foe && skims(u, foe, this.stance)) return SKIMMED;
+    const hitch = this.hitch({ kind: 'attack' });
+    if (hitch?.sum) return hitch.why;
     const lead = this.guide() ?? choosing(soon.turn, foe);
     if (lead) return lead;
     if (this.stance === 'counter') return '기다렸다가 맞는 순간 되받아친다';
     if (has(u, 'hide')) return `숨어 있어 이번 공격은 ${STATUSES.hide.by}배로 들어간다`;
-    return (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe, u))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
+    return hitch?.why ?? (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe, u))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
   }
 
   /** 턴이 끝나면 정보 창이 열린다고 단추에 불을 켜 둔다 */

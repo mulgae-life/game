@@ -1,0 +1,226 @@
+{
+ "glitchcut": {
+  "x": 0,
+  "y": 0,
+  "w": 72,
+  "h": 56,
+  "frames": 10,
+  "fps": 14
+ },
+ "rewind": {
+  "x": 0,
+  "y": 56,
+  "w": 64,
+  "h": 64,
+  "frames": 11,
+  "fps": 12
+ },
+ "overflow": {
+  "x": 0,
+  "y": 120,
+  "w": 64,
+  "h": 64,
+  "frames": 12,
+  "fps": 13
+ },
+ "loading": {
+  "x": 0,
+  "y": 184,
+  "w": 48,
+  "h": 48,
+  "frames": 12,
+  "fps": 10
+ },
+ "pastebox": {
+  "x": 0,
+  "y": 232,
+  "w": 80,
+  "h": 64,
+  "frames": 12,
+  "fps": 12
+ },
+ "patchscroll": {
+  "x": 0,
+  "y": 296,
+  "w": 80,
+  "h": 72,
+  "frames": 12,
+  "fps": 12
+ },
+ "workfence": {
+  "x": 0,
+  "y": 368,
+  "w": 96,
+  "h": 80,
+  "frames": 12,
+  "fps": 12
+ },
+ "pencilstab": {
+  "x": 0,
+  "y": 448,
+  "w": 72,
+  "h": 40,
+  "frames": 11,
+  "fps": 13
+ },
+ "gluebrush": {
+  "x": 0,
+  "y": 488,
+  "w": 64,
+  "h": 56,
+  "frames": 12,
+  "fps": 13
+ },
+ "alarmbell": {
+  "x": 0,
+  "y": 544,
+  "w": 56,
+  "h": 56,
+  "frames": 11,
+  "fps": 18
+ },
+ "springbite": {
+  "x": 0,
+  "y": 600,
+  "w": 72,
+  "h": 48,
+  "frames": 11,
+  "fps": 15
+ },
+ "magnetpull": {
+  "x": 0,
+  "y": 648,
+  "w": 80,
+  "h": 64,
+  "frames": 12,
+  "fps": 14
+ },
+ "rocketfire": {
+  "x": 0,
+  "y": 712,
+  "w": 96,
+  "h": 72,
+  "frames": 12,
+  "fps": 14
+ },
+ "gearspin": {
+  "x": 0,
+  "y": 784,
+  "w": 64,
+  "h": 64,
+  "frames": 12,
+  "fps": 16
+ },
+ "clawmark": {
+  "x": 0,
+  "y": 848,
+  "w": 56,
+  "h": 64,
+  "frames": 11,
+  "fps": 15
+ },
+ "hornblast": {
+  "x": 0,
+  "y": 912,
+  "w": 80,
+  "h": 56,
+  "frames": 12,
+  "fps": 14
+ },
+ "tailhammer": {
+  "x": 0,
+  "y": 968,
+  "w": 72,
+  "h": 64,
+  "frames": 11,
+  "fps": 14
+ },
+ "watchout": {
+  "x": 0,
+  "y": 1032,
+  "w": 88,
+  "h": 56,
+  "frames": 12,
+  "fps": 12
+ },
+ "avalanche": {
+  "x": 0,
+  "y": 1088,
+  "w": 112,
+  "h": 96,
+  "frames": 12,
+  "fps": 13
+ },
+ "frostbreath": {
+  "x": 0,
+  "y": 1184,
+  "w": 72,
+  "h": 48,
+  "frames": 11,
+  "fps": 12
+ },
+ "bellyslide": {
+  "x": 0,
+  "y": 1232,
+  "w": 80,
+  "h": 40,
+  "frames": 10,
+  "fps": 14
+ },
+ "mirrorflash": {
+  "x": 0,
+  "y": 1272,
+  "w": 64,
+  "h": 56,
+  "frames": 11,
+  "fps": 12
+ },
+ "sandball": {
+  "x": 0,
+  "y": 1328,
+  "w": 80,
+  "h": 64,
+  "frames": 11,
+  "fps": 13
+ },
+ "sandgulp": {
+  "x": 0,
+  "y": 1392,
+  "w": 96,
+  "h": 88,
+  "frames": 12,
+  "fps": 13
+ },
+ "raincloud": {
+  "x": 0,
+  "y": 1480,
+  "w": 80,
+  "h": 72,
+  "frames": 11,
+  "fps": 12
+ },
+ "drumbolt": {
+  "x": 0,
+  "y": 1552,
+  "w": 64,
+  "h": 88,
+  "frames": 11,
+  "fps": 13
+ },
+ "starfall": {
+  "x": 0,
+  "y": 1640,
+  "w": 112,
+  "h": 96,
+  "frames": 12,
+  "fps": 13
+ },
+ "onestar": {
+  "x": 0,
+  "y": 1736,
+  "w": 48,
+  "h": 48,
+  "frames": 11,
+  "fps": 11
+ }
+}

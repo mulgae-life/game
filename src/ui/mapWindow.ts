@@ -1,7 +1,7 @@
 import { adviseOf } from '../core/market';
-import { beaten, openDens, openRegions, type Run } from '../core/run';
+import { beaten, densAt, openDens, openRegions, type Run } from '../core/run';
 import type { DenId, RegionId } from '../core/types';
-import { ALL_FLOORS, REGIONS, densIn, firstFloor, floorsOf } from '../data/floors';
+import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import type { Room } from '../scale';
@@ -29,6 +29,11 @@ function roomFor({ innerWidth: w, innerHeight: h }: Window): { wide: boolean; ro
 /** 성문을 나서며 펼치는 지도. 갈 층의 번호를 돌려준다. 그냥 닫으면 null */
 export function mapWindow(run: Run): Promise<number | null> {
   const open = openRegions(run);
+  const free = openDens(run);
+  /** 큰 사냥터의 둘레에 열린 곳 */
+  const densOf = (r: RegionId): DenId[] => densAt(run, r).filter((id) => free.includes(id));
+  /** 지도에서 고를 수 있는 땅. 아직 들어가지 못해도 둘레에 열린 곳이 있으면 고른다 */
+  const lands = REGION_IDS.filter((r) => open.includes(r) || densOf(r).length > 0);
   let map: WorldMap | null = null;
   const fit = (): void => {
     if (!map) return;
@@ -51,7 +56,7 @@ export function mapWindow(run: Run): Promise<number | null> {
       let at: RegionId = open.find((r) => !beaten(run, r)) ?? open.at(-1)!;
       const info = el('div', 'stack');
       const sheet = worldMap({
-        open, done: (id) => beaten(run, id),
+        open: lands, done: (id) => beaten(run, id),
         pick: (id) => {
           at = id;
           draw();
@@ -68,8 +73,6 @@ export function mapWindow(run: Run): Promise<number | null> {
         return b;
       };
 
-      /** 큰 사냥터의 둘레에 열린 곳 */
-      const densOf = (r: RegionId): DenId[] => densIn(r).filter((id) => openDens(run).includes(id));
       const downs = (ids: DenId[]): string => `${ids.filter((id) => beaten(run, id)).length}/${ids.length}`;
 
       const draw = (): void => {
@@ -86,14 +89,14 @@ export function mapWindow(run: Run): Promise<number | null> {
           b.dataset.sound = 'gate';
           return b;
         });
-        const around = densIn(at);
+        const around = densAt(run, at);
         const dens = densOf(at);
         // 다른 큰 사냥터의 둘레에 왕이 남아 있으면 그리로 건너가게 한다
-        const wild = open.filter((id) => id !== at && densOf(id).some((d) => !beaten(run, d)));
+        const wild = lands.filter((id) => id !== at && densOf(id).some((d) => !beaten(run, d)));
         info.replaceChildren(
           el('p', 'map-name', el('b', '', r.name), el('span', '', `권장 ${adviseOf(run, at)}레벨`)),
           el('p', 'gear-sub', `${beaten(run, at) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${MOBS[r.boss].name}`}. 쪽지 ${got}/${notes.length}`),
-          el('div', 'roads', ...roads),
+          roads.length > 0 ? el('div', 'roads', ...roads) : el('p', 'gear-sub', `${REGIONS[REGION_IDS[r.tier - 1]!].name}의 주인을 이기면 문이 열린다.`),
           ...(dens.length > 0
             ? [el('h3', 'sub-title', '둘레의 사냥터', el('small', '', `이긴 왕 ${downs(dens)}`)), el('div', 'dens', ...dens.map(den))]
             : around.length > 0 ? [el('p', 'gear-sub', `주인을 이기면 둘레의 사냥터 ${around.length}곳이 열린다.`)] : []),

@@ -1,0 +1,56 @@
+{
+ "dinovale_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 146
+ },
+ "dinovale_slide": {
+  "x": 0,
+  "y": 147,
+  "w": 66,
+  "h": 58
+ },
+ "dinovale_cutout": {
+  "x": 67,
+  "y": 147,
+  "w": 58,
+  "h": 50
+ },
+ "dinovale_volcano0": {
+  "x": 0,
+  "y": 206,
+  "w": 50,
+  "h": 50
+ },
+ "dinovale_volcano1": {
+  "x": 51,
+  "y": 206,
+  "w": 50,
+  "h": 50
+ },
+ "dinovale_lamp0": {
+  "x": 102,
+  "y": 206,
+  "w": 20,
+  "h": 46
+ },
+ "dinovale_lamp1": {
+  "x": 123,
+  "y": 206,
+  "w": 20,
+  "h": 46
+ },
+ "dinovale_fern": {
+  "x": 0,
+  "y": 257,
+  "w": 46,
+  "h": 42
+ },
+ "dinovale_dig": {
+  "x": 47,
+  "y": 257,
+  "w": 56,
+  "h": 32
+ }
+}

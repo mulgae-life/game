@@ -154,7 +154,7 @@ const anthill: DenDef<'anthill'> = {
   king: 'antqueen',
   lord: {
     name: '여왕개미', title: '이름을 다 못 외우는', level: 9, hp: 5.4, atk: 0.95, def: 6, spd: 8, exp: 18, cover: 0.3, stances: { normal: 5, guard: 3, assault: 2 },
-    rule: { kind: 'brood', every: 4, most: 3, calls: 3, call: 'layegg', hint: '알을 낳으려 한다', spent: '더는 알을 낳지 못한다', young: ['antegg', 'antegg'], escort: ['ant', 'antegg'], moves: { queenclaw: 0.4, marchall: 0.25 } },
+    rule: { kind: 'brood', every: 4, most: 3, calls: 3, call: 'layegg', hint: '알을 낳으려 한다', spent: '더는 알을 낳지 못한다', young: ['antegg'], escort: ['ant', 'antegg'], moves: { queenclaw: 0.4, marchall: 0.25 } },
     lore: ['자식이 하도 많아 이름 대신 번호를 부른다.', '알을 세 번까지 낳고, 알과 개미가 있는 동안 덜 다친다. 알부터 깨뜨린다.'],
     before: [
       say('antqueen', '오, 우리 사백이십칠 번 왔니.'),
@@ -212,7 +212,7 @@ const cabbage: DenDef<'cabbage'> = {
   },
   king: 'snailking',
   lord: {
-    name: '왕달팽이', title: '집값이 제일 걱정인', level: 9, hp: 5, atk: 1.08, def: 10, spd: 3, exp: 18, strike: 'bash', stances: { normal: 5, guard: 3, assault: 1 }, bane: [{ ice: 1.2 }],
+    name: '왕달팽이', title: '집값이 제일 걱정인', level: 9, hp: 4.4, atk: 0.9, def: 10, spd: 3, exp: 18, strike: 'bash', stances: { normal: 5, guard: 3, assault: 1 }, bane: [{ ice: 1.2 }],
     rule: { kind: 'plates', hits: [6, 5, 4, 3], bare: 3, naked: { bodypush: 0.5, slime: 0.3 }, rebuild: 'rebuild', hint: '집을 고치려 한다', moves: { roofcrush: 0.4, slime: 0.3 } },
     lore: ['집을 한 층씩 올리다 보니 삼층이 되었다. 등기는 아직이다.', '집을 여러 번 쳐서 부수면 맨몸이 드러난다. 다시 짓기 전에 몰아친다.'],
     before: [
@@ -253,25 +253,25 @@ const ricefield: DenDef<'ricefield'> = {
   floor: { w: 30, h: 28, count: 5, chests: 2, groups: [['sparrow', 'sparrow'], ['leech', 'mudfish'], ['magpie', 'sparrow', 'sparrow'], ['mudfish', 'mudfish'], ['leech', 'magpie'], ['sparrow', 'sparrow', 'sparrow', 'sparrow'], ['leech', 'leech', 'mudfish']] },
   mobs: {
     sparrow: {
-      name: '참새', level: 9, role: 'throng', spd: 19, evade: 0.1, row: 0, gait: 'hop', strike: 'bite', stances: { normal: 4, first: 5 }, skills: { peck: 0.35 }, trait: { id: 'swarm' }, bane: [{ bolt: 1.3 }], drop: { meat: 0.08 },
+      name: '참새', level: 8, role: 'throng', spd: 19, evade: 0.1, row: 0, gait: 'hop', strike: 'bite', stances: { normal: 4, first: 5 }, skills: { peck: 0.35 }, trait: { id: 'swarm' }, bane: [{ bolt: 1.3 }], drop: { meat: 0.08 },
       lore: ['방앗간 앞을 그냥 지나간 적이 없다.', '떼로 몰려 쫀다. 한꺼번에 때려 수를 줄인다.'],
     },
     leech: {
-      name: '거머리', level: 9, role: 'stout', spd: 7, row: 0, gait: 'slide', strike: 'bite', stances: { normal: 5, assault: 2 }, skills: { bloodsuck: 0.5 }, trait: { id: 'regen' }, bane: [{ fire: 1.4 }],
+      name: '거머리', level: 8, role: 'stout', spd: 7, row: 0, gait: 'slide', strike: 'bite', stances: { normal: 5, assault: 2 }, skills: { bloodsuck: 0.5 }, trait: { id: 'regen' }, bane: [{ fire: 1.4 }],
       lore: ['한번 친해지면 떨어질 줄을 모른다.', '턴마다 저절로 아문다. 불을 붙이면 멎는다.'],
     },
     mudfish: {
-      name: '미꾸라지', level: 9, role: 'plain', spd: 17, row: 0, gait: 'slide', strike: 'water', stances: { normal: 4, first: 3, counter: 2 }, skills: { mudsplash: 0.4 }, trait: { id: 'slippery' }, bane: [{ bolt: 1.4, ice: 1.2 }], drop: { meat: 0.25 },
+      name: '미꾸라지', level: 8, role: 'plain', spd: 17, row: 0, gait: 'slide', strike: 'water', stances: { normal: 4, first: 3, counter: 2 }, skills: { mudsplash: 0.4 }, trait: { id: 'slippery' }, bane: [{ bolt: 1.4, ice: 1.2 }], drop: { meat: 0.25 },
       lore: ['한 마리가 온 논을 흐린다는데, 여럿이 왔다.', '기본 공격은 절반 넘게 미끄러진다. 기술로 친다.'],
     },
     magpie: {
-      name: '까치', level: 9, role: 'swift', spd: 20, evade: 0.1, row: 1, gait: 'hop', strike: 'bite', stances: { first: 5, normal: 3 }, trait: { id: 'thief', snatch: 'snatch' }, bane: [{ bolt: 1.3 }], drop: { acorn: 0.3 },
+      name: '까치', level: 8, role: 'swift', spd: 20, evade: 0.1, row: 1, gait: 'hop', strike: 'bite', stances: { first: 5, normal: 3 }, trait: { id: 'thief', snatch: 'snatch' }, bane: [{ bolt: 1.3 }], drop: { acorn: 0.3 },
       lore: ['반가운 손님이 온다고 알려 주고 그 손님의 주머니를 턴다.', '돈을 훔치고 다음 턴에 달아난다. 그 전에 잡으면 두 배로 돌려받는다.'],
     },
   },
   king: 'stork',
   lord: {
-    name: '황새 어른', title: '한 발로 서서 세상을 보는', level: 10, hp: 6, atk: 0.9, spd: 16, evade: 0.05, exp: 20, strike: 'bite', stances: { normal: 4, first: 4, counter: 1 }, bane: [{ bolt: 1.25 }],
+    name: '황새 어른', title: '한 발로 서서 세상을 보는', level: 10, hp: 5, atk: 0.7, spd: 16, evade: 0.05, exp: 20, strike: 'bite', stances: { normal: 4, first: 4, counter: 1 }, bane: [{ bolt: 1.25 }],
     rule: { kind: 'sky', every: 4, soar: 'soar', plunge: 'plunge', hint: '날개를 편다', crash: 0.1, moves: { longkick: 0.4, wingwind: 0.3 } },
     lore: ['뱁새가 따라오면 걸음을 늦춰 준다. 티는 안 낸다.', '날아오르면 가까운 공격이 닿지 않는다. 멀리 치는 기술로 떨어뜨리거나, 노려진 사람이 수비로 받으면 부리가 박힌다.'],
     before: [
@@ -312,25 +312,25 @@ const molehill: DenDef<'molehill'> = {
   floor: { w: 30, h: 28, count: 5, chests: 2, groups: [['worm', 'whitegrub'], ['molecricket', 'worm'], ['beetle', 'whitegrub'], ['molecricket', 'molecricket'], ['beetle', 'worm'], ['beetle', 'molecricket', 'whitegrub'], ['worm', 'worm', 'beetle']] },
   mobs: {
     worm: {
-      name: '지렁이', level: 10, role: 'plain', spd: 8, row: 0, gait: 'slide', strike: 'bash', stances: { normal: 5, assault: 2, counter: 1 }, skills: { bodylash: 0.4 }, trait: { id: 'split' }, bane: [{ fire: 1.3 }], drop: { meat: 0.12 },
+      name: '지렁이', level: 8, role: 'plain', spd: 8, row: 0, gait: 'slide', strike: 'bash', stances: { normal: 5, assault: 2, counter: 1 }, skills: { bodylash: 0.4 }, trait: { id: 'split' }, bane: [{ fire: 1.3 }], drop: { meat: 0.12 },
       lore: ['밟으면 꿈틀한다. 미리 꿈틀하기도 한다.', '쓰러지면 반쪽 둘로 갈라진다. 불로 쓰러뜨리면 갈라지지 않는다.'],
     },
     molecricket: {
-      name: '땅강아지', level: 10, role: 'plain', spd: 14, row: 0, stances: { normal: 4, first: 2 }, trait: { id: 'burrow', strike: 'digout' }, bane: [{ ice: 1.3 }], drop: { meat: 0.12 },
+      name: '땅강아지', level: 8, role: 'plain', spd: 14, row: 0, stances: { normal: 4, first: 2 }, trait: { id: 'burrow', strike: 'digout' }, bane: [{ ice: 1.3 }], drop: { meat: 0.12 },
       lore: ['강아지라고 불러 주면 꼬리를 흔든다.', '땅속에 숨었다가 튀어나와 할퀸다. 숨은 턴에는 막거나 고친다.'],
     },
     whitegrub: {
-      name: '굼벵이', level: 10, role: 'larva', spd: 2, row: 1, gait: 'slide', strike: 'bash', stances: { normal: 1 }, trait: { id: 'hatch', into: 'beetle', turns: 3 }, bane: [{ fire: 1.3 }], drop: { wine: 0.15 },
+      name: '굼벵이', level: 8, role: 'larva', spd: 2, row: 1, gait: 'slide', strike: 'bash', stances: { normal: 1 }, trait: { id: 'hatch', into: 'beetle', turns: 3 }, bane: [{ fire: 1.3 }], drop: { wine: 0.15 },
       lore: ['구르는 재주가 있다고 들었는데 본인은 모르는 일이라고 한다.', '몇 턴 두면 풍뎅이가 된다. 누워 있을 때 쓰러뜨린다.'],
     },
     beetle: {
-      name: '풍뎅이', level: 10, role: 'heavy', def: 8, spd: 9, row: 0, strike: 'bash', stances: { assault: 4, normal: 3, guard: 2 }, skills: { shellram: 0.4 }, trait: { id: 'shell', hits: 3 }, bane: [{ ice: 1.3 }], drop: { meat: 0.15 },
+      name: '풍뎅이', level: 8, role: 'heavy', def: 8, spd: 9, row: 0, strike: 'bash', stances: { assault: 4, normal: 3, guard: 2 }, skills: { shellram: 0.4 }, trait: { id: 'shell', hits: 3 }, bane: [{ ice: 1.3 }], drop: { meat: 0.15 },
       lore: ['뒤집히면 누가 지나갈 때까지 기다린다.', '딱지가 깨질 때까지는 거의 다치지 않는다.'],
     },
   },
   king: 'moleking',
   lord: {
-    name: '두더지 영감', title: '세상에서 가장 센 사위를 찾는', level: 11, hp: 6.5, atk: 0.9, def: 8, spd: 10, exp: 22, stances: { normal: 1 },
+    name: '두더지 영감', title: '세상에서 가장 센 사위를 찾는', level: 10, hp: 4.8, atk: 0.7, def: 6, spd: 10, exp: 22, stances: { normal: 1 },
     bane: [{}, { ice: 1.5, fire: 0.5 }, { fire: 1.5, ice: 0.5, bolt: 0.5 }, { bolt: 1.5 }, { fire: 0.5, venom: 0.5 }],
     rule: {
       kind: 'suitors', disguise: 'disguise', turns: 2, moves: { shovel: 0.5 },
@@ -358,12 +358,12 @@ const molehill: DenDef<'molehill'> = {
   },
   skills: {
     bodylash: { name: '몸 튕기기', fx: 'slash', reach: 'near', power: 1.2 },
-    digout: { name: '솟아올라 할퀴기', fx: 'claw', reach: 'near', power: 1.9 },
+    digout: { name: '솟아올라 할퀴기', fx: 'claw', reach: 'near', power: 1.7 },
     shellram: { name: '딱지로 들이받기', fx: 'bash', reach: 'near', power: 1.35 },
     shovel: { name: '앞발 삽질', fx: 'claw', reach: 'near', power: 1.5 },
     disguise: { name: '둔갑', fx: 'poof', reach: 'self', power: 0 },
-    sunblaze: { name: '뙤약볕', fx: 'hellfire', reach: 'all', power: 0.7, gives: { status: 'burn', turns: 2, chance: 0.5 } },
-    cloudburst: { name: '소나기', fx: 'healrain', reach: 'all', power: 0.55, gives: { status: 'frost', turns: 1, chance: 0.5 } },
+    sunblaze: { name: '뙤약볕', fx: 'hellfire', reach: 'all', power: 0.6, gives: { status: 'burn', turns: 2, chance: 0.5 } },
+    cloudburst: { name: '소나기', fx: 'healrain', reach: 'all', power: 0.5, gives: { status: 'frost', turns: 1, chance: 0.5 } },
     whirlwind: { name: '회오리', fx: 'gust', reach: 'any', power: 1.1, pulls: 2 },
     stonegaze: { name: '돌부처의 눈빛', fx: 'curse', reach: 'any', power: 0.9, gives: { status: 'fear', turns: 1, chance: 0.7 } },
   },

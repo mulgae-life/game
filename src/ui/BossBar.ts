@@ -1,3 +1,4 @@
+import { partAt, sheetOf, stepOf } from '../core/battle';
 import type { StatusId, Unit } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { statusOf } from '../data/status';
@@ -12,8 +13,10 @@ export interface Dial {
   tug?: true;
   /** 차오를수록 위험하다 */
   hot?: true;
+  /** 앞으로 할 일을 칸마다 적은 차례표. 빠진 칸은 null이다. 이때 now는 지금 하는 칸이다 */
+  sheet?: ({ mark: string; name: string; worst: boolean } | null)[];
 }
-export function dialOf({ mob, mem }: Unit): Dial | null {
+export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
   const rule = mob && MOBS[mob].rule;
   const now = mem.gauge ?? 0;
   switch (rule?.kind) {
@@ -44,6 +47,20 @@ export function dialOf({ mob, mem }: Unit): Dial | null {
     case 'wheel':
       // 마지막 칸이 빈칸이라 눈금이 다 차면 굴러떨어진다
       return { name: '물레', now, most: rule.slots.length - 1 };
+    case 'lag':
+      return { name: '오류', now, most: rule.errors };
+    case 'program':
+      return { name: '차례', now: stepOf({ mem }, rule), most: rule.slots, sheet: sheetOf({ mem }, rule).map((_, i) => ((part) => (part ? { mark: part.mark, name: part.name, worst: part.skill === rule.worst } : null))(partAt({ mem }, rule, i))) };
+    case 'redlight':
+      return { name: '몰래', now, most: rule.streak };
+    case 'avalanche':
+      return { name: '눈', now, most: rule.top, hot: true };
+    case 'thirst':
+      return { name: '가뭄', now, most: rule.dry };
+    case 'stars':
+      return { name: '별', now, most: rule.top };
+    case 'patch':
+      return { name: '버그', now, most: rule.bugs };
     default:
       return null;
   }
@@ -126,13 +143,19 @@ export class BossBar {
   dial(d: Dial | null): void {
     this.scale.replaceChildren();
     if (!d) return;
-    const { name, now, most, tug, hot } = d;
+    const { name, now, most, tug, hot, sheet } = d;
+    this.scale.classList.toggle('listed', sheet !== undefined);
+    this.scale.classList.toggle('hot', hot === true && now >= most - 1);
+    if (sheet) {
+      const cells = sheet.map((part, i) => el('i', [i === now && 'on', i < now && 'past', part?.worst && 'worst'].filter(Boolean).join(' '), part?.mark ?? '×'));
+      this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...cells, el('span', 'aloud', `${name}표 ${most}칸 가운데 ${now + 1}칸째. ${sheet.map((part) => part?.name ?? '빠짐').join(', ')}`));
+      return;
+    }
     // 왕은 오른쪽에 서서 왼쪽으로 다가온다
     const on = (i: number): boolean => (tug ? i === most - now : i < now);
     const pips = Array.from({ length: tug ? most * 2 + 1 : most }, (_, i) => el('i', [on(i) && 'on', tug && i === most && 'mid'].filter(Boolean).join(' ')));
     const says = tug ? (now === 0 ? '한가운데' : `${Math.abs(now)}걸음 ${now > 0 ? '다가옴' : '밀려남'}`) : `${most}칸 가운데 ${now}칸`;
     this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...pips, el('span', 'aloud', `${name} ${says}`));
-    this.scale.classList.toggle('hot', hot === true && now >= most - 1);
   }
 
   mark(s: StatusId, on: boolean): void {

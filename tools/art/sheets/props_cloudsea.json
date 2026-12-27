@@ -1,0 +1,50 @@
+{
+ "cloudsea_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 184
+ },
+ "cloudsea_windsock": {
+  "x": 0,
+  "y": 185,
+  "w": 50,
+  "h": 66
+ },
+ "cloudsea_drum": {
+  "x": 51,
+  "y": 185,
+  "w": 58,
+  "h": 60
+ },
+ "cloudsea_kite": {
+  "x": 0,
+  "y": 252,
+  "w": 52,
+  "h": 60
+ },
+ "cloudsea_umbrellas": {
+  "x": 53,
+  "y": 252,
+  "w": 66,
+  "h": 56
+ },
+ "cloudsea_lamp0": {
+  "x": 120,
+  "y": 252,
+  "w": 30,
+  "h": 54
+ },
+ "cloudsea_lamp1": {
+  "x": 0,
+  "y": 313,
+  "w": 30,
+  "h": 54
+ },
+ "cloudsea_fence": {
+  "x": 31,
+  "y": 313,
+  "w": 66,
+  "h": 42
+ }
+}

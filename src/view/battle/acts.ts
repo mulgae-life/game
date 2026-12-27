@@ -1,5 +1,5 @@
 import { ATLAS } from '../../assets';
-import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId, StatusId } from '../../core/types';
+import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId, StatusId, TraitId } from '../../core/types';
 import { DEN_SKILLS } from '../../data/dens';
 import { MOBS, type Strike } from '../../data/mobs';
 import type { MobSkillDef } from '../../data/skills';
@@ -79,6 +79,8 @@ const VOICE: Record<string, string> = {
   splat: 'water', belltoll: 'toll', woodknock: 'knock', twofaces: 'wind', talisman: 'page', waxdrop: 'fire', papercut: 'slash2', ricecakes: 'blunt', hexburst: 'bigroar',
   cut: 'slash', redsip: 'drain', redcups: 'drink', taffy: 'debuff', outrun: 'wind', chomp: 'bite', scrub: 'scrub', yawn: 'yawn', mudslap: 'mud', snipsnap: 'snip', inkstroke: 'wind',
   caneswish: 'cane', goodmark: 'stamp', falls: 'wave', dragonup: 'bigroar', sparkcoil: 'shock', reedcut: 'slash2', sleevering: 'wind', spinripple: 'water', millpound: 'quake', weepsplash: 'sob', ricepowder: 'smoke',
+  glitchcut: 'glitch', rewind: 'rewind', overflow: 'glitch', pastebox: 'paste', patchscroll: 'page', pencilstab: 'stab', gluebrush: 'mud', alarmbell: 'alarm', springbite: 'boing', magnetpull: 'magnet', rocketfire: 'crackers', gearspin: 'gears', clawmark: 'claw', hornblast: 'horn', tailhammer: 'quake', watchout: 'bite',
+  avalanche: 'snowslide', frostbreath: 'frost', bellyslide: 'slide', mirrorflash: 'glint', sandball: 'quake', sandgulp: 'bite', raincloud: 'water', drumbolt: 'thunder', starfall: 'starfall', onestar: 'glint', shock: 'shock', smoke: 'smoke',
 };
 const HOW: Record<Exclude<MobSkillDef['reach'], 'front' | 'all'>, How> = { near: 'close', any: 'each', mates: 'each', self: 'self' };
 /** 여럿을 덮치는 그림이 이만큼 넓으면 무리 한가운데에 하나만, 좁으면 맞는 사람마다 그린다(도트) */
@@ -146,6 +148,13 @@ export const MOB_ACTS: Record<MobSkillId, Act> = {
   headram: A('close', 'blunt', { ram: true, shake: [240, 0.01] }), finslap: A('close', 'blunt', { shake: [220, 0.01] }), fallscall: A('each', 'wave', { shake: [300, 0.008] }), dragonclaw: A('close', 'claw', { shake: [220, 0.01] }), dragonroar: A('wide', 'bigroar', { weight: 2, shake: [720, 0.014], flash: [150, 220, 220] }),
   springneck: A('each', 'stab', { pose: 'strike', shake: [200, 0.008] }), iceglide: A('close', 'water', { ram: true }), hookpull: A('each', 'chain', { pose: 'strike' }), leaveegg: A('self', 'smoke', { joins: true }), hipshove: A('close', 'blunt', { ram: true, shake: [240, 0.01] }), reedthrust: A('close', 'slash2', { shake: [200, 0.008] }), flowback: A('each', 'slash2', { pose: 'strike' }),
   servemeal: A('each', 'heal', { pose: 'strike' }), spinbump: A('close', 'spin', { ram: true }), backkick: A('close', 'blunt', { shake: [240, 0.01] }), poledrop: A('leap', 'quake', { weight: 2, shake: [420, 0.014] }), malletblow: A('close', 'quake', { shake: [240, 0.01] }), millpestle: A('each', 'quake', { pose: 'strike', shake: [300, 0.01] }), sluice: A('each', 'wave', { shake: [360, 0.008] }), eatcake: A('self', 'eat', { pose: 'breathe' }), grindstone: A('wide', 'stone', { shake: [520, 0.01] }),
+  glitchkick: A('leap', 'glitch'), lagrush: A('close', 'rush', { weight: 2, ram: true, shake: [420, 0.016] }), lagroll: A('each', 'quake', { first: 'rewind', pose: 'strike', shake: [320, 0.01] }),
+  alarmpeck: A('close', 'alarm', { ram: true }), bulbbump: A('close', 'shock', { ram: true }), geargrind: A('each', 'gears', { pose: 'strike', shake: [260, 0.008] }), ironpaw: A('close', 'claw', { shake: [260, 0.01] }), steamjet: A('each', 'hiss'), tighten: A('self', 'gears'), rocketfire: A('wide', 'crackers', { weight: 2, shake: [620, 0.014], flash: [240, 130, 40] }),
+  clawhook: A('close', 'claw'), tailhammer: A('close', 'quake', { shake: [240, 0.01] }), gotcha: A('close', 'bite', { shake: [300, 0.012] }), tailsweep: A('each', 'blunt', { shake: [300, 0.01] }), countstomp: A('each', 'quake', { shake: [420, 0.01] }),
+  bellyslide: A('close', 'slide', { ram: true }), tumblein: A('leap', 'blunt'), antlercharge: A('close', 'blunt', { ram: true, shake: [240, 0.01] }), startledash: A('wide', 'rush', { shake: [360, 0.012] }), snowstomp: A('each', 'quake', { pose: 'ready', shake: [420, 0.012] }), avalanche: A('wide', 'snowslide', { weight: 2, shake: [1000, 0.018], flash: [230, 240, 255] }), tuskscoop: A('close', 'blunt', { hurl: true, shake: [260, 0.01] }),
+  mirrorflash: A('each', 'glint', { flash: [255, 250, 220] }), sandroll: A('wide', 'quake', { shake: [320, 0.01] }), sandgulp: A('each', 'bite', { weight: 2, first: 'quake', pose: 'strike', shake: [520, 0.014] }), sandspray: A('each', 'wind', { pose: 'strike' }), whalesong: A('wide', 'whale', { shake: [420, 0.006] }),
+  fencehop: A('leap', 'blunt'), bootkick: A('close', 'water'), drumbolt: A('each', 'thunder', { weight: 2, first: 'deong', shake: [420, 0.014], flash: [220, 230, 255] }), starfall: A('self', 'starfall', { weight: 2, pose: 'ready', shake: [820, 0.016], flash: [255, 250, 210] }), necksweep: A('each', 'blunt', { pose: 'strike', shake: [280, 0.01] }), cloudpuff: A('each', 'wind'), starpick: A('bolt', 'glint'),
+  spinarm: A('close', 'spin'), mismatch: A('close', 'blunt'), pastebox: A('self', 'paste', { joins: true }), bearpalm: A('close', 'quake', { shake: [280, 0.012] }), partsrain: A('each', 'glitch', { shake: [420, 0.01] }),
 };
 
 /** 효과가 실제로 닿는 때(ms). 숫자, 흔들림, 번쩍임, 멈춤, 소리의 가장 큰 순간을 여기에 맞춘다 */
@@ -162,6 +171,8 @@ export const IMPACT: Record<string, number> = {
   belltoll: 85, woodknock: 75, twofaces: 500, talisman: 170, waxdrop: 170, papercut: 200, ricecakes: 155, hexburst: 235, hexback: 540,
   redsip: 85, redcups: 420, paperfall: 80, taffy: 155, outrun: 100, chomp: 310, scrub: 290, yawn: 275, mudslap: 155, snipsnap: 155, inkstroke: 215,
   caneswish: 65, goodmark: 75, falls: 145, dragonup: 330, sparkcoil: 190, reedcut: 200, sleevering: 215, spinripple: 230, millpound: 80, weepsplash: 310, ricepowder: 230,
+  glitchcut: 143, rewind: 250, overflow: 308, pastebox: 250, patchscroll: 333, workfence: 167, pencilstab: 154, gluebrush: 154, alarmbell: 111, springbite: 200, magnetpull: 286, rocketfire: 214, gearspin: 125, clawmark: 133, hornblast: 214, tailhammer: 143, watchout: 250,
+  avalanche: 308, frostbreath: 250, bellyslide: 143, mirrorflash: 250, sandball: 231, sandgulp: 538, raincloud: 333, drumbolt: 308, starfall: 231, onestar: 182,
   heal: 220, mpup: 200, vajra: 240, purify: 300, revive: 230, might: 150, healrain: 350, combo_ward: 190, combo_life: 190,
 };
 
@@ -206,6 +217,10 @@ interface Sign {
   fx?: string;
   sfx: string;
   word?: string;
+  /** 한 칸 찰 때마다 소리가 높아지는 몫 */
+  climbs?: number;
+  /** 때릴 때마다 차는 눈금이라 쉬어 가지 않는다 */
+  brisk?: true;
 }
 /** 저마다 다른 연출. 적지 않은 것은 누구나 같은 것을 쓴다 */
 export interface Flair {
@@ -310,6 +325,16 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   carpking: { aura: 0x98e8e0, dials: { up: { fx: 'ripple', sfx: 'water' }, down: { sfx: 'flee' } }, broken: { word: '배를 뒤집었다!', pose: 'fall' }, last: 'falls', stays: (form) => form !== 3, change: (form, from) => (form === from ? { wait: 60 } : form === 3 ? { reveal: '용이 되었다', sfx: 'bigroar', wait: 620 } : form > from ? { fx: 'splash', sfx: 'wave', wait: 240 } : { fx: 'splash', sfx: 'quake', shake: [420, 0.014], wait: 320 }) },
   cranescholar: { aura: 0xd8e8f8, dials: { up: { sfx: 'knock', word: '좋은 판!' } }, wards: 'sleevering', broken: { word: '맞절!', pose: 'bow', eases: 'gong' }, last: 'reedcut', change: () => ({ wait: 60 }) },
   millotter: { aura: 0xf0d890, dials: { up: { sfx: 'mill' }, down: { sfx: 'mill' } }, broken: { word: '굴러떨어졌다!', pose: 'fall', fx: 'ricepowder' }, last: 'ricepowder', stays: () => true, change: () => ({ wait: 60 }) },
+  // 1이 벽에 낀 모습, 2가 멎은 모습이다
+  xtusk: { aura: 0xa8f0dc, growl: 'glitch', dials: { up: { sfx: 'glitch', word: '오류!' } }, still: { 1: ['stuck', 'stuck'], 2: ['hang', 'hang'] }, broken: { word: '응답이 없다!', pose: 'hang', fx: 'loading' }, last: 'glitchcut', change: (form) => (form === 1 ? { fx: 'broomdust', sfx: 'blunt', shake: [240, 0.01], wait: 200 } : form === 2 ? { sfx: 'glitch', wait: 160 } : { wait: 60 }) },
+  clocktiger: { aura: 0xffb060, growl: 'gears', dials: { up: { sfx: 'gears' }, down: { sfx: 'orb_break', word: '나사가 빠졌다!' } }, broken: { word: '태엽이 풀렸다!', eases: 'gears' }, last: 'gearspin', change: () => ({ wait: 60 }) },
+  // 0이 등을 돌리고 세는 모습, 1이 돌아본 모습이다
+  tyrant: { aura: 0xa8e098, growl: 'roar', dials: { up: { sfx: 'ok', word: '안 들켰다!' } }, broken: { word: '술래가 잡혔다!', pose: 'drop' }, last: 'tailhammer', stays: (form) => form === 0, change: (form) => (form === 1 ? { sfx: 'encounter', shake: [200, 0.006], wait: 160 } : { wait: 60 }) },
+  mammoth: { aura: 0xb8e0ff, growl: 'horn', dials: { up: { sfx: 'step_grass', climbs: 0.05, brisk: true } }, broken: { word: '눈에 파묻혔다!', pose: 'buried' }, last: 'avalanche', change: () => ({ wait: 60 }) },
+  // 0이 모래에 잠긴 모습, 1이 떠오른 모습이다
+  sandwhale: { aura: 0x90d8f0, growl: 'whale', dials: { up: { sfx: 'snort', word: '두리번두리번!' } }, broken: { word: '떠올랐다!', pose: 'idle' }, last: 'sandgulp', stays: () => true, change: (form, from) => (form === from ? { wait: 60 } : { fx: 'broomdust', sfx: form === 1 ? 'wave' : 'quake', shake: [360, 0.01], wait: 280 }) },
+  stargazer: { aura: 0xf8f0a0, dials: { up: { fx: 'onestar', sfx: 'glint', climbs: 0.06 }, down: { fx: 'smoke', sfx: 'wind', word: '구름이 가렸다!' } }, broken: { word: '별에 맞았다!', pose: 'drop' }, last: 'starfall', change: () => ({ wait: 60 }) },
+  finalking: { aura: 0x98c8f0, dials: { up: { sfx: 'glitch', word: '버그!' } }, broken: { word: '긴급 점검!', pose: 'fix', fx: 'workfence' }, last: 'patchscroll', change: () => ({ wait: 60 }) },
   gecko: { broken: { word: '떨어졌다!' }, change: (form) => ({ sfx: form === 1 ? 'blunt' : 'flee', wait: 90 }) },
   fruitbat: { broken: { word: '떨어졌다!' }, change: (form) => ({ sfx: form === 1 ? 'blunt' : 'flee', wait: 90 }) },
   dustbug: { change: () => ({ fx: 'poof', sfx: 'smoke', rate: 0.8, wait: 260 }) },
@@ -327,15 +352,33 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   eel: { change: (form) => (form === 1 ? { fx: 'shock', sfx: 'shock', wait: 260 } : { wait: 60 }) },
   // 1이 장대 위에 뛰어오른 모습이다
   longhopper: { change: () => ({ sfx: 'flee', wait: 90 }) },
+  // 1이 태엽이 다 풀려 멎은 모습이다
+  windchick: { broken: { word: '태엽이 풀렸다!', pose: 'idle', eases: 'gears' }, change: (form) => (form === 1 ? { wait: 40 } : { sfx: 'gears', rate: 1.3, wait: 120 }) },
+  // 1이 전구가 나간 모습이다
+  bulbfly: { change: (form) => (form === 1 ? { fx: 'smoke', sfx: 'interrupt', wait: 160 } : { fx: 'might', sfx: 'buff', rate: 1.2, wait: 160 }) },
+  // 1이 신기루만 선 모습이다
+  fennec: { change: (form) => (form === 1 ? { fx: 'smoke', sfx: 'wind', rate: 1.3, wait: 120 } : { sfx: 'flee', wait: 90 }) },
+  // 1이 공이 커진 모습이다
+  dungbeetle: { broken: { word: '공이 부서졌다!' }, change: (form) => (form === 1 ? { sfx: 'stone', wait: 120 } : { wait: 60 }) },
   // 1이 무너져 불씨만 남은 모습이다
   charstump: { change: (form) => (form === 1 ? { fx: 'smoke', sfx: 'stone', wait: 200 } : { fx: 'hellfire', sfx: 'fire', wait: 260 }) },
 };
 /** 쓰러지며 터질 때 퍼지는 포자 */
 export const SPORES = ['smoke', 'venom'] as const;
 /** 걸리는 순간을 따로 그리는 상태. drifts는 왕에게서 옮아오는 기운의 빛깔이다 */
-export const STATUS_ACTS: Partial<Record<StatusId, { fx: string; sfx: string; drifts?: number }>> = { moonlit: { fx: 'moonbeam', sfx: 'spring' }, hexed: { fx: 'curse', sfx: 'curse', drifts: 0xb080e0 }, beckoned: { fx: 'ripple', sfx: 'sob', drifts: 0x90c8ff } };
+export const STATUS_ACTS: Partial<Record<StatusId, { fx: string; sfx: string; drifts?: number }>> = { moonlit: { fx: 'moonbeam', sfx: 'spring' }, hexed: { fx: 'curse', sfx: 'curse', drifts: 0xb080e0 }, beckoned: { fx: 'ripple', sfx: 'sob', drifts: 0x90c8ff }, wet: { fx: 'splash', sfx: 'water' } };
 /** 때가 되어 터지는 순간을 그리는 상태 */
 export const DUES: Partial<Record<StatusId, { fx: string; sfx: string; word: string }>> = { doomed: { fx: 'blackletter', sfx: 'toll', word: '부고의 날!' } };
+/** 성질이 제 몫을 하는 순간. good은 우리에게 좋은 일이고, alone은 기술에 딸리지 않고 턴이 끝날 때 벌어지는 일이다 */
+export const QUIRKS: Partial<Record<TraitId, { fx?: string; sfx: string; word: string; good?: true; alone?: true }>> = {
+  late: { sfx: 'cancel', word: '아야!', good: true, alone: true },
+  undo: { fx: 'rewind', sfx: 'rewind', word: '되감기!', alone: true },
+  testrun: { fx: 'rewind', sfx: 'rewind', word: '다시!', alone: true },
+  overflow: { fx: 'overflow', sfx: 'glitch', word: '넘쳤다!' },
+  leftover: { sfx: 'glitch', word: '아직이다!' },
+  domino: { sfx: 'knock', word: '와르르!', good: true },
+  gale: { sfx: 'wind', word: '자세가 풀렸다!' },
+};
 export const flairOf = ({ mob }: { mob?: MobId }): Flair => (mob && FLAIR[mob]) || {};
 export const changeOf = (v: { mob?: MobId }, form: number, from: number): Change => flairOf(v).change?.(form, from) ?? { fx: 'smoke', wait: 200 };
 
@@ -364,4 +407,5 @@ export const GROUNDED: Record<string, number> = {
   moonbeam: 11, sandwave: 5, pinecones: 5, drumbeat: 14, firetide: 5, cooldown: 5,
   gravelift: 6, dustpuff: 6, belch: 8, silkcoil: 6, mulberries: 8, lotusglow: 10, horncharge: 8, ricecakes: 8,
   ripple: 8, paperfall: 4, falls: 4, dragonup: 8, spinripple: 17, millpound: 8, weepsplash: 5, ricepowder: 4,
+  avalanche: 6, sandball: 6, sandgulp: 10, raincloud: 5, drumbolt: 5, starfall: 8,
 };

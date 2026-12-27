@@ -219,6 +219,12 @@ export class Shell {
     return this.spread([this.boss.root.hidden ? this.place : this.boss.root, this.battle.modes]);
   }
 
+  /** 그 판들과 기술 이름 띠. 띠는 곧 다시 뜨므로 사라진 뒤에도 마지막 자리를 비워 둔다. 주인을 이긴 큰 띠는 싸움이 끝난 뒤의 것이라 뺀다 */
+  signs(): Plate[] {
+    const called = this.boss.root.hidden && this.banner.childElementCount > 0 && !this.banner.classList.contains('grand');
+    return [...this.plates(), ...(called ? this.spread([this.banner]) : [])];
+  }
+
   /** 카메라 구멍이 왼쪽 판을 밀어낸 폭(CSS 픽셀). 구멍이 없으면 판은 끝에서 EDGE만큼만 떨어진다 */
   notch(): number {
     return Math.max(0, this.plates()[0]!.left - dots(EDGE));

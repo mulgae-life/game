@@ -101,7 +101,7 @@ export const featList = (run: Run): HTMLElement =>
   }));
 
 /** 결말을 미리 알려 주지 않도록 이름만 흘리는 기록 */
-const HIDDEN = new Set(['dragon', 'zero', 'orb', 'silent']);
+const HIDDEN = new Set(['dragon', 'zero', 'orb', 'silent', 'updatekings']);
 const hintOf = (id: string, name: string): string => (HIDDEN.has(id) ? '아직은 아무도 모르는 이야기다' : `“${name}”`);
 
 /** 동료가 막 합류했을 때 무엇을 잘하는지. 첫 동료 때는 아직 싸워 보지 않았으므로 합격기만 알린다 */

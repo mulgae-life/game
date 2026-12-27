@@ -1,4 +1,4 @@
-import type { MobId, MobSkillId, StanceId, StatusId } from '../core/types';
+import type { MobId, MobSkillId, NoteId, StanceId, StatusId } from '../core/types';
 
 // 곁 사냥터의 왕이 따르는 규칙과 그 수치. 규칙은 core/battle/bosses가 이 값을 읽어 움직인다
 
@@ -495,4 +495,117 @@ export interface Wheel extends Rule {
   down: string;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel;
+/** 한 박자 늦는 왕. 머리 위에 뜨는 것은 다음 턴의 일이고, 이번 턴에는 전에 뜬 대로 움직인다 */
+export interface Lag extends Rule {
+  kind: 'lag';
+  /** 하는 일과 그 몫. 기술이 없으면 아무것도 못 하고, 그동안 이 모습으로 이만큼 곱해 맞는다. 겨누는 사람이 있으면 그 이름 뒤에 말이 이어진다 */
+  acts: { says: string; skill?: MobSkillId; aims?: true; form?: number; takes?: number; weight: number }[];
+  /** 전에 띄운 것이 없어 아무것도 못 하는 턴에 적는 말. 이름 뒤에 이어진다 */
+  hint: string;
+  /** 체력이 이 비율 아래면 두 턴 뒤의 일을 띄운다 */
+  late: number;
+  /** 겨눈 사람이 수비로 받아 내면 하나씩 쌓이고, 이만큼이면 응답이 없어진다 */
+  errors: number;
+  /** 멎어 있는 턴과 모습과, 그동안 머리 위에 띄우는 말 */
+  hangs: { turns: number; form: number };
+  down: string;
+}
+
+/** 네 칸짜리 차례표를 보여 주고 그대로 움직인다. 넷을 다 하면 태엽이 풀린다. 한 턴에 크게 맞으면 다음 칸이 빠지고, 번개를 맞으면 이번 칸을 건너뛴다 */
+export interface Program extends Rule {
+  kind: 'program';
+  /** 차례표에 적는 한 글자와 이름과 기술 */
+  parts: { mark: string; name: string; skill: MobSkillId }[];
+  /** 첫 칸이 아닌 곳에 꼭 하나 들어가는, 가장 아픈 것 */
+  worst: MobSkillId;
+  slots: number;
+  /** 한 턴에 이만큼 깎이면 다음 칸이 빠진다. 최대 체력에 견준 몫 */
+  pops: number;
+  /** 빠진 칸에서 머리 위에 띄우는 말 */
+  empty: string;
+  /** 태엽을 감는 턴과, 그동안 머리 위에 띄우는 말 */
+  winds: number;
+  down: string;
+}
+
+/** 술래가 된 왕. 정한 수만큼 우리가 움직이는 동안 등을 보이고, 그 뒤에 움직인 사람을 문다 */
+export interface Redlight extends Rule {
+  kind: 'redlight';
+  /** 하나부터 차례대로, 그 수까지 셀 때 머리 위에 띄우는 말 */
+  counts: string[];
+  /** 등을 보이는 동안 맞는 배율 */
+  open: number;
+  /** 들킨 사람을 무는 기술 */
+  bite: MobSkillId;
+  /** 들키지 않고 때린 턴이 이만큼 쌓이면 술래가 잡힌다. 들키면 처음부터 센다 */
+  streak: number;
+  /** 넘어져 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  falls: number;
+  down: string;
+}
+
+/** 때릴수록 산에 눈이 쌓인다. 넘치면 우리도 왕도 눈사태를 맞는다 */
+export interface Avalanche extends Rule {
+  kind: 'avalanche';
+  /** 한 사람이 때리면 쌓이는 눈과, 불로 때릴 때 쌓이는 눈 */
+  packs: number;
+  melts: number;
+  /** 발을 굴러 눈을 쌓는 기술과 그때 쌓이는 눈 */
+  stomp: MobSkillId;
+  heaps: number;
+  /** 이만큼 쌓이면 턴이 끝날 때 무너진다 */
+  top: number;
+  slide: MobSkillId;
+  /** 무너질 때 왕이 잃는 몫 */
+  crash: number;
+  /** 파묻혀 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  buried: number;
+  down: string;
+}
+
+/** 턴이 끝나면 그 턴에 마력을 가장 많이 쓴 사람을 덮친다. 아무도 쓰지 않은 턴이 이어지면 떠오른다 */
+export interface Thirst extends Rule {
+  kind: 'thirst';
+  gulp: MobSkillId;
+  /** 냄새를 맡는 동안 머리 위에 띄우는 말 */
+  says: string;
+  /** 아무도 마력을 쓰지 않은 턴이 이만큼 이어지면 떠오른다 */
+  dry: number;
+  /** 떠올라 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  beached: number;
+  down: string;
+}
+
+/** 아직 쓰지 않은 수로 때릴 때마다 별이 하나 켜진다. 다 켜지면 별이 쏟아진다. 새 별이 없는 턴에는 구름이 가린다 */
+export interface Stars extends Rule {
+  kind: 'stars';
+  top: number;
+  /** 새 별이 없는 턴이 끝날 때 가려지는 별. 가려진 수는 다시 쓸 수 있다 */
+  veils: number;
+  /** 켜진 별마다 더 아프게 때리는 몫 */
+  fattens: number;
+  rain: MobSkillId;
+  /** 별이 쏟아질 때 왕이 잃는 몫 */
+  crash: number;
+  /** 별에 맞아 주저앉아 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  dazed: number;
+  down: string;
+}
+
+/** 몇 턴마다 고친 내역을 읽고, 다음 내역까지 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 버그가 쌓인다 */
+export interface Patch extends Rule {
+  kind: 'patch';
+  every: number;
+  reads: MobSkillId;
+  /** 읽으려 할 때 머리 위에 띄우는 말 */
+  hint: string;
+  /** 무엇이 바뀌는지와, 오르고 내리는 배율 */
+  notes: { id: NoteId; says: string; up?: number; down?: number }[];
+  /** 버그가 이만큼이면 긴급 점검에 들어간다 */
+  bugs: number;
+  /** 점검하는 턴과, 그동안 머리 위에 띄우는 말 */
+  maint: number;
+  down: string;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch;

@@ -1,14 +1,15 @@
 import { habitsOf } from '../../core/battle';
+import { josa } from '../../core/korean';
 import { adviseOf } from '../../core/market';
-import { charmFrom, knownRegions, met, type Run } from '../../core/run';
+import { charmFrom, densAt, knownRegions, loopIn, met, type Run } from '../../core/run';
 import type { CharmId, DenId, MobId, MobSkillId, RegionId, StanceId } from '../../core/types';
 import { BESTIARY } from '../../data/bestiary';
 import { DEN_IDS } from '../../data/dens';
-import { REGIONS, REGION_IDS, densIn, dwellers, isDen, landOf } from '../../data/floors';
+import { REGIONS, REGION_IDS, dwellers, isDen, landOf } from '../../data/floors';
 import { CHARMS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import type { RuleDef } from '../../data/kings';
-import { LOOP_LEVELS, MOBS, isBoss, isLord, keeperOf, planted, retinue } from '../../data/mobs';
+import { LOOP_LEVELS, MOBS, NUMB_TO, isBoss, isLord, keeperOf, planted, retinue } from '../../data/mobs';
 import { MOB_SKILLS, STANCES } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { traitDef } from '../../data/traits';
@@ -86,11 +87,14 @@ function weakness(id: MobId): string | null {
   return said.size > 0 ? `약점: ${[...said].join('. ')}` : null;
 }
 
+/** 기계에게 걸리지 않는 것 */
+const DEAF = `기계라 ${josa(NUMB_TO.map((s) => statusOf(s).name).join(', '), '이', '가')} 듣지 않는다`;
+
 /** 몹 하나를 풀어 쓴 항목. 싸우는 중(fighting)이면 싸우는 데 쓸 것만 적는다 */
 export function beastEntry(id: MobId, level: number, { fighting = false, owned = [] }: { fighting?: boolean; owned?: readonly CharmId[] }): Entry {
   const m = MOBS[id];
   const [looks, tip] = BESTIARY[id]!;
-  const facts = [nature(id, fighting), weakness(id), habits(id), tricks(id), fighting ? null : drops(id, owned)].filter((x) => x !== null);
+  const facts = [nature(id, fighting), weakness(id), m.numb ? DEAF : null, habits(id), tricks(id), fighting ? null : drops(id, owned)].filter((x) => x !== null);
   return {
     pic: { mob: id, known: true },
     name: m.name,
@@ -107,7 +111,7 @@ export const crowdOf = (r: RegionId, run: Run | null, text: string): Block => ({
 
 /** 이 큰 사냥터에 딸린 곳. 아직 열리지 않았으면 여는 법만 적는다 */
 export function around(r: RegionId, run: Run | null): Block[] {
-  const all = densIn(r);
+  const all = densAt(run, r);
   if (all.length === 0) return [];
   const open = all.filter((id) => run && knownRegions(run).includes(id));
   return [
@@ -121,7 +125,7 @@ function den(r: RegionId, { run }: Reader): Block[] | null {
   const all = folkOf(r);
   const seen = all.filter((id) => run && met(run, id));
   const plain = dwellers(r);
-  const list = (ids: MobId[]): Block => ({ kind: 'list', of: ids.map((id) => (run && seen.includes(id) ? beastEntry(id, MOBS[id].level + run.loop * LOOP_LEVELS, { owned: run.charms }) : { pic: { mob: id, known: false }, name: '아직 만나지 못한 것', notes: [] })) });
+  const list = (ids: MobId[]): Block => ({ kind: 'list', of: ids.map((id) => (run && seen.includes(id) ? beastEntry(id, MOBS[id].level + loopIn(run, r) * LOOP_LEVELS, { owned: run.charms }) : { pic: { mob: id, known: false }, name: '아직 만나지 못한 것', notes: [] })) });
   return [
     ...(isDen(r) ? [head(REGIONS[r].name, lure(r, run))] : []),
     say(seen.length === 0 ? '아직 하나도 만나지 못했다. 만나 본 것만 풀어 적는다.' : seen.length < all.length ? `${all.length}가지 가운데 ${seen.length}가지를 만났다. 만나 본 것만 풀어 적는다.` : `${REGIONS[r].name}에 사는 것을 모두 만났다.`),

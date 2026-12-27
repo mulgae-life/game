@@ -1,8 +1,8 @@
 import { fulfilled, progress, underway } from '../core/deeds';
-import { count, knownRegions, met, type Run } from '../core/run';
+import { count, knownRegions, madeRegions, met, type Run } from '../core/run';
 import { goalOf } from '../core/story';
 import type { MobId, RegionId } from '../core/types';
-import { BESTIARY, BESTIARY_IDS } from '../data/bestiary';
+import { BESTIARY } from '../data/bestiary';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
 import { MOBS, isBoss } from '../data/mobs';
@@ -94,9 +94,10 @@ export function journalWindow(run: Run): Promise<void> {
         };
         const known = knownRegions(run);
         const lands = REGION_IDS.filter((r) => known.includes(r));
-        const left = BESTIARY_IDS.length - known.flatMap(folkOf).length;
+        const all = madeRegions(run).flatMap(folkOf);
+        const left = all.length - known.flatMap(folkOf).length;
         return present([
-          el('p', 'gear-sub full', `물리친 것 ${BESTIARY_IDS.filter((id) => wins(id) > 0).length}/${BESTIARY_IDS.length}. 그림을 누르면 자세히 본다.`),
+          el('p', 'gear-sub full', `물리친 것 ${all.filter((id) => wins(id) > 0).length}/${all.length}. 그림을 누르면 자세히 본다.`),
           lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => tab(REGIONS[r].name, r === land, () => {
             land = r;
             keepFocus(draw);

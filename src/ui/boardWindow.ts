@@ -15,7 +15,7 @@ const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.f
 /** 게시판. 묵은 부탁을 맡고, 자유게시판의 글을 읽는다 */
 export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string): void }): Promise<void> {
   // 다음 날에는 열린 곳이 풀밭뿐이지만 붙어 있던 부탁까지 떼지는 않는다
-  const tier = run.loop > 0 ? REGION_IDS.length - 1 : Math.max(...openRegions(run).map((r) => REGIONS[r].tier));
+  const tier = run.loop > 0 ? REGION_IDS.length : Math.max(...openRegions(run).map((r) => REGIONS[r].tier));
   const fallen = run.loop > 0 ? BOSS_IDS.length : lordsDown(run);
   /** 마지막 날에 올라온 글은 다음 날부터 '그날 밤'의 글이다 */
   const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
@@ -120,7 +120,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
             keepFocus(draw);
           }, { cls: 'leaf', name: said });
         body.replaceChildren(
-          el('p', 'gear-sub full', `오래 묵은 부탁이다. 한 번에 ${QUEST_LIMIT}개까지 맡는다.`),
+          el('p', 'gear-sub full', `붙어 있는 부탁이다. 한 번에 ${QUEST_LIMIT}개까지 맡는다.`),
           ...(lands.length < 2 ? [] : [el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '땅' } },
             leaf(null, '맡은 부탁', `${underway(run).length}/${QUEST_LIMIT}`, `맡은 부탁, ${QUEST_LIMIT}개 가운데 ${underway(run).length}개`),
             ...lands.map((r) => leaf(r, REGIONS[r].name, fresh(r) > 0 ? String(fresh(r)) : '', fresh(r) > 0 ? `${REGIONS[r].name}, 새 부탁 ${fresh(r)}개` : REGIONS[r].name)))]),

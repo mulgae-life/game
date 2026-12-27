@@ -10,6 +10,7 @@ import { HAUNT } from './haunt';
 import { MEADOW } from './meadow';
 import { PASS } from './pass';
 import { SWAMP } from './swamp';
+import { UPDATE } from './update';
 import { VALE } from './vale';
 
 export type { BeastDef, DenDef, DenProp, KingDef, Shade, ShapeId } from './def';
@@ -19,7 +20,7 @@ export { denFloor } from './def';
  * 곁 사냥터 모두. 층의 번호가 이 차례대로 매겨지고 저장본에 그 번호가 남는다.
  * 새 사냥터는 언제나 맨 뒤에 붙인다.
  */
-export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP };
+export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE };
 export const DEN_IDS = Object.keys(DENS) as DenId[];
 
 export const denOf = (id: DenId): DenDef => DENS[id] as DenDef;

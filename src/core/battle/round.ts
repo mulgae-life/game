@@ -1,27 +1,24 @@
-import { STANCES, STANCE_IDS, SKILLS } from '../../data/skills';
+import { STANCE_IDS, SKILLS } from '../../data/skills';
 import { ARTS } from '../../data/classes';
 import { CHARMS, charmOf } from '../../data/gear';
-import { MOBS, planted } from '../../data/mobs';
+import { MOBS, numbTo, planted } from '../../data/mobs';
 import { STATUSES } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import { heroUnit, type Flags } from '../party';
 import { chance, next, type Rng } from '../rng';
-import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StanceId, StatusId, Unit, WishKind } from '../types';
+import type { Bag, Battle, BattleEvent, BattleResult, BossId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StatusId, Unit, WishKind } from '../types';
 import { react, ruleOf } from './bosses';
 import { castCombo, ready } from './combos';
 import { hurt, lose, mend, raise, refill, seared, tickOf, wishedAtk } from './damage';
-import { amass, arise, avenge, chorus, climb, drift, flutter, foeAct, gutter, planFoe, recall, regroup, rekindle, resent, restore, ripen, serve, takeStance } from './foes';
-import { alone, charmed, heroAct, instead, kindle, relish, struggle, stun } from './heroes';
-import { elemOf } from './skills';
-import { around, bearer, bossUnit, buried, canAct, caught, clearStatus, fallen, flit, freeLane, has, held, hitBy, living, mobUnit, moveNo, poised, spend, unitOf, weakest } from './state';
+import { amass, arise, avenge, chorus, clad, climb, drift, flutter, foeAct, gutter, huddle, planFoe, recall, regroup, rekindle, resent, restore, ripen, serve, shape, startle, takeStance, tally } from './foes';
+import { alone, charmed, heroAct, instead, kindle, relish, struggle, stun, thaw } from './heroes';
+import { elemOf, rackets } from './skills';
+import { around, bearer, bossUnit, buried, canAct, caught, clearStatus, fallen, flit, freeLane, has, held, hitBy, living, mobUnit, moveNo, poised, skillNo, spend, traitOf, unitOf, weakest } from './state';
+import { turnOf } from './turn';
 
 // 싸움의 시작과 한 턴의 흐름
 
 const FLEE = { base: 0.65, perSpeed: 0.03, least: 0.35, most: 0.95 };
-/** 차례를 가르는 한 단. 자세가 벌리는 폭보다 넓어, 단이 다르면 무슨 자세를 잡아도 뒤집히지 않는다 */
-const TIER = 4000;
-/** 먼저 걸리는 기술과 합격기는 느려진 사람이 써도 먼저 나간다. 훔친 것을 든 도둑은 무거워 맨 나중에 달아난다. 줄지어 다니는 것은 앞의 것부터 차례로 문다 */
-const RUSH = { swift: 3 * TIER, combo: 2 * TIER, quickfoot: TIER, frost: -TIER, laden: -TIER, behind: -8 };
 
 export interface BattleSetup {
   rng: Rng;
@@ -54,7 +51,7 @@ export function startBattle(s: BattleSetup): Battle {
   const b: Battle = {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
     round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [], downs: 0, landed: [], line: [],
-    wish: s.wish ?? null, growth: {}, purse: s.purse ?? 0, yard: s.yard ?? null,
+    wish: s.wish ?? null, growth: {}, purse: s.purse ?? 0, yard: s.yard ?? null, law: null,
   };
   for (const h of s.heroes) {
     const u = heroUnit(h, s.flags);
@@ -77,7 +74,7 @@ export function startBattle(s: BattleSetup): Battle {
   }
   for (const u of living(b, 'ally')) {
     const { opens } = charmOf(u) ?? {};
-    if (opens) for (const x of living(b, 'enemy').map((f) => bearer(b, f))) x.status[opens.status] = Math.max(x.status[opens.status] ?? 0, opens.turns);
+    if (opens) for (const x of living(b, 'enemy').map((f) => bearer(b, f)).filter((f) => !numbTo(f.mob, opens.status))) x.status[opens.status] = Math.max(x.status[opens.status] ?? 0, opens.turns);
   }
   // 처음의 예고는 화면이 열릴 때 그대로 그려지므로 사건으로 알리지 않는다
   beginRound(b, []);
@@ -88,11 +85,17 @@ export function startBattle(s: BattleSetup): Battle {
 function beginRound(b: Battle, ev: BattleEvent[]): void {
   b.round += 1;
   b.landed = [];
-  for (const u of living(b, 'ally')) delete u.mem.still;
+  for (const u of living(b, 'ally')) {
+    delete u.mem.still;
+    // 이번 턴에 또 맞아도, 지난 턴에 수비로 맞은 덕은 남는다
+    if (charmOf(u)?.bides) u.mem.warm = Number(u.mem.bided === b.round - 1);
+  }
   // 주인이 다른 적의 머리 위에 예고를 띄우기도 하므로 먼저 모두 비운다
   for (const u of living(b, 'enemy')) {
     Object.assign(u, { counters: 0, tell: null });
     recall(u);
+    // 되감기면 돌아갈 자리
+    u.mem.was = u.hp;
   }
   for (const u of living(b, 'enemy')) {
     if (!u.mob) continue;
@@ -152,7 +155,8 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     // 쉬거나 물건을 쓰는 턴에 덜 다치는 노리개가 있다. 홀린 사람은 쉬는 것이 아니다
     u.mem.still = charmOf(u)?.still && own && !has(u, 'charm') && (cmd.kind === 'rest' || cmd.kind === 'item') ? 1 : 0;
   };
-  for (const u of fallen(b, 'ally')) u.mem.move = 0;
+  // 도중에 일어나도 이번 턴에는 차례가 없다
+  for (const u of fallen(b, 'ally')) Object.assign(u.mem, { move: 0, passed: b.round });
   for (const uid of cmds.keys()) note(unitOf(b, uid));
 
   const speed = new Map(b.units.map((u) => [u.uid, turnOf(b, u, u.stance, cmds.get(u.uid)) + u.spd * SWAY * (2 * next(b.rng) - 1)]));
@@ -162,17 +166,26 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
 
   for (const u of line) {
     if (b.over) break;
+    u.mem.passed = b.round;
     // 제 차례에 아무것도 못 하면 수를 쓴 것이 아니다
     if (u.side === 'ally' && (!canAct(u) || has(u, 'charm'))) u.mem.move = 0;
-    if (u.hp <= 0 || u.gone || u.uid === partner) continue;
+    /** 쓰러졌지만 하려던 일을 마저 하려는지 */
+    const undone = u.mem.undone === b.round;
+    if ((u.hp <= 0 && !undone) || u.gone || u.uid === partner) continue;
+    // 쓰러진 것이 하던 일을 마치는 동안에는 칠 적이 없다. 이긴 것이나 같으므로 더 나서지 않는다
+    if (u.side === 'ally' && living(b, 'enemy').length === 0) continue;
     if (has(u, 'stun')) {
-      ev.push({ t: 'log', text: `${u.name}, ${u.mem.slept === b.round - 1 ? '깊이 잠들어' : '몸이 굳어'} 움직이지 못한다`, tone: u.side === 'ally' ? 'bad' : 'plain' });
+      const why = u.mem.slept === b.round - 1 ? '깊이 잠들어' : u.mem.iced === b.round - 1 ? '꽁꽁 얼어' : '몸이 굳어';
+      ev.push({ t: 'log', text: `${u.name}, ${why} 움직이지 못한다`, tone: u.side === 'ally' ? 'bad' : 'plain' });
       continue;
     }
     if (has(u, 'sprawled')) continue;
     let done: Command | null = null;
+    /** 이 일에 나선 사람들. 합격기면 둘이다 */
+    let who = [u];
     const before = b.landed.length;
-    if (u.side === 'ally') u.mem.acted = b.round;
+    u.mem.acted = b.round;
+    if (traitOf(u)?.id === 'mirage') shape(ev, u, 0);
     if (held(u)) struggle(b, ev, u);
     else if (has(u, 'charm')) charmed(b, ev, u);
     else if (u.side === 'enemy') {
@@ -182,6 +195,8 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     } else {
       const cmd = cmds.get(u.uid)!;
       done = allyAct(b, ev, u, cmd);
+      if (done?.kind === 'combo') who = [u, unitOf(b, done.mate)];
+      if (done && skillNo(u.mem.move ?? 0)) u.mem[`tried${u.mem.move}`] = 1;
       if (u.mem.dozy && (done?.kind === 'rest' || u.stance === 'guard')) u.mem.lulled = b.round;
       // 함께 나서지 못했으면 짝은 제 할 일을 한다
       if (cmd.kind === 'combo' && done?.kind !== 'combo') {
@@ -189,11 +204,15 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
         note(unitOf(b, cmd.mate));
       }
     }
+    if (undone) lay(ev, u);
     if (!b.over) {
+      if (done) thaw(b, ev, who, done);
       if (done && elemOf(done) === 'fire') flutter(b, ev, u);
       if (u.side === 'ally') avenge(b, ev, u, hitBy(b, u, before));
+      if (done && rackets(done)) startle(b, ev);
       react(b, ev, u, done);
       regroup(b, ev);
+      if (done && done.kind !== 'rest') tally(b, ev, who);
     }
     if (Math.floor(b.momentum) !== shown) {
       shown = Math.floor(b.momentum);
@@ -211,22 +230,11 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
 
 /** 빠르기가 운에 따라 흔들리는 폭 */
 const SWAY = 0.1;
-/** 이번 턴에 움직이는 차례. 클수록 먼저다. 운에 따라 흔들리는 폭은 뺀 값이다 */
-export const turnOf = (b: Battle, u: Unit, stance: StanceId, cmd?: Command): number => u.spd + STANCES[stance].order + rush(b, u, cmd);
-
-/** 이 명령대로면 우리가 움직일 차례. 명령을 정하지 않은 사람은 보통 자세로 친다 */
-export const lineOf = (b: Battle, orders: Record<string, Order>): string[] => {
-  const speed = (u: Unit): number => turnOf(b, u, orders[u.uid]?.stance ?? 'normal', orders[u.uid]?.cmd);
-  return living(b, 'ally').sort((a, c) => speed(c) - speed(a)).map((u) => u.uid);
-};
-
-function rush(b: Battle, u: Unit, cmd: Command | undefined): number {
-  if (cmd?.kind === 'skill' && SKILLS[cmd.skill].swift && !has(u, 'stun')) return RUSH.swift;
-  if (cmd?.kind === 'combo') return RUSH.combo;
-  if (has(u, 'frost')) return RUSH.frost;
-  if (u.mem.loot || u.mem.took) return RUSH.laden;
-  if (u.mem.place) return RUSH.behind * u.mem.place;
-  return b.round === 1 && u.arts.includes('quickfoot') ? RUSH.quickfoot : 0;
+/** 하려던 일을 마치고 눕는다 */
+function lay(ev: BattleEvent[], u: Unit): void {
+  delete u.mem.undone;
+  u.status = {};
+  ev.push({ t: 'down', uid: u.uid });
 }
 
 /** 실제로 한 일을 돌려준다. 맞을 때까지 기다리기로 했으면 null이다 */
@@ -273,10 +281,10 @@ function settle(b: Battle, ev: BattleEvent[]): void {
   else if (won(b)) finish(b, ev, 'win');
 }
 
-/** 주인이 쓰러지면 불려 온 것들은 흩어진다 */
+/** 주인이 쓰러지면 불려 온 것들은 흩어진다. 쓰러지고도 할 일이 남은 것이 있으면 그것까지 기다린다 */
 function won(b: Battle): boolean {
   const boss = bossUnit(b);
-  return living(b, 'enemy').length === 0 || (boss !== null && boss.hp <= 0);
+  return (living(b, 'enemy').length === 0 && !b.units.some((u) => u.mem.undone)) || (boss !== null && boss.hp <= 0);
 }
 
 /** 모두 쓰러졌어도 싸움이 이어지는지 */
@@ -300,6 +308,7 @@ function coin(b: Battle, ev: BattleEvent[]): boolean {
 
 function finish(b: Battle, ev: BattleEvent[], result: BattleResult): void {
   b.over = result;
+  for (const u of b.units) if (u.mem.undone) lay(ev, u);
   // 붙들고 있던 것이 독이나 화상에 쓰러져도 풀려난다
   for (const u of living(b, 'ally')) for (const s of ['gulped', 'wrapped', 'pinned'] as const) clearStatus(b, ev, u, s);
   if (result === 'win') {
@@ -322,6 +331,7 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
   if (b.over) return;
   const boss = bossUnit(b);
   for (const u of b.units) if (u.hp > 0 && !u.gone) linger(b, ev, u);
+  clad(b, ev);
   // 상태가 줄기 전에 마무리해야, 턴 끝에 무너지거나 홀린 것도 적힌 턴만큼만 간다
   if (boss && boss.hp > 0) react(b, ev, boss, null);
   if (boss && boss.hp > 0) ruleOf(boss)?.dusk?.(b, ev, boss);
@@ -330,12 +340,14 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
     climb(b, ev, u);
     restore(b, ev, u);
     nod(b, ev, u);
+    stiffen(b, ev, u);
     if (!ripen(b, ev, u)) fade(b, ev, u);
     arise(ev, u);
     rekindle(ev, u);
   }
   chorus(b, ev);
   amass(b, ev);
+  huddle(b, ev);
   serve(b, ev);
   drift(b, ev);
   care(b, ev);
@@ -375,6 +387,15 @@ function nod(b: Battle, ev: BattleEvent[], u: Unit): void {
   stun(ev, u, 1);
 }
 
+/** 한기가 다 찬 사람이 얼어붙는다. 무적이거나, 방금 묶였다 풀려 버티는 사람은 얼지 않는다 */
+function stiffen(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (!has(u, 'chilled') || (u.mem.chilled ?? 0) < TRAITS.chiller.turns || has(u, 'steady') || has(u, 'vajra')) return;
+  clearStatus(b, ev, u, 'chilled');
+  ev.push({ t: 'log', text: `${u.name}, 온몸이 꽁꽁 얼었다`, tone: 'bad' });
+  u.mem.iced = b.round;
+  stun(ev, u, 1);
+}
+
 /** 저절로 아무는 적. 곁에 선 것만큼 아무는 왕도 있다. 이번 턴에 불에 데었으면 아물지 않는다 */
 function knit(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (!u.mob || seared(b, u)) return;
@@ -383,8 +404,9 @@ function knit(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (share > 0) mend(ev, u, u.maxHp * share, { by: u.uid });
 }
 
-/** 미뤄 둔 피해와, 날이 다 된 부고가 돌아온다. 미룬 것만으로 쓰러지지는 않는다 */
+/** 미뤄 둔 피해와, 날이 다 된 부고가 돌아온다. 우리는 미룬 것만으로 쓰러지지 않는다. 숨거나 뻗은 것은 다시 나온 뒤에 아파한다 */
 function repay(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (buried(u)) return;
   const comes = (text: string, amount: number, kills: boolean): void => {
     ev.push({ t: 'log', text: `${u.name}, ${text}`, tone: 'bad' });
     if (has(u, 'vajra')) ev.push({ t: 'block', uid: u.uid });
@@ -392,7 +414,9 @@ function repay(b: Battle, ev: BattleEvent[], u: Unit): void {
   };
   const { due = 0, put = 0 } = u.mem;
   if (due > 0 || put > 0) Object.assign(u.mem, { due: put, put: 0 });
-  if (due > 0) comes('미뤄 둔 피해가 돌아왔다', due, false);
+  if (due > 0 && u.side === 'enemy') ev.push({ t: 'quirk', uid: u.uid, trait: 'late' });
+  if (due > 0) comes(u.side === 'enemy' ? '뒤늦게 아파한다!' : '미뤄 둔 피해가 돌아왔다', due, u.side === 'enemy');
+  if (u.hp <= 0) return;
   if (u.status.doomed !== 1) return;
   ev.push({ t: 'due', uid: u.uid, status: 'doomed' });
   comes('부고에 적힌 날이 되었다!', u.maxHp * STATUSES.doomed.by, true);
@@ -440,4 +464,8 @@ function fade(b: Battle, ev: BattleEvent[], u: Unit): void {
     if (left > 0) u.cooldown[key] = left;
     else delete u.cooldown[key];
   }
+  const { renews } = charmOf(u) ?? {};
+  if (!renews || b.round % renews !== 0 || Object.keys(u.cooldown).length === 0) return;
+  u.cooldown = {};
+  ev.push({ t: 'log', text: `${u.name}, 기다리던 기술이 모두 돌아왔다`, tone: 'good' });
 }

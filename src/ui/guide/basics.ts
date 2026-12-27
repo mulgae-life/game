@@ -85,7 +85,7 @@ const falling = ({ run }: Reader): Block[] => [
   head('난이도', '걸을 때 설정에서 바꾼다'),
   { kind: 'terms', of: DIFFICULTY_IDS.map((id) => [DIFFICULTIES[id].name, ended(DIFFICULTIES[id].desc)]) },
   // 이야기가 끝난 뒤의 일은 끝까지 본 사람에게만 알린다
-  ...(run && run.loop > 0 ? [head('다시 도는 밤'), say(`결말을 본 뒤에는 주인들이 돌아오고, 사냥터는 처음부터 다시 열린다. 온 사냥터의 레벨이 ${LOOP_LEVELS}씩 오른다. 사람과 장비, 모은 것은 그대로다. 새 장비에는 ‘${DAYS[1]}’처럼 며칠째인지가 이름 앞에 붙는다.`)] : []),
+  ...(run && run.loop > 0 ? [head('다시 도는 밤'), say(`결말을 본 뒤에는 주인들이 돌아오고, 사냥터는 처음부터 다시 열린다. 온 사냥터의 레벨이 ${LOOP_LEVELS}씩 오른다. 하늘문 둘레에는 새 사냥터가 생긴다. 사람과 장비, 모은 것은 그대로다. 새 장비에는 ‘${DAYS[1]}’처럼 며칠째인지가 이름 앞에 붙는다.`)] : []),
 ];
 
 const saving = (): Block[] => [

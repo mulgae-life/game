@@ -413,8 +413,9 @@ export class Fight {
         if (lord) bar.shell(e.left);
         return;
       case 'gauge': {
-        const dial = dialOf(unit(e.uid)!);
-        if (dial) bar.dial({ ...dial, now: e.now });
+        // 규칙은 이미 턴을 다 치렀으므로 사건에 적힌 눈금을 그린다
+        const { mob, mem } = unit(e.uid)!;
+        bar.dial(dialOf({ mob, mem: { ...mem, gauge: e.now } }));
         return;
       }
       case 'cheer':

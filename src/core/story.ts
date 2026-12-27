@@ -67,7 +67,7 @@ function find(run: Run, m: Moment): Scene | null {
   const first = run.loop === 0;
   switch (m.at) {
     case 'town': {
-      if (!first) return run.loop === 1 ? { id: 'day2', steps: village.DAY2 } : null;
+      if (!first) return run.loop === 1 && !flagged(run, 'scene:day2') ? { id: 'day2', steps: village.DAY2 } : { id: 'update', steps: village.UPDATE };
       const n = lordsDown(run);
       const main = `town${n}`;
       if (!flagged(run, `scene:${main}`) && TOWN[n]) return { id: main, steps: n === 1 ? [...TOWN[1]!, ...STAY[leader(run).cls], ...village.TOWN1_END] : TOWN[n] };

@@ -1,0 +1,62 @@
+{
+ "testroom_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 170
+ },
+ "testroom_ladder": {
+  "x": 0,
+  "y": 171,
+  "w": 34,
+  "h": 54
+ },
+ "testroom_target": {
+  "x": 35,
+  "y": 171,
+  "w": 34,
+  "h": 50
+ },
+ "testroom_boxes": {
+  "x": 70,
+  "y": 171,
+  "w": 46,
+  "h": 44
+ },
+ "testroom_desk0": {
+  "x": 0,
+  "y": 226,
+  "w": 54,
+  "h": 44
+ },
+ "testroom_desk1": {
+  "x": 55,
+  "y": 226,
+  "w": 54,
+  "h": 44
+ },
+ "testroom_beacon0": {
+  "x": 110,
+  "y": 226,
+  "w": 18,
+  "h": 38
+ },
+ "testroom_beacon1": {
+  "x": 129,
+  "y": 226,
+  "w": 18,
+  "h": 38
+ },
+ "testroom_cot": {
+  "x": 0,
+  "y": 271,
+  "w": 56,
+  "h": 34
+ },
+ "testroom_cables": {
+  "x": 57,
+  "y": 271,
+  "w": 46,
+  "h": 28
+ }
+}

@@ -4,9 +4,9 @@ import { accept, carve, finish, finished, fulfilled, posted, progress, underway 
 import type { Spot } from '../src/core/field';
 import { forge } from '../src/core/market';
 import { slotSkill } from '../src/core/party';
-import { count, drinkSpring, enter, healAll, leader, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
+import { count, drinkSpring, enter, healAll, leader, nextLoop, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
 import { sceneFor } from '../src/core/story';
-import type { Difficulty, MobId } from '../src/core/types';
+import type { Difficulty, MobId, RegionId } from '../src/core/types';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { FEATS, type FeatId } from '../src/data/feats';
 import { LINKS, LINK_IDS } from '../src/data/links';
@@ -26,8 +26,10 @@ function until(run: Run, done: () => boolean, act: () => void, most = 80): void 
   }
 }
 
+/** 그 차례에 갈 곳. 이야기의 땅을 다 지난 다음은 이튿날 생긴 사냥터다 */
+const home = (tier: number): RegionId => REGION_IDS[tier] ?? densIn('void').at(-1)!;
 /** 그 사냥터의 주인과 겨룰 만한 일행 */
-const party = (tier: number, difficulty?: Difficulty): Run => outfit(squad('warrior', REGIONS[REGION_IDS[tier]!].advise + 3, 7, difficulty), tier);
+const party = (tier: number, difficulty?: Difficulty): Run => outfit(squad('warrior', REGIONS[home(tier)].advise + 3, 7, difficulty), Math.min(tier, REGION_IDS.length - 1));
 
 const hunt = (run: Run, mobs: MobId[], choose?: Choose): void => void fight(run, place(run, mobs), choose);
 
@@ -151,7 +153,8 @@ describe('의뢰', () => {
 
   it('사냥터가 열리는 만큼 부탁이 붙고 마지막에는 모두 붙는다', () => {
     const run = squad('warrior', 9);
-    const seen = REGION_IDS.map((_, tier) => posted(run, tier).length);
+    // 맨 뒤는 이튿날이다
+    const seen = [...REGION_IDS, 'void'].map((_, tier) => posted(run, tier).length);
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
     expect(seen[0]).toBeGreaterThan(0);
     expect(seen.at(-1)).toBe(QUESTS.length);
@@ -166,7 +169,7 @@ describe('의뢰', () => {
 
   it.each(QUESTS)('$title: 실제로 해서 끝낼 수 있다', ({ id, tier }) => {
     const run = party(tier);
-    enter(run, firstFloor(REGION_IDS[tier]!));
+    enter(run, firstFloor(home(tier)));
     accept(run, id);
     until(run, () => fulfilled(run, id), () => labor(run, id));
     finish(run, id);
@@ -227,6 +230,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   passkings: { tier: 5, act: (r) => densIn('goblin').forEach((id) => hunt(r, [denOf(id).king])) },
   hauntkings: { tier: 6, act: (r) => densIn('haunt').forEach((id) => hunt(r, [denOf(id).king])) },
   swampkings: { tier: 6, act: (r) => densIn('lake').forEach((id) => hunt(r, [denOf(id).king])) },
+  updatekings: { tier: 7, act: (r) => densIn('void').forEach((id) => hunt(r, [denOf(id).king])) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */
@@ -273,6 +277,23 @@ describe('기록', () => {
       }
       expect(carve(run).length, land).toBe(1);
     }
+  });
+
+  it('부탁을 모두 들어준 기록은 그 바퀴까지 나온 것만 센다. 이튿날 나온 부탁은 이튿날부터 센다', () => {
+    const run = squad('warrior', 25);
+    const [first, ...rest] = QUESTS.filter((q) => q.tier < REGION_IDS.length);
+    const fresh = QUESTS.filter((q) => q.tier >= REGION_IDS.length);
+    const help = (r: Run, list: readonly { id: QuestId }[]): void => list.forEach(({ id }) => (r.quests[id] = { done: true }));
+    help(run, rest);
+    expect(carve(run)).not.toContain('quests');
+    help(run, [first!]);
+    const next = structuredClone(run);
+    expect(carve(run)).toContain('quests');
+    nextLoop(next);
+    help(next, fresh.slice(1));
+    expect(carve(next)).not.toContain('quests');
+    help(next, fresh);
+    expect(carve(next)).toContain('quests');
   });
 
   it('산삼 잎은 쓰러지지 않고 지지만, 산삼을 이기면 도감에 물리친 것으로 적힌다', () => {

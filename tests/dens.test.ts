@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { isRun } from '../src/app/storage';
 import { summon } from '../src/core/battle';
 import { gearStep } from '../src/core/loot';
-import { CHARM_OF, charmFrom, cleared, closeBattle, count, enter, flagged, floorOf, goTown, knownRegions, lordsDown, met, newRun, nextLoop, openBattle, openChest, openDens, openRegions, placeOf, regionOf, type Run } from '../src/core/run';
+import { CHARM_OF, charmFrom, cleared, closeBattle, count, enter, flagged, floorOf, goTown, knownRegions, lordsDown, madeRegions, met, newRun, nextLoop, openBattle, openChest, openDens, openRegions, placeOf, regionOf, type Run } from '../src/core/run';
 import { clockOf, goalOf, markSeen, sceneFor, songOf } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, DEN_MOBS, denOf } from '../src/data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
-import { BOSS_IDS, KING_IDS, MOBS, keeperOf, retinue } from '../src/data/mobs';
+import { BOSS_IDS, KING_IDS, LOOP_LEVELS, MOBS, keeperOf, retinue } from '../src/data/mobs';
 import type { DenId } from '../src/core/types';
 import { clearFloor, copy, outfit, squad, win } from './play';
 
@@ -25,15 +25,18 @@ function past(seed = 3): Run {
 }
 
 describe('열리는 때', () => {
-  it('딸린 땅의 주인을 이기면 열리고, 다음 바퀴에는 다시 닫힌다', () => {
+  it('딸린 땅의 주인을 이기면 열리고, 다음 바퀴에는 다시 닫힌다. 다음 바퀴에 생기는 곳은 그 바퀴 내내 열려 있다', () => {
     const run = newRun('mage', 3);
     expect(openDens(run)).toEqual([]);
     const after = past();
     expect(openDens(after)).toEqual(densIn('meadow'));
     expect(knownRegions(after)).toEqual([...openRegions(after), ...densIn('meadow')]);
+    // 아직 생기지 않은 곳은 있는 줄도 모른다
+    expect(madeRegions(after)).toEqual([...REGION_IDS, ...DEN_IDS.filter((id) => !denOf(id).since)]);
     nextLoop(after);
-    expect(openDens(after)).toEqual([]);
+    expect(openDens(after)).toEqual(densIn('void'));
     expect(knownRegions(after)).toEqual([...REGION_IDS, ...DEN_IDS]);
+    expect(madeRegions(after)).toEqual(knownRegions(after));
   });
 
   it('곁 사냥터를 돌아도 이야기의 길은 그대로다', () => {
@@ -79,11 +82,19 @@ describe('얻는 것', () => {
   });
 
   it('장비는 큰 사냥터와 그다음 사이의 힘을 갖는다', () => {
-    for (const id of DEN_IDS) {
+    for (const id of DEN_IDS.filter((x) => !denOf(x).since)) {
       const { land } = denOf(id);
       const next = REGION_IDS[REGION_IDS.indexOf(land) + 1];
       expect(gearStep(REGIONS[id].tier, 0)).toBeGreaterThan(gearStep(REGIONS[land].tier, 0));
       if (next) expect(gearStep(REGIONS[id].tier, 0)).toBeLessThan(gearStep(REGIONS[next].tier, 0));
+    }
+  });
+
+  it('나중 바퀴에 생기는 곳의 장비는 그 바퀴에서 권장 레벨이 비슷한 땅들 사이의 힘을 갖는다', () => {
+    for (const id of DEN_IDS.filter((x) => denOf(x).since)) {
+      const { since, advise } = denOf(id);
+      const step = gearStep(REGIONS[id].tier, since!);
+      for (const r of REGION_IDS) expect(Math.sign(gearStep(REGIONS[r].tier, since!) - step), `${id} ${r}`).toBe(Math.sign(REGIONS[r].advise + since! * LOOP_LEVELS - advise));
     }
   });
 
@@ -145,7 +156,7 @@ describe('저장본', () => {
 
   // 저장본의 depth는 이 배열의 번호다. 차례가 바뀌면 이미 공개한 판이 엉뚱한 곳에서 열린다
   it('공개한 층의 번호가 바뀌지 않는다', () => {
-    expect(ALL_FLOORS.slice(0, FLOORS.length + 36).map((f) => f.id)).toEqual([
+    expect(ALL_FLOORS.slice(0, FLOORS.length + 43).map((f) => f.id)).toEqual([
       'meadow1', 'meadow2', 'ratden1', 'ratden2', 'foxden1', 'foxden2', 'goblin1', 'goblin2', 'haunt1', 'haunt2', 'lake1', 'lake2', 'void1',
       'beehill1', 'frogpond1', 'anthill1', 'cabbage1', 'ricefield1', 'molehill1',
       'snakepit1', 'centden1', 'mushroom1', 'oldwell1', 'granary1',
@@ -153,6 +164,7 @@ describe('저장본', () => {
       'owlwood1', 'badgerden1', 'bamboo1', 'pinepass1', 'cicadavale1', 'burntpass1',
       'graveyard1', 'oldhouse1', 'silkhouse1', 'belltower1', 'lanternyard1', 'shrine1',
       'mosquito1', 'crocriver1', 'mudflat1', 'carpfalls1', 'reedbed1', 'watermill1',
+      'blankfield1', 'scrapyard1', 'dinovale1', 'snowfield1', 'dunes1', 'cloudsea1', 'testroom1',
     ]);
   });
 });

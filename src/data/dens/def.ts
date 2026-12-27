@@ -47,6 +47,10 @@ export interface BeastDef {
   faceless?: true;
   /** 몸의 아래쪽이 물에 잠겨 그림자가 지지 않는다 */
   sunk?: true;
+  /** 지워지는 중이라 쓰러지면 네모난 조각으로 흩어진다 */
+  erased?: true;
+  /** 기계라 중독, 겁먹음, 홀림이 듣지 않는다 */
+  numb?: true;
   /** 걸음새와 기본 공격의 모양. 적지 않으면 두 발로 걷고 할퀸다 */
   gait?: Gait;
   strike?: Strike;
@@ -112,6 +116,8 @@ export interface DenDef<D extends DenId = DenId> {
   name: string;
   /** 딸려 있는 큰 사냥터. 그곳의 주인을 이기면 열린다 */
   land: StoryRegion;
+  /** 처음 생기는 바퀴. 적으면 주인을 이기지 않아도 그 바퀴부터 열려 있고, 몹의 레벨과 장비도 그 바퀴를 처음으로 친다 */
+  since?: number;
   /** 팻말에 적힌 권장 레벨 */
   advise: number;
   /** 처음 들어섰을 때의 장면 */

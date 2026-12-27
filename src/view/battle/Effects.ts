@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
 import { stack } from '../../fonts';
+import type { Plate } from '../../scale';
 import { thump } from '../thump';
 import { GROUNDED } from './acts';
 
@@ -19,6 +20,9 @@ const SIZES = [
 export const SWAY = 24;
 /** 아무리 빨리 돌려도 느껴져야 하는 길이(ms) */
 const LEAST = { freeze: 30, shake: 140, flash: 90, hold: 330, fade: 200 };
+
+/** 비켜 뜬 말풍선도 말하는 사람의 머리 위에 이만큼은 걸친다(도트) */
+const TAIL = 8;
 
 export type Rgb = [number, number, number];
 interface Anchor {
@@ -49,6 +53,8 @@ export class Effects {
     private readonly scene: Phaser.Scene,
     /** 왼쪽 끝이 x인 글자가 올라갈 수 있는 가장 높은 자리 */
     private readonly ceiling: (x: number) => number,
+    /** 말풍선이 그 밑에 숨으면 안 되는 위쪽의 판들. 자리는 캔버스의 도트로 잰다 */
+    private readonly signs: () => readonly Plate[],
   ) {}
 
   get rate(): number {
@@ -202,13 +208,24 @@ export class Effects {
     for (const [f, drop] of this.floats) if (Math.abs(f.centerX - v.home.x) < f.width / 2) drop();
   }
 
+  /** 말풍선의 자리. 위쪽 판에 눌려 내려가면 얼굴을 덮으므로, 판을 비켜 가장 높이 뜰 수 있는 곳을 고른다. 말하는 사람 위는 벗어나지 않는다 */
+  private bubbleSpot(v: Anchor, w: number, h: number): { x: number; y: number } {
+    const inside = (x: number): number => Phaser.Math.Clamp(Math.round(x), 2, this.scene.scale.width - w - 2);
+    const signs = this.signs();
+    const mid = inside(v.home.x - w / 2);
+    const spots = [mid, ...signs.flatMap((p) => [inside(p.left - w - 2), inside(p.right + 2)])].filter((x) => x === mid || Math.abs(x + w / 2 - v.home.x) < w / 2 - TAIL).map((x) => {
+      const under = signs.filter((p) => p.right > x && p.left < x + w).map((p) => p.bottom + 2);
+      return { x, y: Math.round(Math.max(2, v.home.y - v.tall - h - 8, ...under)) };
+    });
+    return spots.reduce((a, s) => (s.y < a.y || (s.y === a.y && Math.abs(s.x - mid) < Math.abs(a.x - mid)) ? s : a));
+  }
+
   bubble(v: Anchor, text: string): void {
     const { scene } = this;
     const t = scene.add.text(0, 0, text, { fontFamily: FONT, fontSize: '12px', color: '#f0e8d8', wordWrap: { width: 132, useAdvancedWrap: true } }).setDepth(9701);
     const w = t.width + 10;
     const h = t.height + 6;
-    const x = Phaser.Math.Clamp(Math.round(v.home.x - w / 2), 2, scene.scale.width - w - 2);
-    const y = Math.round(Math.max(this.ceiling(x) + 2, v.home.y - v.tall - h - 8));
+    const { x, y } = this.bubbleSpot(v, w, h);
     const box = new Phaser.Geom.Rectangle(x, y, w, h);
     // 새 말이 덮는 옛 말은 치운다
     for (const [old, drop] of this.bubbles) if (Phaser.Geom.Intersects.RectangleToRectangle(old, box)) drop();

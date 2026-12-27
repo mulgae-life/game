@@ -5,7 +5,7 @@ import { josa } from '../../korean';
 import type { Battle, BattleEvent, Command, MobId, MobSkillId, Tell, Unit } from '../../types';
 import { hurt, type Hit } from '../damage';
 import { blotted, foeTarget, lost, unleash } from '../foes';
-import { clearStatus, has, living, setStatus } from '../state';
+import { clearStatus, has, living, setStatus, unitOf } from '../state';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
 export interface BossRule {
@@ -83,6 +83,13 @@ export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId,
   ev.push(hit);
   const erased = blotted(ev, u, to, skill);
   return { to, braced, erased, hit, dealt: erased ? 0 : smite(b, ev, u, to, skill, { sure }) };
+}
+
+/** 지난번에 본 뒤로 왕을 새로 때린 사람들. 한 사람이 움직일 때마다 보므로, 이번에 움직인 사람의 일이 없으면 모두 되받아친 것이다. 늦게 떨어진 별처럼 나서서 친 것이 아닌 것은 뺀다 */
+export function blows(b: Battle, u: Unit): Unit[] {
+  const from = u.mem.heedAt === b.round ? (u.mem.heed ?? 0) : 0;
+  Object.assign(u.mem, { heedAt: b.round, heed: b.landed.length });
+  return [...new Set(b.landed.slice(from).filter((l) => l.to === u.uid && !l.bonus).map((l) => l.by))].map((uid) => unitOf(b, uid));
 }
 
 /** 왕의 규칙이 세는 것을 바꾸고 화면에 알린다 */

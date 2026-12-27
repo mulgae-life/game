@@ -18,6 +18,7 @@ import { MOBS, isBoss } from '../src/data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCES, thrift } from '../src/data/skills';
 import { STATUSES, statusOf } from '../src/data/status';
 import { PLACES } from '../src/data/town';
+import { TRAITS } from '../src/data/traits';
 import { CHAPTERS } from '../src/ui/guide';
 import { beastEntry, folkOf } from '../src/ui/guide/beasts';
 import type { Block, Entry, Pic, Reader } from '../src/ui/guide/block';
@@ -206,6 +207,8 @@ describe('설명서의 글', () => {
         if (trait?.id === 'lazy') u.mem.stirred = 1;
         // 땅속으로 숨기로 했으면 다음 턴에 솟구친다
         u.status.under = u.plan?.kind === 'skill' && MOB_SKILLS[u.plan.skill].buries ? 1 : 0;
+        // 태엽이 다 풀리면 한 턴 멎어 도로 감는다
+        if (trait?.id === 'unwind') u.form = (i + 1) % (TRAITS.unwind.turns + 1) === TRAITS.unwind.turns ? 1 : 0;
         // 턴마다 번갈아 자세를 바꾸는 것이 있다
         b.round += 1;
       }

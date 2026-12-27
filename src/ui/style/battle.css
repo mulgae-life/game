@@ -196,6 +196,28 @@
 .boss-dial.hot .on {
   background: #ff8c50;
 }
+/* 앞으로 할 일을 칸마다 한 글자로 적은 차례표. 지금 칸은 밝게, 지난 칸은 흐리게, 가장 아픈 칸은 붉게 적는다 */
+.boss-dial.listed {
+  grid-auto-columns: auto;
+}
+.boss-dial.listed i {
+  height: auto;
+  padding-inline: calc(2 * var(--u));
+  line-height: 1.15;
+}
+.boss-dial .worst {
+  color: #ff9c78;
+}
+.boss-dial.listed .on {
+  color: var(--ink);
+  text-shadow: none;
+}
+.boss-dial .on.worst {
+  background: #ff8c50;
+}
+.boss-dial .past {
+  opacity: 0.4;
+}
 /* 상태 그림 위에 겹쳐 뜬다. 그 자리가 가장 긴 기술 이름보다 좁으면 왼쪽의 눈금까지 잠깐 덮는다. 덧붙인 말은 자리가 모자라면 아랫줄로 밀려나 보이지 않는다 */
 .boss-call {
   display: flex;
@@ -800,6 +822,10 @@
   padding: 0 calc(3 * var(--u));
   background: var(--ink);
   color: #ff9c78;
+}
+/* 이 명령으로 때리면 왕의 눈금이 우리에게 좋게 움직인다 */
+.act-read.boon {
+  color: #f8e888;
 }
 /* 앞사람이 걸어 둔 것과 이어지는 기술 */
 .act-link {

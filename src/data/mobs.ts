@@ -1,4 +1,4 @@
-import type { BossId, ClassId, Elem, ItemId, KingId, LordId, MobId, MobSkillId, StanceId } from '../core/types';
+import type { BossId, ClassId, Elem, ItemId, KingId, LordId, MobId, MobSkillId, StanceId, StatusId } from '../core/types';
 import { DEN_IDS, DENS, DEN_MOBS, denWith, strays } from './dens';
 import type { RuleDef } from './kings';
 import type { Trait } from './traits';
@@ -49,6 +49,8 @@ export interface MobDef {
   hover?: number;
   /** 지워지는 중이라 쓰러지면 네모난 조각으로 흩어진다 */
   erased?: boolean;
+  /** 기계라 중독, 겁먹음, 홀림이 듣지 않는다 */
+  numb?: boolean;
   /** 싸우는 법을 바꾸는 성질 */
   trait?: Trait;
   /** 모습(form)마다 잘 듣는 것과 안 듣는 것. 모습이 더 많으면 마지막 것을 쓴다 */
@@ -138,6 +140,9 @@ export const isLord = among(BOSS_IDS);
 export const isBoss = among<BossId>([...BOSS_IDS, ...KING_IDS]);
 /** 제자리를 떠나지 못하는 것. 알, 꽃봉오리, 실뭉치 같은 것이다 */
 export const planted = (id: MobId): boolean => MOBS[id].still === true || MOBS[id].trait?.id === 'bloom';
+/** 기계에게 듣지 않는 상태 */
+export const NUMB_TO: readonly StatusId[] = ['poison', 'fear', 'charm'];
+export const numbTo = (id: MobId | undefined, s: StatusId): boolean => id !== undefined && MOBS[id].numb === true && NUMB_TO.includes(s);
 /** 주인이나 왕과 싸울 때만 나오는 것 */
 export const retinue = (id: BossId): MobId[] => BOSS_SIDE[id] ?? (isLord(id) ? [] : strays(denWith(id)));
 /** 그것을 데리고 나오는 주인이나 왕 */

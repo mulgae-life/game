@@ -47,6 +47,8 @@ interface Look {
   /** 전투의 하늘에 별을 띄우는지 */
   stars?: boolean;
   footing: Footing;
+  /** 물 자리에 구름이 깔려 있어 디뎌도 철벅거리지 않는다 */
+  dry?: boolean;
 }
 
 /** 굴의 지도 바깥 색 */
@@ -67,7 +69,7 @@ const STORY: Record<StoryRegion, Look> = {
 };
 
 /** 바깥 색이나 밟는 소리가 딸린 땅이나 보통 굴과 다른 곁 사냥터. 바깥 색은 벽 윗면의 빛깔에 맞춘다 */
-const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
+const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing' | 'dry'>>> = {
   wolfden: { backdrop: '#241c1c', footing: 'step_grass' },
   deerwood: { backdrop: '#2c4828', footing: 'step_grass' },
   spiderwood: { backdrop: '#182038', footing: 'step_grass' },
@@ -92,6 +94,13 @@ const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing'>>> = {
   carpfalls: { backdrop: '#0c2830', footing: 'step_stone' },
   reedbed: { backdrop: '#0c1020', footing: 'step_grass' },
   watermill: { backdrop: '#2c2420', footing: 'step_wood' },
+  blankfield: { backdrop: '#2c4828', footing: 'step_grass' },
+  scrapyard: { backdrop: '#241c1c', footing: 'step_stone' },
+  dinovale: { backdrop: '#1c3020', footing: 'step_grass' },
+  snowfield: { backdrop: '#7c8c98', footing: 'step_grass' },
+  dunes: { backdrop: '#a07c50', footing: 'step_grass' },
+  cloudsea: { backdrop: '#283858', footing: 'step_grass', dry: true },
+  testroom: { backdrop: '#303840', footing: 'step_wood' },
 };
 
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */
@@ -157,7 +166,7 @@ export function fieldTile(f: Field, region: RegionId, road: Set<number>, x: numb
 }
 
 /** 사냥터의 한 칸을 밟는 소리. 물 위의 디딤이거나 바로 아래가 물이면 철벅거린다 */
-export const footingOf = (f: Field, region: RegionId, p: Pt): Footing => (f.water[at(f, p.x, p.y)] || f.water[at(f, p.x, p.y + 1)] ? 'step_water' : LOOKS[region].footing);
+export const footingOf = (f: Field, region: RegionId, p: Pt): Footing => (!LOOKS[region].dry && (f.water[at(f, p.x, p.y)] || f.water[at(f, p.x, p.y + 1)]) ? 'step_water' : LOOKS[region].footing);
 
 /** 입구에서 끝까지 난 두 칸 너비의 흙길 */
 export function roadOf(f: Field, region: RegionId, goal: Pt | null): Set<number> {

@@ -2,13 +2,13 @@ import { fulfilled, underway } from '../core/deeds';
 import { endOf, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import {
-  beaten, chestGuard, cleared, count, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, lordsDown, lowerFlag, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
+  beaten, chestGuard, cleared, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, lastNight, leader, lordsDown, lowerFlag, openChest, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils,
 } from '../core/run';
 import { errandOf, lordAhead, onlineOf, quarryOf, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
 import type { BossId, CharmId, RegionId } from '../core/types';
-import { REGIONS, densIn } from '../data/floors';
+import { REGIONS } from '../data/floors';
 import { CHARMS } from '../data/gear';
 import { isLord } from '../data/mobs';
 import { ITEMS, ITEM_IDS } from '../data/items';
@@ -219,7 +219,7 @@ export class Walk implements FieldHooks {
 
   /** 주인을 잡은 뒤에 달라진 것 */
   private news(region: RegionId): string {
-    const dens = densIn(region).length;
+    const dens = densAt(this.h.run, region).length;
     return `${REGIONS[region].name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.${dens > 0 ? ` 성문의 지도에 둘레의 사냥터 ${dens}곳도 열렸다.` : ''}`;
   }
 

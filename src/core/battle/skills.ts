@@ -6,9 +6,10 @@ import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost,
 import { charmOf } from '../../data/gear';
 import { STATUSES, statusOf } from '../../data/status';
 import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { burning, critRate, ducks, lasting, mended, plainDamage, skims, smart, soaks, spurns, worn, type Hit } from './damage';
+import { bounces, burning, critRate, ducks, glimmers, lasting, mended, novelty, plainDamage, skims, smart, soaks, spurns, swells, worn, type Hit } from './damage';
 import { linksOn, timesOf } from './links';
 import { BAD, aimable, around, bearer, buried, dozes, fallen, foretold, has, living, moveNo, poised, reachable, seen, shaken, unitOf, weakest } from './state';
+import { turnOf } from './turn';
 
 // 아군 기술의 값, 대상, 위력. 명령 화면의 예상치도 여기서 나온다
 
@@ -59,7 +60,8 @@ export function force(u: Unit, w: Blow, hp = u.hp, mp = u.mp): number {
 export function inkCost(u: Unit, id: SkillId): number | null {
   const lack = mpCost(u, id) - u.mp;
   if (lack <= 0) return 0;
-  return u.arts.includes('bloodink') && !SKILLS[id].mpShare ? lack * ARTS.bloodink.by : null;
+  const by = u.arts.includes('bloodink') ? ARTS.bloodink.by : charmOf(u)?.dries;
+  return by && !SKILLS[id].mpShare ? lack * by : null;
 }
 
 /** 체력을 모두 거는 기술이 남기는 체력 */
@@ -112,6 +114,9 @@ export function skillTargets(b: Battle, u: Unit, id: SkillId): Unit[] {
 /** 이 일이 띤 성질 */
 export const elemOf = (cmd: Command): Elem | undefined => (cmd.kind === 'skill' ? SKILLS[cmd.skill] : cmd.kind === 'combo' ? COMBOS[cmd.combo] : undefined)?.blow?.elem;
 
+/** 놀랄 만큼 요란한 일인지. 모두를 때리는 기술과 합격기다. 한 턴 뒤에 떨어지는 별은 쓸 때 조용하다 */
+export const rackets = (cmd: Command): boolean => cmd.kind === 'combo' || (cmd.kind === 'skill' && SKILLS[cmd.skill].target === 'foes' && !SKILLS[cmd.skill].later);
+
 /** 이 사람이 이 기술을 다시 쓸 때까지 기다리는 턴. 오래 기다리는 것을 앞당기는 노리개가 있다 */
 export const waitOf = (u: Unit, id: SkillId): number => (SKILLS[id].wait < 2 ? SKILLS[id].wait : SKILLS[id].wait - (charmOf(u)?.hastes ?? 0));
 
@@ -160,7 +165,8 @@ export function pierced(b: Battle, u: Unit, id: SkillId, to: Unit, pose: StanceI
   const { blow, through, reach } = SKILLS[id];
   if (!blow || !through) return [];
   const power = force(u, through) * masteryBoost(masteryLv(u, id));
-  return behind(b, to).map((x) => ({ to: x, n: plainDamage(b, u, seen(x), power * timesOf(linksOn(b, u, id, x), 'rate'), { kind: 'skill', raw: blow.raw, elem: blow.elem, near: reach === 'near', wide: true }, pose) }));
+  const move = moveNo({ kind: 'skill', skill: id }, pose);
+  return behind(b, to).map((x) => ({ to: x, n: felt(x, plainDamage(b, u, seen(x), power * timesOf(linksOn(b, u, id, x), 'rate'), { kind: 'skill', raw: blow.raw, elem: blow.elem, near: reach === 'near', wide: true, move }, pose)) }));
 }
 
 /** 인과응보를 익힌 도사가 고칠 때 다치는 적. 가장 약해진 적이다 */
@@ -197,14 +203,27 @@ export function swings(u: Unit, given?: StatusId): number[] {
   return on('echo') ? [...hits, STATUSES.echo.by] : hits;
 }
 
-/** 다음 턴에 떨어지는 것을 셈할 때의 모습. 이번 턴의 자세 pose는 지난 턴의 것이 되고, 한 턴 남은 상태는 그 전에 풀린다 */
-const later = (u: Unit, pose: StanceId): Unit => ({ ...u, stance: 'normal', mem: { ...u.mem, pose: STANCE_IDS.indexOf(pose) }, status: Object.fromEntries(Object.entries(u.status).filter(([, left]) => left > 1)) });
+/** 다음 턴에 떨어지는 것을 셈할 때의 모습. 이번 턴의 자세 pose는 지난 턴의 것이 되고, 한 턴 남은 상태는 그 전에 풀린다. 하는 일에 따라 생긴 빈틈도 그때는 없다고 본다 */
+const later = (u: Unit, pose: StanceId): Unit => ({ ...u, stance: 'normal', mem: { ...u.mem, pose: STANCE_IDS.indexOf(pose), soft: 0 }, status: Object.fromEntries(Object.entries(u.status).filter(([, left]) => left > 1)) });
 
-/** 여러 대를 이어 칠 때 한 대마다의 피해. 날쌘 적이 첫 대를 피하는 것과, 앞의 대가 껍데기를 깎고 깨뜨린 것까지 셈한다. 받아 주지 않거나 비껴 서는 적에게는 한 대도 들어가지 않는다 */
-function flurry(b: Battle, u: Unit, to: Unit, powers: number[], how: Hit, pose: StanceId): number[] {
-  if (spurns(b, u, to, how) || skims(u, to, pose)) return powers.map(() => 0);
+/** 신기루가 걷히기 전에 움직여 헛것을 치게 될지 */
+export const tooSoon = (b: Battle, u: Unit, to: Unit, cmd: Command, pose: StanceId): boolean => glimmers(u, to) && turnOf(b, u, pose, cmd) > turnOf(b, to, to.stance);
+/** 등딱지에 튕기거나 숫자가 넘쳐 다치지 않으면 0 */
+export const felt = (to: Unit, amount: number): number => (bounces(to, amount) || swells(to, amount) ? 0 : amount);
+
+/** 여러 대를 이어 칠 때 한 대마다의 피해. 날쌘 적이 첫 대를 피하는 것과, 앞의 대가 껍데기를 깎고 깨뜨린 것까지 셈한다. 받아 주지 않거나 비껴 서거나 신기루뿐인 적에게는 한 대도 들어가지 않는다 */
+function flurry(b: Battle, u: Unit, to: Unit, powers: number[], how: Hit, pose: StanceId, cmd: Command): number[] {
+  if (spurns(b, u, to, how) || skims(u, to, pose) || (!how.wide && tooSoon(b, u, to, cmd, pose))) return powers.map(() => 0);
   const lost = !how.wide && ducks(b, u, to) ? 1 : 0;
-  return powers.map((n, i) => (i < lost ? 0 : plainDamage(b, u, worn(to, i - lost), n, how, pose)));
+  /** 앞의 대들을 맞은 뒤의 모습 */
+  let now = to;
+  return powers.map((n, i) => {
+    if (i < lost) return 0;
+    const amount = plainDamage(b, u, now, n, how, pose);
+    const dealt = felt(now, amount);
+    now = worn(now, amount);
+    return dealt;
+  });
 }
 
 /** 한 사람만 겨눈 이 기술을 날쌘 적이 피하는지. 피하면 묻는 것도 걸리는 것도 없다 */
@@ -212,10 +231,10 @@ export const dodges = (b: Battle, u: Unit, id: SkillId, to: Unit): boolean => {
   const { blow, feasts, later: slow, target } = SKILLS[id];
   return (blow !== undefined || feasts !== undefined) && !slow && target !== 'foes' && ducks(b, u, to);
 };
-/** 적이 이 기술을 피하거나, 지난 턴과 같은 수라서 흘려 내거나, 겨루기를 사양하거나, 맹공을 비껴 서거나, 번개라서 먹어 치우는지 */
+/** 적이 이 기술을 피하거나, 신기루만 서 있거나, 지난 턴과 같은 수라서 흘려 내거나, 겨루기를 사양하거나, 맹공을 비껴 서거나, 번개라서 먹어 치우는지 */
 export function evades(b: Battle, u: Unit, id: SkillId, to: Unit, pose: StanceId = u.stance): boolean {
-  const { blow, feasts, later: slow } = SKILLS[id];
-  if (dodges(b, u, id, to)) return true;
+  const { blow, feasts, later: slow, target } = SKILLS[id];
+  if (dodges(b, u, id, to) || (target === 'enemy' && tooSoon(b, u, to, { kind: 'skill', skill: id }, pose))) return true;
   return (blow !== undefined || feasts !== undefined) && !slow && (foretold(u, to, moveNo({ kind: 'skill', skill: id }, 'normal')) || spurns(b, u, to) || skims(u, to, pose) || soaks(to, blow?.elem));
 }
 
@@ -247,7 +266,8 @@ export function blowsOf(b: Battle, u: Unit, cmd: Aimed, stance: StanceId): numbe
   const to = seen(unitOf(b, cmd.target));
   /** 지난 턴과 같은 수라 한 대도 맞히지 못하는지 */
   const read = foretold(u, to, moveNo(cmd, pose));
-  const swing = (given?: StatusId): number[] => flurry(b, u, to, pose === 'counter' && !given ? counterBlows(u) : swings(u, given).map((x) => u.atk * x), { kind: 'hit', follows: given !== undefined }, pose);
+  const move = cmd.kind === 'combo' ? 0 : moveNo(cmd, pose);
+  const swing = (given?: StatusId): number[] => flurry(b, u, to, pose === 'counter' && !given ? counterBlows(u) : swings(u, given).map((x) => u.atk * x), { kind: 'hit', follows: given !== undefined, move }, pose, cmd);
   if (cmd.kind === 'attack') return read ? [0] : swing();
   if (cmd.kind === 'combo') {
     const { blow } = COMBOS[cmd.combo];
@@ -257,19 +277,19 @@ export function blowsOf(b: Battle, u: Unit, cmd: Aimed, stance: StanceId): numbe
     // 여러 번 터지는 것은 적들에게 흩어지므로 한 명 몫만 셈한다
     const [share, times] = blow.times ? [blow.times / foes, Math.max(1, Math.round(blow.times / foes))] : [1, 1];
     const power = (comboForce(u, unitOf(b, cmd.mate)) * comboRate(blow, foes) * share) / times;
-    return flurry(b, u, to, new Array<number>(times).fill(power), { kind: 'skill', raw: true, pure: blow.pure, elem: blow.elem, wide: COMBOS[cmd.combo].target === 'foes', lit: has(unitOf(b, cmd.mate), 'moonlit'), duo: true }, pose);
+    return flurry(b, u, to, new Array<number>(times).fill(power), { kind: 'skill', raw: true, pure: blow.pure, elem: blow.elem, wide: COMBOS[cmd.combo].target === 'foes', lit: has(unitOf(b, cmd.mate), 'moonlit'), duo: true }, pose, cmd);
   }
   const s = SKILLS[cmd.skill];
   if (s.follows) return read ? [0] : swing(s.gives!.status);
   if (!s.blow) return [];
   if (read && !s.later) return [0];
-  const how: Hit = { kind: 'skill', raw: s.blow.raw, elem: s.blow.elem, near: s.reach === 'near', wide: s.target === 'foes' || s.later, bonus: s.later };
+  const how: Hit = { kind: 'skill', raw: s.blow.raw, elem: s.blow.elem, near: s.reach === 'near', wide: s.target === 'foes' || s.later, bonus: s.later, move: s.later ? 0 : move };
   const power = force(u, s.blow) * masteryBoost(masteryLv(u, cmd.skill));
-  if (s.later) return [plainDamage(b, later(u, pose), later(to, to.stance), power, how)];
+  if (s.later) return [felt(to, plainDamage({ ...b, round: b.round + 1 }, later(u, pose), later(to, to.stance), power * novelty(u, move), how))];
   // 치기 전에 제 몸에 거는 힘은 이번 한 방부터 듣는다
   const lift = s.own === 'first' && s.gives && !has(u, s.gives.status) ? (statusOf(s.gives.status).deals ?? 1) : 1;
   const once = power * lift * timesOf(sparked(b, u, cmd.skill, to, pose), 'rate') * (s.blow.crit ? critRate(u) : 1);
-  return flurry(b, u, to, has(u, 'echo') ? [once, once * STATUSES.echo.by] : [once], how, pose);
+  return flurry(b, u, to, has(u, 'echo') ? [once, once * STATUSES.echo.by] : [once], how, pose, cmd);
 }
 
 /** 명령을 고르는 화면에 보여 줄 예상치. 피해나 회복이 없는 명령은 null */

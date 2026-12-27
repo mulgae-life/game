@@ -1,6 +1,7 @@
 import type { Battle, BattleEvent, BossId, Command, KingId, LordId, MobId, Unit } from '../../types';
 import type { RuleDef } from '../../../data/kings';
 import { KING_IDS, MOBS, isBoss } from '../../../data/mobs';
+import { avalanche } from './avalanche';
 import { blaze, quenches } from './blaze';
 import { bout } from './bout';
 import { brood } from './brood';
@@ -15,16 +16,20 @@ import { gumiho } from './gumiho';
 import { hex } from './hex';
 import { hoard } from './hoard';
 import { imugi } from './imugi';
+import { lag } from './lag';
 import { lesson } from './lesson';
 import { loan } from './loan';
 import { lure } from './lure';
 import { molt } from './molt';
 import { moon } from './moon';
 import { pack } from './pack';
+import { patch } from './patch';
 import { plates } from './plates';
+import { program } from './program';
 import { queue } from './queue';
 import { ratlord } from './ratlord';
 import { reaper } from './reaper';
+import { redlight } from './redlight';
 import { regrow } from './regrow';
 import { robber } from './robber';
 import { volley } from '../foes';
@@ -35,8 +40,10 @@ import { shove } from './shove';
 import { shuffle } from './shuffle';
 import { sky } from './sky';
 import { song } from './song';
+import { stars } from './stars';
 import { suitors } from './suitors';
 import { swallow } from './swallow';
+import { thirst } from './thirst';
 import { tie } from './tie';
 import { trio } from './trio';
 import { turncoat } from './turncoat';
@@ -46,7 +53,7 @@ import { wheel } from './wheel';
 
 const LORDS: Record<LordId, BossRule> = { tusk, ratlord, gumiho, dokkaebi, reaper, imugi, bulgasari };
 /** 왕의 규칙은 자료에 적힌 수치로 짜 맞춘다. 같은 규칙을 여러 왕이 나눠 쓴다 */
-const MAKE: { [K in RuleDef['kind']]: (d: Extract<RuleDef, { kind: K }>) => BossRule } = { brood, swallow, plates, sky, suitors, molt, segments, regrow, dark, crowd, pack, web, trio, shuffle, moon, robber, duel, shove, song, blaze, feast, hoard, tie, turncoat, queue, hex, loan, lure, lesson, climb, bout, wheel };
+const MAKE: { [K in RuleDef['kind']]: (d: Extract<RuleDef, { kind: K }>) => BossRule } = { brood, swallow, plates, sky, suitors, molt, segments, regrow, dark, crowd, pack, web, trio, shuffle, moon, robber, duel, shove, song, blaze, feast, hoard, tie, turncoat, queue, hex, loan, lure, lesson, climb, bout, wheel, lag, program, redlight, avalanche, thirst, stars, patch };
 function kingly(id: KingId): BossRule {
   const { rule } = MOBS[id];
   if (!rule) throw new Error(`규칙이 없는 왕입니다: ${id}`);

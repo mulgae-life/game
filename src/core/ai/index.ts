@@ -1,12 +1,12 @@
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, blockedBy, braceOf, called, canAct, counterBlows, countersOf, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
 import { again, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { SURE, leads, partnerIn, without, type Orders } from './foresee';
-import { courtWorth, foiled } from './kings';
-import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View } from './view';
+import { courtWorth, foiled, strikes, stung } from './kings';
+import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hazy, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View } from './view';
 
 export type { Orders } from './foresee';
 
@@ -41,14 +41,25 @@ function dealOf(v: View, stance: StanceId): number {
   const { firsts = 0, packs = 0, shifts = 0 } = charmOf(v.me) ?? {};
   const { pose } = v.me.mem;
   const lift = (s: StanceId): number => (packs > 0 && inStep(v.b, v.me, s) ? 1 + packs : 1) * (pose !== undefined && STANCE_IDS[pose] !== s ? 1 + shifts : 1);
-  return (STANCES[stance].deal * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
+  return (STANCES[readAs(v.b, stance)].deal * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
+}
+
+/** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘칠지는 한 대의 세기에 달려 있어, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
+function sent(v: View, { cmd, later }: Idea, h: Idea['hits'][number], stance: StanceId): number {
+  if (later) return h.n;
+  const { id } = traitOf(h.to) ?? {};
+  if ((id !== 'thick' && id !== 'overflow') || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance);
+  const sum = (pose: StanceId): number => blowsOf(v.turn, v.me, { ...cmd, target: h.to.uid }, pose).reduce((n, x) => n + x, 0);
+  const plain = sum('normal');
+  // 보통 자세로 한 대도 들어가지 않으면 치명타가 보태는 평균만 얹는다
+  return sum(stance) * (plain > 0 ? h.n / plain : critMean(v.me));
 }
 
 /** 이 적이 움직이기 전에 확실히 쓰러뜨리거나, 기대는 것을 없애거나, 싸움을 끝내는지 */
 function fells(v: View, i: Idea, stance: StanceId, f: Unit): boolean {
   if (i.later || sooner(v, stance, i.cmd, f) < 1) return false;
   // 나보다 늦게 움직이는 사람이 깎을 몫은 아직 남아 있다
-  const down = i.hits.filter((h) => (h.n - (h.last ?? 0)) * dealOf(v, stance) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
+  const down = i.hits.filter((h) => (sent(v, i, h, stance) - (h.last ?? 0) * dealOf(v, stance)) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
   return down.some((x) => x.uid === f.uid || x.mob === v.b.boss || leans(f, x) || trails(f, x));
 }
 
@@ -70,9 +81,9 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   const i = stance === 'counter' && idea.cmd.kind === 'attack' ? { ...idea, hits: [], gain: 0, draws: 0 } : idea;
   // 턴 끝에 떨어지는 것은 자세와 상관없이 들어간다
   const deal = i.later ? 1 : dealOf(v, stance);
-  /** 몸을 숨기려는 적에게는 그보다 먼저 움직여야 닿고, 물결을 타는 적에게는 맹공이 닿지 않는다 */
-  const open = (f: Unit): number => (!i.later && skims(v.me, atTurn(v, f), stance) ? 0 : eludes(i, f) ? sooner(v, stance, i.cmd, f) : 1);
   const aim = 'target' in i.cmd ? i.cmd.target : undefined;
+  /** 몸을 숨기려는 적에게는 그보다 먼저, 신기루를 띄운 적에게는 그보다 늦게 움직여야 닿는다. 물결을 타는 적에게는 맹공이 닿지 않는다 */
+  const open = (f: Unit): number => (!i.later && skims(v.me, atTurn(v, f), stance) ? 0 : eludes(i, f) ? sooner(v, stance, i.cmd, f) : f.uid === aim && hazy(v, f) ? 1 - sooner(v, stance, i.cmd, f) : 1);
   const mark = v.foes.find((f) => f.uid === aim);
   // 겨눈 적이 숨어 버리면 나서지 않으므로 얻는 것도 치르는 것도 없다
   let n = i.gain * (mark ? open(mark) : 1);
@@ -92,10 +103,11 @@ function score(v: View, idea: Idea, stance: StanceId): number {
     struck += back.struck;
   }
   for (const h of i.hits) {
-    const amount = h.n * deal + (h.burst ?? 0);
+    const hit = sent(v, i, h, stance);
+    const amount = hit + (h.burst ?? 0);
     const last = (h.last ?? 0) * deal;
     const odds = open(h.to);
-    dealt += Math.min(h.to.hp, h.n * deal) * odds;
+    dealt += Math.min(h.to.hp, hit) * odds;
     if (h.to.mob === v.b.boss) struck += amount * odds;
     const how = { burns: h.burns, near: i.near, later: i.later, last, top: (h.top ?? 0) * deal };
     n += blowWorth(v, h.to, amount, how) * odds;
@@ -129,9 +141,11 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   const { pipes = 0 } = charmOf(v.me) ?? {};
   const low = pipes > 0 && dealt > 0 ? weakest(v.mates.filter((m) => m.uid !== v.me.uid)) : null;
   if (low) n += hpWorth(v, low, low.hp, Math.min(low.maxHp, low.hp + dealt * pipes));
-  const [brace, calm] = [braceOf(v.me, stance), i.still ? 1 - (charmOf(v.me)?.still ?? 0) : 1];
+  // 준 피해의 얼마를 뒤늦게 한 번 더 입히는 노리개가 있다
+  n += harmWorth(v, dealt * (charmOf(v.me)?.lags ?? 0));
+  const [brace, calm] = [braceOf(v.me, readAs(v.b, stance)), i.still ? 1 - (charmOf(v.me)?.still ?? 0) : 1];
   const take = taking(brace, calm * swell);
-  const draws = i.draws * brace * calm;
+  const draws = (i.draws + stung(v, order)) * brace * calm;
   // 불을 보고 달려드는 것이나 되받아치는 것에 곧바로 쓰러질 일은 하지 않는다
   if (draws >= hp) return -Infinity;
   const wound = Math.max(0, incoming(v, v.me.uid, take) + draws);
@@ -142,8 +156,10 @@ function score(v: View, idea: Idea, stance: StanceId): number {
     const risk = (left: number): number => peril(next, v.me.uid, Math.max(1, Math.min(v.me.maxHp, left - wound - toll + v.care)), { keep: (t) => (felled.has(t.from) ? 0 : 1) });
     n -= lifeWorth(v, 0.3) * (risk(hp) - risk(hp + i.paid));
   }
-  const { guards, draws: sips = 0 } = charmOf(v.me) ?? {};
+  const { guards, draws: sips = 0, bides = 0 } = charmOf(v.me) ?? {};
   if (stance === 'guard') n += mpWorth(v, v.me, Math.min(v.me.maxMp - v.me.mp, v.me.maxMp * sips)) + shakenOff(v);
+  // 수비로 맞으면 다음 턴에 더 아프게 때리는 노리개가 있다
+  if (stance === 'guard' && bides) n += harmWorth(v, rateOf(v, v.me) * bides) * (1 - v.threats.filter((t) => t.to === v.me.uid).reduce((p, t) => p * (1 - t.odds * t.lands), 1));
   // 수비로 넘기면 껍데기가 생기는 노리개는 다음 턴의 한 대를 막아 준다. 이번 턴에 나를 노리는 가장 큰 한 대로 어림한다
   if (stance === 'guard' && guards && !v.me.mem.shell) n += hpWorth(v, v.me, v.me.maxHp - (1 - TRAITS.shell.by) * Math.max(0, ...v.threats.filter((t) => t.to === v.me.uid).map((t) => t.amount)), v.me.maxHp);
   // 버티지 못할지도 모르면 크게 꺼린다
@@ -175,8 +191,11 @@ function riposte(v: View, { cmd, pulls, hides }: Idea): { n: number; toll: numbe
 
 /** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다. 건드리지 않은 느긋한 것은 싸울 상대로 치지 않는다 */
 function survey(b: Battle, u: Unit, given: Orders, free: readonly Unit[], mine?: Order): View {
-  const v = look(b, u, given, mine, free);
-  return v.foes.every(dozes) ? look(b, u, {}, undefined, free) : v;
+  const seen = look(b, u, given, mine, free);
+  const v = seen.foes.every(dozes) ? look(b, u, {}, undefined, free) : seen;
+  // 신기루는 걷힌 것으로 두고 셈한다. 늦게 움직여야 닿는 것은 자세마다 따로 본다
+  for (const x of [v.b, v.turn]) for (const f of living(x, 'enemy')) if (traitOf(f)?.id === 'mirage') f.form = 0;
+  return v;
 }
 
 /** 자세까지 정한 일 하나의 값어치 */
@@ -188,7 +207,9 @@ interface Weighed {
   line?: string;
 }
 /** 왕에게 주는 피해. 함께 막아 낼 수 있는지를 볼 때 쓴다 */
-const struckBy = (v: View, i: Idea, stance: StanceId): number => i.hits.reduce((n, h) => n + (h.to.mob === v.b.boss ? h.n * dealOf(v, stance) + (h.burst ?? 0) : 0), 0);
+const struckBy = (v: View, i: Idea, stance: StanceId): number => i.hits.reduce((n, h) => n + (h.to.mob === v.b.boss ? sent(v, i, h, stance) + (h.burst ?? 0) : 0), 0);
+/** 내 차례나 자세에 따라 맞을 사람이 달라지는 적인지. 줄의 끝을 노리거나, 보통 자세인 사람만 문다 */
+const sways = (f: Unit): boolean => queues(f) || traitOf(f)?.id === 'probe';
 /** 이 전망에서 할 만한 일과 자세마다의 값어치 */
 function weigh(v: View, ideas: Idea[]): Weighed[] {
   const lean = leanOf(v);
@@ -204,10 +225,10 @@ function weigh(v: View, ideas: Idea[]): Weighed[] {
     const foil = foiled(v, { stance, cmd: i.cmd }, struckBy(v, i, stance));
     return foil?.boss.uid === f.uid && foil.odds >= 0.5;
   };
-  // 줄의 끝을 노리는 적은 내가 비킨 자리에 선 사람을 문다. 그 몫을 빼지 않으면 서로 물러서다가 가장 약한 사람이 맞는다
-  const shoved = v.foes.some(queues) ? onOthers(v) : 0;
+  // 내가 비키면 다른 사람이 물린다. 그 몫을 빼지 않으면 서로 물러서다가 가장 약한 사람이 맞는다
+  const shoved = v.foes.some(sways) ? onOthers(v) : 0;
   const all = ideas.flatMap((i) =>
-    (i.hits.length > 0 ? poses : calmly).filter((stance) => meets(v, stance, i.cmd) && (stance === 'guard' || i.cut || threats.every((f) => stops(i, stance, f)))).map((stance) => ({ idea: i, order: { stance, cmd: i.cmd }, n: score(v, i, stance) - shoved })));
+    (i.hits.length > 0 ? poses : calmly).filter((stance) => meets(v, stance, i.cmd) && (readAs(v.b, stance) === 'guard' || i.cut || threats.every((f) => stops(i, stance, f)))).map((stance) => ({ idea: i, order: { stance, cmd: i.cmd }, n: score(v, i, stance) - shoved })));
   return has(v.me, 'dizzy') ? blurred(v, all) : all;
 }
 /** 어지러우면 누구를 칠지 모른다. 한 적만 겨누는 일은 누구를 겨누든 모두의 평균으로 본다 */
@@ -223,9 +244,9 @@ function blurred(v: View, list: Weighed[]): Weighed[] {
 /** 값어치가 가장 큰 것. 할 만한 것이 없으면 null */
 const best = (list: readonly Weighed[]): Weighed | null => list.reduce<Weighed | null>((a, x) => (x.n > (a?.n ?? -Infinity) ? x : a), null);
 
-/** 이 명령을 내면 나보다 먼저 움직이는 사람들. 아직 움직이지 않은 사람만 무는 적이 있으면, 그보다 먼저 움직일 확률도 함께 적는다 */
+/** 이 명령을 내면 나보다 먼저 움직이는 사람들. 아직 움직이지 않은 사람만 무는 적이 있으면 그보다 먼저 움직일 확률을, 보통 자세만 무는 적이 있으면 그 자세인지를 함께 적는다 */
 const before = (b: Battle, u: Unit, given: Orders, { stance, cmd }: Order): string =>
-  [...Object.entries(given).filter(([uid, o]) => turnOf(b, unitOf(b, uid), o.stance, o.cmd) > turnOf(b, u, stance, cmd)).map(([uid]) => uid), ...living(b, 'enemy').filter((f) => traitOf(f)?.id === 'dart').map((f) => leads(b, u, stance, cmd, f).toFixed(1))].join();
+  [...(living(b, 'enemy').some((f) => traitOf(f)?.id === 'probe') ? [stance === 'normal'] : []), ...Object.entries(given).filter(([uid, o]) => turnOf(b, unitOf(b, uid), o.stance, o.cmd) > turnOf(b, u, stance, cmd)).map(([uid]) => uid), ...living(b, 'enemy').filter((f) => traitOf(f)?.id === 'dart').map((f) => leads(b, u, stance, cmd, f).toFixed(1))].join();
 
 function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly Unit[]): Order {
   if (hushed(b, u)) return quiet(b, u);
@@ -241,8 +262,8 @@ function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly
     views.set(line, w);
     return { line, w };
   };
-  // 보통은 보통 자세의 차례로 한 번만 내다본다. 줄의 끝을 노리는 적이 있으면 자세마다 맞을 사람이 달라 처음부터 따로 본다
-  const poses: readonly StanceId[] = living(b, 'enemy').some(queues) ? STANCE_IDS : ['normal'];
+  // 보통은 보통 자세의 차례로 한 번만 내다본다. 자세마다 맞을 사람이 달라지는 적이 있으면 처음부터 따로 본다
+  const poses: readonly StanceId[] = living(b, 'enemy').some(sways) ? STANCE_IDS : ['normal'];
   const lines = new Map<string, Weighed[]>();
   const list = poses.flatMap((stance): Weighed[] => {
     const { line, w } = at({ ...PLAIN, stance });

@@ -1,13 +1,14 @@
 import { BESTIARY } from '../data/bestiary';
 import { ALL_FLOORS, REGIONS } from '../data/floors';
+import { charmOf } from '../data/gear';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { DUMMIES, YARD_FLOOR } from '../data/yard';
 import { FULL, startBattle } from './battle';
 import { statsOf } from './party';
 import { makeRng } from './rng';
-import { count, leader, type Run } from './run';
-import type { Battle, BattleEvent, BattleResult, BossId, ClassId, FloorId, LinkId, MobId } from './types';
+import { count, leader, loopIn, type Run } from './run';
+import type { Battle, BattleEvent, BattleResult, BossId, ClassId, FloorId, LinkId, MobId, MobSkillId } from './types';
 
 // 서당의 연습장. 판에는 손대지 않고 싸워 보고, 저마다 한 일을 센다
 
@@ -40,7 +41,7 @@ export const rivalsOf = (run: Run): Rival[] => [
 /** 모두 기운이 가득한 채, 기세까지 채우고 시작한다. 적은 주인공의 레벨에 맞춰 세진다 */
 export const openYard = (run: Run, r: Rival, seed: number): Battle =>
   startBattle({
-    rng: makeRng(seed), floor: r.floor, mobs: r.mobs, rows: r.rows, boss: r.boss, bag: { ...run.bag }, loop: run.loop, difficulty: run.difficulty, momentum: FULL, flags: run.flags,
+    rng: makeRng(seed), floor: r.floor, mobs: r.mobs, rows: r.rows, boss: r.boss, bag: { ...run.bag }, loop: loopIn(run, ALL_FLOORS.find((f) => f.id === r.floor)!.region), difficulty: run.difficulty, momentum: FULL, flags: run.flags,
     heroes: run.party.map((h) => ({ ...h, hp: statsOf(h).maxHp, mp: statsOf(h).maxMp })),
     yard: { level: leader(run).level, tough: r.tough, lordly: r.lordly },
   });
@@ -63,6 +64,12 @@ export interface Drill {
 
 /** 턴마다 다치는 상태가 누구의 몫인지. 그 상태를 거는 기술을 가진 직업이다 */
 const STINGER: Partial<Record<string, ClassId>> = Object.fromEntries(Object.values(SKILLS).flatMap((s) => [s.sting, s.coat].flatMap((g) => (g ? [[g.status, s.cls]] : []))));
+
+/** 우리가 함께 일으켜 왕까지 다치는 기술 */
+const TOPPLING: ReadonlySet<MobSkillId> = new Set(KING_IDS.flatMap((id) => {
+  const { rule } = MOBS[id];
+  return rule?.kind === 'avalanche' ? [rule.slide] : rule?.kind === 'stars' ? [rule.rain] : [];
+}));
 
 /** 턴의 사건을 읽어 저마다 한 일을 센다 */
 export class Ledger {
@@ -98,10 +105,14 @@ export class Ledger {
         case 'skill':
         case 'mobskill':
         case 'item':
-          this.by = [e.uid];
+          this.by = e.t === 'mobskill' && TOPPLING.has(e.skill) ? Object.keys(people) : [e.uid];
           break;
         case 'combo':
           this.by = [...e.uids];
+          break;
+        case 'quirk':
+          // 뒤늦게 들어가는 피해는 그 노리개를 단 사람의 몫이다
+          if (e.trait === 'late') this.by = b.units.filter((u) => charmOf(u)?.lags).map((u) => u.uid);
           break;
         case 'link':
           fired.add(e.link);

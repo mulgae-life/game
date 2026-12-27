@@ -26,7 +26,7 @@ export const shuffle = (d: Shuffle): BossRule => {
     plan(b, _ev, u) {
       takeStance(b, u);
       if (u.form === 0) {
-        if (u.mem.due) intend(u, d.dig, undefined, { text: d.hint, tone: 'info' });
+        if (u.mem.sinks) intend(u, d.dig, undefined, { text: d.hint, tone: 'info' });
         else improvise(b, u, d.moves);
         return;
       }
@@ -43,7 +43,7 @@ export const shuffle = (d: Shuffle): BossRule => {
 
     act(b, ev, u) {
       if (casts(u, d.dig)) {
-        delete u.mem.due;
+        delete u.mem.sinks;
         u.form = 1;
         ev.push({ t: 'act', uid: u.uid }, { t: 'mobskill', uid: u.uid, skill: d.dig, targets: [u.uid] }, { t: 'form', uid: u.uid, form: 1 });
         setStatus(ev, u, 'under', d.turns);
@@ -66,7 +66,7 @@ export const shuffle = (d: Shuffle): BossRule => {
     after(b, ev, u, actor) {
       if (u.hp <= 0) return;
       if (u.form === 0) {
-        if ((u.mem.mark ?? u.hp) - u.hp >= u.maxHp * d.each) u.mem.due = 1;
+        if ((u.mem.mark ?? u.hp) - u.hp >= u.maxHp * d.each) u.mem.sinks = 1;
         return;
       }
       if (!has(u, 'under')) {

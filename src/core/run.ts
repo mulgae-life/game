@@ -1,6 +1,6 @@
 import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
 import { DEN_IDS, KING_CHARMS, denOf } from '../data/dens';
-import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
+import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
 import { BOSS_IDS, MOBS, escortOf, isBoss, isLord, keeperOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
@@ -101,10 +101,17 @@ export const lastNight = (run: Run): boolean => run.loop === 0 && lordsDown(run)
 export const cleared = (run: Run): boolean => run.beaten.includes('bulgasari');
 /** 층의 문턱을 넘어 들어갈 수 있는 큰 사냥터 */
 export const openRegions = (run: Run): StoryRegion[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
-/** 들어갈 수 있는 곁 사냥터. 딸린 큰 사냥터의 주인을 이번 바퀴에 이기면 열린다 */
-export const openDens = (run: Run): DenId[] => DEN_IDS.filter((id) => beaten(run, denOf(id).land));
+/** 이 바퀴까지 생긴 사냥터인지. 아직 생기지 않은 곳은 있다는 말도 하지 않는다 */
+const made = (run: Run | null, id: RegionId): boolean => (REGIONS[id].since ?? 0) <= (run?.loop ?? 0);
+export const madeRegions = (run: Run | null): RegionId[] => [...REGION_IDS, ...DEN_IDS].filter((id) => made(run, id));
+/** 이 큰 사냥터의 둘레에 지금 있는 곁 사냥터 */
+export const densAt = (run: Run | null, land: RegionId): DenId[] => densIn(land).filter((id) => made(run, id));
+/** 이 사냥터가 생긴 뒤로 몇 바퀴째인지. 몹의 레벨은 이 수를 따라 오른다 */
+export const loopIn = (run: Run, region: RegionId): number => Math.max(0, run.loop - (REGIONS[region].since ?? 0));
+/** 들어갈 수 있는 곁 사냥터. 딸린 큰 사냥터의 주인을 이번 바퀴에 이기면 열린다. 나중에 생긴 곳은 생긴 바퀴부터 열려 있다 */
+export const openDens = (run: Run): DenId[] => DEN_IDS.filter((id) => (REGIONS[id].since === undefined ? beaten(run, denOf(id).land) : made(run, id)));
 /** 이름을 아는 사냥터. 한 바퀴를 돌았으면 모두 안다 */
-export const knownRegions = (run: Run): RegionId[] => (run.loop > 0 ? [...REGION_IDS, ...DEN_IDS] : [...openRegions(run), ...openDens(run)]);
+export const knownRegions = (run: Run): RegionId[] => (run.loop > 0 ? madeRegions(run) : [...openRegions(run), ...openDens(run)]);
 /** 싸워 본 적이 있는 적. 주인이나 왕과 싸울 때만 나오는 것은 그 주인이나 왕과 함께 안다. meet를 적기 전의 저장본은 물리친 것과 진 것으로 안다 */
 export function met(run: Run, mob: MobId): boolean {
   if (['meet', 'kill', 'lose'].some((k) => count(run, `${k}:${mob}`) > 0)) return true;
@@ -267,7 +274,7 @@ export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   // 고치기 전에는 지는 일이 없다. 그런데 이미 본 장면이 있으면 싸우다 창을 닫은 것이라 처음부터 다시 보여 준다
   if (boss === 'bulgasari' && !flagged(run, 'void-fixed')) run.flags = run.flags.filter((f) => !VOID_SCENES.includes(f));
   return startBattle({
-    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: run.loop, difficulty: run.difficulty,
+    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: loopIn(run, regionOf(run).id), difficulty: run.difficulty,
     momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, purse: run.coins, mended: run.loop > 0 || flagged(run, 'void-fixed'), flags: run.flags,
   });
 }

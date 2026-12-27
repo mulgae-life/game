@@ -8,9 +8,9 @@ import { ITEMS } from '../../data/items';
 import { MOBS, isBoss } from '../../data/mobs';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
-import { burning, hurt, lasting, lose, mend, raise, refill, rouse, wager } from './damage';
+import { burning, glimmers, hurt, lasting, lose, mend, novelty, raise, refill, rouse, wager, whiff } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, burstOf, counterBlows, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
+import { behind, blockedBy, burstOf, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
 import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, setStatus, sting, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
@@ -31,10 +31,10 @@ export function heroAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Comm
 
 /** 하려던 것을 못 하게 된 사람이 대신 하는 일 */
 export const alone = (b: Battle, target?: string): Command => ({ kind: 'attack', target: target ?? living(b, 'enemy')[0]!.uid });
-/** 하려던 것을 못 하게 되어 그냥 친다. 수를 읽는 적도 이것을 이번 턴의 수로 본다 */
+/** 하려던 것을 못 하게 되어 그냥 친다. 수를 읽는 적도 이것을 이번 턴의 수로 본다. 반격 자세라도 나서서 친 것이라 되받아친 수가 아니다 */
 export function instead(b: Battle, ev: BattleEvent[], u: Unit, target?: string): Command {
   const cmd = alone(b, target);
-  u.mem.move = moveNo(cmd, u.stance);
+  u.mem.move = moveNo(cmd, 'normal');
   attack(b, ev, u, target);
   return cmd;
 }
@@ -79,6 +79,11 @@ function perform(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { 
 function share(b: Battle, ev: BattleEvent[], u: Unit): void {
   const { resting } = charmOf(u) ?? {};
   if (resting) for (const x of around(b, u.side)) mend(ev, x, x.maxHp * resting, { by: u.uid });
+}
+
+/** 쉬거나 불을 다룬 사람은 몸에 밴 한기가 녹는다 */
+export function thaw(b: Battle, ev: BattleEvent[], who: readonly Unit[], cmd: Command): void {
+  if (cmd.kind === 'rest' || elemOf(cmd) === 'fire') for (const u of who) clearStatus(b, ev, u, 'chilled');
 }
 
 /** 붙들린 사람이 저를 가둔 것을 안에서 때린다. 왕의 배 속이거나 실뭉치거나 물속이다 */
@@ -156,7 +161,7 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
   to.counters += 1;
   ev.push({ t: 'melee', uid: to.uid, target: from.uid, counter: true });
   const { downs } = b;
-  for (const x of struckBack(b, to, from)) for (const power of counterBlows(to)) hurt(b, ev, to, x, power, { kind: 'hit' });
+  for (const x of struckBack(b, to, from)) for (const power of counterBlows(to)) hurt(b, ev, to, x, power, { kind: 'hit', move: moveNo({ kind: 'attack', target: x.uid }, 'counter') });
   relish(b, ev, to, downs);
   if (to.side === 'ally') rouse(b, 2);
 }
@@ -213,18 +218,20 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (!to) return spare(b, ev, u);
   const targets = wide ? pool : [to];
   const { lv, up } = practice(b, ev, u, id);
-  const c: Cast = { b, ev, u, id, s, to, targets, lv, boost: masteryBoost(lv), hp: u.hp, base: s.blow ? force(u, s.blow) : 0, longer: 0, dodged: targets.filter((x) => evades(b, u, id, x)) };
+  const c: Cast = { b, ev, u, id, s, to, targets, lv, boost: masteryBoost(lv), hp: u.hp, base: s.blow ? force(u, s.blow) : 0, longer: 0, dodged: targets.filter((x) => evades(b, u, id, x) || (s.target === 'enemy' && glimmers(u, x))) };
   const eased = pay(c, up);
   const wait = waitOf(u, id);
   if (wait > 0) u.cooldown[id] = wait + 1;
   ev.push({ t: 'skill', uid: u.uid, skill: id, targets: s.follows ? [u.uid] : targets.map((x) => x.uid), lv });
   for (const l of eased) ev.push({ t: 'link', link: l.id, by: u.uid, uid: u.uid });
+  // 때리지 않는 기술은 빗나갔다고 알릴 데가 따로 없다
+  if (!s.blow && !s.follows && !s.feasts) for (const x of c.dodged) whiff(ev, u, x);
 
   if (s.own === 'first') bestow(ev, u, id, lv, u);
   if (s.shakes) for (const x of targets) unearth(b, ev, x);
   if (s.coats) ev.push({ t: 'melee', uid: u.uid, target: to.uid, behind: true });
   if (s.later) {
-    b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost });
+    b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost * novelty(u, moveNo({ kind: 'skill', skill: id }, 'normal')) });
     ev.push({ t: 'log', text: '하늘 끝에서 별 하나가 기울었다', tone: 'good' });
   } else if (s.blow) strike(c);
   if (s.shows) clearStatus(b, ev, u, 'hide');
@@ -248,7 +255,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
 /** 마력과 체력을 낸다. 체력을 덜 내게 해 준 연계를 돌려준다 */
 function pay({ b, ev, u, id, s, to }: Cast, up: boolean): LinkDef[] {
   const cost = mpCost(u, id);
-  const before = u.hp;
+  const [before, full] = [u.hp, u.mp];
   // 숙련이 오른 그 한 번은 마력을 쓰지 않는다. 남은 마력을 태우는 기술은 예외다
   if (s.mpShare) u.mp -= mpSpend(u, id);
   else if (!up) {
@@ -256,6 +263,8 @@ function pay({ b, ev, u, id, s, to }: Cast, up: boolean): LinkDef[] {
     u.mp = Math.max(0, u.mp - cost);
   }
   if (cost > 0) ev.push({ t: 'mp', uid: u.uid, mp: u.mp, gain: 0 });
+  // 마력의 냄새를 맡는 왕이 있다
+  Object.assign(u.mem, { paid: full - u.mp, paidAt: b.round });
   const links = linksOn(b, u, id, to).filter((l) => l.thrift);
   wager(u, stake(u, id, timesOf(links, 'thrift')));
   if (u.hp < before || s.hpCost) ev.push({ t: 'damage', uid: u.uid, amount: before - u.hp, hp: u.hp, kind: 'cost' });
@@ -269,10 +278,13 @@ function strike(c: Cast, share = 1): void {
   const hit = (x: Unit, base: number, wide: boolean): void => {
     if (x.hp <= 0) return;
     const links = c.dodged.includes(x) ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
-    if (share === 1) for (const l of links) ev.push({ t: 'link', link: l.id, by: u.uid, uid: x.uid });
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
+    const at = ev.length;
     const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide });
-    links.forEach((l, i) => release(c, l, x, dealt, extras[i]!));
+    // 튕겨서 들어가지 않은 공격은 걸어 둔 것을 터뜨리지 못한다. 묻은 독은 몸속에 있어 그래도 탄다
+    const lit = links.flatMap((l, i) => (dealt > 0 || l.burst ? [{ l, extra: extras[i]! }] : []));
+    if (share === 1) ev.splice(at, 0, ...lit.map(({ l }): BattleEvent => ({ t: 'link', link: l.id, by: u.uid, uid: x.uid })));
+    for (const { l, extra } of lit) release(c, l, x, dealt, extra);
     if (dealt === 0 || x.hp <= 0) return;
     smear(ev, u, id, bearer(b, x));
   };

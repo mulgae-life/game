@@ -716,6 +716,14 @@ describe('수를 읽는 왕', () => {
     }
   });
 
+  it('기술이 막혀 그냥 치면 반격 자세여도 기본 공격의 수라, 지난 턴에 쳤으면 읽힌다', () => {
+    const [b, u] = face(['mage']);
+    const m = hero(b, 'mage');
+    still(b, { mage: hit(u) });
+    m.mp = 0;
+    expect(parried(still(b, { mage: cast(m, 'fire', u, 1, 'counter') }), u)).toBe(true);
+  });
+
   it('쓰러졌다 되살아난 사람은 쓰지 못한 수를 읽히지 않는다', () => {
     // 쓰기 전에 쓰러졌든 쓰고 나서 쓰러졌든, 일어난 턴에는 아무 수도 쓰지 않았다
     for (const early of [true, false]) {

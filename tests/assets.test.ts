@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
 import { ATLAS, BACKDROP, bossSheet, denSheets, LAND_FX, mobSheet } from '../src/assets';
-import { makeField } from '../src/core/field';
+import { isFord, makeField } from '../src/core/field';
 import { makeRng } from '../src/core/rng';
 import { BESTIARY_IDS } from '../src/data/bestiary';
 import { CLASS_IDS } from '../src/data/classes';
@@ -11,13 +11,13 @@ import { FEATS } from '../src/data/feats';
 import { ALL_FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
 import { ITEMS } from '../src/data/items';
-import { escortOf, isBoss } from '../src/data/mobs';
+import { MOBS, escortOf, isBoss } from '../src/data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TOWN_ROWS } from '../src/data/town';
 import { GEAR_ICON } from '../src/ui/words';
-import { COMBO_ACTS, DUES, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, SPORES, STATUS_ACTS, strikeOf } from '../src/view/battle/acts';
-import { fieldTile, roadOf, townTile, type Tile } from '../src/view/ground';
+import { COMBO_ACTS, DUES, FLAIR, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, strikeOf } from '../src/view/battle/acts';
+import { fieldTile, footingOf, roadOf, townTile, type Tile } from '../src/view/ground';
 
 // 이름이 틀리면 그 순간이 와야 드러나는 것(그림, 효과, 소리)을 미리 찾는다
 
@@ -46,7 +46,7 @@ describe('소리', () => {
   it('기술마다 정한 효과음이 모두 있다', () => {
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined)), ...CLASS_IDS.map((c) => strikeOf(undefined, c))];
     const growls = Object.values(FLAIR).flatMap((f) => [f.growl, f.dials?.up?.sfx, f.dials?.down?.sfx].filter((n) => n !== undefined));
-    expect(missing([...growls, ...[...Object.values(STATUS_ACTS), ...Object.values(DUES)].map((a) => a.sfx), ...CHANGES.flatMap((c) => c.sfx ?? []), ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
+    expect(missing([...growls, ...[...Object.values(STATUS_ACTS), ...Object.values(DUES), ...Object.values(QUIRKS)].map((a) => a.sfx), ...CHANGES.flatMap((c) => c.sfx ?? []), ...[...Object.values(HERO_ACTS), ...Object.values(MOB_ACTS), ...Object.values(COMBO_ACTS), ...strikes].flatMap((a) => [a.sfx, ...('first' in a && a.first ? [a.first] : [])])], sfx)).toEqual([]);
   });
 
   it('부르는 곡이 모두 있다', () => {
@@ -60,6 +60,15 @@ describe('소리', () => {
       else expect(t.end - t.start, name).toBeGreaterThan(30);
     }
   });
+
+  it('물 위의 디딤을 밟으면 철벅거린다. 구름을 밟을 때만 그렇지 않다', () => {
+    const quiet = DEN_IDS.filter((id) => denOf(id).shape === 'isle').filter((id) => {
+      const f = makeField(makeRng(1), ALL_FLOORS.find((d) => d.region === id)!, { mate: null, boss: [], note: null });
+      const spots = f.water.map((_, i) => ({ x: i % f.w, y: Math.floor(i / f.w) }));
+      return footingOf(f, id, spots.find((p) => isFord(f, p.x, p.y))!) !== 'step_water';
+    });
+    expect(quiet).toEqual(['cloudsea']);
+  });
 });
 
 describe('그림', () => {
@@ -72,7 +81,7 @@ describe('그림', () => {
   it('효과가 모두 있다', () => {
     const skills = [...Object.values(SKILLS), ...Object.values(MOB_SKILLS)].map((s) => s.fx).filter((f): f is string => typeof f === 'string' && f !== '');
     const strikes = [...BESTIARY_IDS.map((m) => strikeOf(m, undefined).fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx)];
-    const flairs = [...Object.keys(FLAIR).flatMap(flair), ...SPORES, ...[...Object.values(STATUS_ACTS), ...Object.values(DUES)].map((a) => a.fx)].filter((n) => n !== undefined);
+    const flairs = [...Object.keys(FLAIR).flatMap(flair), ...SPORES, ...[...Object.values(STATUS_ACTS), ...Object.values(DUES), ...Object.values(QUIRKS)].map((a) => a.fx)].filter((n) => n !== undefined);
     expect(missing([...skills, ...strikes, ...flairs, ...Object.values(COMBO_ACTS).map((c) => c.fx), ...Object.keys(GROUNDED), ...written(/(?:strip|fxOn|bless)\('([a-z_0-9]+)'/g)], ATLAS.fx)).toEqual([]);
   });
 
@@ -113,7 +122,8 @@ describe('그림', () => {
     const kept = (names: (string | undefined)[]): string[] => [...new Set(names.flatMap((n) => (n && sheets.get(ATLAS.fx[n]!.sheet)) || []))];
     const dens = DEN_IDS.map(denOf);
     for (const d of dens) {
-      const own = [...Object.keys(d.mobs), d.king].map((m) => strikeOf(m as Parameters<typeof strikeOf>[0], undefined).fx);
+      const traits = Object.keys(d.mobs).flatMap((m) => MOBS[m as keyof typeof MOBS].trait?.id ?? []);
+      const own = [...[...Object.keys(d.mobs), d.king].map((m) => strikeOf(m as Parameters<typeof strikeOf>[0], undefined).fx), ...traits.map((id) => QUIRKS[id]?.fx)];
       const used = kept([...own, ...Object.values(d.skills).map((s) => s.fx), ...flair(d.king)]);
       expect(used.filter((land) => land !== d.land), d.king).toEqual([]);
     }

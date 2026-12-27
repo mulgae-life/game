@@ -1,11 +1,11 @@
-import type { Blaze, Bout, Climb, Hex, Lesson, Loan, Lure, Robber, Shove, Song, Tie, Turncoat, Wheel } from '../../data/kings';
+import type { Avalanche, Blaze, Bout, Climb, Hex, Lesson, Loan, Lure, Patch, Program, Redlight, Robber, Shove, Song, Stars, Thirst, Tie, Turncoat, Wheel } from '../../data/kings';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { around, bannedBy, beatOf, blockedBy, borne, braceOf, canAct, casts, coolOf, debtors, eyed, filled, flouts, flowOf, footing, has, holding, holdsOn, plainDamage, poised, pushed, rattled, seated, spurns, surgeOf, tiedTo, turned, unitOf, wooed } from '../battle';
-import type { Battle, Command, Order, SkillId, StanceId, Unit } from '../types';
+import { around, bannedBy, beatOf, blockedBy, borne, braceOf, canAct, casts, coolOf, debtors, exploits, eyed, filled, flouts, flowOf, footing, has, holding, holdsOn, looksIn, mpSpend, partAt, plainDamage, poised, pushed, rattled, readAs, scented, seated, shines, snowBy, snowLeft, spentBy, spurns, starOf, stepOf, struckBack, surgeOf, tiedTo, turnOf, turned, unitOf, wooed } from '../battle';
+import type { Battle, Command, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
-import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, menace, rateOf, sooner, type View } from './view';
+import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, lifeWorth, menace, rateOf, shaky, sooner, type View } from './view';
 
 // 저마다 다른 것을 겨루는 왕들. 때려서 깎는 값어치 말고, 왕의 규칙이 이 일에 매기는 값을 셈한다
 
@@ -77,7 +77,7 @@ function blaze(v: View, boss: Unit, d: Blaze, { stance, cmd }: Order): number {
 const enough = (v: View, d: Blaze, cool: number, heat: number): boolean => around(v.b, 'ally').some((x) => x.uid !== v.me.uid && !v.given[x.uid]) || cool >= Math.min(d.most, heat);
 
 /** 이 명령이 이번 턴에 이 적을 때리는 것인지. 늦게 떨어지는 것은 아니다 */
-function strikes({ stance, cmd }: Order, to: Unit): boolean {
+export function strikes({ stance, cmd }: Order, to: Unit): boolean {
   if (cmd.kind === 'attack') return stance !== 'counter' && cmd.target === to.uid;
   if (cmd.kind === 'combo') return COMBOS[cmd.combo].target === 'foes' || cmd.target === to.uid;
   if (cmd.kind !== 'skill') return false;
@@ -224,6 +224,108 @@ function wheel(v: View, boss: Unit, d: Wheel, order: Order): number {
   return Math.max(...[...undecided(v), null].map((_, i) => worth(sure + i)));
 }
 
+/** 왕의 규칙이 이 기술로 이 사람을 때릴 때의 피해. 자세는 빼고 셈한다 */
+const blowOf = (v: View, boss: Unit, x: Unit, skill: MobSkillId): number => (has(x, 'vajra') ? 0 : plainDamage(v.b, boss, { ...x, stance: 'normal' }, boss.atk * MOB_SKILLS[skill].power, { kind: 'skill', elem: MOB_SKILLS[skill].elem }));
+/** 그것을 정해 둔 자세로 받은 사람이 잃는 값과 쓰러질 위험. 아직 정하지 않은 사람은 막을 것으로 본다 */
+function wounds(v: View, boss: Unit, x: Unit, skill: MobSkillId, stance: StanceId = poised(unitOf(v.now, x.uid)) ? (v.given[x.uid]?.stance ?? 'guard') : 'normal'): number {
+  const n = blowOf(v, boss, x, skill) * braceOf(x, readAs(v.b, stance));
+  return hpWorth(v, x, x.hp - n, x.hp) + lifeWorth(v, 0.3) * shaky(x.hp, n);
+}
+/** 금강불괴처럼, 이번 턴에 아무것도 닿지 않게 하는 일인지 */
+const shields = ({ cmd }: Order): boolean => cmd.kind === 'skill' && SKILLS[cmd.skill].gives?.status === 'vajra';
+
+/** 차례표대로 움직이는 왕. 한 턴에 크게 때리면 다음 칸이 빠진다 */
+function program(v: View, boss: Unit, d: Program, dealt: number): number {
+  const next = boss.mem.down || boss.mem.popped === v.b.round ? undefined : partAt(boss, d, stepOf(boss, d) + 1);
+  const need = boss.maxHp * d.pops;
+  return next ? tips((boss.mem.struck ?? 0) / need, dealt / need) * castWorth(v, boss, next.skill) : 0;
+}
+
+/** 이 명령으로 움직이는 사람 수. 쉬거나 되받아치려고 기다리는 것은 움직이는 것이 아니다 */
+export const movers = ({ stance, cmd }: Order): number => (cmd.kind === 'combo' ? 2 : cmd.kind === 'rest' || (cmd.kind === 'attack' && stance === 'counter') ? 0 : 1);
+/** 술래가 된 왕. 정한 수를 넘겨 움직이면 들켜서 물리고, 들키지 않고 때린 턴이 이어져야 넘어진다. 더 세게 때릴 사람이 아직 정하지 않았으면 그 사람에게 맡긴다 */
+function redlight(v: View, boss: Unit, d: Redlight, order: Order, dealt: number): number {
+  // 누가 뒤이어 굳히기로 했어도 그 전에 움직이면 들킨다
+  const now = atTurn(v, boss);
+  if (looksIn(now) === null || numbs(now, order)) return 0;
+  const { quota = 0, gauge = 0, saw } = boss.mem;
+  const step = slumpWorth(v, boss, d.falls) / d.streak;
+  const others = Object.entries(v.given).filter(([uid]) => uid !== v.me.uid);
+  const rest = others.reduce((n, [, o]) => n + movers(o), 0);
+  const mine = movers(order);
+  if (mine === 0) return 0;
+  /** 정한 수를 넘겨 움직이다 물릴 사람들이 잃는 값. 먼저 움직이는 사람부터 센다 */
+  const bitten = (list: [string, Order][]): number => {
+    const line = list.filter(([, o]) => movers(o) > 0).map(([uid, o]) => ({ x: unitOf(v.now, uid), o, turn: turnOf(v.now, unitOf(v.now, uid), o.stance, o.cmd) })).sort((a, c) => c.turn - a.turn);
+    // 왕을 굳히는 사람부터는 들키지 않는다
+    const numb = line.findIndex(({ o }) => numbs(unitOf(v.now, boss.uid), o));
+    return (numb < 0 ? line : line.slice(0, numb))
+      .flatMap(({ x, o }) => (o.cmd.kind === 'combo' ? [x, unitOf(v.now, o.cmd.mate)] : [x]).map((y) => ({ y, o }))).slice(quota)
+      .reduce((n, { y, o }) => n + wounds(v, boss, unitOf(v.b, y.uid), d.bite, o.stance), 0);
+  };
+  if (rest + mine > quota) return bitten(others) - bitten([...others, [v.me.uid, order]]) - (rest <= quota && saw !== v.b.round ? step * (gauge + 1) : 0);
+  const better = undecided(v).map((x) => rateOf(v, x)).filter((n) => n > rateOf(v, v.me)).sort((a, c) => c - a);
+  const spared = better[quota - rest - mine];
+  return (spared === undefined ? 0 : -harmWorth(v, spared)) + (dealt > 0 && rest <= quota && strikers(v.b, boss, v.given).length === 0 ? step : 0);
+}
+
+/** 이 명령으로 쌓일 눈과 그럴 확률. 반격 자세로 기다리면 왕을 되받아칠 때만 쌓인다 */
+function snowfall(v: View, boss: Unit, d: Avalanche, order: Order): { n: number; odds: number } {
+  if (strikes(order, boss)) return { n: snowBy(d, order.cmd) * (order.cmd.kind === 'combo' ? 2 : 1), odds: 1 };
+  const met = order.stance === 'counter' ? v.threats.filter((t) => t.near && t.to === v.me.uid && struckBack(v.b, v.me, unitOf(v.b, t.from)).some((x) => x.uid === boss.uid)) : [];
+  return { n: snowBy(d, null), odds: Math.min(1, met.reduce((n, t) => n + t.odds, 0)) };
+}
+/** 때릴수록 산에 눈이 쌓이는 왕. 넘치면 턴이 끝날 때 모두가 덮이고 왕은 파묻힌다 */
+function avalanche(v: View, boss: Unit, d: Avalanche, order: Order): number {
+  const left = snowLeft(boss, d);
+  const { n: mine, odds } = snowfall(v, boss, d, order);
+  if (boss.mem.down || left <= 0 || odds === 0) return 0;
+  const prize = harmWorth(v, boss.maxHp * d.crash) + slumpWorth(v, boss, d.buried);
+  const pain = v.mates.reduce((n, x) => n + (x.uid === v.me.uid ? 0 : wounds(v, boss, x, d.slide)), 0);
+  // 한 겹마다 무너질 날이 그만큼 가까워진다. 무너뜨리는 사람은 앞서 쌓은 몫을 빼고 셈한다
+  const each = Math.max(0, prize - pain) / d.top;
+  return odds * (mine < left ? mine * each : prize - pain - (d.top - left) * each);
+}
+
+/** 이 명령으로 실제로 쓸 마력. 모자라서 체력으로 메우는 몫은 냄새가 나지 않는다 */
+const paysOf = (v: View, { cmd }: Order): number => (cmd.kind === 'skill' ? Math.min(v.me.mp, mpSpend(v.me, cmd.skill)) : 0);
+/** 마력의 냄새를 맡는 왕. 가장 많이 쓴 사람을 덮치고, 아무도 쓰지 않은 턴이 이어지면 떠오른다 */
+function thirst(v: View, boss: Unit, d: Thirst, order: Order): number {
+  return boss.mem.down || paysOf(v, order) > 0 || scented(v.b) ? 0 : (slumpWorth(v, boss, d.beached) / d.dry) * ((boss.mem.gauge ?? 0) + 1);
+}
+
+/** 별을 세는 왕. 아직 쓰지 않은 수로 때리면 별이 켜지고, 새 별이 없는 턴에는 켜진 것이 가려진다 */
+function stars(v: View, boss: Unit, d: Stars, { stance, cmd }: Order, dealt: number): number {
+  const no = starOf(cmd, stance);
+  if (boss.mem.down || dealt <= 0 || no === 0 || shines(boss, no)) return 0;
+  const { gauge = 0, fresh } = boss.mem;
+  const step = (harmWorth(v, boss.maxHp * d.crash) + slumpWorth(v, boss, d.dazed)) / d.top - danger(v, boss) * d.fattens * Math.min(3, v.long);
+  return step * (1 + (fresh === v.b.round ? 0 : Math.min(gauge, d.veils)));
+}
+
+/** 세상을 고치는 왕. 바뀐 것을 써먹어 때리면 버그가 쌓이고, 다 쌓이면 점검에 들어가 멎는다 */
+function patch(v: View, boss: Unit, d: Patch, { stance, cmd }: Order, dealt: number): number {
+  const { law } = v.b;
+  if (boss.mem.down || !law || dealt <= 0) return 0;
+  const crew = cmd.kind === 'combo' ? [{ ...v.me, stance }, unitOf(v.b, cmd.mate)] : [{ ...v.me, stance }];
+  return (slumpWorth(v, boss, d.maint) / d.bugs) * crew.filter((x) => exploits(law, x, x.stance, cmd)).length;
+}
+
+/** 이 명령 때문에 왕의 규칙에 곧바로 더 맞게 될 피해. 자세는 빼고 셈한다. 내 한 대로 눈이 무너지거나, 마력을 가장 많이 써서 덮쳐지는 것이다 */
+export function stung(v: View, order: Order): number {
+  const boss = v.foes.find((f) => f.mob === v.b.boss);
+  const rule = boss && MOBS[boss.mob!].rule;
+  if (!boss || boss.mem.down || shields(order)) return 0;
+  if (rule?.kind === 'avalanche') {
+    const [left, { n, odds }] = [snowLeft(boss, rule), snowfall(v, boss, rule, order)];
+    return left > 0 && n >= left ? blowOf(v, boss, v.me, rule.slide) * odds : 0;
+  }
+  const mine = rule?.kind === 'thirst' && !numbs(boss, order) ? paysOf(v, order) : 0;
+  if (rule?.kind !== 'thirst' || mine === 0) return 0;
+  const prey = scented(v.b);
+  return !prey || mine >= spentBy(v.b, prey) ? blowOf(v, boss, v.me, rule.gulp) : 0;
+}
+
 /** 왕이 이번 턴에 터뜨리려는 큰 한 방을 함께 막아 내는 일이면 그 왕과 막아 낼 확률, 막지 못했을 때 그 한 방이 세지는 배율. 불길을 끌 수 있는 만큼 왕보다 먼저 끄거나, 맞은 것을 담은 배를 터뜨린다 */
 export function foiled(v: View, order: Order, dealt: number): { boss: Unit; odds: number; swells: number } | null {
   const boss = v.acting.find((f) => f.mob === v.b.boss);
@@ -269,6 +371,18 @@ export function courtWorth(v: View, order: Order, dealt: number): number {
       return bout(v, boss!, rule, order, dealt);
     case 'wheel':
       return wheel(v, boss!, rule, order);
+    case 'program':
+      return program(v, boss!, rule, dealt);
+    case 'redlight':
+      return redlight(v, boss!, rule, order, dealt);
+    case 'avalanche':
+      return avalanche(v, boss!, rule, order);
+    case 'thirst':
+      return thirst(v, boss!, rule, order);
+    case 'stars':
+      return stars(v, boss!, rule, order, dealt);
+    case 'patch':
+      return patch(v, boss!, rule, order, dealt);
     default:
       return 0;
   }

@@ -126,6 +126,20 @@ export interface CharmDef {
   echoes?: number;
   /** 지난 턴에 쓴 기술 다음의 기본 공격과, 기본 공격 다음의 기술이 더 아픈 몫 */
   alters?: number;
+  /** 준 피해에서 다음 턴의 끝에 한 번 더 들어가는 몫 */
+  lags?: number;
+  /** 첫 턴에 더 아프게 때리는 몫과, 턴마다 줄어드는 몫 */
+  winds?: { by: number; ebbs: number };
+  /** 우리 가운데 맨 나중에 움직이면 더 아프게 때리는 몫 */
+  trails?: number;
+  /** 수비 자세로 맞은 다음 턴에 더 아프게 때리는 몫 */
+  bides?: number;
+  /** 마력이 모자라면 모자란 만큼의 이만큼 배를 체력으로 치른다 */
+  dries?: number;
+  /** 한 싸움에서 처음 쓰는 기술이 더 아픈 몫 */
+  novel?: number;
+  /** 이만큼의 턴마다 기다리던 기술이 모두 돌아온다 */
+  renews?: number;
   desc: string;
 }
 

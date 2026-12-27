@@ -35,7 +35,8 @@ export class Ending {
     this.h.show();
     await shell.cover(false, 600);
     shell.log.add(`${leader(run).name}의 ${run.loop + 1}일째가 시작됐다`, 'gold');
-    await this.h.story.play({ at: 'town' });
+    // 다음 날 아침의 이야기에 새로 생긴 곳의 소식이 이어진다
+    while (await this.h.story.play({ at: 'town' }));
   }
 
   /** 비석에서 만든 이야기를 다시 본다 */

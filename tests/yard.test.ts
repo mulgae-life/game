@@ -8,8 +8,9 @@ import { Ledger, openYard, rivalsOf, type Drill, type Rival } from '../src/core/
 import { CLASS_IDS, RANK_LEVELS } from '../src/data/classes';
 import { BOSS_IDS, KING_IDS, MOBS } from '../src/data/mobs';
 import { DUMMIES } from '../src/data/yard';
-import type { Battle, BattleEvent, ClassId, Order, Rank } from '../src/core/types';
-import { REST, all, does } from './kit';
+import type { Avalanche, Stars } from '../src/data/kings';
+import type { Battle, BattleEvent, ClassId, KingId, Order, Rank, Unit } from '../src/core/types';
+import { REST, all, does, hit } from './kit';
 
 /** 그 레벨의 일행이 지금까지 만난 주인을 모두 이긴 판 */
 function runAt(level: number, party: ClassId[] = CLASS_IDS, build = 0): Run {
@@ -197,6 +198,41 @@ describe('저마다 한 일', () => {
     const ledger = new Ledger(b);
     ledger.read(resolveRound(b, Object.fromEntries(living(b, 'ally').map((x) => [x.uid, REST]))));
     expect(Object.entries(ledger.drill.people).map(([id, p]) => [id, p.dealt > 0])).toEqual(living(b, 'ally').map((x) => [x.uid, x === u]));
+  });
+
+  /** 왕 하나와 맞선 연습장. 명령을 주지 않은 사람은 쉰다 */
+  const facing = (king: KingId): { b: Battle; f: Unit; go: (orders?: Partial<Record<ClassId, Order>>) => Record<string, number> } => {
+    const run = Object.assign(runAt(30), { loop: 1 });
+    run.tally[`kill:${king}`] = 1;
+    const b = openYard(run, rivalsOf(run).find((r) => r.id === king)!, 1);
+    const ledger = new Ledger(b);
+    const go = (orders: Partial<Record<ClassId, Order>> = {}): Record<string, number> => {
+      for (const u of living(b, 'ally')) u.hp = u.maxHp;
+      ledger.read(resolveRound(b, Object.fromEntries(living(b, 'ally').map((u) => [u.uid, orders[u.cls!] ?? REST]))));
+      return Object.fromEntries(b.units.flatMap((u) => (u.cls ? [[u.cls, ledger.drill.people[u.uid]!.dealt]] : [])));
+    };
+    return { b, f: living(b, 'enemy')[0]!, go };
+  };
+
+  it.each(CLASS_IDS)('늦은 엄니로 뒤늦게 들어간 피해는 단 사람(%s)의 몫이다', (cls) => {
+    const { b, f, go } = facing('tyrant');
+    b.units.find((u) => u.cls === cls)!.charm = 'lagtusk';
+    const first = go({ [cls]: hit(f) });
+    const lost = f.hp;
+    const next = go();
+    expect(lost).toBeGreaterThan(f.hp);
+    expect(next).toEqual({ ...first, [cls]: first[cls]! + lost - f.hp });
+  });
+
+  it.each(['mammoth', 'stargazer'] as const)('우리가 함께 일으킨 일에 %s까지 다친 것은 고르게 나눈다', (king) => {
+    const { f, go } = facing(king);
+    const rule = MOBS[king].rule as Avalanche | Stars;
+    f.mem.gauge = rule.top - 1;
+    const lost = f.hp;
+    const { mage, ...rest } = go({ mage: hit(f) });
+    const each = Math.round((f.maxHp * rule.crash) / 4);
+    expect(rest).toEqual({ warrior: each, rogue: each, taoist: each });
+    expect(Math.abs(lost - f.hp - each * 3 - mage!)).toBeLessThanOrEqual(2);
   });
 
   it('화상과 독은 그 상태를 거는 직업의 몫이고, 고친 체력은 고친 사람의 몫이다', () => {

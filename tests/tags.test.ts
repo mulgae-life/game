@@ -132,8 +132,8 @@ describe('겨눈 적을 가리키는 세모', () => {
   it('글이 없으면 머리 바로 위, 있으면 글을 덮지 않는 자리에 뜬다', () => {
     const [bare, told] = [mob({ x: 100, y: 120 }), mob({ x: 200, y: 120 }, deed('사냥한다'))];
     const tags = tagsOf([bare, told], open());
-    expect(arrowOf(bare, null, [], open())).toBe(bare.top - 4);
-    const at = arrowOf(told, tags[1]!, [tags[1]!], open());
+    expect(arrowOf(bare, null, [], [], open())).toBe(bare.top - 4);
+    const at = arrowOf(told, tags[1]!, [tags[1]!], [], open());
     expect(shared(ink(told, at), inked(tags[1]!))).toBe(0);
     expect(at).toBeLessThan(told.top);
   });
@@ -142,7 +142,7 @@ describe('겨눈 적을 가리키는 세모', () => {
     const s = mob({ x: 100, y: 120 }, deed('사냥한다'));
     const low: Sky = { ...open(), roof: () => s.top - 24 };
     const [t] = tagsOf([s], low);
-    const at = arrowOf(s, t!, [t!], low);
+    const at = arrowOf(s, t!, [t!], [], low);
     expect(at).toBeGreaterThan(t!.y);
     expect(shared(ink(s, at), inked(t!))).toBe(0);
   });
@@ -150,6 +150,15 @@ describe('겨눈 적을 가리키는 세모', () => {
   it('제 글의 위에 남의 글이 있으면 그것도 덮지 않는다', () => {
     const [up, low] = [mob({ x: 104, y: 92 }, deed('3턴 뒤 깨어난다')), mob({ x: 100, y: 120 }, deed('사냥한다'))];
     const tags = tagsOf([up, low], open()) as Tag[];
-    for (const [s, t] of [[up, tags[0]!], [low, tags[1]!]] as const) for (const o of tags) expect(shared(ink(s, arrowOf(s, t, tags, open())), inked(o))).toBeLessThan(40);
+    for (const [s, t] of [[up, tags[0]!], [low, tags[1]!]] as const) for (const o of tags) expect(shared(ink(s, arrowOf(s, t, tags, [], open())), inked(o))).toBeLessThan(40);
+  });
+
+  it('제 글의 위에 뒷줄에 선 몸이 있으면 제 이마로 내려온다', () => {
+    const [back, front] = [mob({ x: 212, y: 84 }), mob({ x: 200, y: 130 }, deed('사냥한다'))];
+    const tag = tagsOf([back, front], open())[1]!;
+    const at = (others: readonly Box[]): number => arrowOf(front, tag, [tag], others, open());
+    expect(shared(ink(front, at([])), back.body!)).toBeGreaterThan(60);
+    expect(shared(ink(front, at([back.body!])), back.body!)).toBe(0);
+    expect(shared(ink(front, at([back.body!])), front.body!)).toBeGreaterThan(60);
   });
 });

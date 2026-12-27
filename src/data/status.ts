@@ -1,4 +1,4 @@
-import type { StatusId } from '../core/types';
+import type { Elem, StatusId } from '../core/types';
 import { fill } from './fill';
 import { TRAITS } from './traits';
 
@@ -17,6 +17,8 @@ export interface StatusDef {
   hits?: number;
   /** 겹쳐 쌓이는 수. 겹마다 배율을 거듭 곱한다 */
   stacks?: number;
+  /** 기술의 성질마다 듣는 정도. 1보다 크면 더 아프다 */
+  bane?: Partial<Record<Elem, number>>;
   /** 자세를 잡지 못한다. drop은 걸리는 순간 잡고 있던 것까지 풀리고, lock은 다음 턴부터다 */
   pose?: 'drop' | 'lock';
   /** 남에게 옮지 않는다. 좋은 상태를 나누는 노리개와 실이 본다 */
@@ -74,6 +76,8 @@ export const STATUSES = {
   bitten: T('bitten', { name: '물림', good: false, shout: '물렸다!', desc: '문 것만 겨눌 수 있다. 그것을 잡거나 씻어 내면 풀려난다.' }),
   drowsy: T('drowsy', { name: '졸음', good: false, shout: '졸음이 온다', desc: '쉬거나 수비 자세를 잡으면 잠들어 다음 턴에 움직이지 못한다. 다른 자세로 움직이면 깬다.' }),
   dizzy: T('dizzy', { name: '어지럼', good: false, shout: '어지럽다!', desc: '하나만 겨눈 공격이 아무 적에게나 간다. 모두를 때리는 기술은 그대로다.' }),
+  chilled: T('chilled', { name: '한기', good: false, stacks: TRAITS.chiller.turns, shout: '오싹하다', desc: '{stacks}겹이 쌓이면 얼어서 다음 턴에 움직이지 못한다. 쉬거나 불 기술을 쓰면 녹는다.' }),
+  wet: T('wet', { name: '젖음', good: false, own: true, bane: { bolt: 1.6, fire: 0.6 }, shout: '젖었다', desc: '번개는 {bane.bolt}배로, 불은 {bane.fire}배로 듣는다' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];

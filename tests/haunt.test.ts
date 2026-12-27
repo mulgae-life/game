@@ -304,16 +304,16 @@ describe('감싸기', () => {
     const bare = cuts();
     will(worm, 'silkwrap');
     const wrapped = turn(b);
-    expect(all(wrapped, 'shell').map((e) => [e.uid, e.left, e.silk])).toEqual([[u.uid, MOB_SKILLS.silkwrap.wraps, true]]);
+    expect(all(wrapped, 'shell').map((e) => [e.uid, e.left, e.wrap])).toEqual([[u.uid, MOB_SKILLS.silkwrap.wraps, 'silk']]);
     expect(cuts() / bare).toBeCloseTo(TRAITS.shell.by);
     const ev = still(b, { warrior: hit(u) });
-    expect([all(ev, 'shell').map((e) => [e.left, e.silk]), marks(ev, 'broken'), cuts() / bare]).toEqual([[[0, true]], [], expect.closeTo(1)]);
+    expect([all(ev, 'shell').map((e) => [e.left, e.wrap]), marks(ev, 'broken'), cuts() / bare]).toEqual([[[0, 'silk']], [], expect.closeTo(1)]);
   });
 
   it('감싼 적을 이어 때릴 때의 예상 피해도 실제와 같다', () => {
     const b = pit(['warrior'], ['dustbug', 'silkworm']);
     const [u, w] = [foe(b), hero(b, 'warrior')];
-    Object.assign(u, { stance: 'normal', mem: { ...u.mem, shell: 1, silk: 1 } });
+    Object.assign(u, { stance: 'normal', mem: { ...u.mem, shell: 1, wrap: 1 } });
     const double = cast(w, 'double', u);
     const told = forecast(b, w, double)!;
     expect(near(sum(damage(still(b, { warrior: double }), u)) / told, 1, 0.12)).toBe(true);
@@ -336,13 +336,13 @@ describe('감싸기', () => {
     const [king, worm] = [foe(b), foe(b, 1)];
     will(worm, 'silkwrap');
     turn(b);
-    expect([king.mem.silk, worm.mem.silk]).toEqual([1, undefined]);
+    expect([king.mem.wrap, worm.mem.wrap]).toEqual([1, undefined]);
     will(worm, 'silkwrap');
     turn(b);
-    expect([king.mem.shell, worm.mem.silk]).toEqual([1, 1]);
+    expect([king.mem.shell, worm.mem.wrap]).toEqual([1, 1]);
     for (let i = 0; i < 12; i++) {
-      Object.assign(king.mem, { shell: 1, silk: 1 });
-      Object.assign(worm.mem, { shell: 1, silk: 1 });
+      Object.assign(king.mem, { shell: 1, wrap: 1 });
+      Object.assign(worm.mem, { shell: 1, wrap: 1 });
       still(b);
       expect(plan(worm)).not.toBe('silkwrap');
     }

@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items';
 import { REGIONS } from '../data/floors';
 import { LOOP_LEVELS } from '../data/mobs';
 import { questOf } from '../data/quests';
-import { healAll, lastNight, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
+import { healAll, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
 import { keepShare, knownSkills, wayFlag, wornBuild, type Step, type Way } from './party';
 import type { Hero, ItemId, SlotId } from './types';
 
@@ -104,4 +104,4 @@ export function choresOf(run: Run): Chore[] {
 }
 
 /** 사냥터를 고르는 화면에 적는 권장 레벨. 바퀴가 돌면 함께 오른다 */
-export const adviseOf = (run: Run, region: keyof typeof REGIONS): number => REGIONS[region].advise + run.loop * LOOP_LEVELS;
+export const adviseOf = (run: Run, region: keyof typeof REGIONS): number => REGIONS[region].advise + loopIn(run, region) * LOOP_LEVELS;

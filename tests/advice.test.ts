@@ -896,7 +896,7 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
       expect(readNature(b, turtle)).toContain(`맨 앞에 선 사람만 문다. 지금대로면 ${hero(b, 'mage').name}다`);
       hero(b, 'mage').status.hide = 3;
       expect(readNature(b, turtle)).toContain(`맨 앞에 선 ${hero(b, 'mage').name}가 숨어 있어 다른 사람을 문다`);
-      Object.assign(bug.mem, { silk: 1, shell: 1 });
+      Object.assign(bug.mem, { wrap: 1, shell: 1 });
       expect(readNature(b, bug)).toContain('실에 감싸여 다음 한 대를 막는다');
     });
   });

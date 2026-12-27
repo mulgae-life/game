@@ -1,5 +1,6 @@
 import type { BossId, DenId, FloorId, MobId, RegionId, StoryRegion } from '../core/types';
-import { DEN_IDS, denFloor, denOf, denProp, type DenPropKind, type ShapeId } from './dens';
+import { DEN_IDS, denFloor, denOf, denProp, type DenDef, type DenPropKind, type ShapeId } from './dens';
+import { LOOP_LEVELS } from './mobs';
 
 /** 소품 이름. 끝의 0·1은 모양이 다른 것, 끝에 숫자가 없으면 움직이는 것 */
 export type PropKind =
@@ -18,6 +19,8 @@ export interface RegionDef {
   tier: number;
   /** 곁 사냥터가 딸려 있는 큰 사냥터. 그곳의 주인을 이기면 열린다 */
   land?: StoryRegion;
+  /** 처음 생기는 바퀴. 없으면 처음부터 있다 */
+  since?: number;
   name: string;
   /** 팻말에 적힌 권장 레벨 */
   advise: number;
@@ -43,10 +46,16 @@ export interface RegionDef {
   seat?: { side: number; back: number };
 }
 
+/** 곁 사냥터의 순서. 나중에 생긴 곳은 그 바퀴에서 권장 레벨이 비슷한 큰 사냥터를 따른다 */
+function tierOf({ land, advise, since = 0 }: DenDef): number {
+  const lands = Object.keys(STORY).length;
+  return since === 0 ? STORY[land].tier + 0.5 : ((advise - since * LOOP_LEVELS - STORY.meadow.advise) * lands) / LOOP_LEVELS;
+}
+
 function den(id: DenId): RegionDef {
-  const { land, name, advise, king, lord, shape, props, scatter, seat } = denOf(id);
+  const { land, since, name, advise, king, lord, shape, props, scatter, seat } = denOf(id);
   return {
-    id, tier: STORY[land].tier + 0.5, land, name, advise, boss: king, bossTitle: lord.title, shape, hostile: true,
+    id, tier: tierOf(denOf(id)), land, since, name, advise, boss: king, bossTitle: lord.title, shape, hostile: true,
     props: Object.entries(props).flatMap(([prop, { count = 1 }]) => new Array<PropKind>(count).fill(denProp(id, prop))), scatter, altar: denProp(id, 'seat'), seat: { side: seat.shade[0], back: seat.back },
   };
 }

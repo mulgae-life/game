@@ -1,0 +1,22 @@
+{
+ "fw": 176,
+ "fh": 144,
+ "ox": 88,
+ "oy": 142,
+ "tall": 131,
+ "rows": [
+  {
+   "idle": 0,
+   "breathe": 1,
+   "hurt": 2
+  },
+  {
+   "idle": 0,
+   "breathe": 1,
+   "strike": 2,
+   "cast": 3,
+   "hurt": 4,
+   "drop": 5
+  }
+ ]
+}

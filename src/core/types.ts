@@ -42,6 +42,13 @@ export interface Dens {
   carpfalls: { mob: 'salmon' | 'mandarin' | 'snakehead' | 'eel'; king: 'carpking'; charm: 'dragonscale'; skill: 'giftswing' | 'punchticket' | 'headram' | 'coilshock' | 'finslap' | 'fallscall' | 'dragonclaw' | 'dragonroar' };
   reedbed: { mob: 'bittern' | 'strider' | 'fishspider' | 'cuckoo' | 'cuckooegg' | 'chick'; king: 'cranescholar'; charm: 'cranesleeve'; skill: 'springneck' | 'iceglide' | 'hookpull' | 'leaveegg' | 'hipshove' | 'reedthrust' | 'sleevedance' | 'flowback' };
   watermill: { mob: 'pondsnail' | 'whirligig' | 'donkey' | 'longhopper'; king: 'millotter'; charm: 'millwheel'; skill: 'servemeal' | 'spinbump' | 'backkick' | 'poledrop' | 'malletblow' | 'millpestle' | 'sluice' | 'eatcake' | 'branblow' | 'grindstone' };
+  blankfield: { mob: 'xhopper' | 'xpheasant' | 'xfrog' | 'xwolf'; king: 'xtusk'; charm: 'lagtusk'; skill: 'glitchkick' | 'filmwhip' | 'boxspill' | 'brushclaw' | 'lagrush' | 'lagroll' };
+  scrapyard: { mob: 'windchick' | 'tindog' | 'magnetcow' | 'bulbfly'; king: 'clocktiger'; charm: 'mainspring'; skill: 'alarmpeck' | 'springbite' | 'hornpull' | 'chargeup' | 'bulbbump' | 'geargrind' | 'ironpaw' | 'steamjet' | 'tighten' | 'rocketfire' };
+  dinovale: { mob: 'clawdino' | 'crestdino' | 'clubdino' | 'pterosaur'; king: 'tyrant'; charm: 'tagflag'; skill: 'clawhook' | 'hornblast' | 'tailhammer' | 'winggust' | 'gotcha' | 'tailsweep' | 'countstomp' };
+  snowfield: { mob: 'penguin' | 'seal' | 'lemming' | 'reindeer'; king: 'mammoth'; charm: 'snowscarf'; skill: 'bellyslide' | 'frostbreath' | 'tumblein' | 'antlercharge' | 'startledash' | 'snowstomp' | 'avalanche' | 'tuskscoop' | 'trunkblow' };
+  dunes: { mob: 'fennec' | 'camel' | 'meerkat' | 'dungbeetle'; king: 'sandwhale'; charm: 'drycanteen'; skill: 'mirrorflash' | 'waterspit' | 'sandkick' | 'sandroll' | 'sandgulp' | 'sandspray' | 'whalesong' };
+  cloudsea: { mob: 'cloudsheep' | 'wildgoose' | 'cloudjelly' | 'thunderbare'; king: 'stargazer'; charm: 'starchart'; skill: 'fencehop' | 'windshove' | 'raincloud' | 'bootkick' | 'drumbolt' | 'starfall' | 'cloudpuff' | 'necksweep' | 'starpick' };
+  testroom: { mob: 'dummy' | 'noname' | 'copypaste' | 'todo'; king: 'finalking'; charm: 'patchnote'; skill: 'spinarm' | 'mismatch' | 'gluebrush' | 'pastebox' | 'pencilstab' | 'patchnotes' | 'bearpalm' | 'partsrain' };
 }
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
@@ -74,7 +81,9 @@ export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff'
   | 'hunter' | 'leap' | 'nimble' | 'thorns' | 'pierce' | 'parrot' | 'rash' | 'grow' | 'runner' | 'bloom' | 'wrap' | 'kin' | 'bait'
   | 'seer' | 'glide' | 'lurk' | 'filch' | 'twin' | 'train' | 'lazy' | 'tinder' | 'peck' | 'din' | 'mayfly' | 'choir' | 'ignite' | 'rise'
   | 'cackle' | 'feed' | 'raiser' | 'omen' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'envy' | 'lured' | 'chime' | 'vigil' | 'seesaw' | 'queue' | 'melt' | 'paper' | 'scapegoat'
-  | 'siphon' | 'stick' | 'dart' | 'grip' | 'groom' | 'shoal' | 'mire' | 'arms' | 'rehome' | 'snip' | 'upstream' | 'avenge' | 'battery' | 'skate' | 'cuckoo' | 'usurp' | 'cook' | 'stubborn' | 'vault';
+  | 'siphon' | 'stick' | 'dart' | 'grip' | 'groom' | 'shoal' | 'mire' | 'arms' | 'rehome' | 'snip' | 'upstream' | 'avenge' | 'battery' | 'skate' | 'cuckoo' | 'usurp' | 'cook' | 'stubborn' | 'vault'
+  | 'late' | 'undo' | 'overflow' | 'leftover' | 'unwind' | 'scrapon' | 'magnet' | 'charger' | 'probe' | 'herald' | 'thick' | 'gale' | 'share' | 'chiller' | 'domino' | 'skittish'
+  | 'mirage' | 'waterskin' | 'lookout' | 'rolling' | 'counting' | 'headwind' | 'rainy' | 'stray' | 'testrun' | 'adapt' | 'paste' | 'todo';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -179,7 +188,11 @@ export type StatusId =
   /** 졸리다. 쉬거나 막기만 하면 잠든다 */
   | 'drowsy'
   /** 어지럽다. 하나만 겨눈 공격이 아무 적에게나 간다 */
-  | 'dizzy';
+  | 'dizzy'
+  /** 한기가 스몄다. 겹겹이 쌓여 다 차면 언다. 쌓인 수는 mem에 적는다 */
+  | 'chilled'
+  /** 비에 젖었다. 번개가 더 아프고 불이 덜 듣는다 */
+  | 'wet';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -350,6 +363,19 @@ export interface Pending {
   base: number;
 }
 
+/** 싸우는 도중에 읽힌 고친 내역. 거꾸로는 차례를, 맞바꿈은 맹공과 수비를, 상향은 기본 공격과 기술을, 조정은 직업을 바꾼다 */
+export type NoteId = 'slow' | 'swap' | 'basic' | 'job';
+/** 지금 통하는 고친 내역. 우리도 적도 따른다 */
+export interface Law {
+  id: NoteId;
+  /** 오르고 내리는 배율 */
+  up: number;
+  down: number;
+  /** 직업을 조정할 때, 오른 직업과 내린 직업 */
+  gains?: ClassId;
+  loses?: ClassId;
+}
+
 export interface Battle {
   rng: Rng;
   floor: FloorId;
@@ -395,6 +421,8 @@ export interface Battle {
     /** 주인처럼 흡기공이 통하지 않고 기세가 빨리 찬다 */
     lordly?: boolean;
   } | null;
+  /** 싸우는 도중에 바뀐 세상의 규칙 */
+  law: Law | null;
 }
 
 /** 레벨과 함께 능력치를 정하는 것. 전투 중 레벨이 오를 때 다시 셈하는 데 쓴다 */
@@ -402,8 +430,11 @@ export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
-/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다, lit 등불이 비춰 버텼다, rival 맞수로 겨룬다 */
-export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover' | 'lit' | 'rival';
+/** 피해가 크거나 작게 들어간 까닭. weak 약점을 찔렀다, broken 무너진 틈을 때렸다, guard 수비에 막혔다, dull 잘 듣지 않는다, shell 껍데기에 막혔다, cover 부하가 가렸다, lit 등불이 비춰 버텼다, rival 맞수로 겨룬다, late 아직 들어가지 않았다 */
+export type Edge = 'weak' | 'broken' | 'guard' | 'dull' | 'shell' | 'cover' | 'lit' | 'rival' | 'late';
+
+/** 덧씌운 껍데기. 실로 감싼 것과 부품을 붙인 것 */
+export type Wrap = 'silk' | 'scrap';
 
 export type BattleEvent =
   | { t: 'act'; uid: string }
@@ -419,8 +450,8 @@ export type BattleEvent =
   /** from은 두드려 마력을 얻은 적 */
   | { t: 'mp'; uid: string; mp: number; gain: number; from?: string }
   | { t: 'momentum'; value: number }
-  /** read는 수를 읽고 흘려 낸 것이고, lit은 등불이 비춰 버틴 것이다 */
-  | { t: 'block'; uid: string; read?: true; lit?: true }
+  /** read는 수를 읽고 흘려 낸 것이고, lit은 등불이 비춰 버틴 것이고, thick은 등딱지에 튕긴 것이다 */
+  | { t: 'block'; uid: string; read?: true; lit?: true; thick?: true }
   | { t: 'miss'; uid: string }
   /** n은 겹겹이 쌓이는 상태의 겹 */
   | { t: 'status'; uid: string; status: StatusId; on: boolean; n?: number }
@@ -435,8 +466,8 @@ export type BattleEvent =
   | { t: 'leave'; uid: string; fades?: true }
   /** 알이나 애벌레가 다른 것이 되었다 */
   | { t: 'become'; uid: string; unit: Unit }
-  /** 껍데기가 막아 줄 남은 수. silk는 실로 감싼 것이다 */
-  | { t: 'shell'; uid: string; left: number; silk?: true }
+  /** 껍데기가 막아 줄 남은 수. wrap은 제 것이 아니라 덧씌운 것이다 */
+  | { t: 'shell'; uid: string; left: number; wrap?: Wrap }
   | { t: 'mastery'; uid: string; skill: SkillId; lv: number }
   | { t: 'level'; uid: string; level: number; hp: number; maxHp: number; mp: number; maxMp: number }
   | { t: 'exp'; uid: string; exp: number; gain: number }
@@ -457,6 +488,10 @@ export type BattleEvent =
   | { t: 'beat'; uid: string; nth: number }
   /** 앞의 것에 걸려 넘어졌다 */
   | { t: 'trip'; uid: string }
+  /** 타고난 버릇이 저절로 벌어졌다 */
+  | { t: 'quirk'; uid: string; trait: TraitId }
+  /** 같은 것들이 체력을 고르게 나눴다 */
+  | { t: 'even'; shares: { uid: string; hp: number }[] }
   /** 최대 체력이 바뀌었다. 불가살이의 0 하나를 지울 때 쓴다 */
   | { t: 'maxhp'; uid: string; hp: number; maxHp: number }
   | { t: 'join'; unit: Unit }
