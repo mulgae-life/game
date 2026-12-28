@@ -27,6 +27,7 @@ import den_deerwood
 import den_dinovale
 import den_dunes
 import den_flowerbed
+import den_foldroom
 import den_frogpond
 import den_ginsengvale
 import den_granary
@@ -48,6 +49,7 @@ import den_snakepit
 import den_snowfield
 import den_spiderwood
 import den_testroom
+import den_tigeryard
 import den_watermill
 import den_wolfden
 import tiger_clocktiger
@@ -70,6 +72,7 @@ CHARMS = {
     "cranesleeve": den_reedbed.charm, "millwheel": den_watermill.charm,
     "lagtusk": den_blankfield.charm, "mainspring": tiger_clocktiger.charm, "tagflag": den_dinovale.charm, "snowscarf": den_snowfield.charm,
     "drycanteen": den_dunes.charm, "starchart": den_cloudsea.charm, "patchnote": den_testroom.charm,
+    "pupbell": den_foldroom.charm, "tigerclaw": den_tigeryard.charm,
 }
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
@@ -332,6 +335,32 @@ STATUS = {
         "......bbb3",
         ".......33.",
     ], {"w": "#ffffff", "b": P["blue"][3], "3": P["blue"][2]}),
+    # 바닥이 드러난 빈 밥그릇에서 나는 꼬르륵 소리
+    "s_starved": ([
+        "..r...r...",
+        ".r...r....",
+        "..r...r...",
+        ".r...r....",
+        "..........",
+        "wwwwwwwwww",
+        "w########3",
+        "3wwwwwww33",
+        ".33333333.",
+        "...3333...",
+    ], {"w": P["ivory"][3], "3": P["ivory"][1], "r": P["fire"][3], "#": INK}),
+    # 끊어진 끈 사이로 떨어지는 구슬
+    "s_unstrung": ([
+        "r........r",
+        "rr......rr",
+        ".rr....rr.",
+        "..rr..rr..",
+        "...r..r...",
+        "..........",
+        "...333....",
+        "..3w332...",
+        "..33322...",
+        "...222....",
+    ], {"r": P["red"][3], "w": "#ffffff", "3": P["teal"][3], "2": P["teal"][2]}),
 }
 
 

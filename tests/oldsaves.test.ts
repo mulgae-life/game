@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { isRun, revive } from '../src/app/storage';
 import { packRun, unpackRun } from '../src/app/transfer';
+import { realign } from '../src/core/cave';
 import { walkable } from '../src/core/field';
-import { goTown, resettle, type Run } from '../src/core/run';
+import { caveOf, goTown, regionOf, resettle, type Run } from '../src/core/run';
+import { hallOf, tigerAt } from '../src/data/cave';
 import { ARMORS, WEAPONS } from '../src/data/gear';
 import { MOBS } from '../src/data/mobs';
 import { copy, fight } from './play';
@@ -16,6 +18,7 @@ describe('공개한 판의 저장본', () => {
   it.each(SAVES)('%s: 이어서 한다', (_, saved) => {
     const run = revive(structuredClone(saved));
     if (!run) throw new Error('저장본을 읽지 못합니다');
+    realign(run);
     if (run.place === 'field') {
       for (const g of [...run.field.groups]) fight(run, g);
       goTown(run);
@@ -23,6 +26,21 @@ describe('공개한 판의 저장본', () => {
     resettle(run);
     expect(walkable(run.field, run.pos.x, run.pos.y)).toBe(true);
     expect(isRun(copy(run))).toBe(true);
+  });
+
+  it('굴의 차례가 바뀐 층은 지금의 굴로 새로 짓고, 그대로인 층은 건드리지 않는다', () => {
+    const inside = SAVES.flatMap(([, saved]) => (caveOf(saved as Run) > 0 ? [revive(structuredClone(saved))!] : []));
+    const moved = inside.filter((run) => {
+      const [was, floor] = [structuredClone(run), caveOf(run)];
+      realign(run);
+      expect(caveOf(run)).toBe(floor);
+      if (hallOf(floor) === 'tiger') expect(run.field.groups[0]!.mobs[0]).toBe(tigerAt(floor));
+      if (regionOf(run).id !== regionOf(was).id) return true;
+      expect(run).toEqual(was);
+      return false;
+    });
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.length).toBeLessThan(inside.length);
   });
 
   it.each(SAVES)('%s: 장비를 지금 이름으로 부른다', async (_, saved) => {

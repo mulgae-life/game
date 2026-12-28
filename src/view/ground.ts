@@ -1,6 +1,6 @@
 import { at, inside, isFord, pathTo, DIRS, type Field } from '../core/field';
 import type { DenId, Pt, RegionId, StoryRegion } from '../core/types';
-import { DEN_IDS, denOf } from '../data/dens';
+import { ALL_DENS, denOf } from '../data/dens';
 import { TOWN_ROWS } from '../data/town';
 
 // 칸마다 어떤 타일을 깔지 정한다. 이웃 칸을 보고 가장자리 그림을 고른다
@@ -101,6 +101,8 @@ const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing' | 'dry'>>
   dunes: { backdrop: '#a07c50', footing: 'step_grass' },
   cloudsea: { backdrop: '#283858', footing: 'step_grass', dry: true },
   testroom: { backdrop: '#303840', footing: 'step_wood' },
+  foldroom: { backdrop: '#4c2c60', footing: 'step_grass' },
+  tigeryard: { backdrop: '#1c3020', footing: 'step_grass' },
 };
 
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */
@@ -117,7 +119,7 @@ function denLook(id: DenId): Look {
   };
 }
 
-export const LOOKS: Record<RegionId, Look> = { ...STORY, ...(Object.fromEntries(DEN_IDS.map((id) => [id, denLook(id)])) as Record<DenId, Look>) };
+export const LOOKS: Record<RegionId, Look> = { ...STORY, ...(Object.fromEntries(ALL_DENS.map((id) => [id, denLook(id)])) as Record<DenId, Look>) };
 export const TOWN_BACKDROP = '#2c3a1c';
 
 export interface Tile {

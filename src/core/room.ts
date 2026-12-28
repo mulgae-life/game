@@ -48,7 +48,9 @@ function hollow(wide: boolean): Field {
 
 /** 그 사냥터의 소품을 두는 곳. 길을 지키는 무리와 길 끝의 것을 가리지 않는다 */
 const NOOKS: Pt[] = [{ x: 4, y: ROW.neck }, { x: 0, y: ROW.hall + 1 }, { x: 12, y: ROW.hall + 1 }];
-const dress = (r: Rng, f: Field, region: RegionDef): void => NOOKS.forEach((p) => put(f, pick(r, region.props), p.x, p.y));
+/** 호랑이의 큰 몸과 문에 가리지 않는 안쪽 구석 */
+const LAIR: Pt = { x: ROADS[2]!, y: ROW.prize + 1 };
+const dress = (r: Rng, f: Field, region: RegionDef, nooks: Pt[]): void => nooks.forEach((p, i) => put(f, (i === 0 && region.sign) || pick(r, region.props), p.x, p.y));
 
 /** 문을 연다. 문턱을 밟으면 내려간다 */
 function unlock(f: Field, x: number): void {
@@ -80,7 +82,7 @@ export function forkRoom(r: Rng, region: RegionDef, roads: Road[]): Field {
     place(f, prize, i, king);
     f.groups.push(guard(i + 1, ROADS[i]!, ROW.guard, [...mobs], prize === 'king'));
   });
-  dress(r, f, region);
+  dress(r, f, region, NOOKS);
   return f;
 }
 
@@ -102,7 +104,13 @@ export function tigerRoom(r: Rng, region: RegionDef, mobs: MobId[]): Field {
   const f = hollow(true);
   put(f, SHUT, ROADS[1]!, ROW.maw);
   f.groups.push(guard(0, ROADS[1]!, ROW.guard, [...mobs], true));
-  dress(r, f, region);
+  const [, ...corners] = NOOKS;
+  dress(r, f, region, region.deep ? corners : [LAIR, ...corners]);
+  if (region.deep) {
+    // 굴에만 사는 호랑이는 제집이 곁에 있다
+    put(f, region.altar!, LAIR.x, LAIR.y);
+    for (let x = LAIR.x - region.seat!.side; x < ROOM.w - 1; x++) f.block[at(f, x, LAIR.y)] = 1;
+  }
   return f;
 }
 

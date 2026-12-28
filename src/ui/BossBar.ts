@@ -61,6 +61,11 @@ export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
       return { name: '별', now, most: rule.top };
     case 'patch':
       return { name: '버그', now, most: rule.bugs };
+    case 'boast':
+      return { name: '빳빳함', now, most: rule.most, hot: true };
+    case 'guises':
+      // 둔갑을 모두 풀기 전에는 두를 그림자가 없다
+      return mem.stage ? { name: '그림자', now, most: rule.masks.length } : null;
     default:
       return null;
   }
@@ -84,6 +89,8 @@ export class BossBar {
   private list: StatusId[] = [];
   private hp = 0;
   private maxHp = 1;
+  /** 여기까지 깎으면 다음 모습이 된다. 숫자는 그때까지 남은 만큼이다 */
+  private brink = 0;
 
   constructor() {
     this.job.append('운영자가 고치는 중', el('span', 'bar', this.jobFill), this.jobShare);
@@ -111,20 +118,27 @@ export class BossBar {
     this.dial(null);
     this.mend(null);
     this.ghost.style.width = '100%';
-    this.set(hp, maxHp);
+    this.set(hp, maxHp, 0);
+  }
+
+  /** 삼킨 모습마다 막대를 나눈다 */
+  parts(n: number): void {
+    this.root.classList.toggle('parted', n > 1);
+    this.root.style.setProperty('--parts', String(n));
   }
 
   hide(): void {
     this.root.hidden = true;
   }
 
-  set(hp: number, maxHp = this.maxHp): void {
+  set(hp: number, maxHp = this.maxHp, brink = this.brink): void {
     this.hp = hp;
     this.maxHp = maxHp;
+    this.brink = brink;
     const share = `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%`;
     this.fill.style.width = share;
     this.ghost.style.width = share;
-    this.digits.replaceChildren(String(hp));
+    this.digits.replaceChildren(String(Math.max(0, hp - brink)));
   }
 
   /** 기술 이름을 막대 안에 잠깐 띄운다. 따로 띄우면 그 아래의 피해 숫자와 예고를 가린다 */

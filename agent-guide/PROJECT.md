@@ -81,6 +81,8 @@ game/
 - 턴 끝에 왕이 사람을 때리거나 붙드는 일은 `BossRule.dusk`에 적는다. 걸린 상태가 줄기 전이라 마비와 무적이 그대로 듣는다. 이번 턴에 누가 누구를 때렸는지는 `Battle.landed`에 차례대로 남는다
 - 곁 사냥터의 그림은 들어설 때 받는다. `Game.prepare`가 다 받을 때까지 기다린다
 - 호랑이굴의 층은 `run.depth`가 아니라 `run.tally`의 `cave`에 적는다. `run.depth`는 그 층이 빌린 사냥터이고, 바닥과 배경과 음악과 소품이 거기서 나온다. 적의 레벨과 세기는 층이 정해 `Battle.deep`으로 넘긴다
+- 굴에만 있는 사냥터는 자료에 `deep`(나오기 시작하는 층)을 적는다. 지도와 게시판에는 나오지 않는다
+- 둔갑하는 왕은 싸우는 동안 `Unit.mob`이 바뀐다. 싸움을 연 왕은 `Battle.self`에 그대로 있다
 - 굴에서 더 단 노리개는 `run.flags`의 `cave:wear:<사람>:<노리개>`에 적고 `Unit.strung`으로 넘긴다. 효과를 묻는 `wears`와 `charmOf`가 함께 읽는다
 - 동료는 같은 턴에 앞사람이 할 일을 미리 그려 보고 고른다. 규칙과 같은 함수를 부르고, `tests/foresee.test.ts`가 실제 결과와 견준다
 - 첫 바퀴의 성 밖 풀밭에서는 `Fight`가 동료의 명령을 `soften`에 한 번 거른다. 처음 하는 사람이 해 볼 일을 동료가 다 해 버리지 않게 한다. 싸움의 규칙과 `npm run sim`은 이것을 모른다
@@ -97,7 +99,7 @@ game/
 | 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
 | 전투 규칙 | `src/core/battle/{state,turn,damage,skills,heroes,foes,combos,links}.ts` | 상태와 대상, 움직이는 차례, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기, 연계 | 영역 |
-| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`, `moon`, `robber`, `duel`, `shove`, `song`, `blaze`, `feast`, `hoard`, `tie`, `turncoat`, `queue`, `hex`, `loan`, `lure`, `lesson`, `climb`, `bout`, `wheel`, `lag`, `program`, `redlight`, `avalanche`, `thirst`, `stars`, `patch`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`, `moon`, `robber`, `duel`, `shove`, `song`, `blaze`, `feast`, `hoard`, `tie`, `turncoat`, `queue`, `hex`, `loan`, `lure`, `lesson`, `climb`, `bout`, `wheel`, `lag`, `program`, `redlight`, `avalanche`, `thirst`, `stars`, `patch`, `boast`, `guises`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
 | 전투 규칙 | `src/core/ai/{foresee,view,kings,ideas,index}.ts` | 동료와 자동 전투의 판단. 앞사람이 할 일을 그려 보기, 이번 턴의 전망, 왕의 규칙에 맞서기, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
 | 전투 규칙 | `src/core/yard.ts`, `src/data/yard.ts`, `src/ui/yardWindow.ts` | 연습장. 기술과 갈래를 잃는 것 없이 시험하기 | 영역 |
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |

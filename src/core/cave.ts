@@ -1,9 +1,10 @@
 import { CAVE, PRIZES, SUITS, SWALLOWED, TIGERS, charmsAt, hallOf, mixedAt, stepIn, stretchOf, tigerAt, type PrizeId } from '../data/cave';
+import { DEEP_DENS } from '../data/dens';
 import { ALL_FLOORS, REGIONS, REGION_IDS, densIn, dwellers, floorsOf } from '../data/floors';
 import { KING_IDS, escortOf } from '../data/mobs';
 import { dropOf, forkRoom, restRoom, tigerRoom, type Road } from './room';
 import { int, makeRng, pick, shuffle, weighted, type Rng } from './rng';
-import { LAST_CAVE, caveOf, count, flagged, lowerFlag, raiseFlag, strungFlag, strungOf, wearCharm, type Run } from './run';
+import { LAST_CAVE, caveOf, count, flagged, floorOf, lowerFlag, raiseFlag, strungFlag, strungOf, wearCharm, type Run } from './run';
 import type { CharmId, KingId, MobId, RegionId } from './types';
 
 // 호랑이굴에 드나들고 내려가는 일
@@ -17,13 +18,20 @@ export function gatesOf(run: Run): number[] {
   return [...Array.from({ length: gate / CAVE.stretch + 1 }, (_, i) => i * CAVE.stretch + 1), ...(count(run, 'cave:best') >= rest ? [rest] : [])];
 }
 
-/** 이 묶음에서 굴이 삼킨 사냥터를 내려가며 만나는 차례. 호랑이의 사냥터는 호랑이의 층에만 나오고, 바로 위 묶음에서 지나온 곳은 맨 뒤로 밀린다 */
-function swallowed(run: Run, stretch: number): RegionId[] {
-  const lands = (SWALLOWED[stretch] ?? REGION_IDS).flatMap((id): RegionId[] => [id, ...densIn(id)]);
-  const order = shuffle(makeRng(count(run, 'cave:seed') + stretch), lands.filter((id) => !TIGERS.some((t) => t === REGIONS[id].boss)));
-  if (stretch === 0) return order;
-  const passed = swallowed(run, stretch - 1).slice(0, CAVE.stretch - 1);
-  return [...order.filter((id) => !passed.includes(id)), ...order.filter((id) => passed.includes(id))];
+/**
+ * 이 묶음에서 내려가며 만나는 사냥터의 차례. 호랑이의 사냥터는 호랑이의 층에만 나오고, 바로 위 묶음에서 지나온 곳은 맨 뒤로 밀린다.
+ * 굴에만 있는 사냥터는 처음 나오는 묶음에서 정해진 층마다 나오고, 그 아래로는 굴이 삼킨 곳과 섞인다. 그 주인이 기다리는 묶음에서는 빠진다
+ */
+function regionsIn(run: Run, stretch: number): RegionId[] {
+  const lands = (SWALLOWED[stretch] ?? REGION_IDS).flatMap((id): RegionId[] => [id, ...densIn(id)]).filter((id) => !TIGERS.some((t) => t === REGIONS[id].boss));
+  const tiger = tigerAt((stretch + 1) * CAVE.stretch);
+  const known = DEEP_DENS.filter((id) => stretchOf(REGIONS[id].deep!) < stretch && REGIONS[id].boss !== tiger);
+  const order = shuffle(makeRng(count(run, 'cave:seed') + stretch), [...lands, ...known]);
+  const passed = stretch === 0 ? [] : regionsIn(run, stretch - 1).slice(0, CAVE.stretch - 1);
+  const list = [...order.filter((id) => !passed.includes(id)), ...order.filter((id) => passed.includes(id))];
+  const own = DEEP_DENS.find((id) => stretchOf(REGIONS[id].deep!) === stretch);
+  if (own) for (const step of CAVE.haunts) list.splice(step - 1, 0, own);
+  return list;
 }
 
 const roadCount = 3;
@@ -58,15 +66,19 @@ function packsFor(r: Rng, home: RegionId, guest: RegionId, floor: number): MobId
   return packs;
 }
 
+/** 이 층이 빌리는 땅. order는 이 묶음에서 만나는 사냥터의 차례다 */
+const homeOf = (floor: number, order: RegionId[]): RegionId =>
+  hallOf(floor) === 'tiger' ? ALL_FLOORS.find((f) => REGIONS[f.region].boss === tigerAt(floor))!.region : order[stepIn(floor) - 1]!;
+
 /** 굴의 층에 들어선다. 지도는 이 층이 빌린 사냥터의 것이다 */
 export function enterCave(run: Run, floor: number): Run {
   if (caveOf(run) === 0) run.tally['cave:seed'] = int(run.rng, 1, 0x7fffffff);
   const r = run.rng;
   const hall = hallOf(floor);
-  const order = swallowed(run, stretchOf(floor));
+  const order = regionsIn(run, stretchOf(floor));
   const step = stepIn(floor);
   const tiger = tigerAt(floor);
-  const home: RegionId = hall === 'tiger' ? ALL_FLOORS.find((f) => REGIONS[f.region].boss === tiger)!.region : order[step - 1]!;
+  const home = homeOf(floor, order);
   const region = REGIONS[home];
   if (hall === 'tiger') run.field = tigerRoom(r, region, [tiger, ...escortOf(tiger)]);
   else if (hall === 'rest') run.field = restRoom();
@@ -89,6 +101,12 @@ export function enterCave(run: Run, floor: number): Run {
   run.facing = 'up';
   run.prayed = false;
   return run;
+}
+
+/** 저장한 뒤에 굴의 차례가 바뀌었으면 서 있던 층을 새로 짓는다 */
+export function realign(run: Run): void {
+  const floor = caveOf(run);
+  if (floor > 0 && floorOf(run).region !== homeOf(floor, regionsIn(run, stretchOf(floor)))) enterCave(run, floor);
 }
 
 /** 열린 문이 이어지는 층. 미끄럼틀도 호랑이를 지나치지는 못한다 */

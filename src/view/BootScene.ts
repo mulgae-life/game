@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS, assetUrl, BACKDROP, denSheets, type Piece } from '../assets';
 import type { DenId } from '../core/types';
-import { DEN_IDS } from '../data/dens';
+import { ALL_DENS } from '../data/dens';
 import { PROP_LOOKS } from './props';
 
 const sheetsOf = (kind: 'tiles' | 'props' | 'icons' | 'fx'): string[] => [...new Set(Object.values(ATLAS[kind]).map((p: Piece) => p.sheet))];
@@ -29,7 +29,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.tell(false));
     this.list();
-    const later = new Set(DEN_IDS.flatMap(denSheets));
+    const later = new Set(ALL_DENS.flatMap(denSheets));
     this.fetch([...this.asks.keys()].filter((n) => !later.has(n))).then(() => {
       this.glow();
       this.ready();

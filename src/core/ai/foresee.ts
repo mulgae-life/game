@@ -7,8 +7,8 @@ import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/s
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
-  aimable, around, avengers, backOf, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flit, flowOf, foil, force, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pierced, plainDamage, plummet, poised, pop, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spend, spill, sprawl, sprawls, spread, stands, startled, sting, strays, tally, thaw, traitOf, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
-  REST_GAIN, SWING_GAIN,
+  aimable, answer, around, avengers, backOf, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
+  REST_GAIN, SURE, SWING_GAIN,
 } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
@@ -48,9 +48,6 @@ interface Deed extends Omit<Sketch, 'turn'> {
   /** 산삼 잎이나 실뭉치를 치거나 불길을 끄는 것처럼, 왕이 곧바로 반응하는 일을 했는지 */
   stirs: boolean;
 }
-
-/** 확실히 쓰러진다고 보는 몫. 피해는 운에 따라 7%까지 덜 들어간다 */
-export const SURE = 0.93;
 
 /** 이 명령을 고른 사람이 than보다 먼저 움직일 확률. 차례는 턴이 시작될 때의 모습으로 한 번만 정해지므로 그려 본 싸움이 아니라 지금의 싸움으로 셈한다 */
 export function leads(now: Battle, u: Unit, stance: StanceId, cmd: Command, than: Unit): number {
@@ -106,7 +103,8 @@ function happen(d: Deed): void {
   const before = b.landed.length;
   const reader = readerOf(b, u, { stance, cmd });
   const king = bossUnit(b);
-  if (ahead && king && LIVELY.some((kind) => kind === MOBS[king.mob!].rule?.kind)) d.stirs = true;
+  // 맨 나중에 움직이는 왕에게는 나보다 늦은 사람의 일도 제때 듣는다
+  if (king && (ahead || king.mem.looms) && LIVELY.some((kind) => kind === MOBS[king.mob!].rule?.kind)) d.stirs = true;
   if (cmd.kind === 'attack') {
     const to = aimable(b, u, 'near').find((x) => x.uid === cmd.target);
     // 반격 자세면 맞을 때까지 기다린다
@@ -128,10 +126,14 @@ function happen(d: Deed): void {
   if (reader) parried(d, reader);
   thaw(b, ev, crew, cmd);
   if (elemOf(cmd) === 'fire') flutter(d);
-  if (ahead) revenge(d, hitBy(b, u, before));
+  if (ahead) {
+    revenge(d, hitBy(b, u, before));
+    bounce(d);
+  }
   if (rackets(cmd)) scatter(d);
   douse(d);
   if (d.stirs) stir(d, done);
+  turnInto(d);
   // 꾀인 사람은 나보다 늦게 붙잡아도 턴이 끝나기 전이면 된다
   const who = wooed(b);
   if (who && holdsOn(u, cmd, who)) clearStatus(b, ev, who, 'beckoned');
@@ -142,14 +144,18 @@ function happen(d: Deed): void {
     clearUp(b, ev);
   }
   clad(b, ev);
+  relay(b, ev);
+  wish(d);
+  pall(b, ev);
   if (done && done.kind !== 'rest') tally(b, ev, crew);
+  if (done) answer(b, ev, crew, done);
   // 줄의 맨 앞이 움직이기 전에 멈추면 뒤의 것들은 이번 턴을 쉰다
   const { head } = lineUp(b);
   if (head && intime(d, head)) tumble(b, ev);
 }
 
 /** 맞거나 나을 때마다 곧바로 달라지는 왕 */
-const LIVELY = ['hoard', 'tie', 'hex', 'loan', 'climb', 'program', 'redlight', 'avalanche', 'stars', 'patch'] as const;
+const LIVELY = ['hoard', 'tie', 'hex', 'loan', 'climb', 'program', 'redlight', 'avalanche', 'stars', 'patch', 'boast', 'guises'] as const;
 
 /** 불을 본 불나방들이 몸을 던지고 진다. 이것으로 쓰러지는 것까지는 그리지 않는다 */
 function flutter(d: Deed): void {
@@ -180,6 +186,27 @@ function revenge({ b, u }: Deed, hit: string[]): void {
   }
 }
 
+/** 가까이서 눌린 것이 튕겨 올라 덮친다 */
+function bounce({ b, u, ev }: Deed): void {
+  for (const { u: f, skill } of sprung(b, u)) {
+    f.mem.bit = b.round;
+    const to = pressed(b, f);
+    if (to && !blotted(ev, f, to, skill)) suffer(to, plainDamage(b, f, to, f.atk * MOB_SKILLS[skill].power, { kind: 'skill' }));
+  }
+  for (const x of b.units) delete x.mem.coiled;
+}
+/** 작은 학이 다 모였으면 적이 모두 기운을 되찾는다 */
+function wish({ b, ev, ahead, onTurn }: Deed): void {
+  const before = living(b, 'enemy').map((f) => ({ f, hp: f.hp }));
+  grant(b, ev);
+  if (ahead) for (const { f, hp } of before) onTurn.set(f.uid, (onTurn.get(f.uid) ?? hp) + f.hp - hp);
+}
+/** 왕이 다음 모습으로 둔갑한다. 나보다 늦게 치더라도 왕이 움직이기 전이면 하려던 일을 그만둔다 */
+function turnInto(d: Deed): void {
+  const boss = bossUnit(d.b);
+  if (boss && (d.ahead || intime(d, boss)) && transform(d.b, d.ev, boss) && d.ahead) d.onTurn.set(boss.uid, boss.hp);
+}
+
 /** 요란한 소리에 놀란 것들이 모두를 들이받는다 */
 function scatter({ b, ev }: Deed): void {
   for (const { by, skill } of startled(b)) {
@@ -206,10 +233,13 @@ function stir(d: Deed, done: Command | null): void {
   if (!boss) return;
   const before = living(b, 'enemy').map((f) => ({ f, hp: f.hp }));
   const { plan, tell } = boss;
+  const { stage } = boss.mem;
   react(b, ev, u, done);
   // 왕이 먼저 움직일 수 있으면 하려던 일은 그대로 한다
   if (!intime(d, boss)) Object.assign(boss, { plan, tell });
   for (const { f, hp } of before) onTurn.set(f.uid, Math.max(0, (onTurn.get(f.uid) ?? hp) - (hp - f.hp)));
+  // 둔갑했으면 체력의 끝부터 다르다
+  if (boss.mem.stage !== stage) onTurn.set(boss.uid, boss.hp);
 }
 
 /** 적이 움직이기 전에 확실히 닿는지. 늦으면 이번 턴에는 막지 못한다 */
@@ -280,7 +310,8 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   // 한 번 버티는 적은 쓰러질 만큼 맞아도 1이 남는다. 함께 터지는 독은 견디지 못한다. 산삼 잎과 등불 곁의 적은 언제나 남는다
   const lit = !fades && watched(b, to);
   const firm = lit || (burst === 0 && (stands(to, elem) || id === 'bait'));
-  const dead = (hp: number): boolean => all || least >= hp;
+  const flipped = flips(to, n * SURE);
+  const dead = (hp: number): boolean => all || flipped || least >= hp;
   const left = (hp: number, dealt: number): number => (dead(hp) ? (firm ? 1 : 0) : Math.max(1, hp - dealt));
   const { hp: was } = to;
   const stood = was > 0;
@@ -308,11 +339,12 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   // 왕이 셈을 끝낸 뒤에 때릴 수 있는 것은 그 셈에 넣지 않는다
   if (!settles(to) || intime(d, to)) bruise(to, n + burst, u, n / favored(u, to) + burst);
   to.hp = lies ? 1 : left(to.hp, cut + burst);
+  if (n > 0) fold(b);
   slip.set(to.uid, Math.max(slip.get(to.uid) ?? 0, 1 - leads(now, u, stance, cmd, to)));
   if (ahead && stood && near) recoil(b, d.ev, u, to, dealt);
   if (ahead && n > 0) {
     expose(d.ev, to);
-    if (to.hp > 0) flinch(b, d.ev, u, to, took, { duo: cmd.kind === 'combo', elem, move: bonus ? 0 : moveNo(cmd, stance) });
+    if (to.hp > 0) flinch(b, d.ev, u, to, took, { duo: cmd.kind === 'combo', elem, move: bonus ? 0 : moveNo(cmd, stance), near });
   }
   // 훔친 것을 안은 왕은 크게 얻어맞는 순간 떨어뜨린다
   if (ahead && (id === 'bait' || (id === 'wrap' && to.hp <= 0) || to.mem.hold)) d.stirs = true;
@@ -323,9 +355,11 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   }
   // 마지막 형제까지 쓰러지면 뻗어 있던 형제들도 함께 진다
   if (to.hp <= 0 && id === 'kin') for (const x of living(b, 'enemy')) if (traitOf(x)?.id === 'kin') x.hp = 0;
+  if (n > 0 && elem === 'fire') to.mem.scorched = b.round;
+  // 맨 나중에 움직이는 왕은 나보다 늦은 사람이 때린 것도 본다
+  if (n > 0 && (ahead || to.mem.looms)) mark(b, u, to, bonus);
   if (ahead) {
     onTurn.set(to.uid, left(onTurn.get(to.uid)!, least));
-    if (n > 0) mark(b, u, to, bonus);
     if (n > 0 && id === 'chime') refill(d.ev, u, u.maxMp * TRAITS.chime.by);
     if (to.hp > 0) {
       if (n > 0) crack(d.ev, to);

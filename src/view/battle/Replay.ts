@@ -352,7 +352,7 @@ export class Replay {
       case 'even':
         return this.showEven(e.shares);
       case 'become':
-        return v ? this.showBecome(v, e.unit) : undefined;
+        return v ? this.showBecome(v, e.unit, hooks) : undefined;
       case 'shell':
         if (v) this.showShell(v, e.left, e.wrap);
         return;
@@ -1036,6 +1036,7 @@ export class Replay {
     if (s === 'sprawled') return on ? this.showSprawl(v) : this.showRise(v);
     const t = statusOf(s);
     if (!on || !t.icon) return;
+    if (t.whole && [...this.board.views.values()].some((x) => x !== v && x.status.includes(s))) return;
     // 겹겹이 쌓이는 것은 몇 겹째인지 알린다
     const word = n > 1 ? `${t.name} ${n}겹` : (t.shout ?? t.name);
     const own = STATUS_ACTS[s];
@@ -1451,8 +1452,15 @@ export class Replay {
     this.home(v);
   }
 
-  /** 알이나 애벌레가 깨어나 다른 것이 된다 */
-  private async showBecome(v: Fighter, u: Unit): Promise<void> {
+  /** 다른 것이 된다. 알이나 애벌레는 연기 속에서 깨어나고, 왕은 옛 모습과 새 모습이 번갈아 비치며 둔갑한다 */
+  private async showBecome(v: Fighter, u: Unit, hooks: PlayHooks): Promise<void> {
+    if (v.boss) {
+      this.cue('bigroar');
+      await this.reveal(v, this.board.bodyOf(u), '둔갑!', 620, hooks);
+      v.turnInto(u, this.board.bodyOf(u));
+      this.board.rehome(v);
+      return;
+    }
     this.engage(v);
     v.stop?.();
     void this.fxOn('poof', v);

@@ -1,8 +1,10 @@
 import { fulfilled, progress, underway } from '../core/deeds';
 import { count, knownRegions, madeRegions, met, type Run } from '../core/run';
 import { goalOf } from '../core/story';
-import type { MobId, RegionId } from '../core/types';
+import type { MobId, RegionId, StoryRegion } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
+import { CAVE } from '../data/cave';
+import { DEEP_DENS } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
 import { MOBS, isBoss } from '../data/mobs';
@@ -38,8 +40,9 @@ export function journalWindow(run: Run): Promise<void> {
     fill: () => {
       let open: Tab = 'todo';
       let mob: MobId | null = null;
-      /** 도감에서 보고 있는 땅 */
-      let land = landOf(regionNow(run));
+      const here = regionNow(run);
+      /** 도감에서 보고 있는 땅. 호랑이굴에만 있는 곳은 어느 땅에도 딸리지 않아 따로 모은다 */
+      let land: StoryRegion | 'cave' = REGIONS[here].deep ? 'cave' : landOf(here);
       const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
 
@@ -97,13 +100,14 @@ export function journalWindow(run: Run): Promise<void> {
         const lands = REGION_IDS.filter((r) => known.includes(r));
         const all = madeRegions(run).flatMap(folkOf);
         const left = all.length - known.flatMap(folkOf).length;
+        const leaf = (name: string, at: typeof land): HTMLElement => tab(name, at === land, () => {
+          land = at;
+          keepFocus(draw);
+        }, { cls: 'leaf' });
         return present([
           el('p', 'gear-sub full', `물리친 것 ${all.filter((id) => wins(id) > 0).length}/${all.length}. 그림을 누르면 자세히 본다.`),
-          lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => tab(REGIONS[r].name, r === land, () => {
-            land = r;
-            keepFocus(draw);
-          }, { cls: 'leaf' }))),
-          ...[land, ...densIn(land)].filter((r) => known.includes(r)).map(page),
+          lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => leaf(REGIONS[r].name, r)), DEEP_DENS.some((id) => known.includes(id)) && leaf(CAVE.name, 'cave')),
+          ...(land === 'cave' ? DEEP_DENS : [land, ...densIn(land)]).filter((r) => known.includes(r)).map(page),
           left > 0 && el('p', 'gear-sub full', `아직 가 보지 못한 곳에 ${left}가지가 더 있다.`),
         ]);
       };

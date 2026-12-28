@@ -13,10 +13,10 @@ import {
 } from '../src/core/run';
 import { errandOf, foeAhead, goalOf, markSeen, sceneFor } from '../src/core/story';
 import { rivalsOf } from '../src/core/yard';
-import type { CharmId, KingId, MobId, Pt, RegionId } from '../src/core/types';
-import { CAVE, PRIZES, SUITS, SWALLOWED, TIGERS, caveLevel, caveMight, charmsAt, hallOf, tigerAt, type PrizeId } from '../src/data/cave';
+import type { CharmId, DenId, KingId, MobId, Pt, RegionId } from '../src/core/types';
+import { CAVE, PRIZES, SUITS, SWALLOWED, TIGERS, caveLevel, caveMight, charmsAt, hallOf, stretchOf, tigerAt, type PrizeId } from '../src/data/cave';
 import { CLASS_IDS } from '../src/data/classes';
-import { DEN_IDS } from '../src/data/dens';
+import { DEEP_DENS, DEN_IDS } from '../src/data/dens';
 import type { FeatId } from '../src/data/feats';
 import { REGIONS, REGION_IDS, dwellers, firstFloor, floorsOf, landOf } from '../src/data/floors';
 import { CHARMS, charmOf, wears } from '../src/data/gear';
@@ -100,6 +100,21 @@ describe('굴의 층', () => {
     }
   });
 
+  /** 이 묶음에서 처음 나오는, 굴에만 있는 사냥터 */
+  const ownOf = (stretch: number): DenId[] => DEEP_DENS.filter((id) => stretchOf(REGIONS[id].deep!) === stretch);
+
+  it('굴에만 있는 사냥터는 처음 나오는 묶음의 정해진 층과 그 주인의 층에만 나온다', () => {
+    expect(DEEP_DENS.length).toBeGreaterThan(0);
+    for (let seed = 1; seed <= 10; seed++) {
+      const run = digger(seed);
+      for (const id of DEEP_DENS) {
+        const top = stretchOf(REGIONS[id].deep!) * CAVE.stretch;
+        const at = Array.from({ length: top + CAVE.stretch }, (_, i) => i + 1).filter((floor) => hallOf(floor) !== 'rest' && regionOf(enterCave(run, floor)).id === id);
+        expect(at, id).toEqual([...CAVE.haunts.map((step) => top + step), top + CAVE.stretch]);
+      }
+    }
+  });
+
   it('호랑이의 사냥터는 호랑이의 층에만 나오고, 바로 위 묶음에서 지나온 곳은 다시 나오지 않는다', () => {
     for (let seed = 1; seed <= 25; seed++) {
       const run = digger(seed);
@@ -109,7 +124,7 @@ describe('굴의 층', () => {
         if (hallOf(floor) !== 'rest') (homes[Math.floor((floor - 1) / CAVE.stretch)] ??= []).push(regionOf(run).id);
       }
       homes.forEach((now, i) => {
-        const both = [...(homes[i - 1] ?? []), ...now];
+        const both = [...new Set(homes[i - 1]), ...now.filter((id) => !ownOf(i).some((x) => x === id))];
         expect(new Set(both).size, `${i + 1}번째 묶음: ${both.join()}`).toBe(both.length);
       });
       // 처음 서른 층은 바닥까지 한 번에 내려가도 되풀이되지 않는다
@@ -213,8 +228,8 @@ describe('굴의 층', () => {
     expect(kingsFor(digger(1, { kings: [...some, 'cursetiger'] }))).toEqual(some);
   });
 
-  it('호랑이는 셋이 돌아가며 나온다', () => {
-    expect([10, 20, 30, 40, 50, 60].map(tigerAt)).toEqual([...TIGERS, ...TIGERS]);
+  it('호랑이는 다섯이 돌아가며 나온다', () => {
+    expect([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(tigerAt)).toEqual([...TIGERS, ...TIGERS]);
     for (const floor of [10, 20, 30, 40]) {
       const run = enterCave(digger(floor), floor);
       expect(run.field.groups).toHaveLength(1);
@@ -871,7 +886,7 @@ describe('굴에서 다는 노리개', () => {
     for (const id of ['toadbelly', 'beads'] as const) putOn(run, mage, id, 21);
     const plain = powerOf();
     putOn(run, mage, 'foxbead', 21);
-    expect(powerOf()).toBeCloseTo(plain + CHARMS.foxbead.by * 100);
+    expect(powerOf()).toBeCloseTo(plain + CHARMS.foxbead.drives * 100);
     expect(all.joins).toBe(CHARMS.feeler.joins);
     expect(all.trues).toBe(true);
     enter(run, firstFloor('beehill'));

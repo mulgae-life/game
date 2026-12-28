@@ -1,5 +1,5 @@
 import type { BossId, ClassId, Elem, ItemId, KingId, LordId, MobId, MobSkillId, StanceId, StatusId } from '../core/types';
-import { DEN_IDS, DENS, DEN_MOBS, denWith, strays } from './dens';
+import { ALL_DENS, DENS, DEN_MOBS, denWith, strays } from './dens';
 import type { RuleDef } from './kings';
 import type { Trait } from './traits';
 
@@ -132,8 +132,8 @@ export const MOBS: Record<MobId, MobDef> = {
 export const BOSS_SIDE: Partial<Record<BossId, MobId[]>> = { imugi: ['orb'] };
 /** 이야기의 주인. 이야기가 흐르는 차례대로 */
 export const BOSS_IDS: LordId[] = ['tusk', 'ratlord', 'gumiho', 'dokkaebi', 'reaper', 'imugi', 'bulgasari'];
-/** 곁 사냥터의 왕 */
-export const KING_IDS: KingId[] = DEN_IDS.map((id) => DENS[id].king);
+/** 곁 사냥터와 호랑이굴의 왕 */
+export const KING_IDS: KingId[] = ALL_DENS.map((id) => DENS[id].king);
 const among = <T extends MobId>(list: readonly T[]) => (m: MobId | undefined): m is T => m !== undefined && (list as readonly MobId[]).includes(m);
 export const isLord = among(BOSS_IDS);
 /** 주인이거나 왕. 이겨야 사냥터가 끝난다 */
@@ -149,5 +149,10 @@ export const retinue = (id: BossId): MobId[] => BOSS_SIDE[id] ?? (isLord(id) ? [
 export const keeperOf = (mob: MobId): BossId | undefined => [...BOSS_IDS, ...KING_IDS].find((id) => retinue(id).includes(mob));
 /** 싸움이 시작될 때 주인이나 왕의 곁에 서는 것 */
 export const escortOf = (id: BossId): MobId[] => BOSS_SIDE[id] ?? MOBS[id].rule?.escort ?? [];
+/** 이 몹이 싸우는 동안 하고 나오는 모습들. 둔갑하는 왕이 아니면 저 하나뿐이다 */
+export const facesOf = (id: MobId): MobId[] => {
+  const { rule } = MOBS[id];
+  return rule?.kind === 'guises' ? [id, ...rule.masks.map((m) => m.id)] : [id];
+};
 /** 주인이나 왕이거나, 주인과 한 몸인 것. 흡기공이 통하지 않는다 */
 export const isLordly = (m: MobId | undefined): boolean => isBoss(m) || Object.values(BOSS_SIDE).some((side) => side.some((x) => x === m));

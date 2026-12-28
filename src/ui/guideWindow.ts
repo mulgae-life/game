@@ -1,6 +1,6 @@
 import { beaten, knownRegions, regionOf, type Run } from '../core/run';
 import type { RegionId } from '../core/types';
-import { REGION_IDS } from '../data/floors';
+import { REGIONS, REGION_IDS } from '../data/floors';
 import { el, hasMouse, icon, keepFocus, tab } from './dom';
 import { CHAPTERS } from './guide';
 import type { Reader } from './guide/block';
@@ -16,7 +16,9 @@ export function regionNow(run: Run | null): RegionId {
   if (!run) return REGION_IDS[0]!;
   if (run.place === 'field') return regionOf(run).id;
   const open = knownRegions(run);
-  return open.find((r) => !beaten(run, r)) ?? open.at(-1)!;
+  // 굴의 호랑이는 밖의 주인으로 치지 않는다
+  const outside = open.filter((r) => !REGIONS[r].deep);
+  return outside.find((r) => !beaten(run, r)) ?? outside.at(-1)!;
 }
 
 export interface Opening {

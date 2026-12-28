@@ -2,7 +2,7 @@ import { chooseOrders, soften } from '../core/ai';
 import { bossUnit, canAct, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
-import { caveOf, closeBattle, flagged, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
+import { caveOf, closeBattle, flagged, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
 import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
 import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, Rank, RegionId, StatusId, Unit } from '../core/types';
@@ -94,6 +94,8 @@ export class Fight {
   private now: Battle | null = null;
   /** 싸우는 모습이 나오는 사이에 정보를 눌러 두었다 */
   private curious = false;
+  /** 화면에 보이는 왕의 모습. 둔갑하는 왕은 턴 가운데에서 바뀐다 */
+  private guise: MobId | null = null;
 
   constructor(
     private readonly h: Host,
@@ -120,7 +122,7 @@ export class Fight {
   async spar(r: Rival): Promise<Drill> {
     const { run, shell, stage, sound, settings } = this.h;
     // 그림을 다 받은 뒤에 덮는다. 덮은 것은 곧 걷히므로 먼저 덮으면 받는 동안 마을이 다시 드러난다
-    await this.h.prepare([regionAt(r.floor)]);
+    await this.h.prepare([...new Set([regionAt(r.floor), ...landsOf(r.mobs)])]);
     await stage.field.swallow();
     const b = openYard(run, r, (Math.random() * 0xffffffff) >>> 0);
     const ledger = new Ledger(b);
@@ -272,7 +274,7 @@ export class Fight {
     const cave = caveOf(run);
     const spoils = closeBattle(run, b, g);
     // 되살아나면 굴 밖이라 그 전에 센다
-    const times = b.boss ? lossesTo(run, b.boss) : 0;
+    const times = b.self ? lossesTo(run, b.self) : 0;
     const fallen = result === 'lose' ? killerOf(b) : null;
     // 사람들이 모두 와 준 뒤의 마지막 싸움에서는 혼자 서낭당으로 돌려보내지 않는다
     const held = b.boss === 'bulgasari' && flagged(run, 'void-fixed');
@@ -308,7 +310,7 @@ export class Fight {
     this.h.refresh();
     if (result === 'lose') {
       await shell.cover(false, 300);
-      const lord = b.boss && times > 0 ? { name: MOBS[b.boss].name, times } : null;
+      const lord = b.self && times > 0 ? { name: MOBS[b.self].name, times } : null;
       if (held) {
         const pick = await onceMoreWindow(run, lord!.times);
         if (pick === 'ease') this.ease();
@@ -390,7 +392,15 @@ export class Fight {
     const boss = bossUnit(b);
     if (!boss) return;
     if (bar.root.hidden) bar.show(boss.name, boss.hp, boss.maxHp);
-    else bar.set(boss.hp, boss.maxHp);
+    const rule = MOBS[b.self!].rule;
+    bar.parts(rule?.kind === 'guises' ? rule.masks.length + 1 : 1);
+    this.lord(boss);
+  }
+  /** 왕의 막대를 이 모습에 맞춘다 */
+  private lord(boss: Unit): void {
+    const { boss: bar } = this.h.shell;
+    this.guise = boss.mob!;
+    bar.set(boss.hp, boss.maxHp, boss.mem.brink ?? 0);
     bar.title(boss.name);
     bar.shell(boss.mem.shell ?? 0);
     bar.dial(dialOf(boss));
@@ -449,10 +459,12 @@ export class Fight {
         return;
       case 'gauge': {
         // 규칙은 이미 턴을 다 치렀으므로 사건에 적힌 눈금을 그린다
-        const { mob, mem } = unit(e.uid)!;
-        bar.dial(dialOf({ mob, mem: { ...mem, gauge: e.now } }));
+        bar.dial(dialOf({ mob: this.guise!, mem: { ...unit(e.uid)!.mem, gauge: e.now } }));
         return;
       }
+      case 'become':
+        if (lord) this.lord(e.unit);
+        return;
       case 'cheer':
         this.h.shell.cheers.add(e.text, e.name);
         log.add(`${e.name}: ${e.text}`, 'chat');
@@ -509,8 +521,8 @@ const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, 
 
 const starOf = (u: Unit): Star => ({ cls: u.cls!, rank: u.arts.length as Rank });
 
-/** 졌을 때 귀띔할 상대. 주인이 있으면 주인, 없으면 남은 적 가운데 앞의 것 */
-const killerOf = (b: Battle): MobId | null => bossUnit(b)?.mob ?? living(b, 'enemy')[0]?.mob ?? null;
+/** 졌을 때 귀띔할 상대. 주인이 있으면 주인, 없으면 남은 적 가운데 가장 아프게 때리는 것 */
+const killerOf = (b: Battle): MobId | null => b.self ?? living(b, 'enemy').reduce<Unit | null>((a, x) => (a && a.atk >= x.atk ? a : x), null)?.mob ?? null;
 
 function foeNames(b: Battle): string {
   const list = new Map<string, number>();

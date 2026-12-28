@@ -1,5 +1,5 @@
 import type { BossId, DenId, FloorId, MobId, RegionId, StoryRegion } from '../core/types';
-import { DEN_IDS, denFloor, denOf, denProp, type DenDef, type DenPropKind, type ShapeId } from './dens';
+import { ALL_DENS, DEN_IDS, denFloor, denOf, denProp, type DenDef, type DenPropKind, type ShapeId } from './dens';
 import { LOOP_LEVELS } from './mobs';
 
 /** 소품 이름. 끝의 0·1은 모양이 다른 것, 끝에 숫자가 없으면 움직이는 것 */
@@ -22,6 +22,10 @@ export interface RegionDef {
   land?: StoryRegion;
   /** 처음 생기는 바퀴. 없으면 처음부터 있다 */
   since?: number;
+  /** 호랑이굴에만 있는 곳이 처음 나오는 굴의 층 */
+  deep?: number;
+  /** 굴의 방마다 꼭 하나 두는 소품 */
+  sign?: PropKind;
   name: string;
   /** 팻말에 적힌 권장 레벨 */
   advise: number;
@@ -54,9 +58,9 @@ function tierOf({ land, advise, since = 0 }: DenDef): number {
 }
 
 function den(id: DenId): RegionDef {
-  const { land, since, name, advise, king, lord, shape, props, scatter, seat } = denOf(id);
+  const { land, since, deep, sign, name, advise, king, lord, shape, props, scatter, seat } = denOf(id);
   return {
-    id, tier: tierOf(denOf(id)), land, since, name, advise, boss: king, bossTitle: lord.title, shape, hostile: true,
+    id, tier: tierOf(denOf(id)), land, since, deep, sign: sign ? denProp(id, sign) : undefined, name, advise, boss: king, bossTitle: lord.title, shape, hostile: true,
     props: Object.entries(props).flatMap(([prop, { count = 1 }]) => new Array<PropKind>(count).fill(denProp(id, prop))), scatter, altar: denProp(id, 'seat'), seat: { side: seat.shade[0], back: seat.back },
   };
 }
@@ -70,9 +74,9 @@ const STORY: Record<StoryRegion, RegionDef> = {
   lake: { id: 'lake', tier: 5, name: '이무기 늪', advise: 20, boss: 'imugi', bossTitle: '천 년째 용이 되지 못한', bossAgain: '오늘은 몸만 푸는', clock: '22:50', shape: 'cave', hostile: true, props: ['lotus0', 'lotus1', 'coral0', 'shell0', 'wreck0', 'pillar0', 'bubble'], scatter: 16, pools: 5 },
   void: { id: 'void', tier: 6, name: '하늘문', advise: 23, boss: 'bulgasari', bossTitle: '아무도 이기지 못한 것', bossAgain: '못을 다 주워 먹고 온 것', clock: '23:30', shape: 'cave', hostile: true, props: ['gatepiece0', 'floating0', 'floating1', 'lostsign0', 'cursor', 'savestone0'], scatter: 14, altar: 'gatepiece0' },
 };
-export const REGIONS: Record<RegionId, RegionDef> = { ...STORY, ...(Object.fromEntries(DEN_IDS.map((id) => [id, den(id)])) as Record<DenId, RegionDef>) };
+export const REGIONS: Record<RegionId, RegionDef> = { ...STORY, ...(Object.fromEntries(ALL_DENS.map((id) => [id, den(id)])) as Record<DenId, RegionDef>) };
 
-/** 이야기가 흐르는 사냥터. 곁 사냥터는 DEN_IDS에 있다 */
+/** 이야기가 흐르는 사냥터. 곁 사냥터는 DEN_IDS에, 호랑이굴에만 있는 곳은 DEEP_DENS에 있다 */
 export const REGION_IDS: StoryRegion[] = ['meadow', 'ratden', 'foxden', 'goblin', 'haunt', 'lake', 'void'];
 
 export interface FloorDef {
@@ -112,7 +116,7 @@ export const FLOORS: FloorDef[] = [
 ];
 
 /** 곁 사냥터까지 모든 층. run.depth가 이 배열의 번호이고 저장본에 남으므로, 있던 층의 차례를 바꾸지 않는다 */
-export const ALL_FLOORS: FloorDef[] = [...FLOORS, ...DEN_IDS.map((id): FloorDef => ({ id: denFloor(id), region: id, stage: 0, last: true, ...denOf(id).floor }))];
+export const ALL_FLOORS: FloorDef[] = [...FLOORS, ...ALL_DENS.map((id): FloorDef => ({ id: denFloor(id), region: id, stage: 0, last: true, ...denOf(id).floor }))];
 
 /** 이 사냥터의 층들 */
 export const floorsOf = (r: RegionId): FloorDef[] => ALL_FLOORS.filter((f) => f.region === r);
@@ -121,8 +125,9 @@ export const dwellers = (r: RegionId): MobId[] => [...new Set(floorsOf(r).flatMa
 
 /** 사냥터의 첫 층 번호 */
 export const firstFloor = (r: RegionId): number => ALL_FLOORS.findIndex((f) => f.region === r);
-/** 이 큰 사냥터에 딸린 곁 사냥터 */
+/** 이 큰 사냥터에 딸린 곁 사냥터. 호랑이굴에만 있는 곳은 어디에도 딸리지 않는다 */
 export const densIn = (r: RegionId): DenId[] => DEN_IDS.filter((id) => denOf(id).land === r);
-export const isDen = (r: RegionId): r is DenId => (DEN_IDS as RegionId[]).includes(r);
+/** 이야기 밖의 사냥터인지. 곁 사냥터와 호랑이굴에만 있는 곳이다 */
+export const isDen = (r: RegionId): r is DenId => (ALL_DENS as RegionId[]).includes(r);
 /** 곁 사냥터면 딸린 큰 사냥터, 아니면 그대로 */
 export const landOf = (r: RegionId): StoryRegion => (isDen(r) ? denOf(r).land : r);

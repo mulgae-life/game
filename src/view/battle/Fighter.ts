@@ -5,9 +5,9 @@ import type { MobId, Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { MOBS, isBoss } from '../../data/mobs';
 import { statusOf } from '../../data/status';
 import { stack } from '../../fonts';
-import { flairOf } from './acts';
+import { flairOf, type Dip } from './acts';
 import { SWAY } from './Effects';
-import { formsOf, type Box, type Head, type Stood, type Tag } from './tags';
+import { formsOf, inked, shared, type Box, type Head, type Stood, type Tag } from './tags';
 
 export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow' | 'hang' | 'buried' | 'fix';
 
@@ -31,6 +31,8 @@ export interface Body {
   wide: [number, number];
   shadow: number;
   tint: number | null;
+  /** 모습에 따라 몸에 위에서 아래로 번지는 두 빛깔 */
+  dip?: Dip;
   /** 땅에서 떠 있는 높이. 그림자가 그만큼 아래에 진다 */
   hover: number;
   /** 막대에 매달려 바닥에서 떨어진 높이. 서는 자리는 바닥 그대로고 그림만 올라간다 */
@@ -86,7 +88,7 @@ function bossBody(scene: Phaser.Scene, id: MobId, form: number): Body {
     const own = (row as Partial<Record<Pose, number>>)[p];
     return own ?? (INSTEAD[p] ? at(INSTEAD[p]!) : (row.idle ?? 0));
   };
-  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.talls?.[r] ?? b.tall, wide: wideOf(b.box, b.ox), shadow: sunk ? 0 : hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, hover, lift: 0, frame: (p) => r * cols + at(p) };
+  return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.talls?.[r] ?? b.tall, wide: wideOf(b.box, b.ox), shadow: sunk ? 0 : hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, dip: flair.dip?.(form), hover, lift: 0, frame: (p) => r * cols + at(p) };
 }
 
 function mobBody(u: Unit): Body {
@@ -267,8 +269,10 @@ export class Fighter {
     const { sprite } = this;
     sprite.setTintMode(this.lit ? Phaser.TintModes.FILL : this.dye !== null ? Phaser.TintModes.SCREEN : Phaser.TintModes.MULTIPLY);
     const tint = this.lit ? 0xffffff : (this.dye ?? (this.far ? FAR : this.hot ? 0xffb098 : this.body.tint));
-    if (tint === null) sprite.clearTint();
-    else sprite.setTint(tint);
+    const { dip } = this.body;
+    if (tint !== null) sprite.setTint(tint);
+    else if (dip) sprite.setTint(dip[0], dip[0], dip[1], dip[1]);
+    else sprite.clearTint();
   }
 
   pose(p: Pose): void {
@@ -392,6 +396,8 @@ export class Fighter {
     const icon = this.tagIcon.visible ? TELL : 0;
     this.tagIcon.setPosition(at.x + 6, at.y - 7);
     this.tag.setText(this.forms[at.form]!).setPosition(Math.round(at.x + icon + (at.w - icon) / 2), at.y);
+    // 몸집이 큰 왕의 글은 제 몸 위에 놓이기도 한다. 몸의 빛깔에 묻히지 않게 한다
+    if (this.boss) this.tag.setBackgroundColor(shared(inked(at), this.box) > 0 ? '#181010b8' : '');
   }
 
   drawBar(): void {

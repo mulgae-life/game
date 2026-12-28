@@ -256,6 +256,13 @@
 .boss-bar .fill:not(.ghost) {
   background: linear-gradient(#f0785c 0 33%, var(--hp) 33% 78%, #80241c 78%);
 }
+/* 모습이 여럿인 왕의 막대는 모습마다 금을 긋는다 */
+.boss-bar.parted .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--parts) - var(--u)), var(--ink) 0 calc(100% / var(--parts)));
+}
 /* 깎인 만큼이 잠깐 하얗게 남았다가 줄어든다 */
 .boss-bar .ghost {
   background: var(--hanji-light);

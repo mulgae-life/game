@@ -59,7 +59,7 @@ export const readAs = (b: Battle, pose: StanceId): StanceId => (b.law?.id !== 's
 /** 자세를 골라 잡을 수 있는지 */
 export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[]).some((s) => has(u, s) && statusOf(s).pose);
 /** 얼굴을 가렸거나 어둠에 숨어, 자세와 하려는 일이 화면에 보이지 않는 적 */
-export const veiled = (u: Unit): boolean => u.mob !== undefined && (MOBS[u.mob].faceless === true || u.mem.gloom === 1) && !u.mem.bared && !has(u, 'stun');
+export const veiled = (u: Unit): boolean => u.mob !== undefined && (MOBS[u.mob].faceless === true || u.mem.gloom === 1) && u.mem.bared !== 1 && !has(u, 'stun');
 /** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
 export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
 /** 머리 위에 내건 자세. 거꾸로 움직이는 적은 반대로 내건다. 예상 피해는 이 말에 속지 않는다 */
@@ -139,7 +139,7 @@ export function placed(b: Battle, f: Unit): Unit | undefined {
   return end === undefined ? undefined : b.line.map((uid) => unitOf(b, uid)).filter((x) => x.hp > 0).at(end);
 }
 
-/** 적의 버릇이 닿는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노린다. 달빛을 따라가는 왕과 한 사람하고만 겨루는 왕은 그 사람이 뒷줄에 있어도 가서 친다 */
+/** 적의 버릇이 닿는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노리고, 이름을 부르는 적은 뒷줄에 있어도 찾아간다. 달빛을 따라가는 왕과 한 사람하고만 겨루는 왕은 그 사람이 뒷줄에 있어도 가서 친다 */
 export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const trait = traitOf(u)?.id;
   const rule = u.mob && MOBS[u.mob].rule?.kind;
@@ -151,7 +151,7 @@ export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
     const back = reachable(b, u, 'any').filter((x) => x.row === 1);
     if (back.length > 0) return back;
   }
-  if (trait !== 'blind') return reachable(b, u, reach);
+  if (trait !== 'blind') return reachable(b, u, trait === 'namecall' ? 'any' : reach);
   const heroes = around(b, other(u.side));
   const front = inFront(heroes);
   return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !buried(x) && !has(x, 'aloft'))];
@@ -184,8 +184,8 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
   return true;
 }
 
-/** 이 상태가 걸리지 않는 쪽. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이, 기계면 살아 있는 것에게나 듣는 것이 걸리지 않는다 */
-export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && wears(u, 'foxbead')) || numbTo(u.mob, s);
+/** 이 상태가 걸리지 않는 쪽. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이, 겁 없는 방울을 달았으면 겁먹음이, 기계면 살아 있는 것에게나 듣는 것이 걸리지 않는다 */
+export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && wears(u, 'foxbead')) || (s === 'fear' && charmOf(u)?.bold !== undefined) || numbTo(u.mob, s);
 
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {
   // 뻗어 있는 것에는 아무것도 닿지 않는다
@@ -195,6 +195,8 @@ export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number
   // 거는 턴의 끝에서 1이 줄어들므로 하나 더해 둔다
   u.status[s] = Math.max(u.status[s] ?? 0, turns + 1);
   if (statusOf(s).pose === 'drop') u.stance = 'normal';
+  // 실로 이어진 것은 걸린 것을 적어 두었다가, 한 사람의 일이 끝나면 곁으로 옮긴다
+  if (traitOf(u)?.id === 'wired' && BAD.includes(s)) u.mem[`wire:${s}`] = turns;
   ev.push({ t: 'status', uid: u.uid, status: s, on: true, ...(stacks ? { n: u.mem[s] } : {}) });
 }
 
@@ -284,11 +286,12 @@ function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   return {};
 }
 
-export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number): Unit {
+/** same은 싸움의 형편과 상관없이 맞출 레벨이다 */
+export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number, same?: number): Unit {
   const m = MOBS[mob];
   /** 가려진 예고를 꿰뚫어 보는 노리개를 단 사람이 있는지 */
-  const bared = living(b, 'ally').some((x) => charmOf(x)?.trues);
-  const lift = b.deep ? b.deep.level - m.level : b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
+  const bared = living(b, 'ally').some((x) => charmOf(x)?.trues) || living(b, 'enemy').some((x) => x.mem.bared);
+  const lift = same !== undefined ? same - m.level : b.deep ? b.deep.level - m.level : b.yard ? Math.max(0, b.yard.level - m.level) : b.loop * LOOP_LEVELS;
   const level = m.level + lift;
   /** 오른 레벨을 바퀴 수로 친 것 */
   const loops = lift / LOOP_LEVELS;
@@ -328,11 +331,16 @@ export function summon(b: Battle, ev: BattleEvent[], mobs: readonly MobId[], hol
   }
 }
 
-/** 알이나 애벌레가 깨어나 다른 것이 된다. 자리와 다친 만큼은 그대로다 */
-export function become(b: Battle, ev: BattleEvent[], u: Unit, into: MobId): void {
-  const [was, { hollow }] = [u.name, u.mem];
-  const n = mobUnit(b, into, u.row, u.lane);
+/** 다른 것의 몸으로 바뀐다. 자리와 다친 만큼은 그대로다. same이면 레벨도 지킨다 */
+export function renew(b: Battle, u: Unit, into: MobId, same = false): void {
+  const { hollow } = u.mem;
+  const n = mobUnit(b, into, u.row, u.lane, same ? u.level : undefined);
   Object.assign(u, n, { uid: u.uid, hp: Math.max(1, Math.round(n.maxHp * ratio(u))), mem: { ...n.mem, ...(hollow ? { hollow } : {}) } });
+}
+/** 알이나 애벌레가 깨어나 다른 것이 된다 */
+export function become(b: Battle, ev: BattleEvent[], u: Unit, into: MobId): void {
+  const was = u.name;
+  renew(b, u, into);
   ev.push({ t: 'become', uid: u.uid, unit: structuredClone(u) }, { t: 'log', text: `${josa(was, '이', '가')} 깨어나 ${josa(u.name, '이', '가')} 되었다`, tone: 'bad' });
 }
 

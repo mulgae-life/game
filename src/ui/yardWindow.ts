@@ -81,7 +81,7 @@ export function yardWindow(run: Run, past: Past | null, onChange: () => void): P
             run.party.length > 1 && linkLine(run),
             el('p', 'gear-sub', '사람을 누르면 기술을 바꿔 끼운다.'),
           ),
-          el('div', 'stack', el('h3', 'sub-title', '겨룰 상대', el('small', '', `레벨이 낮으면 ${josa(String(leader(run).level), '으로', '로')} 올린다`)), ...rivalsOf(run).map(rival)),
+          el('div', 'stack', el('h3', 'sub-title', '겨룰 상대', el('small', '', `레벨이 낮으면 ${josa(String(leader(run).level), '으로', '로')} 올린다`)), ...rivalsOf(run).sort((a, z) => Number(z.id === past?.rival.id) - Number(a.id === past?.rival.id)).map(rival)),
         );
       };
       draw();

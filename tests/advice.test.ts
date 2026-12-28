@@ -3,12 +3,12 @@ import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
 import { LEANS, ORB_FULL, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets } from '../src/core/battle';
 import { SEALED, advice, breaks, chain, choosing, dueFoe, hindsight, lures, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
-import { DEN_IDS, denOf } from '../src/data/dens';
+import { DEEP_DENS, DEN_IDS, denOf } from '../src/data/dens';
 import { REGIONS } from '../src/data/floors';
 import { LINKS } from '../src/data/links';
-import type { Battle, ClassId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import type { Battle, ClassId, DenId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
 import { ITEMS } from '../src/data/items';
-import { BOSS_IDS, MOBS, escortOf } from '../src/data/mobs';
+import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { COMBOS, ELEMS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, hit, rule, stage, turn } from './kit';
 
@@ -1050,21 +1050,26 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
       expect(linesOf(text), text).toBeLessThan(3);
     }
   };
+  const packsOf = (ids: DenId[]): MobId[][] => ids.flatMap((id) => [...denOf(id).floor.groups, [denOf(id).king, ...escortOf(denOf(id).king)]]);
   // 사냥터가 늘수록 길어지므로 땅마다 나눈다
-  const LANDS: [string, MobId[][]][] = [
-    ['이야기의 주인', BOSS_IDS.map((id) => [id])],
-    ...[...new Set(DEN_IDS.map((id) => denOf(id).land))].map((land): [string, MobId[][]] => [
-      `${REGIONS[land].name} 둘레`, DEN_IDS.filter((id) => denOf(id).land === land).flatMap((id) => [...denOf(id).floor.groups, [denOf(id).king, ...escortOf(denOf(id).king)]]),
-    ]),
+  const LANDS: [string, number, MobId[][]][] = [
+    ['이야기의 주인', 9, BOSS_IDS.map((id) => [id])],
+    ...[...new Set(DEN_IDS.map((id) => denOf(id).land))].map((land): [string, number, MobId[][]] => [`${REGIONS[land].name} 둘레`, 9, packsOf(DEN_IDS.filter((id) => denOf(id).land === land))]),
+    ['호랑이굴에만 있는 곳', 50, packsOf(DEEP_DENS)],
   ];
 
-  it.each(LANDS)('어느 싸움에서든 글이 온전하고, 설명 칸의 두 줄에 담긴다. %s', (_, groups) => {
+  it.each(LANDS)('어느 싸움에서든 글이 온전하고, 설명 칸의 두 줄에 담긴다. %s', (_, level, groups) => {
     const said = new Set<string>();
     const logs = new Set<string>();
     for (const [seed, mobs] of groups.entries()) {
-      const king = [...BOSS_IDS, ...DEN_IDS.map((id) => denOf(id).king)].find((k) => k === mobs[0]);
-      const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs, boss: king, level: 9, seed: seed + 1 });
+      const king = [...BOSS_IDS, ...KING_IDS].find((k) => k === mobs[0]);
+      const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs, boss: king, level, seed: seed + 1 });
       for (let i = 0; i < 14 && !b.over; i++) {
+        // 둔갑하는 왕은 모습마다 글이 다르다. 두 턴에 한 번씩 다음 모습으로 넘기고, 우리는 끝까지 버티게 한다
+        if (king === 'sangun') {
+          for (const u of living(b, 'ally')) u.hp = u.maxHp;
+          for (const f of living(b, 'enemy')) if (f.mem.brink && i % 2 === 1) f.hp = Math.min(f.hp, f.mem.brink + 1);
+        }
         for (const u of living(b, 'ally')) {
           for (const text of [advice(b, u, true), ...living(b, 'enemy').flatMap((f) => [readStance(b, u, f), readNature(b, f)])]) if (text) said.add(text);
         }

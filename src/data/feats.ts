@@ -1,12 +1,14 @@
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
-  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30';
+  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30' | 'cave40' | 'cave50';
 
 export interface FeatDef {
   id: FeatId;
   name: string;
   desc: string;
   icon: string;
+  /** 결말과 그 뒤를 미리 알려 주지 않도록, 새기기 전에는 이름도 흘리지 않는다 */
+  secret?: true;
 }
 
 /** 비석에 새겨지는 기록 */
@@ -16,19 +18,21 @@ export const FEATS: FeatDef[] = [
   { id: 'face', name: '내 얼굴 내놔', desc: '얼굴을 뺏긴 사람이 가짜를 세 번 때렸다', icon: 'ch_gat' },
   { id: 'foxform', name: '구백구십구 일째', desc: '구미호의 본모습을 이겼다', icon: 'ch_foxbead' },
   { id: 'wrestle', name: '천하장사', desc: '반달 장사를 세 번 넘어뜨렸다', icon: 'ch_gamtu' },
-  { id: 'silent', name: '부재중', desc: '이름을 한 획도 적히지 않고 저승 까마귀를 이겼다', icon: 'ch_deathcoin' },
+  { id: 'silent', name: '부재중', desc: '이름을 한 획도 적히지 않고 저승 까마귀를 이겼다', icon: 'ch_deathcoin', secret: true },
   { id: 'meadowkings', name: '풀밭 한 바퀴', desc: '성 밖 풀밭 둘레의 왕을 모두 이겼다', icon: 'ch_honeypot' },
   { id: 'barnkings', name: '곳간 한 바퀴', desc: '쥐굴 둘레의 왕을 모두 이겼다', icon: 'ch_strawshoes' },
   { id: 'foxkings', name: '골짜기 한 바퀴', desc: '여우굴 둘레의 왕을 모두 이겼다', icon: 'ch_wolfcollar' },
   { id: 'passkings', name: '고개 한 바퀴', desc: '반달 고개 둘레의 왕을 모두 이겼다', icon: 'ch_beetlehorn' },
   { id: 'hauntkings', name: '탑돌이 한 바퀴', desc: '달 없는 절 둘레의 왕을 모두 이겼다', icon: 'ch_beads' },
   { id: 'swampkings', name: '셈이 맞았다', desc: '이무기 늪 둘레의 왕을 모두 이겼다', icon: 'ch_dragonscale' },
-  { id: 'updatekings', name: '26년 만의 업데이트', desc: '하늘문 둘레의 왕을 모두 이겼다', icon: 'ch_starchart' },
-  { id: 'cave10', name: '호랑이에게 물려 가도', desc: '호랑이굴 10층의 호랑이를 이겼다', icon: 'ch_tigerember' },
-  { id: 'cave30', name: '정신만 차리면 산다', desc: '호랑이굴 30층의 호랑이를 이겼다', icon: 'ch_mainspring' },
-  { id: 'orb', name: '깨진 구슬', desc: '여의주를 두 번 깨뜨렸다', icon: 'ch_pearl' },
-  { id: 'dragon', name: '용이다!', desc: '이무기를 용이라고 불러 주었다', icon: 'ch_pearl' },
-  { id: 'zero', name: '0 하나', desc: '26년 만에 불가살이를 잡았다', icon: 'ch_ironscale' },
+  { id: 'updatekings', name: '26년 만의 업데이트', desc: '하늘문 둘레의 왕을 모두 이겼다', icon: 'ch_starchart', secret: true },
+  { id: 'cave10', name: '호랑이에게 물려 가도', desc: '호랑이굴 10층의 호랑이를 이겼다', icon: 'ch_tigerember', secret: true },
+  { id: 'cave30', name: '정신만 차리면 산다', desc: '호랑이굴 30층의 호랑이를 이겼다', icon: 'ch_mainspring', secret: true },
+  { id: 'cave40', name: '하룻강아지 범 무서운 줄 모른다', desc: '호랑이굴 40층의 호랑이를 이겼다', icon: 'ch_pupbell', secret: true },
+  { id: 'cave50', name: '지워진 것은 없다', desc: '호랑이굴 50층의 호랑이를 이겼다', icon: 'ch_tigerclaw', secret: true },
+  { id: 'orb', name: '깨진 구슬', desc: '여의주를 두 번 깨뜨렸다', icon: 'ch_pearl', secret: true },
+  { id: 'dragon', name: '용이다!', desc: '이무기를 용이라고 불러 주었다', icon: 'ch_pearl', secret: true },
+  { id: 'zero', name: '0 하나', desc: '26년 만에 불가살이를 잡았다', icon: 'ch_ironscale', secret: true },
   { id: 'reply10', name: '우체부', desc: '쪽지 열 장에 답장했다', icon: 'note' },
   { id: 'reply21', name: '모두 돌아왔다', desc: '스물한 장 모두에 답장했다', icon: 'note' },
   { id: 'combo6', name: '누구와도 한 몸', desc: '합격기 세 가지를 펼쳤다', icon: 'cb_cross' },

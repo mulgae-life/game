@@ -6,6 +6,7 @@ import type { MobSkillDef } from '../skills';
 import { TRAITS } from '../traits';
 import { ROLES, type BeastDef, type DenDef, type DenProp, type KingDef } from './def';
 import { BARN } from './barn';
+import { DEEP } from './deep';
 import { HAUNT } from './haunt';
 import { MEADOW } from './meadow';
 import { PASS } from './pass';
@@ -17,21 +18,24 @@ export type { BeastDef, DenDef, DenProp, KingDef, Shade, ShapeId } from './def';
 export { denFloor } from './def';
 
 /**
- * 곁 사냥터 모두. 층의 번호가 이 차례대로 매겨지고 저장본에 그 번호가 남는다.
+ * 이야기 밖의 사냥터 모두. 층의 번호가 이 차례대로 매겨지고 저장본에 그 번호가 남는다.
  * 새 사냥터는 언제나 맨 뒤에 붙인다.
  */
-export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE };
-export const DEN_IDS = Object.keys(DENS) as DenId[];
-
+export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE, ...DEEP };
 export const denOf = (id: DenId): DenDef => DENS[id] as DenDef;
-const defs = DEN_IDS.map(denOf);
+export const ALL_DENS = Object.keys(DENS) as DenId[];
+/** 지도에서 들어가는 곁 사냥터 */
+export const DEN_IDS = ALL_DENS.filter((id) => !denOf(id).deep);
+/** 호랑이굴에만 있는 사냥터. 얕은 곳부터 */
+export const DEEP_DENS = ALL_DENS.filter((id) => denOf(id).deep);
+const defs = ALL_DENS.map(denOf);
 
 /** 곁 사냥터의 소품. 그림 이름도 이렇게 짓는다 */
 export type DenPropKind = `${DenId}_${string}`;
 export const denProp = (id: DenId, name: string): DenPropKind => `${id}_${name}`;
 /** 소품마다의 자료. 왕의 자리도 함께 있다 */
 export const DEN_PROPS: Partial<Record<string, DenProp>> = Object.fromEntries(
-  DEN_IDS.flatMap((id) => [[denProp(id, 'seat'), { shade: denOf(id).seat.shade }], ...Object.entries(denOf(id).props).map(([name, d]) => [denProp(id, name), d])]),
+  ALL_DENS.flatMap((id) => [[denProp(id, 'seat'), { shade: denOf(id).seat.shade }], ...Object.entries(denOf(id).props).map(([name, d]) => [denProp(id, name), d])]),
 );
 type DenCharm = Dens[DenId]['charm'];
 type DenSkill = Dens[DenId]['skill'];
@@ -70,7 +74,7 @@ export const DEN_LORE = table<Dens[DenId]['mob'] | KingId, [string, string]>(
   defs.flatMap((d) => [...(Object.entries(d.mobs) as [Dens[DenId]['mob'], BeastDef][]).map(([id, m]) => [id, m.lore] as [Dens[DenId]['mob'], [string, string]]), [d.king, d.lord.lore]]),
 );
 /** 이 몹이나 왕이 사는 곁 사냥터. 큰 사냥터에 살면 없다 */
-export const denHome = (mob: MobId): DenId | undefined => DEN_IDS.find((id) => mob in DENS[id].mobs || DENS[id].king === mob);
+export const denHome = (mob: MobId): DenId | undefined => ALL_DENS.find((id) => mob in DENS[id].mobs || DENS[id].king === mob);
 /** 왕이 있는 곁 사냥터 */
 export const denWith = (king: KingId): DenDef => defs.find((d) => d.king === king)!;
 /** 사냥터를 돌아다니지 않고 왕과 싸울 때만 나오는 것 */

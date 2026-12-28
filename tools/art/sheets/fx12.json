@@ -1,0 +1,114 @@
+{
+ "creasedart": {
+  "x": 0,
+  "y": 0,
+  "w": 72,
+  "h": 40,
+  "frames": 12,
+  "fps": 13
+ },
+ "wishcranes": {
+  "x": 0,
+  "y": 40,
+  "w": 112,
+  "h": 96,
+  "frames": 12,
+  "fps": 12
+ },
+ "ddakjislam": {
+  "x": 0,
+  "y": 136,
+  "w": 72,
+  "h": 56,
+  "frames": 11,
+  "fps": 14
+ },
+ "foldhop": {
+  "x": 0,
+  "y": 192,
+  "w": 72,
+  "h": 64,
+  "frames": 12,
+  "fps": 13
+ },
+ "cupcall": {
+  "x": 0,
+  "y": 256,
+  "w": 88,
+  "h": 40,
+  "frames": 12,
+  "fps": 13
+ },
+ "paperroar": {
+  "x": 0,
+  "y": 296,
+  "w": 96,
+  "h": 80,
+  "frames": 12,
+  "fps": 13
+ },
+ "paperpaw": {
+  "x": 0,
+  "y": 376,
+  "w": 88,
+  "h": 72,
+  "frames": 12,
+  "fps": 14
+ },
+ "crumple": {
+  "x": 0,
+  "y": 448,
+  "w": 72,
+  "h": 64,
+  "frames": 11,
+  "fps": 13
+ },
+ "potswing": {
+  "x": 0,
+  "y": 512,
+  "w": 72,
+  "h": 64,
+  "frames": 11,
+  "fps": 14
+ },
+ "trapsnap": {
+  "x": 0,
+  "y": 576,
+  "w": 64,
+  "h": 56,
+  "frames": 11,
+  "fps": 14
+ },
+ "nametags": {
+  "x": 0,
+  "y": 632,
+  "w": 72,
+  "h": 72,
+  "frames": 12,
+  "fps": 13
+ },
+ "sugarpuff": {
+  "x": 0,
+  "y": 704,
+  "w": 64,
+  "h": 56,
+  "frames": 12,
+  "fps": 14
+ },
+ "mooncleave": {
+  "x": 0,
+  "y": 760,
+  "w": 104,
+  "h": 88,
+  "frames": 12,
+  "fps": 14
+ },
+ "mountainroar": {
+  "x": 0,
+  "y": 848,
+  "w": 120,
+  "h": 96,
+  "frames": 12,
+  "fps": 12
+ }
+}

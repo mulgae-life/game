@@ -8,7 +8,7 @@ import { openYard, rivalsOf } from '../src/core/yard';
 import type { MobId, StanceId, StatusId } from '../src/core/types';
 import { BESTIARY_IDS } from '../src/data/bestiary';
 import { ARTS, BUILDS, CLASSES, CLASS_IDS, type ArtDef } from '../src/data/classes';
-import { DEN_IDS } from '../src/data/dens';
+import { ALL_DENS } from '../src/data/dens';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { AFFIX, CHARMS, RARITY } from '../src/data/gear';
@@ -54,6 +54,8 @@ function veteran(): Run {
   const run = newRun('warrior', 3);
   Object.assign(run, { loop: 1, reached: FLOORS.length - 1, charms: Object.keys(CHARMS) });
   for (const id of BESTIARY_IDS) tally(run, `kill:${id}`);
+  // 굴에만 있는 사냥터는 그 층까지 내려가 보아야 안다
+  tally(run, 'cave:best', 50);
   return run;
 }
 
@@ -106,14 +108,14 @@ describe('설명서의 글', () => {
     const crowds = REGION_IDS.flatMap((region) => flat(book(reader(veteran(), { region })))).flatMap((b) => (b.kind === 'crowd' ? [b.to] : []));
     expect(doors.length).toBeGreaterThan(0);
     // 곁 사냥터의 쪽에는 단추가 없어, 딸린 큰 사냥터의 쪽에서 건너간다
-    expect(new Set(crowds)).toEqual(new Set([...REGION_IDS, ...DEN_IDS].map((id) => `beast/${id}`)));
+    expect(new Set(crowds)).toEqual(new Set([...REGION_IDS, ...ALL_DENS].map((id) => `beast/${id}`)));
     for (const c of CHAPTERS) for (const l of c.leaves) if (l.under) expect(c.leaves.some((x) => x.id === l.under && !x.under), l.id).toBe(true);
     for (const to of [...doors, ...crowds]) expect(have, to).toContain(to);
     for (const c of CHAPTERS) for (const [who, r] of READERS) if (c.home) expect(c.leaves.map((l) => l.id), who).toContain(c.home(r));
   });
 
   it('도감에 적힌 것은 모두 한 사냥터에만 있다', () => {
-    const all = [...REGION_IDS, ...DEN_IDS].flatMap(folkOf);
+    const all = [...REGION_IDS, ...ALL_DENS].flatMap(folkOf);
     expect([...all].sort()).toEqual([...BESTIARY_IDS].sort());
   });
 

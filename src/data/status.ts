@@ -25,6 +25,8 @@ export interface StatusDef {
   own?: true;
   /** 걸리는 순간 머리 위에 띄우는 말. 이름과 다를 때만 적는다 */
   shout?: string;
+  /** 우리 모두에게 한꺼번에 걸리는지. 글은 한 사람에게만 띄운다 */
+  whole?: true;
   desc: string;
 }
 
@@ -78,6 +80,8 @@ export const STATUSES = {
   dizzy: T('dizzy', { name: '어지럼', good: false, shout: '어지럽다!', desc: '하나만 겨눈 공격이 아무 적에게나 간다. 모두를 때리는 기술은 그대로다.' }),
   chilled: T('chilled', { name: '한기', good: false, stacks: TRAITS.chiller.turns, shout: '오싹하다', desc: '{stacks}겹이 쌓이면 얼어서 다음 턴에 움직이지 못한다. 쉬거나 불 기술을 쓰면 녹는다.' }),
   wet: T('wet', { name: '젖음', good: false, own: true, bane: { bolt: 1.6, fire: 0.6 }, shout: '젖었다', desc: '번개는 {bane.bolt}배로, 불은 {bane.fire}배로 듣는다' }),
+  starved: T('starved', { name: '허기', good: false, own: true, whole: true, by: TRAITS.famine.by, shout: '배가 고프다', desc: '배가 고파 되찾는 체력이 {by%} 줄어든다. 허기를 부르는 적을 잡거나 굳히면 가신다.' }),
+  unstrung: T('unstrung', { name: '풀린 끈', good: false, own: true, whole: true, shout: '노리개가 풀렸다', desc: '노리개의 끈이 풀려 듣지 않는다. 끈을 푸는 적을 잡거나 굳히면 다시 매인다.' }),
 } satisfies Record<StatusId, StatusDef>;
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];

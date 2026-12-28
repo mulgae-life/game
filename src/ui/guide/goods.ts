@@ -1,6 +1,7 @@
 import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP } from '../../core/market';
 import { charmFrom, knownRegions, madeRegions } from '../../core/run';
 import type { Rarity, RegionId } from '../../core/types';
+import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
 import { REGIONS, REGION_IDS, isDen } from '../../data/floors';
 import { AFFIX, ARMORS, CHARMS, FORGE_MAX, FORGE_STEP, RARITY, WEAPONS } from '../../data/gear';
@@ -58,14 +59,16 @@ function charms({ run }: Reader): Block[] {
     return { pic: { icon: 'ui_lock' }, name: '아직 얻지 못한 것', notes: [{ text: known.includes(r) ? `${name}의 ${josa(MOBS[boss].name, '이', '가')} 갖고 있다.` : '아직 모르는 곳에 있다.' }] };
   };
   const all = madeRegions(run).filter(isDen);
-  const dens = all.filter((id) => known.includes(id));
-  const left = all.length - dens.length;
+  const open = all.filter((id) => known.includes(id));
+  const [dens, deep] = [open.filter((id) => !REGIONS[id].deep), open.filter((id) => REGIONS[id].deep)];
+  const left = all.length - open.length;
   return [
     say('사냥터의 주인과 왕을 이기면 하나씩 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
     { kind: 'list', of: REGION_IDS.map(entry) },
     head('왕의 노리개', '둘레의 사냥터마다 하나씩'),
     ...(dens.length > 0 ? [{ kind: 'list', of: dens.map(entry) } satisfies Block] : []),
     ...(left > 0 ? [say(`아직 가 보지 못한 곳에 ${left}개${dens.length > 0 ? '가 더' : '가'} 있다.`)] : []),
+    ...(deep.length > 0 ? [head(`${CAVE.name}의 노리개`, '깊은 층의 호랑이가 하나씩'), { kind: 'list', of: deep.map(entry) } satisfies Block] : []),
   ];
 }
 

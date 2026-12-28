@@ -54,6 +54,8 @@ export interface CharmDef {
   /** 세기와 턴. 뜻은 desc에 적는다 */
   by?: number;
   turns?: number;
+  /** 기술이 세지는 몫 */
+  drives?: number;
   /** 단 사람이 쉬면 모두가 되찾는 체력의 몫 */
   resting?: number;
   /** 싸움이 시작될 때 적 모두에게 거는 상태 */
@@ -140,6 +142,10 @@ export interface CharmDef {
   novel?: number;
   /** 이만큼의 턴마다 기다리던 기술이 모두 돌아온다 */
   renews?: number;
+  /** 겁먹지 않고, 주인과 왕을 더 아프게 때리는 몫 */
+  bold?: number;
+  /** 무너진 적을 더 아프게 때리는 몫 */
+  mauls?: number;
   desc: string;
 }
 
@@ -150,7 +156,7 @@ const H = <D extends Omit<CharmDef, 'id' | 'icon'>>(id: CharmId, d: D): D & { id
 export const CHARMS = {
   tusk: H('tusk', { name: '부러진 엄니', by: 0.8, desc: '수비나 반격 자세로 맞으면 받은 피해의 {by%}를 되돌려 준다' }),
   gat: H('gat', { name: '서생원의 갓', desc: '전투마다 한 번, 쓰러질 공격을 피한다' }),
-  foxbead: H('foxbead', { name: '여우구슬', by: 0.25, desc: '기술이 {by%} 세지고, 홀리지 않는다' }),
+  foxbead: H('foxbead', { name: '여우구슬', drives: 0.25, desc: '기술이 {drives%} 세지고, 홀리지 않는다' }),
   gamtu: H('gamtu', { name: '겨울잠 이불', turns: 2, desc: '뒤집어쓰고 숨은 채로 전투를 시작한다. {turns}턴 동안 이어진다.' }),
   deathcoin: H('deathcoin', { name: '저승 노잣돈', by: 0.3, desc: '전투마다 한 번, 쓰러져도 턴이 끝날 때 체력 {by%}로 일어난다' }),
   pearl: H('pearl', { name: '여의주 조각', by: 1.4, desc: '기세가 {by}배로 찬다' }),
@@ -158,12 +164,17 @@ export const CHARMS = {
   ...DEN_CHARMS(H),
 } satisfies Record<CharmId, CharmDef>;
 
-type Worn = { charm: CharmId | null; strung?: CharmId[] };
-export const wears = (u: Worn, id: CharmId): boolean => u.charm === id || u.strung?.includes(id) === true;
+type Worn = { charm: CharmId | null; strung?: CharmId[]; status?: Partial<Record<StatusId, number>> };
+/** 끈이 풀려 단 노리개가 하나도 듣지 않는지 */
+const unstrung = (u: Worn): boolean => (u.status?.unstrung ?? 0) > 0;
+export const wears = (u: Worn, id: CharmId): boolean => !unstrung(u) && (u.charm === id || u.strung?.includes(id) === true);
+/** 끈이 묶여 있을 때 노리개가 기술에 더하는 몫 */
+export const drivesOf = (ids: readonly (CharmId | null)[]): number => ids.reduce((n, id) => n + (id === null ? 0 : ((CHARMS[id] as CharmDef).drives ?? 0)), 0);
 
 const merged = new Map<string, CharmDef>();
 /** 달고 있는 노리개의 효과. 여러 개를 달았으면 하나로 합친다. 효과의 칸은 노리개마다 달라서 합쳐도 섞이지 않는다 */
 export function charmOf(u: Worn): CharmDef | null {
+  if (unstrung(u)) return null;
   const one = u.charm ? CHARMS[u.charm] : null;
   if (!u.strung?.length) return one;
   const key = `${u.charm} ${u.strung.join(' ')}`;

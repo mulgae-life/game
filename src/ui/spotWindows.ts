@@ -4,7 +4,7 @@ import { count, leader, tally, wishFor, type Run } from '../core/run';
 import type { WishKind } from '../core/types';
 import type { Hero } from '../core/types';
 import { CLASSES } from '../data/classes';
-import { FEATS } from '../data/feats';
+import { FEATS, type FeatDef } from '../data/feats';
 import { SKILLS, comboOf } from '../data/skills';
 import { FORTUNES } from '../data/story/well';
 import { WISHES, wishDef } from '../data/wishes';
@@ -100,12 +100,10 @@ export function steleWindow(run: Run): Promise<boolean> {
 export const featList = (run: Run): HTMLElement =>
   el('ul', 'feats duo', ...FEATS.map((f) => {
     const on = run.feats.includes(f.id);
-    return el('li', on ? '' : 'locked', on ? icon(f.icon) : icon('ui_lock'), el('div', '', el('p', '', on ? f.name : '아직 새겨지지 않은 자리'), el('p', 'gear-sub', on ? f.desc : hintOf(f.id, f.name))));
+    return el('li', on ? '' : 'locked', on ? icon(f.icon) : icon('ui_lock'), el('div', '', el('p', '', on ? f.name : '아직 새겨지지 않은 자리'), el('p', 'gear-sub', on ? f.desc : hintOf(f))));
   }));
 
-/** 결말을 미리 알려 주지 않도록 이름만 흘리는 기록 */
-const HIDDEN = new Set(['dragon', 'zero', 'orb', 'silent', 'updatekings', 'cave10', 'cave30']);
-const hintOf = (id: string, name: string): string => (HIDDEN.has(id) ? '아직은 아무도 모르는 이야기다' : `“${name}”`);
+const hintOf = (f: FeatDef): string => (f.secret ? '아직은 아무도 모르는 이야기다' : `“${f.name}”`);
 
 /** 동료가 막 합류했을 때 무엇을 잘하는지. 첫 동료 때는 아직 싸워 보지 않았으므로 합격기만 알린다 */
 export function mateWindow(run: Run, h: Hero): Promise<void> {

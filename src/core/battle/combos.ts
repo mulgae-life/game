@@ -3,6 +3,7 @@ import { COMBOS } from '../../data/skills';
 import { pick } from '../rng';
 import type { Battle, BattleEvent, ClassId, ComboId, Unit } from '../types';
 import { burning, hurt, mark, mend, raise } from './damage';
+import { pall } from './foes';
 import { aim, interrupt, wash } from './heroes';
 import { comboForce, comboRate, emberTick, healPower } from './skills';
 import { aimable, around, bearer, canAct, fallen, has, reachable, setStatus, sting } from './state';
@@ -49,7 +50,11 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
     }
     return;
   }
-  if (c.raise) for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
+  if (c.raise) {
+    for (const x of fallen(b, 'ally')) raise(ev, x, c.raise);
+    // 막 일어난 사람도 이어서 고치는 몫부터 허기를 탄다
+    pall(b, ev);
+  }
   // 한꺼번에 덮치는 것이라, 모두 맞은 뒤에 남길 것을 남긴다
   for (const x of (c.target === 'allies' ? around(b, 'ally') : targets).filter((x) => !blow || hit(x) > 0)) {
     if (x.hp <= 0) continue;

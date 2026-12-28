@@ -42,9 +42,14 @@ export const hero = (b: Battle, cls: ClassId): Unit => unitOf(b, cls);
 /** 동료가 혼자서 고르는 명령 */
 export const chooseOrder = (b: Battle, u: Unit): Order => chooseOrders(b, [u])[u.uid]!;
 
+/** 체력을 통째로 바꾼다. 모습을 바꾸는 왕은 문턱도 함께 옮긴다 */
+function bulk(u: Unit, hp: number): Unit {
+  if (u.mem.brink) u.mem.brink = Math.ceil((u.mem.brink * hp) / u.maxHp);
+  return Object.assign(u, { hp, maxHp: hp });
+}
 /** 맞아도 끄떡없고 가만히 있는 적으로 바꾼다. 치명타와 회피도 없앤다 */
 export function calm(b: Battle, hp = 1_000_000): void {
-  for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 0, def: 0, evade: 0, crit: 0, stance: 'normal', plan: { kind: 'idle' }, tell: null });
+  for (const u of foes(b)) Object.assign(bulk(u, hp), { atk: 0, def: 0, evade: 0, crit: 0, stance: 'normal', plan: { kind: 'idle' }, tell: null });
   for (const u of b.units) if (u.side === 'ally') Object.assign(u, { crit: 0, evade: 0 });
 }
 
@@ -100,7 +105,7 @@ export const rule = <K extends RuleDef['kind']>(id: KingId, kind: K): Extract<Ru
 };
 /** 맞아도 끄떡없고 아프게 때리지 않는 적. 타고난 성질과 움직임은 그대로다 */
 export function tough(b: Battle, hp = 1_000_000): Battle {
-  for (const u of foes(b)) Object.assign(u, { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
+  for (const u of foes(b)) Object.assign(bulk(u, hp), { atk: 1, def: 0, evade: 0, crit: 0 });
   for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
   return b;
 }
@@ -108,7 +113,7 @@ export const pit = (heroes: ClassId[], mobs: DenMob[]): Battle => tough(stage({ 
 /** 왕과 맞서는 싸움. 곁의 적은 데려온 그대로다 */
 export function court(king: KingId, heroes: ClassId[] = ['warrior', 'mage'], { alone = false, hp = 1_000_000 } = {}): Battle {
   const b = stage({ heroes, mobs: [king, ...(alone ? [] : escortOf(king))], boss: king });
-  Object.assign(foe(b), { hp, maxHp: hp, atk: 1, def: 0, evade: 0, crit: 0 });
+  Object.assign(bulk(foe(b), hp), { atk: 1, def: 0, evade: 0, crit: 0 });
   for (const u of living(b, 'ally')) Object.assign(u, { crit: 0, evade: 0 });
   return b;
 }

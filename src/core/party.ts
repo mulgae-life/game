@@ -1,5 +1,5 @@
 import { ARTS, BUILDS, CLASSES, SLOTS, START_LEVEL, type ArtDef, type WayDef } from '../data/classes';
-import { CHARMS, FORGE_STEP } from '../data/gear';
+import { FORGE_STEP, drivesOf } from '../data/gear';
 import { LINKS, type LinkDef } from '../data/links';
 import { SKILLS } from '../data/skills';
 import type { ArtId, CharmId, ClassId, Gear, Growth, Hero, SkillId, SlotId, StatusId, Unit } from './types';
@@ -29,7 +29,7 @@ export function derive(g: Growth, level: number): Derived {
     spd: Math.round(c.base.spd + c.grow.spd * up),
     crit: 6 + sum('crit'),
     leech: sum('leech'),
-    power: sum('power') + (g.charm === 'foxbead' ? CHARMS.foxbead.by * 100 : 0),
+    power: sum('power') + drivesOf([g.charm]) * 100,
   };
 }
 
@@ -99,7 +99,7 @@ export function heroUnit(h: Hero, flags: Flags = [], strung: CharmId[] = []): Un
   return {
     uid: h.uid, side: 'ally', name: h.name, cls: h.cls, form: 0, look: null, level: h.level, exp: h.exp,
     hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, atk: s.atk, def: s.def, spd: s.spd,
-    crit: s.crit, leech: s.leech, power: s.power + (strung.includes('foxbead') ? CHARMS.foxbead.by * 100 : 0), evade: CLASSES[h.cls].evade + (arts.includes('quickfoot') ? ARTS.quickfoot.by : 0),
+    crit: s.crit, leech: s.leech, power: s.power + drivesOf(strung) * 100, evade: CLASSES[h.cls].evade + (arts.includes('quickfoot') ? ARTS.quickfoot.by : 0),
     row: CLASSES[h.cls].row, lane: 0, stance: 'normal', status: {}, sting: {}, slots: [...h.slots], cooldown: {}, mastery: structuredClone(h.mastery),
     arts, charm: h.charm, ...(strung.length > 0 && { strung: [...strung] }), spent: [], counters: 0, plan: null, tell: null, charging: null, mem: {}, gone: false,
   };

@@ -6,7 +6,7 @@ import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost,
 import { charmOf } from '../../data/gear';
 import { STATUSES, statusOf } from '../../data/status';
 import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { bounces, burning, critRate, ducks, glimmers, lasting, mended, novelty, plainDamage, skims, smart, soaks, spurns, swells, worn, type Hit } from './damage';
+import { SURE, backOf, bounces, burning, critRate, ducks, flips, glimmers, lasting, mended, novelty, plainDamage, roomOf, skims, smart, soaks, spurns, swells, worn, type Hit } from './damage';
 import { linksOn, timesOf } from './links';
 import { BAD, aimable, around, bearer, buried, dozes, fallen, foretold, has, living, moveNo, poised, reachable, seen, shaken, unitOf, weakest } from './state';
 import { turnOf } from './turn';
@@ -114,6 +114,21 @@ export function skillTargets(b: Battle, u: Unit, id: SkillId): Unit[] {
 /** 이 일이 띤 성질 */
 export const elemOf = (cmd: Command): Elem | undefined => (cmd.kind === 'skill' ? SKILLS[cmd.skill] : cmd.kind === 'combo' ? COMBOS[cmd.combo] : undefined)?.blow?.elem;
 
+/** 나서서 적을 치는 일인지. 고치거나 굳히는 것처럼 피해가 없는 기술은 아니다 */
+export function assails(cmd: Command): boolean {
+  if (cmd.kind === 'combo') return COMBOS[cmd.combo].blow !== undefined;
+  const { blow, follows, feasts } = cmd.kind === 'skill' ? SKILLS[cmd.skill] : {};
+  return cmd.kind === 'attack' || Boolean(blow || follows || feasts);
+}
+
+/** 이 일로 dealt만큼 때린 뒤의 나. 건 체력이 빠지고, 준 피해의 몫만큼 되찾고, 숨는 기술이면 숨어 있다 */
+export function spentOn(b: Battle, u: Unit, cmd: Command, to: Unit, dealt: number): Unit {
+  const { own, gives } = cmd.kind === 'skill' ? SKILLS[cmd.skill] : {};
+  const cost = cmd.kind === 'skill' ? hpSpend(b, u, cmd.skill, to) : 0;
+  const hp = Math.min(u.maxHp, Math.max(1, u.hp - cost) + mended(u, dealt * backOf(u, own === 'first' ? gives?.status : undefined)));
+  return { ...u, hp, ...(own === 'last' && gives?.status === 'hide' ? { status: { ...u.status, hide: 1 } } : {}) };
+}
+
 /** 놀랄 만큼 요란한 일인지. 모두를 때리는 기술과 합격기다. 한 턴 뒤에 떨어지는 별은 쓸 때 조용하다 */
 export const rackets = (cmd: Command): boolean => cmd.kind === 'combo' || (cmd.kind === 'skill' && SKILLS[cmd.skill].target === 'foes' && !SKILLS[cmd.skill].later);
 
@@ -208,8 +223,8 @@ const later = (u: Unit, pose: StanceId): Unit => ({ ...u, stance: 'normal', mem:
 
 /** 신기루가 걷히기 전에 움직여 헛것을 치게 될지 */
 export const tooSoon = (b: Battle, u: Unit, to: Unit, cmd: Command, pose: StanceId): boolean => glimmers(u, to) && turnOf(b, u, pose, cmd) > turnOf(b, to, to.stance);
-/** 등딱지에 튕기거나 숫자가 넘쳐 다치지 않으면 0 */
-export const felt = (to: Unit, amount: number): number => (bounces(to, amount) || swells(to, amount) ? 0 : amount);
+/** 이만큼 맞을 때 실제로 다치는 만큼. 등딱지에 튕기거나 숫자가 넘치면 0이고, 확실히 뒤집히면 남은 체력을 모두 잃는다. 둔갑하는 왕은 다음 모습의 문턱에서 멈춘다 */
+export const felt = (to: Unit, amount: number): number => (bounces(to, amount) || swells(to, amount) ? 0 : flips(to, amount * SURE) ? Math.max(amount, to.hp) : Math.min(roomOf(to), amount));
 
 /** 여러 대를 이어 칠 때 한 대마다의 피해. 날쌘 적이 첫 대를 피하는 것과, 앞의 대가 껍데기를 깎고 깨뜨린 것까지 셈한다. 받아 주지 않거나 비껴 서거나 신기루뿐인 적에게는 한 대도 들어가지 않는다 */
 function flurry(b: Battle, u: Unit, to: Unit, powers: number[], how: Hit, pose: StanceId, cmd: Command): number[] {
@@ -295,7 +310,7 @@ export function blowsOf(b: Battle, u: Unit, cmd: Aimed, stance: StanceId): numbe
 /** 명령을 고르는 화면에 보여 줄 예상치. 피해나 회복이 없는 명령은 null */
 export function forecast(b: Battle, u: Unit, { cmd, stance }: Order): number | null {
   if (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') return null;
-  if (cmd.kind === 'skill' && SKILLS[cmd.skill].mend) return Math.round(healPower(u, cmd.skill) * masteryBoost(masteryLv(u, cmd.skill)));
+  if (cmd.kind === 'skill' && SKILLS[cmd.skill].mend) return Math.round(mended(cmd.target ? unitOf(b, cmd.target) : u, healPower(u, cmd.skill) * masteryBoost(masteryLv(u, cmd.skill))));
   const blows = blowsOf(b, u, cmd, stance);
   const total = blows.reduce((n, x) => n + x, 0);
   if (cmd.kind !== 'skill' || !cmd.target || SKILLS[cmd.skill].follows) return blows.length > 0 ? Math.round(total) : null;

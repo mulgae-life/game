@@ -118,6 +118,10 @@ export interface DenDef<D extends DenId = DenId> {
   land: StoryRegion;
   /** 처음 생기는 바퀴. 적으면 주인을 이기지 않아도 그 바퀴부터 열려 있고, 몹의 레벨과 장비도 그 바퀴를 처음으로 친다 */
   since?: number;
+  /** 호랑이굴에만 있는 곳이 처음 나오는 굴의 층. 적으면 지도에서는 들어갈 수 없다 */
+  deep?: number;
+  /** 굴의 방마다 꼭 하나 두는 소품. 굴에만 있는 사냥터에만 적는다 */
+  sign?: string;
   /** 팻말에 적힌 권장 레벨 */
   advise: number;
   /** 처음 들어섰을 때의 장면 */
@@ -134,7 +138,8 @@ export interface DenDef<D extends DenId = DenId> {
   skills: Record<Dens[D]['skill'], MobSkillDef>;
   charm: Dens[D]['charm'];
   gift: Omit<CharmDef, 'id' | 'icon'>;
-  plea: Plea<D>;
+  /** 호랑이굴에만 있는 곳에는 부탁이 없다 */
+  plea?: Plea<D>;
 }
 
 /** 곁 사냥터는 한 층이다 */

@@ -243,6 +243,8 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   updatekings: { tier: 7, act: (r) => densIn('void').forEach((id) => hunt(r, [denOf(id).king])) },
   cave10: { tier: 7, act: (r) => delve(r, 10) },
   cave30: { tier: 7, act: (r) => [10, 20, 30].forEach((floor) => delve(r, floor)) },
+  cave40: { tier: 7, act: (r) => [10, 20, 30, 40].forEach((floor) => delve(r, floor)) },
+  cave50: { tier: 7, act: (r) => [10, 20, 30, 40, 50].forEach((floor) => delve(r, floor)) },
 };
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */

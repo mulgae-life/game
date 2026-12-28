@@ -49,6 +49,8 @@ export interface Dens {
   dunes: { mob: 'fennec' | 'camel' | 'meerkat' | 'dungbeetle'; king: 'sandwhale'; charm: 'drycanteen'; skill: 'mirrorflash' | 'waterspit' | 'sandkick' | 'sandroll' | 'sandgulp' | 'sandspray' | 'whalesong' };
   cloudsea: { mob: 'cloudsheep' | 'wildgoose' | 'cloudjelly' | 'thunderbare'; king: 'stargazer'; charm: 'starchart'; skill: 'fencehop' | 'windshove' | 'raincloud' | 'bootkick' | 'drumbolt' | 'starfall' | 'cloudpuff' | 'necksweep' | 'starpick' };
   testroom: { mob: 'dummy' | 'noname' | 'copypaste' | 'todo'; king: 'finalking'; charm: 'patchnote'; skill: 'spinarm' | 'mismatch' | 'gluebrush' | 'pastebox' | 'pencilstab' | 'patchnotes' | 'bearpalm' | 'partsrain' };
+  foldroom: { mob: 'foldcrane' | 'ddakji' | 'foldfrog' | 'cupphone'; king: 'papertiger'; charm: 'pupbell'; skill: 'creasedart' | 'ddakjislam' | 'foldhop' | 'cupcall' | 'paperroar' | 'paperpaw' };
+  tigeryard: { mob: 'gulgak' | 'iol' | 'yukhon' | 'gotgam'; king: 'sangun'; charm: 'tigerclaw'; skill: 'potswing' | 'trapsnap' | 'nametags' | 'sugarpuff' | 'mooncleave' | 'mountainroar' };
 }
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
@@ -83,7 +85,8 @@ export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff'
   | 'cackle' | 'feed' | 'raiser' | 'omen' | 'clump' | 'cling' | 'fortune' | 'swaddle' | 'envy' | 'lured' | 'chime' | 'vigil' | 'seesaw' | 'queue' | 'melt' | 'paper' | 'scapegoat'
   | 'siphon' | 'stick' | 'dart' | 'grip' | 'groom' | 'shoal' | 'mire' | 'arms' | 'rehome' | 'snip' | 'upstream' | 'avenge' | 'battery' | 'skate' | 'cuckoo' | 'usurp' | 'cook' | 'stubborn' | 'vault'
   | 'late' | 'undo' | 'overflow' | 'leftover' | 'unwind' | 'scrapon' | 'magnet' | 'charger' | 'probe' | 'herald' | 'thick' | 'gale' | 'share' | 'chiller' | 'domino' | 'skittish'
-  | 'mirage' | 'waterskin' | 'lookout' | 'rolling' | 'counting' | 'headwind' | 'rainy' | 'stray' | 'testrun' | 'adapt' | 'paste' | 'todo';
+  | 'mirage' | 'waterskin' | 'lookout' | 'rolling' | 'counting' | 'headwind' | 'rainy' | 'stray' | 'testrun' | 'adapt' | 'paste' | 'todo'
+  | 'wish' | 'flip' | 'spring' | 'wired' | 'famine' | 'unstring' | 'namecall' | 'dread';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -192,7 +195,11 @@ export type StatusId =
   /** 한기가 스몄다. 겹겹이 쌓여 다 차면 언다. 쌓인 수는 mem에 적는다 */
   | 'chilled'
   /** 비에 젖었다. 번개가 더 아프고 불이 덜 듣는다 */
-  | 'wet';
+  | 'wet'
+  /** 배고프다. 굴각이 서 있는 동안 되찾는 체력이 준다 */
+  | 'starved'
+  /** 노리개가 풀렸다. 이올이 서 있는 동안 듣지 않는다 */
+  | 'unstrung';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -385,6 +392,8 @@ export interface Battle {
   loop: number;
   difficulty: Difficulty;
   boss: BossId | null;
+  /** 싸움을 연 주인이나 왕. 왕이 둔갑하면 boss는 그 모습의 것으로 바뀌지만 이것은 그대로다 */
+  self: BossId | null;
   ambush: boolean;
   round: number;
   units: Unit[];

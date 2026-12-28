@@ -1,4 +1,4 @@
-import type { MobId, MobSkillId, NoteId, StanceId, StatusId } from '../core/types';
+import type { KingId, MobId, MobSkillId, NoteId, StanceId, StatusId } from '../core/types';
 
 // 곁 사냥터의 왕이 따르는 규칙과 그 수치. 규칙은 core/battle/bosses가 이 값을 읽어 움직인다
 
@@ -608,4 +608,50 @@ export interface Patch extends Rule {
   down: string;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch;
+/** 종이로 접은 호랑이. 정말 덮치는 턴과 무서운 척만 하는 턴이 섞이고, 머리 위의 말로 가린다. 척하는 것에 속아 움츠리면 더 빳빳해지고, 속지 않으면 풀이 죽는다. 다 풀이 죽으면 구겨진다 */
+export interface Boast extends Rule {
+  kind: 'boast';
+  /** 빳빳한 칸의 끝과, 싸움이 시작될 때와 다시 펴졌을 때의 칸 */
+  most: number;
+  rests: number;
+  /** 한 칸마다 더 아프게 때리는 몫 */
+  firmer: number;
+  /** 정말 덮칠 때 쓰는 기술. moves에 적힌 것을 쓰고 남은 몫이다 */
+  pounce: MobSkillId;
+  /** 정말 덮칠 때와 무서운 척만 할 때 머리 위에 띄우는 말 */
+  real: string[];
+  bluffs: string[];
+  /** 무서운 척하는 동안 맞는 배율 */
+  open: number;
+  /** 아무도 속지 않은 턴에 풀이 죽는 칸과, 불에 덴 턴에 줄어드는 칸 */
+  droops: number;
+  chars: number;
+  /** 구겨져 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  flat: number;
+  down: string;
+}
+
+/** 삼킨 호랑이들로 차례차례 둔갑한다. 둔갑한 동안에는 그 호랑이의 규칙을 그대로 따르고, 체력이 한 몫 깎일 때마다 다음 모습이 된다. 마지막에는 제 모습으로 그 호랑이들의 그림자를 하나씩 두른다. 그림자를 다 벗기면 주저앉는다 */
+export interface Guises extends Rule {
+  kind: 'guises';
+  /** 첫 턴에 머리 위에 띄우는 말 */
+  gaze: string;
+  /** 둔갑하는 차례. 그림자도 이 차례로 두른다 */
+  masks: {
+    id: KingId;
+    /** 둔갑하자마자 차 있는 눈금. 적지 않으면 그 호랑이가 싸움을 시작할 때와 같다 */
+    gauge?: number;
+    /** 그림자를 두를 때 머리 위에 띄우는 말과, 벗기지 못했을 때 쓰는 기술 */
+    says: string;
+    skill: MobSkillId;
+  }[];
+  /** 불 그림자가 꺼지는 데 드는 수. 쉬면 하나, 얼음 기술이면 둘로 친다 */
+  douse: number;
+  /** 한 턴에 이만큼 깎이면 태엽 그림자가 멎는다. 최대 체력에 견준 몫 */
+  jams: number;
+  /** 주저앉아 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  sits: number;
+  down: string;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises;

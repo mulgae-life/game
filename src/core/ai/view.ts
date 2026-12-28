@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, canAct, casts, caught, choirOf, critMean, debtors, dozes, drawn, ducks, encore, forecast, glimmers, has, healPower, hitters, lingers, living, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seen, sings, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
+import { aimable, around, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, glimmers, has, healPower, hitters, lingers, living, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seen, sings, skillTargets, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
 import type { Battle, Command, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -177,8 +177,8 @@ export function output(b: Battle, u: Unit): number {
   const open = reachable(b, u, 'any');
   const to = open.find((x) => !ducks(b, u, x)) ?? open[0];
   if (!to) return 0;
-  // 날쌘 적만 남았으면 숨이 찼을 때로, 신기루는 걷힌 것으로, 수를 읽거나 사람을 가리거나 새겨 두는 적이면 그 규칙을 빼고 셈한다. 한 대가 빗나가는 것은 그 턴의 일일 뿐이다
-  const eased = (x: Unit): Unit => ({ ...x, form: traitOf(x)?.id === 'mirage' ? 0 : x.form, mem: { ...x.mem, slipped: b.round, called: b.round, reads: 0, knew: 0, calm: 1 } });
+  // 날쌘 적만 남았으면 숨이 찼을 때로, 신기루는 걷힌 것으로, 수를 읽거나 사람을 가리거나 새겨 두거나 곧 둔갑할 적이면 그 규칙을 빼고 셈한다. 한 대가 빗나가는 것은 그 턴의 일일 뿐이다
+  const eased = (x: Unit): Unit => ({ ...x, form: traitOf(x)?.id === 'mirage' ? 0 : x.form, mem: { ...x.mem, slipped: b.round, called: b.round, reads: 0, knew: 0, calm: 1, brink: 0 } });
   const calm = { ...b, units: b.units.map((x) => (x.uid === to.uid || traitOf(x)?.id === 'lookout' ? eased(x) : x)) };
   const hit = (cmd: Command): number => forecast(calm, u, { stance: 'normal', cmd }) ?? 0;
   const basic = hit({ kind: 'attack', target: to.uid });
@@ -204,6 +204,19 @@ export function rateOf(v: Pick<View, 'b' | 'rates'>, u: Unit): number {
   let o = v.rates.get(u.uid);
   if (o === undefined) v.rates.set(u.uid, (o = output(v.b, u)));
   return o;
+}
+
+/** 이번 턴에 이 적에게 한꺼번에 낼 수 있는 가장 큰 피해. 값은 보통 자세로 셈한다 */
+export function spurtOf(v: Pick<View, 'b' | 'rates'>, u: Unit, to: Unit): number {
+  const key = `${u.uid}>${to.uid}`;
+  let n = v.rates.get(key);
+  if (n === undefined) {
+    const hit = (cmd: Command): number => forecast(v.b, u, { stance: 'normal', cmd }) ?? 0;
+    const skills = u.slots.filter((id) => !SKILLS[id].later && blockedBy(v.b, u, id) === null && skillTargets(v.b, u, id).includes(to));
+    n = Math.max(aimable(v.b, u, 'near').includes(to) ? hit({ kind: 'attack', target: to.uid }) : 0, ...skills.map((skill) => hit({ kind: 'skill', skill, target: to.uid })));
+    v.rates.set(key, n);
+  }
+  return n;
 }
 
 /** 하려는 일을 정하기 전에는 보통 자세의 차례로 셈한다 */
@@ -251,8 +264,8 @@ const PATIENCE = 25;
 /** 내다보는 턴의 끝 */
 const FAR = 25;
 
-/** 쓰러뜨려야 싸움이 끝나는 적인지. 주인과 싸울 때는 주인뿐이지만, 삼 형제는 모두 쓰러뜨려야 한다. 건드리지 않은 느긋한 것과 복덩이는 그대로 두면 떠난다 */
-const counts = (b: Battle, f: Unit): boolean => (b.boss ? f.mob === b.boss || traitOf(f)?.id === 'kin' : !dozes(f) && traitOf(f)?.id !== 'fortune');
+/** 쓰러뜨려야 싸움이 끝나는 적인지. 주인과 싸울 때는 주인뿐이지만, 삼 형제는 모두 쓰러뜨려야 한다. 건드리지 않은 느긋한 것과 곶감과 복덩이는 그대로 두면 떠난다 */
+const counts = (b: Battle, f: Unit): boolean => (b.boss ? f.mob === b.boss || traitOf(f)?.id === 'kin' : !departs(f) && traitOf(f)?.id !== 'fortune');
 
 /** 타격마다 받는 배율 */
 type Take = (t: Threat) => number;
@@ -303,14 +316,14 @@ export const halted = (v: View, to: Unit): number => v.acting.filter((f) => trai
 export function spared(v: View, to: Unit): { than: Unit; worth: number }[] {
   return [{ than: to, worth: halted(v, to) + (ripe(to) ? bloom(v, to) : 0) }, ...v.acting.filter((f) => leans(f, to)).map((f) => ({ than: f, worth: menace(v, f) - wound(v, plainly(v, f)) }))];
 }
-/** 이 적이 앞으로 때릴 힘. 깨어날 것은 깨어난 뒤의 힘으로 본다. 가만히 있는 것에는 없다 */
-function might(b: Battle, f: Unit): number {
+/** 이 적이 앞으로 때릴 힘. 깨어날 것은 깨어난 뒤의 힘으로 본다. 가만히 있는 것에는 없다. shoves가 거짓이면 깨어나며 무엇을 밀어낼지는 보지 않는다 */
+function might(b: Battle, f: Unit, shoves = true): number {
   const trait = traitOf(f);
   if (trait?.id === 'hatch') {
     const grown = ((MOBS[trait.into].atk * f.maxHp) / MOBS[f.mob!].hp) * backing(b, f);
-    // 깨어나면서 곁의 적을 밀어낼 것은 그만큼 덜 급하다
-    const out = MOBS[trait.into].trait?.id === 'usurp' ? ousted(b, f) : undefined;
-    return out ? Math.max(0, grown - might(b, out)) : grown;
+    // 깨어나면서 곁의 적을 밀어낼 것은 그만큼 덜 급하다. 알 둘이 서로를 밀어낼 참이면 끝이 없으므로 한 번만 본다
+    const out = shoves && MOBS[trait.into].trait?.id === 'usurp' ? ousted(b, f) : undefined;
+    return out ? Math.max(0, grown - might(b, out, false)) : grown;
   }
   if (trait?.id === 'bloom' || dozes(f)) return 0;
   return f.atk * backing(b, f) * swells(b, f);
@@ -376,14 +389,26 @@ export function bloom(v: View, f: Unit): number {
 }
 /** 시끄러운 것 하나가 한 턴에 막는 기세의 어림. 가득 찬 것에 견준 몫이다 */
 const CHEER = 0.12;
-/** 이 적이 앞으로 이만큼의 턴 동안 입을 다무는 값어치. 기세가 다시 차고, 합창이 그친다 */
+/** 노리개가 우리의 공격에 보태는 몫의 어림 */
+const CHARMED = 0.12;
+/** 배를 곯리거나 노리개의 끈을 푸는 것이 한 턴에 막는 것. 여럿이 서 있으면 하나를 치워도 걷히지 않으므로 나눈다 */
+function smothers(v: View, f: Unit): number {
+  const id = traitOf(f)?.id;
+  if (id !== 'famine' && id !== 'unstring') return 0;
+  const all = v.foes.filter((x) => traitOf(x)?.id === id).length;
+  if (id === 'unstring') return harmWorth(v, v.pace * CHARMED) / all;
+  const low = weakest(v.mates);
+  const cure = Math.max(0, ...v.mates.flatMap((m) => m.slots.map((s) => healPower(m, s) * masteryBoost(masteryLv(m, s)))));
+  return low ? hpWorth(v, low, low.hp, Math.min(low.maxHp, low.hp + cure * TRAITS.famine.by)) / all : 0;
+}
+/** 이 적이 앞으로 이만큼의 턴 동안 입을 다무는 값어치. 기세가 다시 차고, 합창이 그치고, 우리를 덮던 것이 걷힌다 */
 export function hush(v: View, f: Unit, turns: number): number {
   const din = traitOf(f)?.id === 'din' && sings(f) ? W.momentum * CHEER : 0;
   const band = choirOf(v.foes);
   const song = band.includes(f) ? v.foes.reduce((n, x) => n + harmWorth(v, Math.min(x.maxHp - x.hp, x.maxHp * TRAITS.choir.by)), 0) : 0;
   // 하나를 줄여도 노래가 이어지면 그칠 때까지 줄여야 할 수로 나눈다
   const left = choirOf(band.filter((x) => x !== f)).length > 0 ? band.length - 1 : 1;
-  return (din + song / left) * Math.min(turns, v.long);
+  return (din + song / left + smothers(v, f)) * Math.min(turns, v.long);
 }
 
 /** 이번 턴에 그 사람보다 먼저 움직일 확률 */
@@ -514,6 +539,9 @@ function tended(v: View, f: Unit): number {
 /** 흩어진 부품이 곁의 기계를 감싸서 헛되게 할 몫 */
 const scraps = (v: View, f: Unit): number =>
   traitOf(f)?.id === 'scrapon' && v.foes.some((x) => x.uid !== f.uid && MOBS[x.mob!].numb && !x.mem.shell) ? harmWorth(v, (v.pace / v.mates.length) * (1 - TRAITS.shell.by) * TRAITS.scrapon.hits) : 0;
+/** 종이학이 소원을 빌면 적들이 되찾을 체력의 값어치. dealt는 그 전에 더 깎아 둘 만큼이다 */
+export const wishWorth = (v: View, dealt: (f: Unit) => number = () => 0): number =>
+  v.foes.reduce((n, x) => n + (counts(v.b, x) ? harmWorth(v, Math.min(x.maxHp - x.hp + dealt(x), x.maxHp * TRAITS.wish.by)) : 0), 0);
 /** 배에 모은 피를 쏟게 해 가장 다친 사람이 되찾는 값어치 */
 function spilled(v: View, f: Unit): number {
   const low = f.mem.sac ? weakest(v.mates) : null;
@@ -526,6 +554,8 @@ export function blowWorth(v: View, f: Unit, amount: number, how: Manner = {}): n
   const { id } = traitOf(f) ?? {};
   // 밥을 짓는 것은 쳐도 얻을 것이 없다. 그대로 두면 밥상을 두고 떠난다
   if (id === 'cook') return 0;
+  // 곶감이 서 있으면 곁의 적이 덜 아프게 때린다. 혼자 남으면 떠나므로, 없애서 덜 맞을 때만 친다
+  if (id === 'dread') return fells(f, amount - last) * danger(v, f);
   const left = leftOf(f);
   // 이미 넉넉히 맞고 뒤늦게 쓰러질 것은 더 칠 까닭이 없다
   if (left <= 0) return 0;

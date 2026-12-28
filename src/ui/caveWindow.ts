@@ -36,7 +36,10 @@ export function caveWindow(run: Run, onChange: () => void): Promise<number | nul
           el('span', '', el('span', '', h.name), charmsAt(floor) <= NAMED && el('small', '', worn.map((id) => CHARMS[id].name).join(', ') || '노리개가 없다')),
           rack(worn, charmsAt(floor)),
         ], () => {
-          void heroWindow(run, h.uid, onChange, 'charm', floor).then(redraw);
+          void heroWindow(run, h.uid, onChange, 'charm', floor).then(() => {
+            redraw();
+            if (!(document.activeElement instanceof HTMLButtonElement)) go.focus({ preventScroll: true });
+          });
         }, 'btn wearer');
         b.dataset.sound = 'open';
         return b;

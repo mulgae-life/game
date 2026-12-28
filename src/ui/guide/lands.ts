@@ -5,6 +5,7 @@ import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
 import { REGIONS, REGION_IDS, floorsOf, landOf } from '../../data/floors';
 import { RARITY } from '../../data/gear';
+import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
 import { NOTES } from '../../data/story/notes';
 import { WISH } from '../../data/wishes';
@@ -84,7 +85,7 @@ const cave = ({ run }: Reader): Block[] | null => {
         ['기운', '걸어도 체력과 마력이 차지 않는다.'],
         ['깊은 층', '내려갈수록 적의 레벨이 오르고, 같은 레벨이라도 바깥의 적보다 더 세다. 막히면 자란 뒤에 다시 온다.'],
         ['쉬는 층', `${CAVE.rest}층, ${CAVE.stretch + CAVE.rest}층처럼 ${CAVE.stretch}층마다 하나씩 있다. 적이 없고 서낭당과 돌탑, 떠돌이 장수가 있다. 여기까지 내려가면 다음에는 이 층부터 내려간다.`],
-        ['호랑이', `${CAVE.stretch}층마다 기다린다. 이기면 ${RARITY[3].name} 장비 셋 가운데 하나를 고르고, 다음부터 그 아래층에서 시작한다.${run.difficulty === 'spicy' ? '' : ' 거듭 지면 호랑이도 조금씩 지친다.'}`],
+        ['호랑이', `${CAVE.stretch}층마다 기다린다. 이기면 ${josa(ITEMS.ginseng.name, '을', '를')} 얻고 ${RARITY[3].name} 장비 셋 가운데 하나를 고른다. 다음부터 그 아래층에서 시작한다.${run.difficulty === 'spicy' ? '' : ' 거듭 지면 호랑이도 조금씩 지친다.'}`],
         ['동아줄', '층마다 내려와 있다. 잡으면 잃는 것 없이 마을로 올라간다.'],
         ['쓰러지면', `${run.difficulty === 'story' ? '같은 층' : '굴 밖'}에서 눈을 뜬다. 가진 돈의 ${percent(TOLL)}를 잃고, 장비와 경험은 그대로다.`],
       ],

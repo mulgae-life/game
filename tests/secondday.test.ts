@@ -199,7 +199,7 @@ describe('이틀째부터 생기는 곳', () => {
     expect(pleas(REGION_IDS.length).sort()).toEqual([...NEW].sort());
     const { plea } = denOf('testroom');
     expect([accept(run, 'testroom'), fulfilled(run, 'testroom')]).toEqual([true, false]);
-    tally(run, `kill:${plea.mob}`, plea.n);
+    tally(run, `kill:${plea!.mob}`, plea!.n);
     expect(fulfilled(run, 'testroom')).toBe(true);
   });
 

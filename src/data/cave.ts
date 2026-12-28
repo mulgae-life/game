@@ -20,6 +20,8 @@ export const CAVE = {
     pack: { hp: { at: 1, up: 0.005 }, atk: { at: 1.3, up: 0.027 } },
     boss: { hp: { at: 0.8, up: 0.005 }, atk: { at: 1, up: 0.025 } },
   },
+  /** 굴에만 있는 사냥터가 처음 나오는 묶음에서, 그곳이 나오는 층들 */
+  haunts: [1, 4, 7],
   /** 미끄럼틀이 내려가는 층수 */
   slide: 3,
   /** 묶음마다 한 사람이 다는 노리개의 수. 더 내려가면 마지막 수를 따른다 */
@@ -31,15 +33,15 @@ export const CAVE = {
 } as const;
 
 /** 묶음마다 기다리는 호랑이. 끝까지 가면 처음부터 다시 나온다 */
-export const TIGERS: KingId[] = ['flametiger', 'cursetiger', 'clocktiger'];
+export const TIGERS: KingId[] = ['flametiger', 'cursetiger', 'clocktiger', 'papertiger', 'sangun'];
 
 /** 묶음마다 굴이 삼킨 땅. 더 내려가면 모든 땅이 나온다 */
 export const SWALLOWED: StoryRegion[][] = [['meadow', 'ratden', 'foxden'], ['foxden', 'goblin', 'haunt'], ['haunt', 'lake', 'void']];
 
 /** 노리개를 알아서 달 때 직업마다 먼저 고르는 것. 여기에 없는 것은 얻은 차례로 단다 */
 export const SUITS: Record<ClassId, readonly CharmId[]> = {
-  warrior: ['ironscale', 'dragonscale', 'cranesleeve', 'feeler', 'roachhorn', 'twofacefan', 'tusk', 'snowscarf', 'snailhouse', 'burrthorn', 'drumstick', 'beetlehorn', 'strawshoes', 'wellpail'],
-  rogue: ['lagtusk', 'owleye', 'storkclog', 'hyenafang', 'millwheel', 'mantisscythe', 'twofacefan', 'pollen', 'gamtu', 'moltskin', 'tagflag', 'strawshoes', 'sporebag'],
+  warrior: ['ironscale', 'dragonscale', 'cranesleeve', 'feeler', 'roachhorn', 'twofacefan', 'tusk', 'snowscarf', 'snailhouse', 'burrthorn', 'pupbell', 'drumstick', 'beetlehorn', 'strawshoes', 'wellpail'],
+  rogue: ['lagtusk', 'owleye', 'storkclog', 'hyenafang', 'millwheel', 'mantisscythe', 'tigerclaw', 'twofacefan', 'pollen', 'gamtu', 'moltskin', 'tagflag', 'strawshoes', 'sporebag'],
   mage: ['foxbead', 'starchart', 'strawtube', 'tigerember', 'patchnote', 'mainspring', 'beads', 'eaglefeather', 'toadbelly', 'spool', 'dragonscale', 'sporebag', 'drycanteen'],
   taoist: ['deathcoin', 'gat', 'redstring', 'inkstone', 'blossom', 'croaksac', 'pearl', 'beads', 'toadbelly', 'croctear', 'moltskin', 'torntalisman', 'stonebuddha', 'honeypot', 'oldroot'],
 };

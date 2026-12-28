@@ -1,0 +1,56 @@
+{
+ "tigeryard_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 146
+ },
+ "tigeryard_pine": {
+  "x": 0,
+  "y": 147,
+  "w": 48,
+  "h": 66
+ },
+ "tigeryard_bells": {
+  "x": 49,
+  "y": 147,
+  "w": 32,
+  "h": 58
+ },
+ "tigeryard_persimmons": {
+  "x": 82,
+  "y": 147,
+  "w": 46,
+  "h": 52
+ },
+ "tigeryard_lamp0": {
+  "x": 129,
+  "y": 147,
+  "w": 28,
+  "h": 48
+ },
+ "tigeryard_lamp1": {
+  "x": 0,
+  "y": 214,
+  "w": 28,
+  "h": 48
+ },
+ "tigeryard_kites": {
+  "x": 29,
+  "y": 214,
+  "w": 46,
+  "h": 40
+ },
+ "tigeryard_shoes": {
+  "x": 76,
+  "y": 214,
+  "w": 48,
+  "h": 38
+ },
+ "tigeryard_tags": {
+  "x": 0,
+  "y": 263,
+  "w": 48,
+  "h": 36
+ }
+}

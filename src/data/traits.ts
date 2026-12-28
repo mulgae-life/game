@@ -134,6 +134,14 @@ export const TRAITS = {
   adapt: T({ name: '적응', by: 0.35, desc: '한 번 맞은 수는 그 뒤로 {by%}만 듣는다', tip: '아직 쓰지 않은 기술로 친다' }),
   paste: T({ name: '붙여넣기', by: 0.6, turns: 2, desc: '{turns}턴마다 곁의 적 하나를 체력 {by%}로 베껴 붙인다', tip: '먼저 잡는다' }),
   todo: T({ name: '미정', desc: '아직 정해지지 않아 턴마다 성질이 바뀐다', tip: '그 턴의 성질을 읽고 친다' }),
+  wish: T({ name: '소원 접기', hits: 8, by: 0.5, desc: '우리가 적을 한 대 칠 때마다 작은 학을 하나 접는다. {hits}마리가 되면 적이 모두 체력을 {by%} 되찾는다.', tip: '여러 번 치지 말고 센 한 방으로 친다. 굳히면 접지 못한다.' }),
+  flip: T({ name: '뒤집기', at: 0.15, by: 0.5, desc: '피해가 {by%}만 들어간다. 그래도 한 방에 최대 체력의 {at%}를 잃으면 뒤집혀 쓰러진다.', tip: '가장 센 한 방으로 친다. 독과 화상은 그대로 듣는다.' }),
+  spring: T({ name: '튕기기', desc: '가까이서 맞으면 튕겨 올라 뒷줄에서 가장 약해진 사람을 덮친다. 턴마다 한 번이다.', tip: '멀리서 치거나, 한 번에 쓰러뜨린다' }),
+  wired: T({ name: '실 전화', desc: '저에게 걸린 나쁜 상태가 실을 타고 곁의 적 모두에게 옮는다', tip: '독, 화상, 마비를 이것에게 건다' }),
+  famine: T({ name: '허기', by: 0.6, desc: '서 있는 동안 우리가 되찾는 체력이 {by%} 줄어든다', tip: '먼저 잡는다. 굳히면 그친다.' }),
+  unstring: T({ name: '끈 풀기', desc: '서 있는 동안 우리가 단 노리개가 모두 듣지 않는다', tip: '먼저 잡는다. 굳히면 그친다.' }),
+  namecall: T({ name: '이름 부르기', turns: 1, desc: '턴마다 한 사람의 이름을 부른다. 그 사람이 나서서 치면 대답한 것이 되어 홀린다.', tip: '불린 사람은 치지 않는다. 쉬거나 고치거나 물건을 쓰거나, 반격 자세로 기다린다.' }),
+  dread: T({ name: '무서운 곶감', by: 0.35, desc: '서 있는 동안 곁의 적이 겁을 내어 {by%} 덜 아프게 때린다', tip: '맨 나중까지 남겨 둔다. 혼자 남으면 떡을 두고 떠난다.' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -185,7 +193,12 @@ export type Trait =
   /** 쉬는 동안 머리 위에 띄우는 말과, 성을 낼 때 적는 말, 떠나며 두고 가는 것과 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
   | { id: 'lazy'; hint: string; wakes: string; leaves: { item: ItemId; how: string } }
   /** 가만히 있는 동안 머리 위에 띄우는 말과, 밥을 차리는 기술, 떠나며 두고 가는 것과 그때 적는 말 */
-  | { id: 'cook'; hint: string; skill: MobSkillId; leaves: { item: ItemId; how: string } };
+  | { id: 'cook'; hint: string; skill: MobSkillId; leaves: { item: ItemId; how: string } }
+  | { id: 'wish' | 'flip' | 'wired' | 'famine' | 'unstring' | 'namecall' }
+  /** 튕겨 올라 덮치는 기술 */
+  | { id: 'spring'; skill: MobSkillId }
+  /** 혼자 남아 떠나며 두고 가는 것과, 그때 적는 말. 이름 뒤에 이어진다 */
+  | { id: 'dread'; leaves: { item: ItemId; how: string } };
 
 /** 거꾸로 움직이는 몹이 머리 위에 내거는 자세 */
 export const MIRROR: Record<StanceId, StanceId> = { normal: 'normal', assault: 'guard', guard: 'assault', first: 'counter', counter: 'first' };

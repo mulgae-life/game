@@ -440,10 +440,12 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
   if (steps[at(f, goal.x, goal.y)]! < 0) return null;
   const spots = shuffle(r, connected.filter((p) => walkable(f, p.x, p.y) && !isFord(f, p.x, p.y) && steps[at(f, p.x, p.y)]! >= 6 && dist(p, goal) >= 4));
   const taken: Pt[] = [];
-  /** plain이면 큰 소품에 가리지 않는 자리를 먼저 찾는다 */
+  /** plain이면 큰 소품에 가리지 않는 자리를 먼저 찾는다. 간격을 좁혀서라도 가려진 곳은 피한다 */
   const claim = (gap: number, plain = false, want: (s: Pt) => boolean = () => true): Pt | null => {
-    const free = spots.filter((s) => taken.every((t) => dist(t, s) >= gap));
-    const p = (plain ? free.find((s) => !covered(f, s) && want(s)) : undefined) ?? free.find(want) ?? free[0];
+    const apart = (n: number): Pt[] => spots.filter((s) => taken.every((t) => dist(t, s) >= n));
+    const free = apart(gap);
+    const seen = (s: Pt): boolean => !covered(f, s) && want(s);
+    const p = (plain ? (free.find(seen) ?? apart(2).find(seen)) : undefined) ?? free.find(want) ?? free[0];
     if (p) taken.push(p);
     return p ?? null;
   };

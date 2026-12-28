@@ -1,14 +1,14 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, canAct, delves, dodges, dozes, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, poised, reachable, ready, readyLinks, skillTargets, skims, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, callersOf, canAct, delves, dodges, dozes, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, poised, proof, reachable, ready, readyLinks, skillTargets, skims, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge } from './advice';
+import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -157,8 +157,16 @@ export class BattlePanel {
     if (called(b, u)) return { kind: 'rest' };
     // 도사는 위험한 동료부터 살리고, 주술사는 몸으로 때려서는 이길 수 없으므로 술법을 먼저 권한다
     const best = urge(soon.b, u);
-    const first = best && SKILLS[best].mend ? best : u.cls === 'mage' ? bolt(b, u) : null;
+    if (best && SKILLS[best].mend) return { kind: 'skill', skill: best };
+    if (this.lured(u)) return { kind: 'rest' };
+    const first = u.cls === 'mage' ? bolt(b, u) : null;
     return first ? { kind: 'skill', skill: first } : this.plain();
+  }
+
+  /** 나서서 치면 대답한 것이 되어 홀리는 사람인지 */
+  private lured(x: Unit): boolean {
+    const { turn } = this.turn!.soon;
+    return callersOf(turn, unitOf(turn, x.uid)).length > 0 && !proof(x, 'charm');
   }
 
   private plain(): Action {
@@ -453,7 +461,8 @@ export class BattlePanel {
   /** 지금 나설 수 있는 짝마다의 합격기. 이름이 불린 사람은 함께 나서면 대답한 것이 되므로 맨 뒤에 둔다 */
   private combos(): Doing<'combo'>[] {
     const { b, u, combo } = this.turn!;
-    const mates = combo ? living(b, 'ally').filter((x) => ready(b, u, x)).sort((x, y) => Number(called(b, x)) - Number(called(b, y))) : [];
+    const named = (x: Unit): number => Number(called(b, x) || this.lured(x));
+    const mates = combo ? living(b, 'ally').filter((x) => ready(b, u, x)).sort((x, y) => named(x) - named(y)) : [];
     return mates.map((x) => ({ kind: 'combo', combo: comboOf(u.cls!, x.cls!).id, mate: x.uid }));
   }
 
@@ -615,7 +624,8 @@ export class BattlePanel {
     if (to && dodges(soon.turn, u, id, to)) return `${subject(to.name)} 이 한 대를 피한다. 가벼운 공격이나 모두를 때리는 기술을 먼저 쓴다`;
     const moths = lures(soon.turn, soon.me, id, { stance: this.stance, target: this.aimed ?? undefined });
     if (moths) return moths;
-    const din = startles(soon.turn, soon.me, this.stance, { kind: 'skill', skill: id, target: this.aimed ?? undefined }) ?? hitch?.why;
+    const own = { kind: 'skill', skill: id, target: this.aimed ?? undefined } as const;
+    const din = startles(soon.turn, soon.me, this.stance, own) ?? wishes(soon.turn, soon.me, this.stance, own) ?? hitch?.why;
     if (din) return din;
     const links = this.linksAt(id);
     if (links.length > 0) return links.map((l) => `${l.name}! ${l.then}`).join('. ');
@@ -629,10 +639,12 @@ export class BattlePanel {
   private comboDesc(a: Extract<Action, { kind: 'combo' }>): string {
     const { b, u, soon } = this.turn!;
     if (called(b, unitOf(b, a.mate))) return '이름이 불린 사람이다. 함께 나서면 대답한 것이 된다';
+    if (this.lured(unitOf(b, a.mate)) && COMBOS[a.combo].blow) return '이름이 불린 사람이다. 함께 나서서 치면 홀린다';
     const to = this.aimed ? unitOf(soon.turn, this.aimed) : null;
     const barred = this.rebuffed(a, this.aimed)?.why ?? (to && COMBOS[a.combo].blow && skims(u, to, this.stance) ? SKIMMED : null);
     const own = { ...a, target: this.aimed ?? undefined };
-    return barred ?? feedsOn(soon.turn, soon.me, own) ?? this.hitch(a)?.why ?? startles(soon.turn, soon.me, this.stance, own) ?? COMBOS[a.combo].desc;
+    const hitch = this.hitch(a);
+    return barred ?? feedsOn(soon.turn, soon.me, own) ?? (hitch?.sum ? hitch.why : null) ?? startles(soon.turn, soon.me, this.stance, own) ?? wishes(soon.turn, soon.me, this.stance, own) ?? hitch?.why ?? COMBOS[a.combo].desc;
   }
 
   /** why는 못 쓰는 까닭, desc는 원래 설명 대신 보여 줄 글 */
@@ -683,6 +695,8 @@ export class BattlePanel {
     if (foe && skims(u, foe, this.stance)) return SKIMMED;
     const hitch = this.hitch({ kind: 'attack' });
     if (hitch?.sum) return hitch.why;
+    const vow = this.aimed ? wishes(soon.turn, soon.me, this.stance, { kind: 'attack', target: this.aimed }) : null;
+    if (vow) return vow;
     const lead = this.guide() ?? choosing(soon.turn, foe);
     if (lead) return lead;
     if (this.stance === 'counter') return STANCES.counter.desc;

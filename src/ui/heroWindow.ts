@@ -188,6 +188,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
             at = null;
             order = [];
             redraw();
+            body.closest('.window-body')?.scrollTo({ top: 0 });
           })),
         );
         const card = el('div', 'hero-card', heroSprite(h.cls, 'idle', h.rank), el('div', '', el('b', '', h.name), el('p', '', `${titleOf(h, run.flags)} ${h.level}레벨`), el('span', 'bar bar-exp', el('i', { class: 'fill', style: { width: `${(h.exp / EXP_PER_LEVEL) * 100}%` } })), el('p', 'gear-sub', `다음 레벨까지 ${EXP_PER_LEVEL - h.exp}`), floor > 0 ? rack(wornIn(run, h.uid, floor), charmsAt(floor)) : h.charm && el('p', 'gear-sub', icon(CHARMS[h.charm].icon), CHARMS[h.charm].name)));

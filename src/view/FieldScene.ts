@@ -14,7 +14,7 @@ import type { Plate } from '../scale';
 import { Actor } from './Actor';
 import { Air } from './Air';
 import { Captions, type Caption } from './Captions';
-import { beastLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
+import { beatenLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
 import { thump } from './thump';
@@ -33,7 +33,10 @@ export interface FieldHooks {
   onChest(i: number): void;
   onShrine(): void;
   /** 호랑이굴에 내려온 동아줄 */
-  onRope(): void;
+  /** brushed면 밀고 걷다가 스친 것이다 */
+  onRope(brushed: boolean): void;
+  /** 문턱을 밟기 바로 앞. true를 돌려주면 멈춘다 */
+  onDoor(): boolean;
   /** 샘, 돌탑, 쪽지, 떠돌이 장수 */
   onSpot(i: number): void;
   onPlace(p: Place): void;
@@ -370,8 +373,12 @@ export class FieldScene extends Phaser.Scene {
   /** 이야기에 나오는 주인을 잠깐 세운다 */
   invite(id: Guest, p: Pt): void {
     this.dismiss();
-    this.guest = { id, actor: new Actor(this, id === 'small' ? miniLook() : beastLook(id)) };
-    if (id !== 'small') this.guest.actor.tall = bossSheet(id).tall;
+    if (id === 'small') this.guest = { id, actor: new Actor(this, miniLook()) };
+    else {
+      const { look, tall } = beatenLook(id);
+      this.guest = { id, actor: new Actor(this, look) };
+      this.guest.actor.tall = tall;
+    }
     this.guest.actor.put(cx(p.x), feet(p.y));
   }
 
@@ -922,7 +929,7 @@ export class FieldScene extends Phaser.Scene {
     if (!dir) return;
     this.run.facing = dir;
     this.faceAll();
-    this.bump(endOf(pos, [dir]));
+    this.bump(endOf(pos, [dir]), true);
   }
 
   private halt(): void {
@@ -987,8 +994,8 @@ export class FieldScene extends Phaser.Scene {
     this.hooks.onExit();
   }
 
-  /** 앞 칸에 있는 것에 부딪혔으면 그 일을 부르고 true */
-  private bump(to: Pt): boolean {
+  /** 앞 칸에 있는 것에 부딪혔으면 그 일을 부르고 true. meant는 그것을 눌러서 왔는지. 방향만 밀고 있었으면 아니다 */
+  private bump(to: Pt, meant = this.aimed !== null): boolean {
     const f = this.run.field;
     const stop = (act: () => void): true => {
       this.halt();
@@ -996,6 +1003,7 @@ export class FieldScene extends Phaser.Scene {
       return true;
     };
     if (f.mate && same(f.exit, to)) return stop(() => this.hooks.onLocked());
+    if (same(f.exit, to) && this.hooks.onDoor()) return stop(() => {});
     const chest = f.chests.findIndex((c) => same(c, to));
     if (chest >= 0) return stop(() => f.chests[chest]!.open || this.hooks.onChest(chest));
     const spot = f.spots.findIndex((s) => same(s, to) && !(s.kind === 'note' && s.used));
@@ -1005,7 +1013,7 @@ export class FieldScene extends Phaser.Scene {
     if (g) return stop(() => this.hooks.onTouch(g, !g.boss && !g.chasing && g.dir === this.run.facing));
     if (walkable(f, to.x, to.y)) return false;
     if (f.props.some((p) => p.kind === 'shrine0' && same(p, to))) return stop(() => this.hooks.onShrine());
-    if (f.props.some((p) => p.kind === 'rope0' && same(p, to))) return stop(() => this.hooks.onRope());
+    if (f.props.some((p) => p.kind === 'rope0' && same(p, to))) return stop(() => this.hooks.onRope(!meant));
     if (this.town) {
       const who = this.folk.find((x) => same(x.who, to))?.who;
       if (who && who.kind !== 'npc') return stop(() => this.hooks.onFolk(who));

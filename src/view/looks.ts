@@ -23,11 +23,23 @@ export const heroLook = (cls: ClassId, dir: Dir = 'down', rank: Rank = 0): Look 
 const personLook = (sheet: 'npcs' | 'users', row: number): Look => ({ sheet, frame: row * 3, oy: FOOT, breath: 1, talk: 2 });
 export const miniLook = (shadow?: number): Look => ({ sheet: 'mini', frame: 0, oy: FOOT, breath: 1, shadow });
 
-/** 주인과 용, 여의주. spread는 그림 칸에 견준 그림자의 폭 */
-export function beastLook(id: BossId | 'orb' | 'dragon', spread = 0.5): Look {
+/** 주인과 용, 여의주. spread는 그림 칸에 견준 그림자의 폭, row는 몇째 줄의 모습인지 */
+export function beastLook(id: BossId | 'orb' | 'dragon', spread = 0.5, row = 0): Look {
   const { sheet, fw, fh, ox, oy, rows } = bossSheet(id);
-  const { idle = 0, breathe = idle } = rows[0]!;
-  return { sheet, frame: idle, ox: ox / fw, oy: oy / fh, shadow: Math.round(fw * spread), breath: breathe - idle };
+  const { idle = 0, breathe = idle } = rows[row]!;
+  // 시트의 폭은 칸이 가장 많은 줄이 정한다
+  const cols = 1 + Math.max(...rows.flatMap((r) => Object.values(r).map((c) => c ?? 0)));
+  return { sheet, frame: row * cols + idle, ox: ox / fw, oy: oy / fh, shadow: Math.round(fw * spread), breath: breathe - idle };
+}
+
+/** 지고 나서 그 자리에 앉아 말할 때의 줄. 싸우다 바뀐 모습이 진 뒤의 말과 맞는 왕만 적는다 */
+export const BEATEN: Partial<Record<BossId | 'dragon', number>> = {
+  ratlord: 1, snailking: 1, housesnake: 1, centking: 2, flowerstag: 1, weaselking: 1, mantisking: 1, flametiger: 2, laughing: 1, cursetiger: 2, tyrant: 1, sandwhale: 1, papertiger: 2, sangun: 1,
+};
+export function beatenLook(id: BossId | 'dragon'): { look: Look; tall: number } {
+  const { tall, talls } = bossSheet(id);
+  const row = BEATEN[id] ?? 0;
+  return { look: beastLook(id, undefined, row), tall: talls?.[row] ?? tall };
 }
 
 /** 돌아온 이용자. id는 쪽지 번호나 손님 이름, 마을에 남은 사람이면 직업 */

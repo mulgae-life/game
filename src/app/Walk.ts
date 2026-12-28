@@ -1,16 +1,16 @@
-import { enterCave, gatesOf, nextFloor } from '../core/cave';
+import { enterCave, gatesOf, nextFloor, putOn } from '../core/cave';
 import { fulfilled, underway } from '../core/deeds';
 import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import { leftIn, prizeOf } from '../core/room';
 import {
-  PICK, beaten, caveOf, chestGuard, cleared, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lordsDown, lowerFlag, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer,
+  PICK, beaten, caveOf, chestGuard, cleared, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lordsDown, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer,
 } from '../core/run';
-import { errandOf, foeAhead, lordAhead, onlineOf, quarryOf, songOf } from '../core/story';
+import { errandOf, foeAhead, lordAhead, onlineOf, quarryOf, sceneFor, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
 import type { BossId, CharmId, Pt, RegionId } from '../core/types';
-import { PRIZES, TIGER_SAYS, charmsAt, hallOf } from '../data/cave';
+import { PRIZES, TIGER_SAYS, charmsAt, hallOf, tigerAt } from '../data/cave';
 import { REGIONS } from '../data/floors';
 import { CHARMS } from '../data/gear';
 import { isLord } from '../data/mobs';
@@ -102,7 +102,7 @@ export class Walk implements FieldHooks {
     // 만든 사람들까지 보아야 바퀴가 넘어간다. 도중에 닫았으면 거기서부터 잇는다
     if (cleared(run)) return this.finale();
     // 호랑이를 이긴 장면이 나오기 전에 닫았으면 이어서 보여 준다
-    if (caveOf(run) > 0 && run.field.exit) await this.h.story.play({ at: 'passed' });
+    if (caveOf(run) > 0 && run.field.exit) await this.parting(endOf(run.pos, [run.facing]));
     await this.spoils();
     await this.owed();
     await this.arrive();
@@ -280,7 +280,7 @@ export class Walk implements FieldHooks {
     }
     this.h.sound.music(songOf(run));
     if (result !== 'win') return false;
-    if (cave) await this.passed();
+    if (cave) await this.passed(spot);
     // 물러난 주인의 이야기를 먼저 듣고 얻은 것을 챙긴다. 이긴 흥이 창을 닫는 사이에 식지 않게 한다
     if (boss) await this.aftermath(boss, spot);
     this.tell('이겼다', spoils!);
@@ -292,8 +292,8 @@ export class Walk implements FieldHooks {
   }
 
   /** 굴의 길 하나를 뚫었다. 나머지 길이 무너지고 문이 열린다 */
-  private async passed(): Promise<void> {
-    const { run, stage, sound, story } = this.h;
+  private async passed(spot: Pt): Promise<void> {
+    const { run, stage, sound } = this.h;
     stage.field.show(run, this);
     const fallen = run.field.props.filter((p) => p.kind === 'rubble0');
     if (fallen.length > 0) {
@@ -301,7 +301,17 @@ export class Walk implements FieldHooks {
       stage.field.shake(420, 0.008);
       for (const p of fallen) stage.field.fx('poof', p.x * 24 + 12, p.y * 24 + 6);
     }
+    await this.parting(spot);
+  }
+
+  /** 굴의 호랑이를 처음 이긴 뒤의 이야기. 굴에만 사는 호랑이는 연기가 되지 않고 그 자리에 앉아 말한다 */
+  private async parting(spot: Pt): Promise<void> {
+    const { run, stage, story } = this.h;
+    const tiger = tigerAt(caveOf(run));
+    const stays = native(tiger) && sceneFor(run, { at: 'passed' }) !== null;
+    if (stays) stage.field.invite(tiger, spot);
     await story.play({ at: 'passed' });
+    if (stays) stage.field.dismiss(true);
   }
 
   /** 주인을 잡은 뒤에 달라진 것 */
@@ -410,7 +420,8 @@ export class Walk implements FieldHooks {
     const uid = await charmWindow(run, id);
     lowerFlag(run, `owe:${id}`);
     if (!uid) return;
-    wearCharm(run, uid, id);
+    if (caveOf(run) > 0) putOn(run, uid, id, caveOf(run));
+    else wearCharm(run, uid, id);
     shell.log.add(`${subject(run.party.find((h) => h.uid === uid)!.name)} ${josa(CHARMS[id].name, '을', '를')} 달았다`, 'good');
     this.h.refresh();
     this.h.save();
@@ -462,6 +473,16 @@ export class Walk implements FieldHooks {
     this.h.during(() => (caveOf(run) > 0 ? this.sink(nextFloor(run)) : this.descend(run.depth + 1)), true);
   }
 
+  /** 길 끝의 것을 두고 내려가면 다시 못 챙긴다 */
+  onDoor(): boolean {
+    const { run } = this.h;
+    if (caveOf(run) === 0 || !leftIn(run.field)) return false;
+    this.h.during(async () => {
+      if (await confirmWindow('길 끝에 남은 것이 있다', '문이 열린 길에 아직 챙기지 않은 것이 있다. 내려가면 되돌아오지 못한다.', '그냥 내려간다', '챙기러 간다', true)) this.sink(nextFloor(run));
+    }, true);
+    return true;
+  }
+
   onLocked(): void {
     this.h.shell.log.add('근처에 누가 있다. 만나 보고 가자.', 'good');
     this.h.sound.play('deny');
@@ -494,7 +515,8 @@ export class Walk implements FieldHooks {
     });
   }
 
-  onRope(): void {
+  onRope(brushed: boolean): void {
+    if (brushed) return void this.h.shell.log.add('동아줄이다. 누르면 타고 올라갈 수 있다');
     this.h.during(async () => {
       const text = `세 번 당기면 위에서 끌어 올려 준다. 잃는 것은 없고, 다음에는 ${gatesOf(this.h.run).at(-1)!}층부터 내려간다.`;
       if (await confirmWindow('동아줄', text, '올라간다', '더 내려간다')) await this.home();

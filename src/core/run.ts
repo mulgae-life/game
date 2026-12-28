@@ -1,9 +1,9 @@
 import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
 import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
-import { DEN_IDS, KING_CHARMS, denHome, denOf } from '../data/dens';
+import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
-import { BOSS_IDS, LOOP_LEVELS, MOBS, escortOf, isBoss, isLord, keeperOf } from '../data/mobs';
+import { BOSS_IDS, LOOP_LEVELS, MOBS, escortOf, facesOf, isBoss, isLord, keeperOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
@@ -84,8 +84,10 @@ export function placeOf(run: Run): string {
   const { region, stage } = floorOf(run);
   return `${REGIONS[region].name}${floorsOf(region).length > 1 ? ` ${stage + 1}층` : ''}`;
 }
+/** 이 몹들을 그리는 데 그림이 드는 사냥터. 둔갑하는 왕은 빌릴 모습들의 것까지 든다 */
+export const landsOf = (mobs: readonly MobId[]): RegionId[] => mobs.flatMap(facesOf).flatMap((m) => denHome(m) ?? []);
 /** 지금 있는 곳을 그리는 데 그림이 드는 사냥터. 굴에는 여러 곳의 몹이 섞여 있다 */
-export const landsHere = (run: Run): RegionId[] => [...new Set([regionOf(run).id, ...run.field.groups.flatMap((g) => g.mobs.flatMap((m) => denHome(m) ?? []))])];
+export const landsHere = (run: Run): RegionId[] => [...new Set([regionOf(run).id, ...landsOf(run.field.groups.flatMap((g) => g.mobs))])];
 export const flagged = (run: Run, flag: string): boolean => run.flags.includes(flag);
 export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
 
@@ -110,13 +112,16 @@ export const lastNight = (run: Run): boolean => run.loop === 0 && lordsDown(run)
 export const cleared = (run: Run): boolean => run.beaten.includes('bulgasari');
 /** 층의 문턱을 넘어 들어갈 수 있는 큰 사냥터 */
 export const openRegions = (run: Run): StoryRegion[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
-/** 이 바퀴까지 생긴 사냥터인지. 아직 생기지 않은 곳은 있다는 말도 하지 않는다 */
-const made = (run: Run | null, id: RegionId): boolean => (REGIONS[id].since ?? 0) <= (run?.loop ?? 0);
-export const madeRegions = (run: Run | null): RegionId[] => [...REGION_IDS, ...DEN_IDS].filter((id) => made(run, id));
+/** 이 바퀴까지 생긴 사냥터인지. 아직 생기지 않은 곳과, 호랑이굴에서 아직 닿지 못한 곳은 있다는 말도 하지 않는다 */
+function made(run: Run | null, id: RegionId): boolean {
+  const { since = 0, deep } = REGIONS[id];
+  return deep ? run !== null && count(run, 'cave:best') >= deep : since <= (run?.loop ?? 0);
+}
+export const madeRegions = (run: Run | null): RegionId[] => [...REGION_IDS, ...ALL_DENS].filter((id) => made(run, id));
 /** 이 큰 사냥터의 둘레에 지금 있는 곁 사냥터 */
 export const densAt = (run: Run | null, land: RegionId): DenId[] => densIn(land).filter((id) => made(run, id));
-/** 이 사냥터가 생긴 뒤로 몇 바퀴째인지. 몹의 레벨은 이 수를 따라 오른다 */
-export const loopIn = (run: Run, region: RegionId): number => Math.max(0, run.loop - (REGIONS[region].since ?? 0));
+/** 이 사냥터가 생긴 뒤로 몇 바퀴째인지. 몹의 레벨은 이 수를 따라 오른다. 호랑이굴에만 있는 곳은 바퀴가 아니라 층을 따라 오른다 */
+export const loopIn = (run: Run, region: RegionId): number => (REGIONS[region].deep ? 0 : Math.max(0, run.loop - (REGIONS[region].since ?? 0)));
 /** 들어갈 수 있는 곁 사냥터. 딸린 큰 사냥터의 주인을 이번 바퀴에 이기면 열린다. 나중에 생긴 곳은 생긴 바퀴부터 열려 있다 */
 export const openDens = (run: Run): DenId[] => DEN_IDS.filter((id) => (REGIONS[id].since === undefined ? beaten(run, denOf(id).land) : made(run, id)));
 /** 이름을 아는 사냥터. 한 바퀴를 돌았으면 모두 안다 */
@@ -280,7 +285,9 @@ export const TOLL = 0.2;
 function losses(run: Run, boss: BossId): string | null {
   const floor = caveOf(run);
   if (floor === 0) return `lose:${boss}`;
-  return hallOf(floor) === 'tiger' && floor > count(run, 'cave:gate') ? 'cave:lose' : null;
+  // 굴의 차례가 바뀌기 전에 지나온 층이어도, 굴에만 사는 호랑이는 만나서 이겨야 이긴 것이다
+  const fresh = floor > count(run, 'cave:gate') || (native(boss) && count(run, `kill:${boss}`) === 0);
+  return hallOf(floor) === 'tiger' && fresh ? 'cave:lose' : null;
 }
 export function lossesTo(run: Run, boss: BossId): number {
   const key = losses(run, boss);
@@ -342,16 +349,17 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     return null;
   }
   const floor = caveOf(run);
+  const key = b.self && losses(run, b.self);
   if (b.over !== 'win') {
-    const key = b.boss && losses(run, b.boss);
     if (key) tally(run, key);
     return null;
   }
+  if (key === 'cave:lose') delete run.tally[key];
 
   for (const mob of b.slain) {
     tally(run, 'kill');
-    // 굴의 왕과 호랑이는 밖에서 만나는 이와 생김새만 같다
-    if (floor === 0 || !isBoss(mob)) tally(run, `kill:${mob}`);
+    // 굴의 왕과 호랑이는 밖에서 만나는 이와 생김새만 같다. 굴에만 사는 이는 그 자신이다
+    if (floor === 0 || !isBoss(mob) || native(mob)) tally(run, `kill:${mob}`);
   }
   // 왕에게 불려 나올 때만 볼 수 있는 것은 얻을 것이 없어도 도감에는 센다. 산삼 잎은 건드리면 쓰러지지 않고 진다
   for (const u of b.units) if (u.mem.hollow && (u.hp <= 0 || u.mem.spent) && keeperOf(u.mob!)) tally(run, `kill:${u.mob}`);
@@ -376,6 +384,9 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   return pocket(run, got);
 }
 
+/** 호랑이굴에만 사는 것인지 */
+export const native = (mob: MobId): boolean => DEEP_DENS.some((id) => id === denHome(mob));
+
 /** 굴에서 고르지 않은 장비가 있다는 깃발 */
 export const PICK = 'owe:pick';
 
@@ -383,12 +394,13 @@ export const PICK = 'owe:pick';
 function passGuard(run: Run, g: MobGroup, floor: number, got: Spoils): void {
   shutRoads(run.field, g);
   if (hallOf(floor) !== 'tiger') return;
-  if (floor > count(run, 'cave:gate')) {
-    run.tally['cave:gate'] = floor;
-    delete run.tally['cave:lose'];
-  }
+  run.tally['cave:gate'] = Math.max(count(run, 'cave:gate'), floor);
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
-  for (let i = 0; i < CAVE.picks; i++) run.loot.push(roll(run, 'tiger'));
+  const tiger = g.mobs.find(isBoss)!;
+  if (native(tiger)) award(run, tiger);
+  // 셋 가운데 하나는 지금 것보다 나은 것으로 고른다
+  const good = int(run.rng, 0, CAVE.picks - 1);
+  for (let i = 0; i < CAVE.picks; i++) run.loot.push(i === good ? finest(run, 'tiger') : roll(run, 'tiger'));
   raiseFlag(run, PICK);
 }
 
@@ -404,16 +416,20 @@ export function pickLoot(run: Run, i: number): Gear | null {
   return mine;
 }
 
+/** 처음 이겼으면 그 노리개를 얻는다 */
+function award(run: Run, boss: BossId): void {
+  const charm = charmFrom(boss);
+  if (run.charms.includes(charm)) return;
+  run.charms.push(charm);
+  raiseFlag(run, `owe:${charm}`);
+}
+
 function beatBoss(run: Run, b: Battle, got: Spoils): void {
   if (!b.boss) throw new Error('주인이 없는 싸움입니다');
   if (!run.beaten.includes(b.boss)) run.beaten.push(b.boss);
   run.tally[`lose:${b.boss}`] = 0;
   run.loot.push(roll(run, 'boss'));
-  const charm = charmFrom(b.boss);
-  if (!run.charms.includes(charm)) {
-    run.charms.push(charm);
-    raiseFlag(run, `owe:${charm}`);
-  }
+  award(run, b.boss);
   if (!isLord(b.boss)) return;
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   // 한 번 훑어서는 두 장까지만 줍는다. 다 끝낸 사냥터에 숙제로 남지 않게 주인 자리에서 한 장을 더 준다
@@ -454,19 +470,25 @@ function roll(run: Run, from: GearSource): Gear {
   });
 }
 
-/** 떠돌이 장수가 굴에서만 파는 보따리. 그 깊이의 귀한 장비를 파는 값의 몇 배를 받고, 몇 번 굴려 가장 나은 것이 들어 있는지 */
-const BUNDLE = { markup: 2.5, tries: 6 };
+/** 여러 번 굴려 가장 나은 것 */
+const TRIES = 6;
+function finest(run: Run, from: GearSource): Gear {
+  const gain = (g: Gear): number => gearGain(wearer(run, g), g);
+  return Array.from({ length: TRIES }, () => roll(run, from)).reduce((a, b) => (gain(b) > gain(a) ? b : a));
+}
+
+/** 떠돌이 장수가 굴에서만 파는 보따리의 값. 그 깊이의 귀한 장비를 파는 값의 몇 배인지 */
+const BUNDLE = 2.5;
 export function bundlePrice(run: Run): number {
   const { tier, loop } = gradeOf(run);
-  return Math.round(priceOf(gearStep(tier, loop), 2) * BUNDLE.markup);
+  return Math.round(priceOf(gearStep(tier, loop), 2) * BUNDLE);
 }
 export const bundleLeft = (run: Run, i: number): boolean => caveOf(run) > 0 && run.field.spots[i]?.used === false;
 export function buyBundle(run: Run, i: number): boolean {
   if (!bundleLeft(run, i) || run.coins < bundlePrice(run)) return false;
   run.coins -= bundlePrice(run);
   run.field.spots[i]!.used = true;
-  const gain = (g: Gear): number => gearGain(wearer(run, g), g);
-  run.loot.push(Array.from({ length: BUNDLE.tries }, () => roll(run, 'boss')).reduce((a, b) => (gain(b) > gain(a) ? b : a)));
+  run.loot.push(finest(run, 'boss'));
   return true;
 }
 

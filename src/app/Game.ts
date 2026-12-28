@@ -1,4 +1,5 @@
 import { Sound } from '../audio/Sound';
+import { realign } from '../core/cave';
 import { carve } from '../core/deeds';
 import { caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, resettle, type Run } from '../core/run';
 import { clockOf, goalOf, onlineOf } from '../core/story';
@@ -192,6 +193,8 @@ export class Game implements Host {
     const saved = hero ? null : (loadRuns()[slot] ?? null);
     if (!hero && !saved) throw new Error(`이어서 할 캐릭터가 없습니다: ${slot + 1}번 칸`);
     const run = saved ?? newRun(hero!.cls, (Math.random() * 0xffffffff) >>> 0, hero!.name, hero!.difficulty);
+    // 저장한 뒤에 굴의 차례가 바뀌었을 수 있다. 그림을 받기 전에 맞춘다
+    realign(run);
     // 그림을 받다가 다시 열어도 별명부터 다시 짓지 않게 한다
     if (hero) saveRun(slot, run);
     claim(slot, this.tab);

@@ -1,6 +1,9 @@
+import { DEEP } from '../dens/deep';
 import { either, say, sfx, shake, tell, type Step, type When } from './step';
 
-// 호랑이굴의 장면. 굴의 호랑이들은 밖에서 만난 호랑이와 생김새만 같다. 왜 그런지는 아직 아무도 모른다
+// 호랑이굴의 장면. 30층까지의 호랑이들은 밖에서 만난 호랑이와 생김새만 같다. 왜 그런지는 굴의 주인이 말해 준다
+
+const { foldroom, tigeryard } = DEEP;
 
 /** 기계 호랑이를 처음 이기고 마을에 오면 */
 export const CAVE_FOUND: Step[] = [
@@ -34,6 +37,10 @@ export const CAVE_ENTER: Partial<Record<number, Step[]>> = {
   ],
   20: [tell('부적을 두른 호랑이다. 이번에도 말이 없다. 10층의 호랑이와 눈빛이 같다.')],
   30: [tell('기계 호랑이다. 인사도 없고 차례표 자랑도 없다. 이번에도 눈빛이 같다.')],
+  31: foldroom.enter,
+  40: foldroom.lord.before,
+  41: tigeryard.enter,
+  50: tigeryard.lord.before,
 };
 
 /** 호랑이를 처음 이겼을 때 */
@@ -45,4 +52,6 @@ export const CAVE_PASSED: Partial<Record<number, Step[]>> = {
   ],
   20: [tell('또 연기다. 웃음소리가 조금 더 가까이서 난다.')],
   30: [tell('흩어지는 연기 속에서 흰 꼬리를 본 것 같다.')],
+  40: foldroom.lord.after,
+  50: tigeryard.lord.after,
 };

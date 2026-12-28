@@ -1,10 +1,10 @@
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
 import { again, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
-import { SURE, leads, partnerIn, without, type Orders } from './foresee';
+import { leads, partnerIn, without, type Orders } from './foresee';
 import { courtWorth, foiled, strikes, stung } from './kings';
 import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hazy, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View } from './view';
 
@@ -44,11 +44,11 @@ function dealOf(v: View, stance: StanceId): number {
   return (STANCES[readAs(v.b, stance)].deal * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
 }
 
-/** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘칠지는 한 대의 세기에 달려 있어, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
+/** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘치거나 딱지가 뒤집힐지는 한 대의 세기에 달려 있어, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
 function sent(v: View, { cmd, later }: Idea, h: Idea['hits'][number], stance: StanceId): number {
   if (later) return h.n;
   const { id } = traitOf(h.to) ?? {};
-  if ((id !== 'thick' && id !== 'overflow') || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance);
+  if ((id !== 'thick' && id !== 'overflow' && id !== 'flip') || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance);
   const sum = (pose: StanceId): number => blowsOf(v.turn, v.me, { ...cmd, target: h.to.uid }, pose).reduce((n, x) => n + x, 0);
   const plain = sum('normal');
   // 보통 자세로 한 대도 들어가지 않으면 치명타가 보태는 평균만 얹는다
@@ -189,10 +189,10 @@ function riposte(v: View, { cmd, pulls, hides }: Idea): { n: number; toll: numbe
   return { n, toll, struck };
 }
 
-/** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다. 건드리지 않은 느긋한 것은 싸울 상대로 치지 않는다 */
+/** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다. 그대로 두면 떠날 것은 싸울 상대로 치지 않는다 */
 function survey(b: Battle, u: Unit, given: Orders, free: readonly Unit[], mine?: Order): View {
   const seen = look(b, u, given, mine, free);
-  const v = seen.foes.every(dozes) ? look(b, u, {}, undefined, free) : seen;
+  const v = seen.foes.every(departs) ? look(b, u, {}, undefined, free) : seen;
   // 신기루는 걷힌 것으로 두고 셈한다. 늦게 움직여야 닿는 것은 자세마다 따로 본다
   for (const x of [v.b, v.turn]) for (const f of living(x, 'enemy')) if (traitOf(f)?.id === 'mirage') f.form = 0;
   return v;

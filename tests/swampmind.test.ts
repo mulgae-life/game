@@ -668,6 +668,12 @@ describe('동료의 판단', () => {
     expect(haste(['cuckooegg', 'donkey'])).toBeLessThan(haste(['cuckooegg']) * 0.5);
   });
 
+  it('맡긴 알 둘이 서로를 밀어낼 참이어도 고른다', () => {
+    // 굴에서는 다른 곳의 뻐꾸기나 붙여넣기가 끼어 알이 둘이 된다
+    const b = stage({ heroes: PARTY, mobs: ['cuckooegg', 'cuckooegg'], level: 26 });
+    expect(Object.keys(chooseOrders(b, living(b, 'ally')))).toHaveLength(PARTY.length);
+  });
+
   it('알을 맡기고 떠날 뻐꾸기는 떠나기 전에 잡는 값을 더 친다', () => {
     const value = (mob: DenMob): number => {
       const b = scene(['mage', 'warrior'], [mob, 'strider']);

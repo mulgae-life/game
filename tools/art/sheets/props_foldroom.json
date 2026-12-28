@@ -1,0 +1,62 @@
+{
+ "foldroom_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 104,
+  "h": 92
+ },
+ "foldroom_cranes": {
+  "x": 105,
+  "y": 0,
+  "w": 44,
+  "h": 54
+ },
+ "foldroom_scissors": {
+  "x": 0,
+  "y": 93,
+  "w": 32,
+  "h": 50
+ },
+ "foldroom_pinwheel0": {
+  "x": 33,
+  "y": 93,
+  "w": 30,
+  "h": 46
+ },
+ "foldroom_pinwheel1": {
+  "x": 64,
+  "y": 93,
+  "w": 30,
+  "h": 46
+ },
+ "foldroom_lamp0": {
+  "x": 95,
+  "y": 93,
+  "w": 24,
+  "h": 42
+ },
+ "foldroom_lamp1": {
+  "x": 120,
+  "y": 93,
+  "w": 24,
+  "h": 42
+ },
+ "foldroom_glue": {
+  "x": 0,
+  "y": 144,
+  "w": 32,
+  "h": 40
+ },
+ "foldroom_crayons": {
+  "x": 33,
+  "y": 144,
+  "w": 38,
+  "h": 38
+ },
+ "foldroom_stack": {
+  "x": 72,
+  "y": 144,
+  "w": 46,
+  "h": 34
+ }
+}

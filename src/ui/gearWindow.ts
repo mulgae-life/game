@@ -1,11 +1,13 @@
+import { wornIn } from '../core/cave';
 import { compareGear, gearGain } from '../core/loot';
-import { takeLoot, wearer, type Run } from '../core/run';
-import type { CharmId, Gear } from '../core/types';
+import { caveOf, takeLoot, wearer, type Run } from '../core/run';
+import type { CharmId, Gear, Hero } from '../core/types';
+import { charmsAt } from '../data/cave';
 import { CLASSES } from '../data/classes';
 import { CHARMS, GEAR_STATS, RARITY, STAT } from '../data/gear';
 import { button, el, icon } from './dom';
 import { face } from './sprite';
-import { BARE, GEAR_ICON, gearStats, jeon, statText } from './words';
+import { BARE, GEAR_ICON, gearStats, jeon, josa, statText } from './words';
 import { openWindow } from './window';
 
 /** 지금 것보다 나을 것이 없는 장비인지. 신령한 것은 언제나 직접 고르게 한다 */
@@ -72,9 +74,14 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
     sound: null,
     escape: { value: null },
     fill: (close) => {
-      const first = run.party.find((h) => !h.charm) ?? run.party[0]!;
+      const floor = caveOf(run);
+      const most = floor > 0 ? charmsAt(floor) : 1;
+      const worn = (h: Hero): CharmId[] => (floor > 0 ? wornIn(run, h.uid, floor) : h.charm ? [h.charm] : []);
+      const first = run.party.find((h) => worn(h).length < most) ?? run.party[0]!;
+      /** 달면 무엇과 바뀌는지, 빈자리가 있는지 */
+      const room = (h: Hero): string | null => (worn(h).length >= most ? `${josa(CHARMS[worn(h).at(-1)!].name, '과', '와')} 바꾼다` : most > 1 ? `${most - worn(h).length}자리가 비었다` : null);
       const who = run.party.map((h) => {
-        const b = button([face(h.cls, h.rank), el('span', '', el('span', '', h.name), h.charm && el('small', '', `지금은 ${CHARMS[h.charm].name}`))], () => close(h.uid), 'btn wearer');
+        const b = button([face(h.cls, h.rank), el('span', '', el('span', '', h.name), el('small', '', room(h) ?? ''))], () => close(h.uid), 'btn wearer');
         b.dataset.sound = 'equip';
         b.autofocus = h === first;
         return b;
@@ -85,7 +92,7 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
         el(
           'div', 'stack',
           el('div', 'gear', icon(c.icon, 'big'), el('div', '', el('p', 'gear-name r3', c.name), el('p', 'gear-sub', c.desc))),
-          el('p', 'gear-sub', '한 사람에 하나씩 단다. 인물 창에서 언제든 바꾼다.'),
+          el('p', 'gear-sub', `${floor > 0 ? `${floor}층에서는 한 사람에 ${most}개까지` : '한 사람에 하나씩'} 단다. 인물 창에서 언제든 바꾼다.`),
         ),
         el('div', 'wearers', ...who),
         el('div', 'window-foot', later),

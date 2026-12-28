@@ -86,6 +86,9 @@ const DENS: Partial<Record<DenId, Kind>> = {
   dunes: { count: 26, colors: [0xf8e8b8, 0xb88848], size: [1, 2], vx: [26, 48], vy: [-2, 4], sway: 4, blink: 0, alpha: 0.75 },
   cloudsea: { count: 20, colors: [0xfff0c0, 0xf8f8ff], size: [1, 2], vx: [-6, 6], vy: [-5, 5], sway: 8, blink: 1.3, alpha: 0.95 },
   testroom: { count: 14, colors: [0xf0e8d8, 0xf0d870, 0x98d0b8, 0xf0a8b8], size: [2, 3], vx: [-6, 6], vy: [6, 14], sway: 12, blink: 0, alpha: 0.85 },
+  // 색종이 조각, 달빛 받은 눈
+  foldroom: { count: 18, colors: [0xf0a8b8, 0xf0d870, 0xf0e8d8, 0xb084c8], size: [2, 3], vx: [-6, 6], vy: [5, 12], sway: 16, blink: 0, alpha: 0.9 },
+  tigeryard: { count: 24, colors: [0xf8f8ff, 0xa8c0e0], size: [1, 2], vx: [-6, 2], vy: [6, 15], sway: 12, blink: 0.5, alpha: 0.9 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

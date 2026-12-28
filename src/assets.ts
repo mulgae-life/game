@@ -1,6 +1,6 @@
 import raw from './atlas.json';
 import type { ClassId, DenId, Dir, MobId, Rank, RegionId, StoryRegion } from './core/types';
-import { DEN_IDS, denOf } from './data/dens';
+import { ALL_DENS, denOf } from './data/dens';
 
 /** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
 export interface Rect {
@@ -83,15 +83,17 @@ export const costume = (sheet: 'heroes_battle' | 'heroes_field', rank: Rank): st
 /** 전투 배경. 앞의 세 사냥터는 먼저 그린 그림을 쓴다 */
 export const BACKDROP: Record<RegionId, string> = {
   meadow: 'bg_field', ratden: 'bg_cave', foxden: 'bg_den', goblin: 'bg_goblin', haunt: 'bg_haunt', lake: 'bg_lake', void: 'bg_void',
-  ...(Object.fromEntries(DEN_IDS.map((id) => [id, `bg_${id}`])) as Record<DenId, string>),
+  ...(Object.fromEntries(ALL_DENS.map((id) => [id, `bg_${id}`])) as Record<DenId, string>),
 };
 
 /** 그 땅에 딸린 사냥터의 기술과 왕만 쓰는 효과 그림 */
 export const LAND_FX: Partial<Record<StoryRegion, string>> = { foxden: 'fx7', goblin: 'fx8', haunt: 'fx9', lake: 'fx10', void: 'fx11' };
+/** 호랑이굴에만 있는 사냥터가 쓰는 효과 그림 */
+export const DEEP_FX = 'fx12';
 /** 곁 사냥터에서만 쓰는 그림. 처음에 모두 받으면 오래 걸리므로 들어설 때 받는다 */
 export const denSheets = (id: DenId): string[] => {
-  const { king, land } = denOf(id);
-  const fx = LAND_FX[land];
+  const { king, land, deep } = denOf(id);
+  const fx = deep ? DEEP_FX : LAND_FX[land];
   return [`tiles_${id}`, `props_${id}`, BACKDROP[id], `mobs_${id}`, `boss_${king}`, ...(fx ? [fx] : [])];
 };
 
