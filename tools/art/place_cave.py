@@ -3,11 +3,12 @@
 실행: python3 tools/art/place_cave.py [미리보기 폴더]
 - 출력: public/assets/의 props_cave(png, json)
 - maw0은 돌계단이 보이는 벌린 입, maw1은 혀가 미끄럼틀인 입, maw2는 다문 입
-- mapcave는 굴이 생긴 뒤에만 지도에 얹으므로 worldmap.png에 그려 넣지 않는다
+- mapcave와 mapzodiac은 그곳이 생긴 뒤에만 지도에 얹으므로 worldmap.png에 그려 넣지 않는다
 - 미리보기 폴더를 주면 바닥색마다 올린 확대 그림을 그곳에 저장
 """
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -212,8 +213,23 @@ def mapcave() -> Cv:
     return ink(a.cv)
 
 
+def mapzodiac() -> Cv:
+    """하늘에 뜬 책력. 해 둘레에 열두 도장이 둥글게 찍혔고, 토끼의 자리만 비었다"""
+    a = Art(48, 40)
+    for x, y, rx, ry in ((10, 33, 9, 5), (38, 33, 9, 5), (24, 34, 15, 5)):
+        a.ell(x, y, rx, ry, [PAPER[1], PAPER[2], WHITE], sep=INK, bias=0.2)
+    a.ell(23.5, 18, 21, 16, PAPER[:3], sep=INK, bias=0.15)
+    a.ell(23.5, 18, 8, 7, [RED[1], RED[2], FOX[2]], sep=INK, bias=0.2)
+    for i in range(12):
+        t = math.tau * (i / 12 - 0.25)
+        x, y = 23.5 + 15 * math.cos(t), 18 + 11.5 * math.sin(t)
+        # 토끼의 자리. 넷째 칸이다
+        a.ell(x, y, 2.6, 2.4, [PAPER[0]] if i == 3 else [RED[0], RED[1]], sep=INK if i != 3 else None)
+    return ink(a.cv)
+
+
 def props() -> dict[str, Cv]:
-    return {f"maw{i}": maw(i) for i in range(3)} | {"rope0": rope(), "rubble0": rubble(), "mapcave": mapcave()}
+    return {f"maw{i}": maw(i) for i in range(3)} | {"rope0": rope(), "rubble0": rubble(), "mapcave": mapcave(), "mapzodiac": mapzodiac()}
 
 
 FLOORS = {"grass": "#4c5c2c", "cave": "#443830", "night": "#283858"}
@@ -225,7 +241,7 @@ def main() -> None:
         ys = np.nonzero(alpha(c).any(1))[0]
         if len(ys) == 0 or c.h - 1 - ys[-1] > 3:
             raise ValueError(f"소품 {n}: 비었거나 아래 여백이 3px 초과")
-        if clipped(c) and n not in ("rope0", "maw0", "maw1", "maw2", "mapcave"):
+        if clipped(c) and n not in ("rope0", "maw0", "maw1", "maw2", "mapcave", "mapzodiac"):
             raise ValueError(f"소품 {n}: 캔버스 끝에서 잘림")
     im, pos = atlas(ps, width=256, pad=1)
     check(im, "props_cave")

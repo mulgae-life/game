@@ -1,4 +1,4 @@
-"""곁 사냥터 왕의 노리개와, 새 몹이 거는 상태의 아이콘(icons3.png).
+"""곁 사냥터 왕의 노리개와 띠의 신이 주는 기운, 새 몹이 거는 상태의 아이콘(icons3.png).
 
 실행: python3 tools/art/icons_dens.py [--preview 폴더]
 - 노리개는 사냥터마다의 den_*.py에 있는 charm()을 모은다. 새 사냥터가 생기면 CHARMS의 맨 뒤에 붙인다
@@ -32,7 +32,9 @@ import den_frogpond
 import den_ginsengvale
 import den_granary
 import den_graveyard
+import den_kitehill
 import den_lanternyard
+import den_longporch
 import den_molehill
 import den_mosquito
 import den_mudflat
@@ -52,6 +54,8 @@ import den_testroom
 import den_tigeryard
 import den_watermill
 import den_wolfden
+import den_yarnyard
+import den_yutfield
 import tiger_clocktiger
 from icons_new import ramp_legend, small
 from pix import INK, PAL, Cv, atlas, off_palette, preview, save
@@ -74,6 +78,7 @@ CHARMS = {
     "drycanteen": den_dunes.charm, "starchart": den_cloudsea.charm, "patchnote": den_testroom.charm,
     "pupbell": den_foldroom.charm, "tigerclaw": den_tigeryard.charm,
 }
+SPIRITS = {"gustcall": den_kitehill.charm, "snakebite": den_longporch.charm, "gallop": den_yutfield.charm, "fleece": den_yarnyard.charm}
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
     "s_rage": ([
@@ -218,6 +223,19 @@ STATUS = {
         "..33..33..",
         ".33....33.",
     ], {"3": P["red"][3], "2": P["red"][2], "r": P["red"][1]}),
+    # 털실 한 가닥으로 엮인 두 사람
+    "s_snagged": ([
+        ".ww....ww.",
+        "wwww..wwww",
+        "w##w..w##w",
+        ".ww....ww.",
+        "bbbb..yyyy",
+        "b33b22y33y",
+        ".bb2..2yy.",
+        "..2.22.2..",
+        ".2.2..2.2.",
+        "2.2....2.2",
+    ], {"w": P["ivory"][3], "#": INK, "b": P["blue"][3], "3": P["ivory"][1], "y": P["brass"][3], "2": P["red"][3]}),
     # 검은 기운 속에서 뜬 외눈
     "s_hexed": ([
         "...3....3.",
@@ -371,7 +389,7 @@ def check(name: str, c: Cv, size: int) -> None:
 
 
 def main() -> None:
-    items = {f"ch_{n}": draw() for n, draw in CHARMS.items()}
+    items = {f"ch_{n}": draw() for n, draw in CHARMS.items()} | {f"spirit_{n}": draw() for n, draw in SPIRITS.items()}
     tiny = {n: small(rows, lg) for n, (rows, lg) in STATUS.items()}
     for n, c in items.items():
         check(n, c, 24)

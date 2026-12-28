@@ -51,7 +51,14 @@ export interface Dens {
   testroom: { mob: 'dummy' | 'noname' | 'copypaste' | 'todo'; king: 'finalking'; charm: 'patchnote'; skill: 'spinarm' | 'mismatch' | 'gluebrush' | 'pastebox' | 'pencilstab' | 'patchnotes' | 'bearpalm' | 'partsrain' };
   foldroom: { mob: 'foldcrane' | 'ddakji' | 'foldfrog' | 'cupphone'; king: 'papertiger'; charm: 'pupbell'; skill: 'creasedart' | 'ddakjislam' | 'foldhop' | 'cupcall' | 'paperroar' | 'paperpaw' };
   tigeryard: { mob: 'gulgak' | 'iol' | 'yukhon' | 'gotgam'; king: 'sangun'; charm: 'tigerclaw'; skill: 'potswing' | 'trapsnap' | 'nametags' | 'sugarpuff' | 'mooncleave' | 'mountainroar' };
+  /** 띠의 신은 노리개 대신 기운을 준다 */
+  kitehill: { mob: 'stingkite' | 'shieldkite' | 'reelspool' | 'dragonlet'; king: 'kitedragon'; charm: never; skill: 'tailspin' | 'framepush' | 'linelash' | 'beanfire' | 'linedrop' | 'reelin' | 'cloudbite' | 'longwind' };
+  longporch: { mob: 'slysnake' | 'silkpython' | 'snakeberry' | 'dicesnake'; king: 'riddlesnake'; charm: never; skill: 'slybite' | 'silkroll' | 'rightseal' | 'grannybite' | 'sleeptale' };
+  yutfield: { mob: 'pony' | 'yutstick' | 'stakemask' | 'anemone'; king: 'yuthorse'; charm: never; skill: 'trotbump' | 'whipcrack' | 'stingtap' | 'matstomp' | 'yutthrow' | 'snortbutt' | 'dustrun' };
+  yarnyard: { mob: 'sock' | 'skein' | 'onion' | 'alleycat'; king: 'yarnsheep'; charm: never; skill: 'heelkick' | 'yarnbind' | 'rollbump' | 'threadlink' | 'hornbump' | 'warmblanket' };
 }
+/** 이야기의 땅과 따로 묶어 보이는 사냥터의 묶음 */
+export type RingId = 'zodiac';
 export type DenId = keyof Dens;
 export type RegionId = StoryRegion | DenId;
 export type FloorId = `${RegionId}${number}`;
@@ -88,7 +95,8 @@ export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff'
   | 'siphon' | 'stick' | 'dart' | 'grip' | 'groom' | 'shoal' | 'mire' | 'arms' | 'rehome' | 'snip' | 'upstream' | 'avenge' | 'battery' | 'skate' | 'cuckoo' | 'usurp' | 'cook' | 'stubborn' | 'vault'
   | 'late' | 'undo' | 'overflow' | 'leftover' | 'unwind' | 'scrapon' | 'magnet' | 'charger' | 'probe' | 'herald' | 'thick' | 'gale' | 'share' | 'chiller' | 'domino' | 'skittish'
   | 'mirage' | 'waterskin' | 'lookout' | 'rolling' | 'counting' | 'headwind' | 'rainy' | 'stray' | 'testrun' | 'adapt' | 'paste' | 'todo'
-  | 'wish' | 'flip' | 'spring' | 'wired' | 'famine' | 'unstring' | 'namecall' | 'dread';
+  | 'wish' | 'flip' | 'spring' | 'wired' | 'famine' | 'unstring' | 'namecall' | 'dread'
+  | 'tug' | 'windguard' | 'reel' | 'hiccup' | 'sidelong' | 'long' | 'mellow' | 'dice' | 'kickback' | 'toss' | 'hitch' | 'harbor' | 'parted' | 'snarl' | 'peel' | 'aloof';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -127,7 +135,8 @@ export type HelpSkill =
   | 'acornflick' | 'honeyshare' | 'splashing' | 'leafshare' | 'shinyfind' | 'tumble' | 'hundredkicks' | 'darkram' | 'threadspray' | 'eggroll'
   | 'rootbroth' | 'snackfind' | 'tailtrain' | 'growcheer' | 'emberroll' | 'wakebell' | 'silkshare' | 'badnews' | 'riseandshine' | 'puddlebeat' | 'pickclean' | 'cuckoocall' | 'hotmeal' | 'ironbite' | 'lastspark'
   | 'barricade' | 'widengap' | 'nightmark' | 'wingscare' | 'packhowl' | 'summerchorus' | 'meadowtune' | 'sporepuff' | 'rashleaf' | 'sunshare' | 'fluffsneeze' | 'sipshare' | 'mudspray' | 'ladleshare' | 'watershare'
-  | 'pennydrop' | 'icesplash' | 'sheepcount' | 'calmknock' | 'warding' | 'bushcover' | 'marchhorn' | 'foxlight' | 'darkblot' | 'wishfold' | 'giggle' | 'rewindtape' | 'rainrinse' | 'vshape' | 'wetgrip';
+  | 'pennydrop' | 'icesplash' | 'sheepcount' | 'calmknock' | 'warding' | 'bushcover' | 'marchhorn' | 'foxlight' | 'darkblot' | 'wishfold' | 'giggle' | 'rewindtape' | 'rainrinse' | 'vshape' | 'wetgrip'
+  | 'berryshare' | 'luckydice' | 'stickthrow' | 'doorgift' | 'eyesting';
 
 export type StanceId = 'normal' | 'assault' | 'guard' | 'first' | 'counter';
 
@@ -187,6 +196,7 @@ export type StatusId =
   | 'sealed'
   /** 두 사람이 한 실에 묶였다. 다치는 것도 낫는 것도 나눈다 */
   | 'tied'
+  | 'snagged'
   /** 왕의 저주를 나눠 졌다. 겹겹이 쌓이고, 쌓인 수는 mem에 적는다 */
   | 'hexed'
   /** 왕에게 체력을 꾸었다. 꾼 만큼은 mem에 적는다 */
@@ -215,7 +225,10 @@ export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 /** 승급하면 몸에 배는 재주. 앞줄이 첫째 갈래, 뒷줄이 둘째 갈래다 */
 export type ArtId =
   | 'callus' | 'unyield' | 'quickfoot' | 'keeneye' | 'manaflow' | 'ember' | 'warmth' | 'care'
-  | 'riposte' | 'laststand' | 'contagion' | 'vanish' | 'bloodink' | 'hail' | 'cower' | 'karma';
+  | 'riposte' | 'laststand' | 'contagion' | 'vanish' | 'bloodink' | 'hail' | 'cower' | 'karma'
+  | SpiritId;
+/** 띠의 신이 나눠 주는 기운. 재주처럼 몸에 밴다 */
+export type SpiritId = 'gustcall' | 'snakebite' | 'gallop' | 'fleece';
 
 /** 곁 이야기 */
 export type TaleId = 'squirrel' | 'eve' | 'hoe' | 'shoes' | 'exam' | 'debt' | 'plea' | 'face' | 'lamp' | 'bow' | 'match' | 'names';
@@ -409,6 +422,12 @@ export interface Buddy {
   stage: number;
 }
 
+/** 한 사람이 실제로 나선 일 */
+export interface Deed {
+  uid: string;
+  cmd: Command;
+}
+
 export interface Battle {
   rng: Rng;
   floor: FloorId;
@@ -442,6 +461,8 @@ export interface Battle {
   landed: Landed[];
   /** 이번 턴에 우리가 움직이는 차례. 맨 앞이나 맨 뒤의 사람을 노리는 적이 본다 */
   line: string[];
+  /** 이번 턴에 우리가 실제로 나선 일. 나선 차례대로다. 되받아치려고 기다린 것은 없고, 합격기는 고른 사람과 짝이 나란히 든다 */
+  went: Deed[];
   /** 돌탑에 빈 소원. 이 싸움에 힘을 보탠다 */
   wish: WishKind | null;
   growth: Record<string, Growth>;

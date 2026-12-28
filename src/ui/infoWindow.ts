@@ -3,6 +3,7 @@ import { caveOf, met, regionOf, type Run } from '../core/run';
 import type { Battle, MobId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { hallOf } from '../data/cave';
+import { ringOf } from '../data/floors';
 import { MOBS, isBoss, isLord } from '../data/mobs';
 import { STATUS_IDS, statusOf } from '../data/status';
 import { helpLines } from './buddyWindow';
@@ -14,7 +15,7 @@ import { openWindow } from './window';
 import { WASHERS, josa } from './words';
 
 /** 처음 맞서는 주인과 왕은 요령을 미리 풀어 주지 않는다 */
-const stranger = (id: MobId, level: number, tiger: boolean): Entry => ({ ...beastEntry(id, level, { fighting: true }), notes: [{ text: `처음 맞서는 ${isLord(id) ? '주인이다' : tiger ? '호랑이다' : '왕이다'}. 머리 위에 뜨는 예고를 보고 자세를 고른다.` }] });
+const stranger = (id: MobId, level: number, who: string): Entry => ({ ...beastEntry(id, level, { fighting: true }), notes: [{ text: `처음 맞서는 ${who}. 머리 위에 뜨는 예고를 보고 자세를 고른다.` }] });
 
 /** 저승 명부에 그어진 획. 상태는 아니지만 얼굴 옆에 함께 뜬다 */
 function strokes(who: Unit[]): Entry[] {
@@ -35,7 +36,8 @@ export function infoBlocks(b: Battle, run: Run): Block[] {
     return icon && who.length > 0 ? [{ pic: { icon }, name, tag: who.map((u) => u.name).join(', '), notes: [{ text: desc }] }] : [];
   });
   const list = [...marks, ...strokes(all)];
-  const against: Block[] = kinds.length > 0 ? [head('맞선 적'), { kind: 'list', of: kinds.map(({ id, level }) => (isBoss(id) && !met(run, id) ? stranger(id, level, caveOf(run) > 0 && hallOf(caveOf(run)) === 'tiger') : beastEntry(id, level, { fighting: true }))) }] : [];
+  const tiger = caveOf(run) > 0 && hallOf(caveOf(run)) === 'tiger';
+  const against: Block[] = kinds.length > 0 ? [head('맞선 적'), { kind: 'list', of: kinds.map(({ id, level }) => (isBoss(id) && !met(run, id) ? stranger(id, level, isLord(id) ? '주인이다' : tiger ? '호랑이다' : ringOf(regionOf(run).id) ? '신이다' : '왕이다') : beastEntry(id, level, { fighting: true }))) }] : [];
   const pal: Block[] = b.buddy ? [head('길동무'), { kind: 'list', of: [{ pic: { mob: b.buddy.mob, known: true }, name: MOBS[b.buddy.mob].name, notes: helpLines(b.buddy.mob, b.buddy.stage).map((text) => ({ text })) }] }] : [];
   return list.length > 0 ? [head('걸린 상태'), { kind: 'list', of: list }, ...against, ...pal] : [...against, ...pal, say('지금은 아무에게도 걸린 상태가 없다.')];
 }

@@ -1,14 +1,14 @@
 import { wornIn } from '../core/cave';
 import { compareGear, gearGain, isHeirloom } from '../core/loot';
 import { caveOf, takeLoot, wearer, type Run } from '../core/run';
-import type { CharmId, Gear, Hero } from '../core/types';
+import type { CharmId, Gear, Hero, SpiritId } from '../core/types';
 import { charmsAt } from '../data/cave';
-import { CLASSES } from '../data/classes';
+import { CLASSES, SPIRITS } from '../data/classes';
 import { CHARMS, GEAR_STATS, RARITY, STAT } from '../data/gear';
 import { button, el, icon } from './dom';
 import { face } from './sprite';
 import { BARE, GEAR_ICON, gearStats, jeon, josa, statText } from './words';
-import { openWindow } from './window';
+import { closeFoot, openWindow } from './window';
 
 /** 되찾을 길이 없는 물건을 파는 단추는 두 번 눌러야 듣는다. 대사를 넘기던 손이 잘못 팔지 않게 한다 */
 function twice(label: string, warn: string, does: () => void, cls: string, sound: string): HTMLButtonElement {
@@ -77,6 +77,22 @@ export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): 
     takeLoot(run, use);
     on.change();
   }
+}
+
+/** 띠의 신이 나눠 준 기운을 보인다. 달거나 고르는 것이 아니라 그 직업의 몸에 밴다 */
+export function spiritWindow(run: Run, id: SpiritId): Promise<void> {
+  const s = SPIRITS[id];
+  const who = run.party.find((h) => h.cls === s.cls);
+  return openWindow<void>({
+    title: '띠 신의 기운',
+    sound: null,
+    escape: { value: undefined },
+    fill: (close) => [
+      el('div', 'gear', icon(s.icon, 'big'), el('div', '', el('p', 'gear-name r3', s.name), el('p', 'gear-sub', s.desc))),
+      el('p', 'gear-sub', `${who ? `${who.name}의` : `${CLASSES[s.cls].name}의`} 몸에 밴다. 달지 않아도 늘 듣고, 인물 창에서 다시 본다.`),
+      closeFoot(() => close(undefined), '받는다'),
+    ],
+  });
 }
 
 /** 노리개를 새로 얻었을 때. 그 자리에서 달 사람을 고른다. 나중으로 미루면 null */

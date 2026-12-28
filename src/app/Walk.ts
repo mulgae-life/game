@@ -4,7 +4,7 @@ import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import { leftIn, prizeOf } from '../core/room';
 import {
-  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
+  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
 import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf } from '../core/story';
 import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
@@ -13,7 +13,8 @@ import type { Drill, Rival } from '../core/yard';
 import type { BossId, Buddy, CharmId, MobId, Pt, RegionId } from '../core/types';
 import { bondStage } from '../data/buddies';
 import { PRIZES, TIGER_SAYS, charmsAt, hallOf, tigerAt } from '../data/cave';
-import { REGIONS } from '../data/floors';
+import { CLASSES, SPIRITS, SPIRIT_IDS } from '../data/classes';
+import { REGIONS, ringOf } from '../data/floors';
 import { TALES, settlerOf } from '../data/tales';
 import { CHARMS } from '../data/gear';
 import { MOBS, isLord } from '../data/mobs';
@@ -29,7 +30,7 @@ import { PLACES, type NpcId, type Place } from '../data/town';
 import { boardWindow } from '../ui/boardWindow';
 import { buddyWindow, growth, newBuddyWindow } from '../ui/buddyWindow';
 import { caveWindow, pickWindow } from '../ui/caveWindow';
-import { charmWindow, gearWindow } from '../ui/gearWindow';
+import { charmWindow, gearWindow, spiritWindow } from '../ui/gearWindow';
 import { heroWindow } from '../ui/heroWindow';
 import { mapWindow } from '../ui/mapWindow';
 import { noteWindow, willowWindow } from '../ui/noteWindows';
@@ -346,7 +347,7 @@ export class Walk implements FieldHooks {
     this.settle();
     this.remind();
     // 이긴 자리에 들을 이야기가 남았으면 돌아가자고 하지 않는다
-    if (boss && !run.field.spots.some((s) => s.kind === 'tale') && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : `${regionOf(run).name}의 왕을 잡았다.`, '돌아간다', '더 둘러본다'))) await this.home();
+    if (boss && !run.field.spots.some((s) => s.kind === 'tale') && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : this.crowned(boss), '돌아간다', '더 둘러본다'))) await this.home();
     return true;
   }
 
@@ -421,6 +422,17 @@ export class Walk implements FieldHooks {
     return `${REGIONS[region].name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.${dens > 0 ? ` 성문의 지도에 둘레의 사냥터 ${dens}곳도 열렸다.` : ''}`;
   }
 
+  /** 왕을 이긴 뒤에 달라진 것. 띠의 신을 이기면 다음 마당이 열린다 */
+  private crowned(boss: BossId): string {
+    const { run } = this.h;
+    const { id, name } = regionOf(run);
+    const ring = ringOf(id);
+    if (!ring) return `${name}의 왕을 잡았다.`;
+    // 다시 이긴 것이면 다음 마당은 이미 열려 있다
+    const next = count(run, `kill:${boss}`) === 1 && ringAt(run, ring).find((d) => REGIONS[d].after === boss);
+    return `${name}의 신에게 도장을 받았다.${next ? ` 성문의 지도에 ${josa(REGIONS[next].name, '이', '가')} 열렸다.` : ''}`;
+  }
+
   /** 이긴 주인에게 아직 듣지 않은 이야기가 있는지 */
   private unheard(boss: BossId): boolean {
     const { run } = this.h;
@@ -450,6 +462,13 @@ export class Walk implements FieldHooks {
   private async owed(): Promise<void> {
     const { run } = this.h;
     for (const id of run.charms.filter((c) => flagged(run, `owe:${c}`))) await this.charm(id);
+    for (const id of SPIRIT_IDS.filter((s) => flagged(run, `owe:${s}`))) {
+      this.h.sound.jingle('item');
+      await spiritWindow(run, id);
+      lowerFlag(run, `owe:${id}`);
+      this.h.shell.log.add(`${josa(SPIRITS[id].name, '이', '가')} ${CLASSES[SPIRITS[id].cls].name}의 몸에 배었다`, 'gold');
+      this.h.save();
+    }
     for (const id of run.notes.filter((n) => flagged(run, `owe:${n}`))) {
       await this.note(id, '주인이 앉았던 자리에 쪽지가 한 장 있었다');
       lowerFlag(run, `owe:${id}`);

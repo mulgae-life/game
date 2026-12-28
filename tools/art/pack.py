@@ -24,7 +24,8 @@ DENS = ("beehill", "frogpond", "anthill", "cabbage", "ricefield", "molehill", "s
         "graveyard", "oldhouse", "silkhouse", "belltower", "lanternyard", "shrine",
         "mosquito", "crocriver", "mudflat", "carpfalls", "reedbed", "watermill",
         "blankfield", "scrapyard", "dinovale", "snowfield", "dunes", "cloudsea", "testroom",
-        "foldroom", "tigeryard")
+        "foldroom", "tigeryard",
+        "kitehill", "longporch", "yutfield", "yarnyard")
 REGIONS = ("", "_goblin", "_haunt", "_lake", "_void", "_town", "_spots", "_cave", "_tales", *(f"_{den}" for den in DENS))
 # 먼저 그린 그림이라 이름에 boss_가 붙지 않고, 좌표도 여기에 적는다
 GUMIHO = {"sheet": "gumiho", "fw": 96, "fh": 96, "ox": 52, "oy": 91, "tall": 82, "rows": [{"idle": 0, "breathe": 1, "ready": 2, "cast": 2, "strike": 3, "hurt": 4}] * 2}
@@ -100,7 +101,7 @@ def bosses() -> dict:
 
 
 def main() -> None:
-    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"))
+    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"))
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),

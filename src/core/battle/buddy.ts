@@ -10,7 +10,7 @@ import { enwrap, hurt, mend, part, raise, refill, rouse, spoil } from './damage'
 import { inflict } from './foes';
 import { wash } from './heroes';
 import { tainted } from './skills';
-import { BAD, aimable, around, bearer, buried, canAct, dozes, fallen, has, living, ratio, setStatus, traitOf, unmasked, weakest } from './state';
+import { BAD, aimable, around, bearer, buried, canAct, dozes, fallen, has, living, ratio, setStatus, traitOf, unmasked, weakest, nested } from './state';
 
 // 길동무가 하는 일과, 떡을 건네 데려오는 일
 
@@ -23,6 +23,9 @@ export function dueIn(b: Battle): number | null {
   const every = everyOf(b.buddy.mob, b.buddy.stage);
   return (every - ((b.round - 1) % every)) % every;
 }
+
+/** 이번 턴 끝에 길동무가 이 적을 굳힐 수도 있는지. 턴 끝에 판정하는 왕의 규칙보다 먼저 나선다 */
+export const mayNumb = (b: Battle, to: Unit): boolean => dueIn(b) === 0 && canAct(to) && !has(to, 'steady') && helpsOf(b.buddy!.mob).some((id) => MOB_SKILLS[id].gives?.status === 'stun');
 
 /** 싸우는 적과 이름이 같을 때가 많아 누구인지 밝힌다 */
 export const buddyName = (mob: MobId): string => `길동무 ${MOBS[mob].name}`;
@@ -134,9 +137,9 @@ function lend(b: Battle, ev: BattleEvent[], me: Unit, id: MobSkillId, prey: read
 
 /** 적 하나를 친다. 빨아먹은 만큼은 가장 다친 사람에게 나눠 준다 */
 function strikeWith(b: Battle, ev: BattleEvent[], me: Unit, id: MobSkillId, to: Unit): void {
-  const { elem, drain, gives } = MOB_SKILLS[id];
+  const { elem, drain, gives, reach } = MOB_SKILLS[id];
   const power = blowOf(id);
-  const dealt = power > 0 ? hurt(b, ev, me, to, me.atk * power, { kind: 'skill', sure: true, wide: true, bonus: true, elem }) : 0;
+  const dealt = power > 0 ? hurt(b, ev, me, to, me.atk * power, { kind: 'skill', sure: true, wide: true, sweep: reach === 'all', bonus: true, elem }) : 0;
   if (power > 0 && dealt === 0) return;
   const low = drain ? weakest(around(b, 'ally')) : null;
   if (low) mend(ev, low, dealt * drain! * NURSE, { by: me.uid });
@@ -149,7 +152,7 @@ function strikeWith(b: Battle, ev: BattleEvent[], me: Unit, id: MobSkillId, to: 
 // ───────── 떡 건네기 ─────────
 
 /** 떡을 받아먹을 수 있는 적. 불려 나온 것과 숨은 것은 받지 않는다 */
-export const feedable = (b: Battle): Unit[] => (b.feeds ? unmasked(living(b, 'enemy').filter((x) => !buried(x))).filter((x) => followable(x.mob!) && !x.mem.hollow) : []);
+export const feedable = (b: Battle): Unit[] => (b.feeds ? unmasked(living(b, 'enemy').filter((x) => !buried(x) && !nested(b, x))).filter((x) => followable(x.mob!) && !x.mem.hollow) : []);
 
 /** 떡을 건네면 따라올 확률. 다쳤을수록, 나쁜 상태에 걸렸을수록, 앞선 턴에 얻어먹었을수록 마음을 연다. 한 턴에 여럿이 건네도 고를 때 적힌 그대로다 */
 export function oddsOf(b: Battle, u: Unit): number {

@@ -43,7 +43,7 @@ export function traitOf(u: Unit): Trait | undefined {
   return trait?.id === 'todo' ? trait.draws[u.mem.guise ?? 0] : trait;
 }
 /** 건드리기 전에는 아무것도 하지 않는 적이 아직 쉬고 있는지. 우렁이는 건드려도 덤비지 않는다 */
-export const dozes = (u: Unit): boolean => (traitOf(u)?.id === 'lazy' && !u.mem.stirred) || traitOf(u)?.id === 'cook';
+export const dozes = (u: Unit): boolean => ((traitOf(u)?.id === 'lazy' || traitOf(u)?.id === 'aloof') && !u.mem.stirred) || traitOf(u)?.id === 'cook';
 /** 소리를 내고 있는지. 굳거나 겁을 먹거나 홀리면 입을 다문다 */
 export const sings = (u: Unit): boolean => canAct(u) && !has(u, 'fear') && !has(u, 'charm');
 /** 수마다 매긴 번호. 반격은 기본 공격과 다른 수로 친다. 합격기와, 치지 않는 것은 0이라 읽히지 않는다 */
@@ -99,11 +99,22 @@ export const unmasked = (list: Unit[]): Unit[] => {
   return plain.length > 0 ? plain : list;
 };
 
+/** 말미잘의 촉수 속에 숨어 있어 따로 겨눌 수 없는 적인지. 말미잘이 쓰러지거나 굳으면 드러난다 */
+export function nested(b: Battle, u: Unit): boolean {
+  const by = seated(b, u.mem.nest);
+  return by !== undefined && traitOf(by)?.id === 'harbor' && !by.gone && canAct(by);
+}
+/** 숨겨진 것을 뺀 나머지. 그것만 남았으면 그대로다 */
+const bared = (b: Battle, list: Unit[]): Unit[] => {
+  const plain = unmasked(list).filter((u) => !nested(b, u));
+  return plain.length > 0 ? plain : unmasked(list);
+};
+
 /** 앞줄이 살아 있으면 근접 공격은 뒷줄에 닿지 않는다. 앞줄을 넘어 닿게 하는 노리개도 있다. 떠 있거나 매달린 적에게는 닿지 않는다 */
 export function reachable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
   const foes = open(b, from).filter((u) => !has(u, 'under'));
   if (reach === 'any') return foes;
-  const low = unmasked(foes.filter((u) => !has(u, 'aloft') && !hangs(u)));
+  const low = bared(b, foes.filter((u) => !has(u, 'aloft') && !hangs(u)));
   const front = inFront(low);
   return front.length > 0 && !charmOf(from)?.spans ? front : low;
 }
@@ -113,7 +124,7 @@ export const biterOf = (b: Battle, u: Unit): Unit | undefined => (has(u, 'bitten
 
 /** 하나만 골라 칠 때 겨눌 수 있는 적. 물렸으면 문 것뿐이고, 대신 맞는 허물이 있으면 그것뿐이고, 가까이서는 자석에 끌리고, 앞을 막아선 것이 있으면 뒷줄을 따로 겨누지 못한다 */
 export function aimable(b: Battle, from: Unit, reach: 'near' | 'any'): Unit[] {
-  const foes = unmasked(reachable(b, from, reach));
+  const foes = bared(b, reachable(b, from, reach));
   const biter = biterOf(b, from);
   if (biter && foes.includes(biter)) return [biter];
   const husks = foes.filter((u) => traitOf(u)?.id === 'decoy');
@@ -151,7 +162,7 @@ export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
     const back = reachable(b, u, 'any').filter((x) => x.row === 1);
     if (back.length > 0) return back;
   }
-  if (trait !== 'blind') return reachable(b, u, trait === 'namecall' ? 'any' : reach);
+  if (trait !== 'blind') return reachable(b, u, trait === 'namecall' || trait === 'sidelong' ? 'any' : reach);
   const heroes = around(b, other(u.side));
   const front = inFront(heroes);
   return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !buried(x) && !has(x, 'aloft'))];
@@ -284,6 +295,10 @@ function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   if (trait?.id === 'shell' || trait?.id === 'rehome') return { shell: trait.hits };
   if (trait?.id === 'arms') return { arms: TRAITS.arms.hits };
   if (trait?.id === 'runner' || trait?.id === 'bloom' || trait?.id === 'mayfly' || trait?.id === 'cuckoo') return { left: trait.turns };
+  if (trait?.id === 'aloof') return { left: TRAITS.aloof.turns };
+  if (trait?.id === 'mellow') return { left: TRAITS.mellow.turns };
+  if (trait?.id === 'peel') return { shell: TRAITS.peel.hits };
+  if (trait?.id === 'hiccup') return { clock: int(b.rng, 0, 1) };
   if (trait?.id === 'lurk') return { lurk: 1 };
   // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
   if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };

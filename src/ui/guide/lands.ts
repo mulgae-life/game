@@ -3,7 +3,8 @@ import { PEDDLER_MARKUP } from '../../core/market';
 import { TOLL, beaten, count, knownRegions } from '../../core/run';
 import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
-import { REGIONS, REGION_IDS, floorsOf, landOf } from '../../data/floors';
+import { RINGS } from '../../data/dens';
+import { REGIONS, REGION_IDS, floorsOf, landOf, ringOf } from '../../data/floors';
 import { RARITY } from '../../data/gear';
 import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
@@ -12,11 +13,15 @@ import { WISH } from '../../data/wishes';
 import { MARKS } from '../Minimap';
 import { josa } from '../words';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
-import { around, crowdOf, lure } from './beasts';
+import { around, crowdOf, lure, ringed } from './beasts';
 
 // 설명서의 다섯째 장: 사냥터, 길에서 만나는 것, 작은 지도 보는 법
 
-const lands = ({ run, region }: Reader): Block[] => {
+const lands = (reader: Reader): Block[] => {
+  const { run, region } = reader;
+  const ring = ringOf(region);
+  const courts = ring && ringed(ring)(reader);
+  if (courts) return [{ kind: 'map', of: 'world', beside: [head(RINGS[ring].name), ...courts] }];
   const at = landOf(region);
   const r = REGIONS[at];
   const notes = NOTES.filter((n) => n.region === at);

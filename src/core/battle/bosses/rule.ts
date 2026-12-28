@@ -9,6 +9,8 @@ import { clearStatus, has, living, setStatus, unitOf } from '../state';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
 export interface BossRule {
+  /** 이 왕 앞에서는 우리의 차례가 운에 흔들리지 않는다 */
+  steady?: true;
   /** 싸움이 시작될 때 */
   begin?(b: Battle, u: Unit): void;
   /** 명령을 고르기 전에 자세와 행동을 정하고 예고한다 */

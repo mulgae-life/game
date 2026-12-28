@@ -1,7 +1,8 @@
-import { beaten, knownRegions, placeOf } from '../../core/run';
+import { beaten, knownRegions, placeOf, ringAt } from '../../core/run';
 import type { Rank, RegionId } from '../../core/types';
 import { CLASSES } from '../../data/classes';
-import { REGION_IDS, landOf } from '../../data/floors';
+import { RING_IDS } from '../../data/dens';
+import { REGION_IDS, landOf, ringOf } from '../../data/floors';
 import { PLACES } from '../../data/town';
 import type { Room } from '../../scale';
 import { button, el, icon, thing } from '../dom';
@@ -100,8 +101,12 @@ export function draw(b: Block, t: Turn): HTMLElement {
         const names = run!.place === 'town' ? PLACES.map((p) => el('span', { class: 'here-name', style: { left: `${(p.stand.x / width) * 100}%`, top: `${(p.stand.y / height) * 100}%` } }, p.name)) : [];
         return besideMap(el('figure', 'here', el('div', 'here-map', map.root, ...names), el('figcaption', '', placeOf(run!))), { w: width, h: height }, (room) => map.root.style.setProperty('--cell', `${dotIn(width, height, room)}px`), text);
       }
-      const map = worldMap({ open: run ? knownRegions(run) : REGION_IDS.slice(0, 1), done: (r) => run !== null && beaten(run, r), pick: t.pick });
-      map.mark(landOf(t.reader.region));
+      const ring = run && RING_IDS.find((id) => ringAt(run, id).length > 0);
+      const map = worldMap({
+        open: run ? knownRegions(run) : REGION_IDS.slice(0, 1), done: (r) => run !== null && beaten(run, r), pick: t.pick,
+        ...(ring && { ring: { id: ring, pick: () => t.pick(ringAt(run, ring)[0]!) } }),
+      });
+      map.mark(ringOf(t.reader.region) ?? landOf(t.reader.region));
       return besideMap(map.root, SHEET, map.fit, text);
     }
     case 'crowd': {

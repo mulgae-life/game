@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blockedBy, has, inkCost, mpCost, poisonTick } from '../src/core/battle';
 import { countered } from '../src/core/battle/heroes';
 import { artsOf, titleOf, wayFlag } from '../src/core/party';
-import { ARTS, CLASS_IDS, CLASSES } from '../src/data/classes';
+import { ARTS, CLASS_IDS, CLASSES, SPIRITS } from '../src/data/classes';
 import { SKILLS } from '../src/data/skills';
 import type { ArtId, Battle, BattleEvent, ClassId, MobId } from '../src/core/types';
 import { all, calm, cast, damage, foe, foes, hero, hit, near, stage, still, turn } from './kit';
@@ -22,7 +22,8 @@ describe('승급의 갈래', () => {
   it('승급마다 두 갈래가 있고, 재주는 겹치지 않는다', () => {
     const arts = CLASS_IDS.flatMap((c) => CLASSES[c].ranks.flat().map((w) => w.art));
     expect(new Set(arts).size).toBe(arts.length);
-    expect(new Set(arts)).toEqual(new Set(Object.keys(ARTS)));
+    // 띠의 신에게서 받는 기운은 승급으로 얻지 않는다
+    expect(new Set(arts)).toEqual(new Set(Object.keys(ARTS).filter((id) => !(id in SPIRITS))));
     const names = CLASS_IDS.flatMap((c) => [CLASSES[c].name, ...CLASSES[c].ranks.flat().map((w) => w.name)]);
     expect(new Set(names).size).toBe(names.length);
   });

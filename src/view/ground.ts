@@ -103,6 +103,10 @@ const OUTSIDE: Partial<Record<DenId, Pick<Look, 'backdrop' | 'footing' | 'dry'>>
   testroom: { backdrop: '#303840', footing: 'step_wood' },
   foldroom: { backdrop: '#4c2c60', footing: 'step_grass' },
   tigeryard: { backdrop: '#1c3020', footing: 'step_grass' },
+  kitehill: { backdrop: '#3c4c24', footing: 'step_grass' },
+  longporch: { backdrop: '#303840', footing: 'step_wood' },
+  yutfield: { backdrop: '#6c4c14', footing: 'step_grass' },
+  yarnyard: { backdrop: '#1c3020', footing: 'step_grass' },
 };
 
 /** 곁 사냥터의 바닥. 타일의 이름은 사냥터의 id로 시작한다. 하늘과 바깥의 빛깔은 따로 정하지 않았으면 딸린 땅을 따른다 */

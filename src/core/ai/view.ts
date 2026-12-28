@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, glimmers, has, healPower, hitters, lingers, living, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seen, sings, skillTargets, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
+import { aimable, around, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, glimmers, has, healPower, hitters, lingers, living, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seen, sings, skillTargets, snaggedTo, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
 import type { Battle, Command, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -70,6 +70,8 @@ export interface View extends Omit<Sketch, 'slip'> {
   rates: Map<string, number>;
   /** 내가 움직인 뒤에 나를 고쳐 줄 양 */
   care: number;
+  /** 이끄는 사람까지 스스로 고르는 싸움인지. 이끄는 사람이 직접 고르면, 풀어 볼 것을 동료가 먼저 풀어 버리지 않는다 */
+  auto: boolean;
 }
 
 /** 체력의 값어치. 적게 남았을수록 한 칸이 귀하고, 최대치를 넘은 몫은 덜 친다 */
@@ -169,6 +171,12 @@ function shelled(list: Threat[], mates: readonly Unit[]): Threat[] {
   }));
   return list.map((t) => (t.flat ? t : { ...t, blow: t.blow * (rates.get(t.to) ?? 1), amount: t.amount * (rates.get(t.to) ?? 1) }));
 }
+/** 털실에 엮인 두 사람은 서로 맞은 만큼에서 얼마쯤을 함께 다친다 */
+const shared = (b: Battle, list: Threat[]): Threat[] =>
+  list.concat(list.flatMap((t) => {
+    const mate = t.flat ? undefined : snaggedTo(b, unitOf(b, t.to));
+    return mate ? [{ ...t, to: mate.uid, lands: has(mate, 'vajra') ? 0 : t.lands, blow: t.blow * TRAITS.snarl.by, amount: has(mate, 'vajra') ? 0 : t.amount * TRAITS.snarl.by, near: false, flat: true }] : [];
+  }));
 /** 때리는 줄만 알 때의 세기. 예고하지 않은 적은 기술을 쓸 수도 있어 기본 공격보다 조금 세게 본다 */
 const BLIND = 1.1;
 
@@ -223,7 +231,7 @@ export function spurtOf(v: Pick<View, 'b' | 'rates'>, u: Unit, to: Unit): number
 export const PLAIN: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 
 /** given은 앞사람이 정한 명령, mine은 내가 하려는 일, free는 나를 보고 다시 고를 수 있는 사람이다 */
-export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: readonly Unit[] = []): View {
+export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: readonly Unit[] = [], auto = true): View {
   const { turn, b, onTurn, slip } = foresee(real, u, given, mine);
   const [foes, mates] = [living(b, 'enemy'), around(b, 'ally')];
   /** 이번 턴에 움직일 확률 */
@@ -240,7 +248,7 @@ export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: r
   const left = foes.filter(main).reduce((n, f) => n + leftOf(f), 0);
   // 끝이 보이지 않게 단단한 상대라도 눈앞의 몇 턴을 기준으로 잰다
   const foeHp = Math.max(1, Math.min(pace * FAR, b.units.filter(main).reduce((n, f) => n + f.maxHp, 0)));
-  return { now: real, given, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shelled([...acting.flatMap((f) => threatsOf(b, f, mates, chance(f), turns)), ...gulpOf(b)], mates), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates, care: careOf(real, u, given, free, mine) };
+  return { now: real, given, auto, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shared(b, shelled([...acting.flatMap((f) => threatsOf(b, f, mates, chance(f), turns)), ...gulpOf(b)], mates)), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates, care: careOf(real, u, given, free, mine) };
 }
 /** 이 적을 쓰러뜨리려면 더 때려야 하는 만큼. 이미 맞고도 뒤늦게 아파할 몫은 뺀다 */
 export const leftOf = (f: Unit): number => Math.max(0, f.hp - (f.mem.due ?? 0) - (f.mem.put ?? 0));

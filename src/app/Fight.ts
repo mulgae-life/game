@@ -1,11 +1,12 @@
 import { chooseOrders, soften } from '../core/ai';
-import { BUDDY, bossUnit, buddyName, canAct, dueIn, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
+import { questioned, riddleOf, BUDDY, bossUnit, buddyName, canAct, dueIn, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
 import { buddiesOf, buddyOf, caveOf, closeBattle, flagged, landsHere, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
+import { rankOf } from '../core/party';
 import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
-import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, Rank, RegionId, StatusId, Unit } from '../core/types';
+import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, RegionId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { ALL_FLOORS, REGIONS, type RegionDef } from '../data/floors';
 import { CLOSE_LINES, WIN_LINES } from '../data/lines';
@@ -219,8 +220,9 @@ export class Fight {
           if (id === 'void-last') sound.ready('ending');
         },
       });
-      stage.battle.refreshIntents();
+      // 왕의 막대가 높아지기도 하므로, 그것을 먼저 맞춘 뒤 그 아래에 글을 놓는다
       this.vitals(b);
+      stage.battle.refreshIntents();
     }
     this.live = false;
     this.now = null;
@@ -365,8 +367,7 @@ export class Fight {
     const buddies = [...buddiesOf(this.h.run), ...b.tamed];
     /** 합격기를 고른 사람과 그 짝. 짝은 함께 나서므로 따로 묻지 않는다 */
     let pair: { by: string; mate: string } | null = null;
-    // 씨름은 자세를 고르는 싸움이라 지휘를 꺼 두었어도 붙잡힌 사람에게 묻는다
-    const held = living(b, 'enemy').flatMap((f) => (f.plan?.kind === 'skill' && MOB_SKILLS[f.plan.skill].duel ? [f.plan.target] : []));
+    const held = questioned(b, leader(this.h.run).uid);
     // 고르는 도중에 지휘와 자동을 켜고 끌 수 있어 매번 다시 본다
     while (!this.switches.auto) {
       const u = able.find((x) => !orders[x.uid] && x.uid !== pair?.mate && (asked.length === 0 || this.switches.command || held.includes(x.uid)));
@@ -403,6 +404,8 @@ export class Fight {
     const rule = MOBS[b.self!].rule;
     bar.parts(rule?.kind === 'guises' ? rule.masks.length + 1 : 1);
     this.lord(boss);
+    // 묻지 않는 턴에도 줄을 남겨 둔다. 판의 높이가 달라지면 그 아래에 놓인 글이 덮인다
+    bar.ask(rule?.kind === 'riddle' ? (riddleOf(b, boss, rule)?.ask ?? '……') : null);
   }
   /** 왕의 막대를 이 모습에 맞춘다 */
   private lord(boss: Unit): void {
@@ -527,7 +530,7 @@ const lairOf = (boss: BossId): RegionDef => Object.values(REGIONS).find((r) => r
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 
-const starOf = (u: Unit): Star => ({ cls: u.cls!, rank: u.arts.length as Rank });
+const starOf = (u: Unit): Star => ({ cls: u.cls!, rank: rankOf(u) });
 
 /** 졌을 때 귀띔할 상대. 주인이 있으면 주인, 없으면 남은 적 가운데 가장 아프게 때리는 것 */
 const killerOf = (b: Battle): MobId | null => b.self ?? living(b, 'enemy').reduce<Unit | null>((a, x) => (a && a.atk >= x.atk ? a : x), null)?.mob ?? null;

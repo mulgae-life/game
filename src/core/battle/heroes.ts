@@ -9,7 +9,7 @@ import { MOBS, isBoss } from '../../data/mobs';
 import { josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
-import { burning, glimmers, hurt, lasting, lose, mend, novelty, raise, refill, rouse, wager, whiff } from './damage';
+import { burning, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo } from './damage';
 import { linksOn, timesOf } from './links';
 import { behind, blockedBy, burstOf, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
 import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
@@ -104,7 +104,10 @@ export function aim(b: Battle, u: Unit, target: string | undefined, pool: Unit[]
   return to ?? (others.length > 0 ? pick(b.rng, others) : null);
 }
 /** 칠 것이 없다. 느긋한 적만 남아 아끼는 것인지, 닿지 않는 것인지 알린다 */
-const spare = (b: Battle, ev: BattleEvent[], u: Unit): void => void ev.push({ t: 'log', text: `${u.name}, ${living(b, 'enemy').every(dozes) ? '더 칠' : '닿는'} 적이 없다`, tone: 'plain' });
+function spare(b: Battle, ev: BattleEvent[], u: Unit): void {
+  u.mem.spared = b.round;
+  ev.push({ t: 'log', text: `${u.name}, ${living(b, 'enemy').every(dozes) ? '더 칠' : '닿는'} 적이 없다`, tone: 'plain' });
+}
 
 /** follows는 연타처럼 기본 공격을 잇는 기술로 치는 것인지다 */
 export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, follows = false): void {
@@ -122,12 +125,21 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, f
     const dealt = hurt(b, ev, u, to, u.atk * share, { kind: 'hit', follows });
     if (dealt > 0) {
       landed += 1;
+      if (landed === 1 && !follows) envenom(b, ev, u, to);
       if (to.hp > 0) coat(ev, u, bearer(b, to));
     }
     if (hidden && i === 0) clearStatus(b, ev, u, 'hide');
     countered(b, ev, u, to);
   });
   if (landed > 0 && u.hp > 0 && u.mp < u.maxMp) refill(ev, u, u.maxMp * SWING_GAIN * landed);
+}
+
+/** 뱀의 기운을 받은 사람이 맹공으로 치면 중독된다. 치기 전부터 중독되어 있던 적이면 그 독이 한 번 더 듣는다 */
+export function envenom(b: Battle, ev: BattleEvent[], u: Unit, to: Unit): void {
+  if (!u.arts.includes('snakebite') || u.stance !== 'assault' || to.hp <= 0) return;
+  const host = bearer(b, to);
+  if (has(host, 'poison')) lose(b, ev, host, tickOf(host, 'poison'), 'poison', true, u);
+  else sting(ev, host, 'poison', ARTS.snakebite.turns, poisonTick(u));
 }
 
 /** 독을 바른 칼에 맞으면 중독된다. 번지는 독을 익혔으면 겹겹이 쌓인다 */
@@ -232,7 +244,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (s.shakes) for (const x of targets) unearth(b, ev, x);
   if (s.coats) ev.push({ t: 'melee', uid: u.uid, target: to.uid, behind: true });
   if (s.later) {
-    b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost * novelty(u, moveNo({ kind: 'skill', skill: id }, 'normal')) });
+    b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost * novelty(u, moveNo({ kind: 'skill', skill: id }, 'normal')) * gusted(u, s.blow?.elem) });
     ev.push({ t: 'log', text: '하늘 끝에서 별 하나가 기울었다', tone: 'good' });
   } else if (s.blow) strike(c);
   if (s.shows) clearStatus(b, ev, u, 'hide');
@@ -251,6 +263,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
     ev.push({ t: 'skill', uid: u.uid, skill: id, targets: targets.filter((x) => x.hp > 0).map((x) => x.uid), lv, echo: true });
     strike(c, STATUSES.echo.by);
   }
+  if (s.blow) u.mem.gust = gustNo(s.blow.elem);
 }
 
 /** 마력과 체력을 낸다. 체력을 덜 내게 해 준 연계를 돌려준다 */
@@ -281,7 +294,7 @@ function strike(c: Cast, share = 1): void {
     const links = c.dodged.includes(x) ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
     const at = ev.length;
-    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide });
+    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes' });
     // 튕겨서 들어가지 않은 공격은 걸어 둔 것을 터뜨리지 못한다. 묻은 독은 몸속에 있어 그래도 탄다
     const lit = links.flatMap((l, i) => (dealt > 0 || l.burst ? [{ l, extra: extras[i]! }] : []));
     if (share === 1) ev.splice(at, 0, ...lit.map(({ l }): BattleEvent => ({ t: 'link', link: l.id, by: u.uid, uid: x.uid })));

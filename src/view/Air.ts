@@ -89,6 +89,11 @@ const DENS: Partial<Record<DenId, Kind>> = {
   // 색종이 조각, 달빛 받은 눈
   foldroom: { count: 18, colors: [0xf0a8b8, 0xf0d870, 0xf0e8d8, 0xb084c8], size: [2, 3], vx: [-6, 6], vy: [5, 12], sway: 16, blink: 0, alpha: 0.9 },
   tigeryard: { count: 24, colors: [0xf8f8ff, 0xa8c0e0], size: [1, 2], vx: [-6, 2], vy: [6, 15], sway: 12, blink: 0.5, alpha: 0.9 },
+  // 바람에 날리는 마른 풀잎, 볕 속의 먼지, 짚 부스러기, 털실 보풀
+  kitehill: { count: 20, colors: [0xf0d8a0, 0xf0f0f8, 0xe8a078], size: [1, 2], vx: [30, 54], vy: [-5, 4], sway: 6, blink: 0, alpha: 0.85 },
+  longporch: { ...DUST, count: 16, colors: [0xf8e0a8, 0xe0b878] },
+  yutfield: { count: 22, colors: [0xf0d078, 0xc89048], size: [1, 2], vx: [16, 34], vy: [-6, 5], sway: 8, blink: 0, alpha: 0.85 },
+  yarnyard: { count: 16, colors: [0xf8f0e0, 0xf0a8b8, 0xa8c8f0], size: [1, 2], vx: [-7, 7], vy: [-6, 4], sway: 16, blink: 0, alpha: 0.9 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

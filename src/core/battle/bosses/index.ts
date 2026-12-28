@@ -19,6 +19,7 @@ import { gumiho } from './gumiho';
 import { hex } from './hex';
 import { hoard } from './hoard';
 import { imugi } from './imugi';
+import { kite } from './kite';
 import { lag } from './lag';
 import { lesson } from './lesson';
 import { loan } from './loan';
@@ -34,6 +35,7 @@ import { ratlord } from './ratlord';
 import { reaper } from './reaper';
 import { redlight } from './redlight';
 import { regrow } from './regrow';
+import { riddle } from './riddle';
 import { robber } from './robber';
 import { volley } from '../foes';
 import { bossUnit, clearStatus, hitters, living, renew } from '../state';
@@ -53,10 +55,12 @@ import { turncoat } from './turncoat';
 import { tusk } from './tusk';
 import { web } from './web';
 import { wheel } from './wheel';
+import { yarn } from './yarn';
+import { yut } from './yut';
 
 const LORDS: Record<LordId, BossRule> = { tusk, ratlord, gumiho, dokkaebi, reaper, imugi, bulgasari };
 /** 왕의 규칙은 자료에 적힌 수치로 짜 맞춘다. 같은 규칙을 여러 왕이 나눠 쓴다 */
-const MAKE: { [K in RuleDef['kind']]: (d: Extract<RuleDef, { kind: K }>) => BossRule } = { brood, swallow, plates, sky, suitors, molt, segments, regrow, dark, crowd, pack, web, trio, shuffle, moon, robber, duel, shove, song, blaze, feast, hoard, tie, turncoat, queue, hex, loan, lure, lesson, climb, bout, wheel, lag, program, redlight, avalanche, thirst, stars, patch, boast, guises };
+const MAKE: { [K in RuleDef['kind']]: (d: Extract<RuleDef, { kind: K }>) => BossRule } = { brood, swallow, plates, sky, suitors, molt, segments, regrow, dark, crowd, pack, web, trio, shuffle, moon, robber, duel, shove, song, blaze, feast, hoard, tie, turncoat, queue, hex, loan, lure, lesson, climb, bout, wheel, lag, program, redlight, avalanche, thirst, stars, patch, boast, guises, kite, riddle, yut, yarn };
 function kingly(id: KingId): BossRule {
   const { rule } = MOBS[id];
   if (!rule) throw new Error(`규칙이 없는 왕입니다: ${id}`);

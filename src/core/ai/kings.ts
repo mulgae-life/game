@@ -1,10 +1,10 @@
-import type { Avalanche, Blaze, Boast, Bout, Climb, Guises, Hex, Lesson, Loan, Lure, Patch, Program, Redlight, Robber, Shove, Song, Stars, Thirst, Tie, Turncoat, Wheel } from '../../data/kings';
+import type { Avalanche, Blaze, Boast, Bout, Climb, Guises, Hex, Kite, Lesson, Loan, Lure, Patch, Program, Redlight, Riddle, Robber, Shove, Song, Stars, Thirst, Tie, Turncoat, Wheel, Yarn, Yut } from '../../data/kings';
 import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
-import { COMBOS, MOB_SKILLS, SKILLS } from '../../data/skills';
+import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { around, bannedBy, beatOf, blockedBy, bluffing, borne, braceOf, canAct, casts, cloakOf, coolOf, debtors, elemOf, exploits, eyed, filled, flouts, flowOf, footing, has, holding, holdsOn, looksIn, mpSpend, partAt, plainDamage, poised, pushed, quenches, rattled, ruleUnder, readAs, scented, seated, shines, snowBy, snowLeft, spentBy, spurns, starOf, stepOf, struckBack, surgeOf, tiedTo, turnOf, turned, unitOf, wooed } from '../battle';
-import type { Battle, Command, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
+import { adjoins, answerers, around, assailants, bannedBy, beatOf, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, canAct, casts, cloakOf, coolOf, debtors, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, has, holding, holdsOn, looksIn, marchOf, mpSpend, partAt, plainDamage, played, poised, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, shines, snowBy, snowLeft, solves, spentBy, spurns, starOf, stepOf, struckBack, surgeOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed } from '../battle';
+import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
 import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, lifeWorth, menace, rateOf, shaky, sooner, spurtOf, type View } from './view';
 
@@ -135,8 +135,8 @@ function hex(v: View, boss: Unit, d: Hex, { cmd }: Order, dealt: number): number
   return breaks ? -mine * eased(v, boss, d) - harmWorth(v, rateOf(v, v.me)) - bite(v, v.me.atk) : eased(v, boss, d);
 }
 
-/** 아직 정하지 않았고, 이번 턴에 나설 수 있는 다른 사람들 */
-const undecided = (v: View): Unit[] => around(v.b, 'ally').filter((x) => x.uid !== v.me.uid && !v.given[x.uid] && canAct(unitOf(v.now, x.uid)) && !has(x, 'charm'));
+/** 아직 정하지 않았고, 이번 턴에 나설 수 있는 다른 사람들. 이 명령에 짝으로 데려갈 사람은 빠진다 */
+const undecided = (v: View, { cmd }: Order): Unit[] => around(v.b, 'ally').filter((x) => x.uid !== v.me.uid && !(cmd.kind === 'combo' && cmd.mate === x.uid) && !v.given[x.uid] && canAct(unitOf(v.now, x.uid)) && !has(x, 'charm'));
 
 /** 꾸어 준 것을 거두려는 왕. 거두기 전에 함께 몰아쳐야 장부를 떨어뜨린다. 이번 턴에 거두려 하면 왕보다 먼저 떨어뜨려야 한다 */
 function loan(v: View, boss: Unit, d: Loan, { stance, cmd }: Order, dealt: number): number {
@@ -155,7 +155,7 @@ function lure(v: View, boss: Unit, d: Lure, order: Order): number {
   if (!who) return numb && wooed(v.now) ? -gags : 0;
   const saved = freed(v, who, d.turns, d.squeeze);
   if (numb || !holdsOn(v.me, order.cmd, who)) return numb ? saved : 0;
-  const spare = order.cmd.kind === 'rest' && undecided(v).some((x) => x.uid !== who.uid && rateOf(v, x) < rateOf(v, v.me));
+  const spare = order.cmd.kind === 'rest' && undecided(v, order).some((x) => x.uid !== who.uid && rateOf(v, x) < rateOf(v, v.me));
   return spare ? 0 : gags + saved;
 }
 
@@ -208,7 +208,7 @@ function bout(v: View, boss: Unit, d: Bout, order: Order, dealt: number): number
     return -back - step * ((boss.mem.gauge ?? 0) + 1) - (rival && dealt > 0 ? harmWorth(v, rateOf(v, rival) * d.honors) : 0);
   }
   // 아직 정하지 않은 사람이 있으면 그 사람이 맞수로 때릴 만큼을 빼앗는 셈이다. 판은 누가 겨뤄도 쌓인다
-  const best = Math.max(0, ...undecided(v).filter(eligible).map((x) => rateOf(v, x) * d.honors));
+  const best = Math.max(0, ...undecided(v, order).filter(eligible).map((x) => rateOf(v, x) * d.honors));
   return best > 0 ? -harmWorth(v, best) : boss.mem.cut ? 0 : step;
 }
 
@@ -222,8 +222,100 @@ function wheel(v: View, boss: Unit, d: Wheel, order: Order): number {
     // 굳은 왕의 물레는 돌기만 한다. 빈칸이면 그래도 굴러떨어진다
     return !skill ? slumpWorth(v, boss, d.falls) : numb ? 0 : -castWorth(v, boss, skill);
   };
-  return Math.max(...[...undecided(v), null].map((_, i) => worth(sure + i)));
+  return Math.max(...[...undecided(v, order), null].map((_, i) => worth(sure + i)));
 }
+
+/** 이 명령까지 정해진 대로면 우리가 나설 차례. 아직 정하지 않은 사람은 없다 */
+const marching = (v: View, order: Order): Deed[] => marchOf(v.now, { ...v.given, [v.me.uid]: order });
+
+/** 연을 날리는 왕. 모두의 자세가 줄을 당기고 늦춘다. 아직 정하지 않은 사람은 가장 나은 칸에 오게 맞출 것으로 본다 */
+function kite(v: View, boss: Unit, d: Kite, order: Order): number {
+  const wind = windOf(v.b, boss, d);
+  if (!wind || benumbed(marching(v, order), boss)) return 0;
+  const { gauge = 0, held = 0 } = boss.mem;
+  const all = around(v.b, 'ally');
+  const free = undecided(v, order).filter((x) => poised(unitOf(v.now, x.uid))).length;
+  const sure = gauge + wind.by + pullOf(all.flatMap((x) => (!poised(unitOf(v.now, x.uid)) ? [] : x.uid === v.me.uid ? [order.stance] : v.given[x.uid] ? [v.given[x.uid]!.stance] : [])));
+  const step = slumpWorth(v, boss, d.falls) / d.holds;
+  const worth = (at: number): number => {
+    switch (fateOf(d, at)) {
+      case 'sweet':
+        return step * (held + 1) + (held + 1 < d.holds ? harmWorth(v, v.pace * (d.soft - 1)) : 0);
+      case 'snap':
+        return -castWorth(v, boss, d.snap);
+      case 'reel':
+        return -harmWorth(v, v.pace / all.length);
+      default:
+        // 다음 턴에 가운데로 갈 수 있게, 멀리 벗어나지 않을수록 낫다
+        return -0.1 * step * Math.min(Math.abs(at - d.sweet[0]), Math.abs(at - d.sweet[1]));
+    }
+  };
+  return Math.max(...Array.from({ length: 2 * free + 1 }, (_, i) => worth(sure + i - free)));
+}
+
+/** 수수께끼 하나를 맞히는 것. 도장이 찍히고, 다음 턴에 더 다치고, 한 번 더 물지 않는다 */
+const answerWorth = (v: View, boss: Unit, d: Riddle): number => slumpWorth(v, boss, d.falls) / d.marks + harmWorth(v, v.pace * (d.soft - 1)) + bite(v, boss.atk);
+/** 합격기에 데려가면 잃는 답. given은 짝이 하기로 한 일까지 든 명령이다. 그 일이 빠져 답이 사라지고, 아직 정하지 않은 사람도 답할 수 없으면 그만큼 손해다 */
+export function forgone(v: View, given: Orders, order: Order): number {
+  const boss = bossUnit(v.b);
+  const d = boss && MOBS[boss.mob!].rule;
+  const q = d?.kind === 'riddle' ? riddleOf(v.b, boss!, d) : null;
+  if (!q) return 0;
+  const solved = (o: Orders): boolean => solves(q.id, marchOf(v.now, o), Object.values(o).map(({ stance }) => stance));
+  const free = undecided(v, order).map((x) => x.uid);
+  return solved(given) && !solved(v.given) && !answerers(v.b, q.id).some((x) => free.includes(x.uid)) ? -answerWorth(v, boss!, d as Riddle) : 0;
+}
+
+/** 수수께끼를 내는 왕. 답이 되는 일을 하거나, 답을 그르치는 일을 하지 않는다. 이끄는 사람이 직접 고르는 싸움에서는 한 번 틀린 뒤에야 동료가 나서서 답한다 */
+function riddle(v: View, boss: Unit, d: Riddle, order: Order): number {
+  const q = riddleOf(v.b, boss, d);
+  // 모두에게 묻는 문제에서 합격기에 따라나서는 사람은 따로 묻지 않으므로, 앞사람들에게 스스로 맞춘다
+  const follows = q && together(q.id) && partnerIn(v.given) === v.me.uid;
+  if (!q || (!v.auto && !q.again && !follows)) return 0;
+  const worth = answerWorth(v, boss, d);
+  const free = undecided(v, order);
+  const went = marching(v, order);
+  if (q.id === 'solo') return assailants(went).length === 1 || (assailants(went).length === 0 && free.length > 0) ? worth : 0;
+  const poses = around(v.b, 'ally').flatMap((x) => (x.uid === v.me.uid ? [order.stance] : v.given[x.uid] ? [v.given[x.uid]!.stance] : q.id === 'alike' ? [order.stance] : []));
+  if (!solves(q.id, went, poses)) return 0;
+  // 다른 사람이 이미 답했으면 나까지 나설 것은 없다. 모두가 함께 답하는 것은 아니다
+  const others = marchOf(v.now, v.given);
+  return !together(q.id) && solves(q.id, others, Object.values(v.given).map((o) => o.stance)) ? 0 : worth;
+}
+
+/** 윷을 두는 왕. 치러 나선 사람의 수만큼 우리 말이 간다. 아직 정하지 않은 사람은 가장 나은 칸에 서게 맞출 것으로 본다 */
+function yut(v: View, boss: Unit, d: Yut, order: Order): number {
+  const cast = thrownBy(v.b, boss);
+  if (cast === null) return 0;
+  const went = marching(v, order);
+  const theirs = benumbed(went, boss) ? 0 : cast;
+  const sure = assailants(went).length;
+  const worth = (hits: number): number => {
+    const got = played(d, boardOf(boss, d), hits || d.names.length, theirs);
+    const heal = got.laps.ours ? v.mates.reduce((n, x) => n + hpWorth(v, x, x.hp, Math.min(x.maxHp, x.hp + x.maxHp * d.home.heal)), 0) : 0;
+    return heal - (got.laps.theirs ? danger(v, boss) * (d.laps - 1) : 0) + (got.caught === 'theirs' ? slumpWorth(v, boss, d.falls) : got.caught === 'ours' ? -castWorth(v, boss, d.trample) : 0);
+  };
+  return Math.max(...[...undecided(v, order), null].map((_, i) => worth(sure + i)));
+}
+
+/** 털실을 뜨는 왕. 짚은 두 사람이 그 차례로 잇달아 움직여야 털이 풀린다. 아직 정하지 않은 사람은 비켜서 줄 것으로 본다 */
+function yarn(v: View, boss: Unit, d: Yarn, order: Order): number {
+  const pair = threaded(v.b, boss);
+  if (!pair) return 0;
+  const free = undecided(v, order);
+  const fits = (rest: readonly Unit[], given: Orders): boolean => {
+    const [x, ...more] = rest;
+    if (!x) return adjoins(marchOf(v.now, given).map(({ uid }) => uid), pair);
+    return (poised(unitOf(v.now, x.uid)) ? BRISK : (['normal'] as const)).some((stance) => fits(more, { ...given, [x.uid]: { stance, cmd: { kind: 'attack', target: boss.uid } } }));
+  };
+  // 자세와 차례가 같은 명령은 결과도 같아 한 번만 셈한다
+  const key = `thread ${turnOf(v.now, unitOf(v.now, v.me.uid), order.stance, order.cmd)} ${marching(v, order).map(({ uid }) => uid).join()}`;
+  let odds = v.rates.get(key);
+  if (odds === undefined) v.rates.set(key, (odds = Number(fits(free, { ...v.given, [v.me.uid]: order }))));
+  return odds * (slumpWorth(v, boss, d.falls) / d.coats + harmWorth(v, v.pace * (1 / (1 - d.wool) - 1) * Math.min(3, v.long)));
+}
+/** 되받아치려고 기다리지 않는 자세들 */
+const BRISK = STANCE_IDS.filter((s) => s !== 'counter');
 
 /** 왕의 규칙이 이 기술로 이 사람을 때릴 때의 피해. 자세는 빼고 셈한다 */
 const blowOf = (v: View, boss: Unit, x: Unit, skill: MobSkillId): number => (has(x, 'vajra') ? 0 : plainDamage(v.b, boss, { ...x, stance: 'normal' }, boss.atk * MOB_SKILLS[skill].power, { kind: 'skill', elem: MOB_SKILLS[skill].elem }));
@@ -265,7 +357,7 @@ function redlight(v: View, boss: Unit, d: Redlight, order: Order, dealt: number)
       .reduce((n, { y, o }) => n + wounds(v, boss, unitOf(v.b, y.uid), d.bite, o.stance), 0);
   };
   if (rest + mine > quota) return bitten(others) - bitten([...others, [v.me.uid, order]]) - (rest <= quota && saw !== v.b.round ? step * (gauge + 1) : 0);
-  const better = undecided(v).map((x) => rateOf(v, x)).filter((n) => n > rateOf(v, v.me)).sort((a, c) => c - a);
+  const better = undecided(v, order).map((x) => rateOf(v, x)).filter((n) => n > rateOf(v, v.me)).sort((a, c) => c - a);
   const spared = better[quota - rest - mine];
   return (spared === undefined ? 0 : -harmWorth(v, spared)) + (dealt > 0 && rest <= quota && strikers(v.b, boss, v.given).length === 0 ? step : 0);
 }
@@ -337,7 +429,7 @@ function sheds(v: View, boss: Unit, d: Guises, order: Order, dealt: number): num
   if (rule.kind === 'blaze') {
     // 아직 정하지 않은 사람은 함께 끌 것으로 본다
     const cool = quenches(rule, boss, cmd);
-    return cool > 0 && ((boss.mem.doused ?? 0) + cool >= d.douse || undecided(v).length > 0) ? 1 : 0;
+    return cool > 0 && ((boss.mem.doused ?? 0) + cool >= d.douse || undecided(v, order).length > 0) ? 1 : 0;
   }
   if (rule.kind === 'hex') {
     const who = seated(v.b, boss.mem.victim);
@@ -350,7 +442,7 @@ function sheds(v: View, boss: Unit, d: Guises, order: Order, dealt: number): num
   const goal = boss.maxHp * d.jams;
   const [now, mine] = [(boss.mem.struck ?? 0) / goal, dealt / goal];
   // 아직 정하지 않은 사람은 저마다 낼 만큼 함께 칠 것으로 보고, 내가 제 몫을 다했는지 따진다
-  const crew = undecided(v).map((x) => spurtOf(v, x, boss) / goal);
+  const crew = undecided(v, order).map((x) => spurtOf(v, x, boss) / goal);
   if (crew.length === 0) return tips(now, mine);
   const fair = (1 - now) / (crew.length + 1);
   return tips(now, mine + crew.reduce((n, x) => n + x, 0)) * (mine < fair ? mine / fair : 1);
@@ -419,6 +511,14 @@ export function courtWorth(v: View, order: Order, dealt: number): number {
       return bout(v, boss!, rule, order, dealt);
     case 'wheel':
       return wheel(v, boss!, rule, order);
+    case 'kite':
+      return kite(v, boss!, rule, order);
+    case 'riddle':
+      return riddle(v, boss!, rule, order);
+    case 'yut':
+      return yut(v, boss!, rule, order);
+    case 'yarn':
+      return yarn(v, boss!, rule, order);
     case 'program':
       return program(v, boss!, rule, dealt);
     case 'redlight':

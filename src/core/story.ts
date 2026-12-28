@@ -1,5 +1,5 @@
 import { CAVE, hallOf } from '../data/cave';
-import { denOf, denWith } from '../data/dens';
+import { denOf, denWith, ringDens } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
 import { MOBS, isLord } from '../data/mobs';
@@ -11,6 +11,7 @@ import { BUDDY_FOUND } from '../data/story/buddy';
 import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
+import { FOUR, LEAP } from '../data/story/zodiac';
 import { CLASS_IDS } from '../data/classes';
 import { stageKey, type Stage, type Tale } from '../data/tales';
 import type { PlaceId } from '../data/town';
@@ -20,7 +21,7 @@ import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
 import { canRank } from './market';
 import { leftIn, slides } from './room';
-import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
+import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
 import type { BossId, ClassId, LordId } from './types';
 
@@ -90,12 +91,21 @@ export function markSeen(run: Run, s: Scene): void {
   if (s.tale) closeStage(run, s.tale);
 }
 
+/** 새해가 온 뒤에 마을에서 보는 장면. 앞의 것부터 튼다 */
+const DAWNED: readonly (Scene & { when(run: Run): boolean })[] = [
+  { id: 'day2', steps: village.DAY2, when: (run) => run.loop === 1 },
+  { id: 'update', steps: village.UPDATE, when: () => true },
+  { id: 'cave', steps: CAVE_FOUND, when: caveOpen },
+  { id: 'zodiac', steps: LEAP, when: (run) => ringAt(run, 'zodiac').includes(ringDens('zodiac')[0]!) },
+  { id: 'zodiac-four', steps: FOUR, when: (run) => flagged(run, 'scene:zodiac') && count(run, 'kill:yarnsheep') > 0 },
+];
+
 function find(run: Run, m: Moment): Scene | null {
   const first = run.loop === 0;
   switch (m.at) {
     case 'town': {
-      if (!first && run.loop === 1 && !flagged(run, 'scene:day2')) return { id: 'day2', steps: village.DAY2 };
-      if (!first) return flagged(run, 'scene:update') && caveOpen(run) ? { id: 'cave', steps: CAVE_FOUND } : { id: 'update', steps: village.UPDATE };
+      // 이미 본 것은 지나치고, 때가 된 것을 차례로 하나씩 튼다
+      if (!first) return DAWNED.find(({ id, when }) => !flagged(run, `scene:${id}`) && when(run)) ?? null;
       const n = lordsDown(run);
       const main = n === 0 ? HOME : `town${n}`;
       if (!flagged(run, `scene:${main}`) && TOWN[n]) return { id: main, steps: TOWN[n] };
@@ -251,10 +261,13 @@ export function dayOf(run: Run): string {
 /** 어두운 정도. 묵은해가 날마다 흐려져 0은 해 질 녘, 1은 한밤이다. 새해가 뜨면 낮이다 */
 export const nightOf = (run: Run): number => (dawned(run) ? -1 : Math.min(1, lordsDown(run) / 4));
 
-/** 지금 깔아 둘 배경 음악. 곁 사냥터에는 딸린 큰 사냥터의 곡이 흐른다. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 해가 뜰 때까지 한 곡이 이어진다 */
+/** 지금 깔아 둘 배경 음악. 곁 사냥터에는 따로 정한 것이 없으면 딸린 큰 사냥터의 곡이 흐른다. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 해가 뜰 때까지 한 곡이 이어진다 */
 export function songOf(run: Run): string {
   if (cleared(run) && !dawned(run)) return 'ending';
-  if (run.place === 'field') return landOf(regionOf(run).id);
+  if (run.place === 'field') {
+    const { id } = regionOf(run);
+    return (isDen(id) ? denOf(id).song : undefined) ?? landOf(id);
+  }
   return dawned(run) || returned(run).length >= 6 || lordsDown(run) >= 5 ? 'town_full' : 'town';
 }
 
@@ -269,6 +282,9 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };
   if (run.party.some(canRank)) return { at: 'school', text: '서당에서 승급한다' };
   if (caveOpen(run) && count(run, 'cave:best') === 0) return { at: 'gate', text: `성문을 나가 ${josa(CAVE.name, '을', '를')} 찾아간다` };
+  // 아직 겨뤄 보지 못한 띠의 신이 기다린다
+  const court = ringAt(run, 'zodiac').find((id) => count(run, `kill:${denOf(id).king}`) === 0);
+  if (court) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[court].name, '으로', '로')} 간다` };
   const next = nextLand(run);
   return next && !cleared(run) ? { at: 'gate', text: `성문을 나가 ${josa(next.name, '으로', '로')} 간다` } : null;
 }

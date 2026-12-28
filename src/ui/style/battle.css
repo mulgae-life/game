@@ -196,6 +196,30 @@
 .boss-dial.hot .on {
   background: #ff8c50;
 }
+/* 머물면 좋은 칸은 밑줄로, 고리를 도는 왕의 말은 붉게 보인다 */
+.boss-dial .zone {
+  outline: var(--u) solid #98d0b8;
+}
+.boss-dial .foe {
+  background: #ff8c50;
+}
+/* 두 말이 함께 도는 판. 말이 선 칸에만 누구의 말인지 적는다 */
+.boss-dial.racing {
+  grid-auto-columns: auto;
+  justify-content: start;
+}
+.boss-dial.racing i {
+  min-width: calc(3 * var(--u));
+  text-align: center;
+}
+.boss-dial.racing .on,
+.boss-dial.racing .foe {
+  height: auto;
+  padding-inline: var(--u);
+  color: var(--ink);
+  line-height: 1.15;
+  text-shadow: none;
+}
 /* 앞으로 할 일을 칸마다 한 글자로 적은 차례표. 지금 칸은 밝게, 지난 칸은 흐리게, 가장 아픈 칸은 붉게 적는다 */
 .boss-dial.listed {
   grid-auto-columns: auto;
@@ -292,6 +316,15 @@
   min-width: 2.4em;
   color: var(--hanji-light);
   text-align: right;
+}
+/* 왕이 묻는 말. 왕의 체력 바로 아래에 답을 고르는 내내 떠 있다 */
+.boss-quiz {
+  margin-top: calc(3 * var(--u));
+  color: var(--hanji-light);
+  font-size: var(--fs-m);
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
 }
 /* 쇠껍질이 벗겨져 체력이 줄어드는 동안 한가운데에 크게 띄운다 */
 .zero-veil {

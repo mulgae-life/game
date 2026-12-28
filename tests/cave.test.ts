@@ -1011,7 +1011,13 @@ describe('굴에서 다는 노리개', () => {
 
 describe('굴의 이야기', () => {
   it('마을에서 업데이트 장면을 본 뒤에, 굴이 열려 있으면 한 번 나온다', () => {
-    const run = digger();
+    // 그림방의 왕을 이기면 이어지는 띠의 이야기는 여기서 보지 않는다
+    const undated = (): Run => {
+      const run = digger();
+      delete run.tally[`kill:${REGIONS.kitehill.after!}`];
+      return run;
+    };
+    const run = undated();
     for (const id of ['day2', 'update']) {
       const s = sceneFor(run, { at: 'town' })!;
       expect(s.id).toBe(id);
@@ -1021,7 +1027,7 @@ describe('굴의 이야기', () => {
     expect(s.id).toBe('cave');
     markSeen(run, s);
     expect(sceneFor(run, { at: 'town' })).toBeNull();
-    const shut = digger();
+    const shut = undated();
     delete shut.tally[`kill:${CAVE.key}`];
     for (const id of ['day2', 'update']) raiseFlag(shut, `scene:${id}`);
     expect(sceneFor(shut, { at: 'town' })).toBeNull();

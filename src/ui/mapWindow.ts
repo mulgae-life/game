@@ -1,10 +1,11 @@
 import { caveOpen, gatesOf } from '../core/cave';
 import { adviseOf } from '../core/market';
-import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, type Run } from '../core/run';
+import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, ringAt, type Run } from '../core/run';
 import { talesOn } from '../core/tales';
-import type { DenId, RegionId } from '../core/types';
+import type { DenId, RegionId, RingId } from '../core/types';
 import { CAVE, caveLevel } from '../data/cave';
-import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf } from '../data/floors';
+import { RINGS, RING_IDS, denOf } from '../data/dens';
+import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, ringOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import type { Room } from '../scale';
@@ -37,6 +38,9 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
   const densOf = (r: RegionId): DenId[] => densAt(run, r).filter((id) => free.includes(id));
   /** 지도에서 고를 수 있는 땅. 아직 들어가지 못해도 둘레에 열린 곳이 있으면 고른다 */
   const lands = REGION_IDS.filter((r) => open.includes(r) || densOf(r).length > 0);
+  /** 어느 땅에도 딸리지 않은 묶음. 지금은 하나뿐이다 */
+  const ring = RING_IDS.find((id) => ringAt(run, id).length > 0);
+  const courts = ring ? ringAt(run, ring) : [];
   /** 이 사냥터에 가서 할 곁 이야기가 있는지 */
   const told = (r: RegionId): boolean => floorsOf(r).some((f) => talesOn(run, f.id).length > 0);
   let map: WorldMap | null = null;
@@ -58,7 +62,8 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
     escape: { value: null },
     fill: (close) => {
       // 아직 주인을 잡지 않은 곳 가운데 가장 먼저 열린 곳을 권한다
-      let at: RegionId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : (open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
+      const fresh = ring && courts.some((id) => count(run, `kill:${denOf(id).king}`) === 0) ? ring : undefined;
+      let at: RegionId | RingId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : (fresh ?? open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
       const info = el('div', 'stack');
       const sheet = worldMap({
         open: lands, done: (id) => beaten(run, id), tale: (id) => told(id) || densOf(id).some(told),
@@ -66,6 +71,16 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
           at = id;
           draw();
         },
+        ...(ring && {
+          ring: {
+            id: ring,
+            tale: courts.some(told),
+            pick: () => {
+              at = ring;
+              draw();
+            },
+          },
+        }),
         ...(caveOpen(run) && {
           cave: () => {
             at = 'cave';
@@ -92,17 +107,26 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
         const done = beaten(run, id);
         const level = adviseOf(run, id);
         const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done'), told(id) && icon('ui_tale', 'map-tale')], () => close(firstFloor(id)), 'btn den');
-        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `왕 ${MOBS[boss].name}`}${told(id) ? ', 곁 이야기가 있다' : ''}`);
+        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `${ringOf(id) ? '신' : '왕'} ${MOBS[boss].name}`}${told(id) ? ', 곁 이야기가 있다' : ''}`);
         b.dataset.sound = 'gate';
         return b;
       };
+
+      /** 띠의 신들이 지키는 마당. 하나를 이길 때마다 다음 마당이 열린다 */
+      const court = (id: RingId): HTMLElement[] => [
+        el('p', 'map-name', el('b', '', RINGS[id].name), el('span', '', `권장 ${adviseOf(run, courts.at(-1)!)}레벨`)),
+        el('p', 'gear-sub', '띠의 신들이 저마다 마당을 지킨다. 이기면 책력에 도장을 찍어 주고, 다음 마당이 열린다.'),
+        el('h3', 'sub-title', '신들의 마당', el('small', '', `이긴 신 ${downs(courts)}`)),
+        el('div', 'dens', ...courts.map(den)),
+      ];
 
       const downs = (ids: DenId[]): string => `${ids.filter((id) => beaten(run, id)).length}/${ids.length}`;
 
       const draw = (): void => {
         sheet.mark(at);
         if (at === 'cave') return info.replaceChildren(...cave());
-        const here = at;
+        if (at === ring) return info.replaceChildren(...court(ring));
+        const here = at as RegionId;
         const r = REGIONS[here];
         const all = floorsOf(here);
         const floors = all.map((f) => ALL_FLOORS.indexOf(f)).filter((d) => d <= run.reached);

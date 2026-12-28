@@ -1,4 +1,4 @@
-import type { CharmId, DenId, Dens, KingId, MobId } from '../../core/types';
+import type { CharmId, DenId, Dens, KingId, MobId, RingId } from '../../core/types';
 import { curveAt } from '../curve';
 import type { CharmDef } from '../gear';
 import type { MobDef } from '../mobs';
@@ -13,6 +13,7 @@ import { PASS } from './pass';
 import { SWAMP } from './swamp';
 import { UPDATE } from './update';
 import { VALE } from './vale';
+import { ZODIAC } from './zodiac';
 
 export type { BeastDef, DenDef, DenProp, KingDef, Shade, ShapeId } from './def';
 export { denFloor } from './def';
@@ -21,13 +22,15 @@ export { denFloor } from './def';
  * 이야기 밖의 사냥터 모두. 층의 번호가 이 차례대로 매겨지고 저장본에 그 번호가 남는다.
  * 새 사냥터는 언제나 맨 뒤에 붙인다.
  */
-export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE, ...DEEP };
+export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE, ...DEEP, ...ZODIAC };
 export const denOf = (id: DenId): DenDef => DENS[id] as DenDef;
 export const ALL_DENS = Object.keys(DENS) as DenId[];
 /** 지도에서 들어가는 곁 사냥터 */
 export const DEN_IDS = ALL_DENS.filter((id) => !denOf(id).deep);
 /** 호랑이굴에만 있는 사냥터. 얕은 곳부터 */
 export const DEEP_DENS = ALL_DENS.filter((id) => denOf(id).deep);
+/** 따로 묶어 보이는 사냥터. 열리는 차례대로 */
+export const ringDens = (ring: RingId): DenId[] => DEN_IDS.filter((id) => denOf(id).ring === ring);
 const defs = ALL_DENS.map(denOf);
 
 /** 곁 사냥터의 소품. 그림 이름도 이렇게 짓는다 */
@@ -68,7 +71,7 @@ export const DEN_MOBS = table<Dens[DenId]['mob'] | KingId, MobDef>(
 );
 export const DEN_SKILLS = table<DenSkill, MobSkillDef>(defs.flatMap((d) => Object.entries(d.skills) as [DenSkill, MobSkillDef][]));
 /** 왕이 주는 노리개. make는 이름과 그림을 붙이는 함수다 */
-export const DEN_CHARMS = (make: (id: CharmId, d: Omit<CharmDef, 'id' | 'icon'>) => CharmDef): Record<DenCharm, CharmDef> => table<DenCharm, CharmDef>(defs.map((d) => [d.charm, make(d.charm, d.gift)]));
+export const DEN_CHARMS = (make: (id: CharmId, d: Omit<CharmDef, 'id' | 'icon'>) => CharmDef): Record<DenCharm, CharmDef> => table<DenCharm, CharmDef>(defs.flatMap((d) => (d.charm && d.gift ? [[d.charm, make(d.charm, d.gift)] as [DenCharm, CharmDef]] : [])));
 /** 도감에 적는 말 */
 export const DEN_LORE = table<Dens[DenId]['mob'] | KingId, [string, string]>(
   defs.flatMap((d) => [...(Object.entries(d.mobs) as [Dens[DenId]['mob'], BeastDef][]).map(([id, m]) => [id, m.lore] as [Dens[DenId]['mob'], [string, string]]), [d.king, d.lord.lore]]),
@@ -79,5 +82,8 @@ export const denHome = (mob: MobId): DenId | undefined => ALL_DENS.find((id) => 
 export const denWith = (king: KingId): DenDef => defs.find((d) => d.king === king)!;
 /** 사냥터를 돌아다니지 않고 왕과 싸울 때만 나오는 것 */
 export const strays = ({ mobs, floor }: DenDef): MobId[] => (Object.keys(mobs) as MobId[]).filter((id) => !floor.groups.some((g) => (g as MobId[]).includes(id)));
-/** 왕마다 주는 노리개 */
-export const KING_CHARMS = table<KingId, CharmId>(defs.map((d) => [d.king, d.charm]));
+/** 따로 묶은 사냥터를 부르는 이름 */
+export const RINGS: Record<RingId, { name: string }> = { zodiac: { name: '열두 띠' } };
+export const RING_IDS = Object.keys(RINGS) as RingId[];
+/** 왕마다 주는 노리개. 띠의 신은 노리개를 주지 않는다 */
+export const KING_CHARMS: Partial<Record<KingId, CharmId>> = Object.fromEntries(defs.flatMap((d) => (d.charm ? [[d.king, d.charm]] : [])));

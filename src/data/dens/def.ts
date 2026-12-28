@@ -1,4 +1,4 @@
-import type { Dens, DenId, FloorId, ItemId, MobSkillId, StanceId, StoryRegion } from '../../core/types';
+import type { BossId, Dens, DenId, FloorId, ItemId, MobSkillId, RingId, SpiritId, StanceId, StoryRegion } from '../../core/types';
 import type { CharmDef } from '../gear';
 import type { RuleDef } from '../kings';
 import type { Bane, Gait, Strike } from '../mobs';
@@ -118,6 +118,12 @@ export interface DenDef<D extends DenId = DenId> {
   land: StoryRegion;
   /** 처음 생기는 바퀴. 적으면 주인을 이기지 않아도 그 바퀴부터 열려 있고, 몹의 레벨과 장비도 그 바퀴를 처음으로 친다 */
   since?: number;
+  /** 이 주인이나 왕을 한 번이라도 이겨야 생긴다. since와 함께 적으면 둘 다 채워야 한다 */
+  after?: BossId;
+  /** 땅의 둘레가 아니라 따로 묶어 보이는 곳 */
+  ring?: RingId;
+  /** 여기서 흐르는 곡. 적지 않으면 딸린 큰 사냥터의 곡이다 */
+  song?: StoryRegion;
   /** 호랑이굴에만 있는 곳이 처음 나오는 굴의 층. 적으면 지도에서는 들어갈 수 없다 */
   deep?: number;
   /** 굴의 방마다 꼭 하나 두는 소품. 굴에만 있는 사냥터에만 적는다 */
@@ -136,8 +142,11 @@ export interface DenDef<D extends DenId = DenId> {
   king: Dens[D]['king'];
   lord: KingDef;
   skills: Record<Dens[D]['skill'], MobSkillDef>;
-  charm: Dens[D]['charm'];
-  gift: Omit<CharmDef, 'id' | 'icon'>;
+  /** 왕이 주는 노리개와 그 효과 */
+  charm?: Dens[D]['charm'];
+  gift?: Omit<CharmDef, 'id' | 'icon'>;
+  /** 노리개 대신 나눠 주는 기운 */
+  spirit?: SpiritId;
   /** 호랑이굴에만 있는 곳에는 부탁이 없다 */
   plea?: Plea<D>;
 }

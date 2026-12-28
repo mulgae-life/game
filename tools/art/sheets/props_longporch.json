@@ -1,0 +1,56 @@
+{
+ "longporch_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 142
+ },
+ "longporch_lamp0": {
+  "x": 0,
+  "y": 143,
+  "w": 22,
+  "h": 46
+ },
+ "longporch_lamp1": {
+  "x": 23,
+  "y": 143,
+  "w": 22,
+  "h": 46
+ },
+ "longporch_chest": {
+  "x": 46,
+  "y": 143,
+  "w": 46,
+  "h": 44
+ },
+ "longporch_cushions": {
+  "x": 93,
+  "y": 143,
+  "w": 36,
+  "h": 40
+ },
+ "longporch_brazier0": {
+  "x": 0,
+  "y": 190,
+  "w": 34,
+  "h": 38
+ },
+ "longporch_brazier1": {
+  "x": 35,
+  "y": 190,
+  "w": 34,
+  "h": 38
+ },
+ "longporch_loom": {
+  "x": 70,
+  "y": 190,
+  "w": 44,
+  "h": 38
+ },
+ "longporch_tray": {
+  "x": 115,
+  "y": 190,
+  "w": 40,
+  "h": 32
+ }
+}

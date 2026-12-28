@@ -1,11 +1,12 @@
+import { ARTS } from '../../data/classes';
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
-import type { Battle, Order, StanceId, Unit } from '../types';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import type { Battle, Command, Order, StanceId, Unit } from '../types';
 import { again, biters, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
-import { courtWorth, foiled, strikes, stung } from './kings';
+import { courtWorth, foiled, forgone, strikes, stung } from './kings';
 import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hazy, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View, wooed } from './view';
 
 export type { Orders } from './foresee';
@@ -36,19 +37,20 @@ const heavies = (v: View): Unit[] =>
     return (reach === 'all' && powerOf(f, f.plan.skill) >= HEAVY) || (brace === true && markOf(v.b, f)?.uid === v.me.uid);
   });
 
-/** 이 자세로 때리면 보통 자세의 몇 배인지. 선공으로 치거나, 모두가 같은 자세를 잡거나, 지난 턴과 다른 자세를 잡으면 더 아픈 노리개가 있다 */
-function dealOf(v: View, stance: StanceId): number {
+/** 이 자세로 이 일을 하면 보통 자세의 몇 배로 때리는지. 선공으로 치거나, 모두가 같은 자세를 잡거나, 지난 턴과 다른 자세를 잡으면 더 아픈 노리개가 있다. 지난 턴에 맹공으로 달려온 기세는 선공에 실린다 */
+function dealOf(v: View, stance: StanceId, cmd: Command): number {
   const { firsts = 0, packs = 0, shifts = 0 } = charmOf(v.me) ?? {};
   const { pose } = v.me.mem;
   const lift = (s: StanceId): number => (packs > 0 && inStep(v.b, v.me, s) ? 1 + packs : 1) * (pose !== undefined && STANCE_IDS[pose] !== s ? 1 + shifts : 1);
-  return (STANCES[readAs(v.b, stance)].deal * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
+  const gallop = stance === 'first' && cmd.kind !== 'combo' && v.me.arts.includes('gallop') && v.me.mem.ran ? 1 + ARTS.gallop.by : 1;
+  return (STANCES[readAs(v.b, stance)].deal * gallop * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
 }
 
 /** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘치거나 딱지가 뒤집힐지는 한 대의 세기에 달려 있어, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
 function sent(v: View, { cmd, later }: Idea, h: Idea['hits'][number], stance: StanceId): number {
   if (later) return h.n;
   const { id } = traitOf(h.to) ?? {};
-  if ((id !== 'thick' && id !== 'overflow' && id !== 'flip') || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance);
+  if ((id !== 'thick' && id !== 'overflow' && id !== 'flip') || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
   const sum = (pose: StanceId): number => blowsOf(v.turn, v.me, { ...cmd, target: h.to.uid }, pose).reduce((n, x) => n + x, 0);
   const plain = sum('normal');
   // 보통 자세로 한 대도 들어가지 않으면 치명타가 보태는 평균만 얹는다
@@ -59,7 +61,7 @@ function sent(v: View, { cmd, later }: Idea, h: Idea['hits'][number], stance: St
 function fells(v: View, i: Idea, stance: StanceId, f: Unit): boolean {
   if (i.later || sooner(v, stance, i.cmd, f) < 1) return false;
   // 나보다 늦게 움직이는 사람이 깎을 몫은 아직 남아 있다
-  const down = i.hits.filter((h) => (sent(v, i, h, stance) - (h.last ?? 0) * dealOf(v, stance)) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
+  const down = i.hits.filter((h) => (sent(v, i, h, stance) - (h.last ?? 0) * dealOf(v, stance, i.cmd)) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
   return down.some((x) => x.uid === f.uid || x.mob === v.b.boss || leans(f, x) || trails(f, x));
 }
 
@@ -80,7 +82,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 반격 자세로는 기본 공격 대신 기다렸다가 되받아친다. 칼에 바른 독도 묻지 않고, 되받아 맞을 것도 없다
   const i = stance === 'counter' && idea.cmd.kind === 'attack' ? { ...idea, hits: [], gain: 0, draws: 0 } : idea;
   // 턴 끝에 떨어지는 것은 자세와 상관없이 들어간다
-  const deal = i.later ? 1 : dealOf(v, stance);
+  const deal = i.later ? 1 : dealOf(v, stance, i.cmd);
   const aim = 'target' in i.cmd ? i.cmd.target : undefined;
   if (i.hits.some((h) => wooed(v, h.to)) || (stance === 'counter' && snubs(v, i))) return -Infinity;
   /** 몸을 숨기려는 적에게는 그보다 먼저, 신기루를 띄운 적에게는 그보다 늦게 움직여야 닿는다. 물결을 타는 적에게는 맹공이 닿지 않는다 */
@@ -134,6 +136,8 @@ function score(v: View, idea: Idea, stance: StanceId): number {
     swell += (foil.swells - 1) * (first - odds);
   }
   n += courtWorth(v, order, struck) - dozeCost(v, order);
+  // 뱀의 기운은 맹공으로 칠 때 독을 남기거나, 남아 있던 독을 한 번 더 듣게 한다
+  if (i.cmd.kind === 'attack' && mark && i.hits.some((h) => h.n > 0)) n += harmWorth(v, Math.min(mark.hp, fangOf(v.turn, v.me, atTurn(v, mark), stance)));
   for (const h of i.haste) n += h.worth * sooner(v, stance, i.cmd, h.than);
   // 버티는 것은 이번 턴에 받을 것까지 모두 받은 몸으로 셈한다
   const hp = unitOf(v.b, v.me.uid).hp - i.paid;
@@ -146,7 +150,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   n += harmWorth(v, dealt * (charmOf(v.me)?.lags ?? 0));
   const [brace, calm] = [braceOf(v.me, readAs(v.b, stance)), i.still ? 1 - (charmOf(v.me)?.still ?? 0) : 1];
   const take = taking(brace, calm * swell);
-  const draws = (i.draws + stung(v, order)) * brace * calm;
+  const draws = (i.draws + stung(v, order) + bucked(v, i, stance)) * brace * calm;
   // 불을 보고 달려드는 것이나 되받아치는 것에 곧바로 쓰러질 일은 하지 않는다
   if (draws >= hp) return -Infinity;
   const wound = Math.max(0, incoming(v, v.me.uid, take) + draws);
@@ -158,6 +162,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
     n -= lifeWorth(v, 0.3) * (risk(hp) - risk(hp + i.paid));
   }
   const { guards, draws: sips = 0, bides = 0 } = charmOf(v.me) ?? {};
+  if (stance === 'guard' && v.me.arts.includes('fleece')) n += snug(v);
   if (stance === 'guard') n += mpWorth(v, v.me, Math.min(v.me.maxMp - v.me.mp, v.me.maxMp * sips)) + shakenOff(v);
   // 수비로 맞으면 다음 턴에 더 아프게 때리는 노리개가 있다
   if (stance === 'guard' && bides) n += harmWorth(v, rateOf(v, v.me) * bides) * (1 - v.threats.filter((t) => t.to === v.me.uid).reduce((p, t) => p * (1 - t.odds * t.lands), 1));
@@ -166,6 +171,13 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 버티지 못할지도 모르면 크게 꺼린다
   return n - lifeWorth(v, 0.3) * peril(v, v.me.uid, hp - toll, { take, more: draws, keep: (t) => 1 - (spare.get(t.from) ?? 0) });
 }
+
+/** 나보다 먼저 움직인 조랑말을 가까이서 치고 걷어차일 피해. 이 한 번에 쓰러질 것은 차지 못한다 */
+const bucked = (v: View, i: Idea, stance: StanceId): number =>
+  !i.near || i.later ? 0 : i.hits.reduce((n, h) => (traitOf(h.to)?.id === 'kickback' && canAct(h.to) && h.n > 0 && h.n * SURE < h.to.hp ? n + plainDamage(v.turn, h.to, v.me, h.to.atk * TRAITS.kickback.by, { kind: 'hit' }) * (1 - sooner(v, stance, i.cmd, h.to)) : n), 0);
+/** 내가 막아서서 곁의 사람들이 덜 다치는 값어치 */
+const snug = (v: View): number =>
+  v.mates.reduce((n, m) => (m.uid === v.me.uid ? n : n + hpWorth(v, m, m.hp - incoming(v, m.uid), m.hp - incoming(v, m.uid) * (1 - ARTS.fleece.by))), 0);
 
 /** 반격 자세를 잡으면 떡을 건네는 적까지 되받아치게 되는지 */
 const snubs = (v: View, i: Idea): boolean => {
@@ -197,9 +209,9 @@ function riposte(v: View, { cmd, pulls, hides }: Idea): { n: number; toll: numbe
 }
 
 /** 앞사람들이 다 쓰러뜨릴 것 같아도 빗나갈 수 있다. 그때는 혼자 있는 것처럼 고른다. 그대로 두면 떠날 것은 싸울 상대로 치지 않는다 */
-function survey(b: Battle, u: Unit, given: Orders, free: readonly Unit[], mine?: Order): View {
-  const seen = look(b, u, given, mine, free);
-  const v = seen.foes.every(departs) ? look(b, u, {}, undefined, free) : seen;
+function survey(b: Battle, u: Unit, given: Orders, free: readonly Unit[], auto: boolean, mine?: Order): View {
+  const seen = look(b, u, given, mine, free, auto);
+  const v = seen.foes.every(departs) ? look(b, u, {}, undefined, free, auto) : seen;
   // 신기루는 걷힌 것으로 두고 셈한다. 늦게 움직여야 닿는 것은 자세마다 따로 본다
   for (const x of [v.b, v.turn]) for (const f of living(x, 'enemy')) if (traitOf(f)?.id === 'mirage') f.form = 0;
   return v;
@@ -255,17 +267,17 @@ const best = (list: readonly Weighed[]): Weighed | null => list.reduce<Weighed |
 const before = (b: Battle, u: Unit, given: Orders, { stance, cmd }: Order): string =>
   [...(living(b, 'enemy').some((f) => traitOf(f)?.id === 'probe') ? [stance === 'normal'] : []), ...Object.entries(given).filter(([uid, o]) => turnOf(b, unitOf(b, uid), o.stance, o.cmd) > turnOf(b, u, stance, cmd)).map(([uid]) => uid), ...living(b, 'enemy').filter((f) => traitOf(f)?.id === 'dart').map((f) => leads(b, u, stance, cmd, f).toFixed(1))].join();
 
-function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly Unit[]): Order {
+function decide(b: Battle, u: Unit, given: Orders, { lead, auto }: { lead: boolean; auto: boolean }, free: readonly Unit[]): Order {
   if (hushed(b, u)) return quiet(b, u);
   if (!canAct(u) || has(u, 'charm') || living(b, 'enemy').length === 0) return REST;
-  const v = survey(b, u, given, free);
+  const v = survey(b, u, given, free, auto);
   // 합격기의 짝은 함께 나서므로 자세만 고른다. 명령은 쉬기로 채우지만 쉬는 것은 아니다
   if (partnerIn(given) === u.uid) return best(weigh(v, [{ ...restIdea(v), still: false }]))?.order ?? REST;
   const views = new Map([[before(b, u, given, PLAIN), v]]);
   /** 이 명령을 낼 때의 차례로 내다본 것 */
   const at = (order: Order): { line: string; w: View } => {
     const line = before(b, u, given, order);
-    const w = views.get(line) ?? survey(b, u, given, free, order);
+    const w = views.get(line) ?? survey(b, u, given, free, auto, order);
     views.set(line, w);
     return { line, w };
   };
@@ -281,8 +293,8 @@ function decide(b: Battle, u: Unit, given: Orders, lead: boolean, free: readonly
   });
   // 데려간 사람이 하려던 일은 벌어지지 않고, 합격기는 다른 사람들보다 먼저 나간다. 짝마다 그에 맞게 다시 내다본다
   if (lead) for (const mate of partners(b, u)) {
-    const both = survey(b, u, without(given, mate.uid), free, { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid } });
-    list.push(...weigh(both, comboIdeas(both, mate)));
+    const both = survey(b, u, without(given, mate.uid), free, auto, { stance: 'normal', cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid } });
+    list.push(...weigh(both, comboIdeas(both, mate)).map((x) => ({ ...x, n: x.n + forgone(both, given, x.order) })));
   }
   // 내다본 차례와 달리 고른 명령에서 앞뒤가 바뀌는 사람이 있으면 그 차례로 다시 셈한다
   for (;;) {
@@ -320,7 +332,7 @@ export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: U
   const known = new Map<string, string>();
   const choose = (u: Unit, free: readonly Unit[]): void => {
     known.set(u.uid, others(u));
-    plan[u.uid] = decide(b, u, without(plan, u.uid), u === lead, free);
+    plan[u.uid] = decide(b, u, without(plan, u.uid), { lead: u === lead, auto: lead !== null }, free);
   };
   // 혼자 고를 때는 다시 볼 것이 없다
   for (let pass = who.length > 1 ? 0 : PASSES - 1; pass < PASSES; pass++) {

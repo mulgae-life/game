@@ -1,8 +1,8 @@
-import { ARTS, BUILDS, CLASSES, SLOTS, START_LEVEL, type ArtDef, type WayDef } from '../data/classes';
+import { ARTS, BUILDS, CLASSES, SLOTS, SPIRITS, SPIRIT_IDS, START_LEVEL, type ArtDef, type WayDef } from '../data/classes';
 import { FORGE_STEP, drivesOf } from '../data/gear';
 import { LINKS, type LinkDef } from '../data/links';
 import { SKILLS } from '../data/skills';
-import type { ArtId, CharmId, ClassId, Gear, Growth, Hero, SkillId, SlotId, StatusId, Unit } from './types';
+import type { ArtId, CharmId, ClassId, Gear, Growth, Hero, Rank, SkillId, SlotId, SpiritId, StatusId, Unit } from './types';
 
 export interface Derived {
   maxHp: number;
@@ -61,6 +61,18 @@ const waysOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): WayDef[] => CLASSE
 /** 승급하며 몸에 밴 재주 */
 export const artsOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): ArtId[] => waysOf(h, flags).map((w) => w.art);
 
+/** 승급하며 몸에 밴 재주만. 띠의 신에게서 받은 기운은 뺀다 */
+const rankArts = ({ arts }: Pick<Unit, 'arts'>): ArtId[] => arts.filter((id) => !(id in SPIRITS));
+/** 싸우는 사람이 몇 번 승급했는지. 입은 옷이 이것을 따른다 */
+export const rankOf = (u: Pick<Unit, 'arts'>): Rank => rankArts(u).length as Rank;
+/** 마지막으로 승급하며 얻은 재주 */
+export const lastArt = (u: Pick<Unit, 'arts'>): ArtId | undefined => rankArts(u).at(-1);
+
+/** 이 기운을 받았다는 깃발 */
+export const spiritFlag = (id: SpiritId): string => `spirit:${id}`;
+/** 띠의 신에게서 받아 이 직업의 몸에 깃든 기운 */
+export const spiritsOf = (cls: ClassId, flags: Flags): SpiritId[] => SPIRIT_IDS.filter((id) => SPIRITS[id].cls === cls && flags.includes(spiritFlag(id)));
+
 type Worn = Pick<Hero, 'cls' | 'rank' | 'slots'>;
 /** 이 사람이 적에게 그 상태를 걸 수 있게 하는 재주가 있는지. 재주가 듣는 기술도 끼워야 한다 */
 const marksByArt = (h: Worn, s: StatusId, flags: Flags): boolean =>
@@ -95,7 +107,7 @@ export function makeHero(cls: ClassId, uid: string, level = START_LEVEL, name = 
 /** 싸울 때의 모습. 설 자리는 싸움을 여는 쪽이 정한다 */
 export function heroUnit(h: Hero, flags: Flags = [], strung: CharmId[] = []): Unit {
   const s = statsOf(h);
-  const arts = artsOf(h, flags);
+  const arts = [...artsOf(h, flags), ...spiritsOf(h.cls, flags)];
   return {
     uid: h.uid, side: 'ally', name: h.name, cls: h.cls, form: 0, look: null, level: h.level, exp: h.exp,
     hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, atk: s.atk, def: s.def, spd: s.spd,

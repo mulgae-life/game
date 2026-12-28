@@ -100,11 +100,11 @@ describe('의뢰', () => {
     expect(underway(run)).toHaveLength(QUEST_LIMIT);
   });
 
-  it('부탁은 그것을 할 수 있는 땅에 붙고, 곁 사냥터의 부탁은 그곳이 딸린 땅에 붙는다', () => {
+  it('부탁은 그것을 할 수 있는 땅에 붙고, 곁 사냥터의 부탁은 그곳이 딸린 땅이나 묶음에 붙는다', () => {
     for (const { id, land, tier } of QUESTS) {
       const den = DEN_IDS.find((d) => d === id);
-      if (den) expect([land, tier], id).toEqual([denOf(den).land, REGION_IDS.indexOf(land) + 1]);
-      else expect(REGION_IDS.indexOf(land), id).toBe(tier);
+      if (den) expect([land, tier], id).toEqual([denOf(den).ring ?? denOf(den).land, REGION_IDS.indexOf(denOf(den).land) + 1]);
+      else expect((REGION_IDS as string[]).indexOf(land), id).toBe(tier);
     }
   });
 
@@ -169,7 +169,8 @@ describe('의뢰', () => {
     const seen = [...REGION_IDS, 'void'].map((_, tier) => posted(run, tier).length);
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
     expect(seen[0]).toBeGreaterThan(0);
-    expect(seen.at(-1)).toBe(QUESTS.length);
+    // 앞의 왕을 이겨야 열리는 사냥터의 부탁은 그때 붙는다
+    expect(seen.at(-1)).toBe(QUESTS.filter((q) => !DEN_IDS.some((d) => d === q.id && denOf(d).after)).length);
   });
 
   it('잡아 달라는 몹은 부탁이 붙을 때 이미 갈 수 있는 사냥터에 산다', () => {
@@ -243,6 +244,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   hauntkings: { tier: 6, act: (r) => densIn('haunt').forEach((id) => hunt(r, [denOf(id).king])) },
   swampkings: { tier: 6, act: (r) => densIn('lake').forEach((id) => hunt(r, [denOf(id).king])) },
   updatekings: { tier: 7, act: (r) => densIn('void').forEach((id) => hunt(r, [denOf(id).king])) },
+  stamps4: { tier: 7, act: (r) => (['kitehill', 'longporch', 'yutfield', 'yarnyard'] as const).forEach((id) => hunt(r, [denOf(id).king])) },
   cave10: { tier: 7, act: (r) => delve(r, 10) },
   cave30: { tier: 7, act: (r) => [10, 20, 30].forEach((floor) => delve(r, floor)) },
   cave40: { tier: 7, act: (r) => [10, 20, 30, 40].forEach((floor) => delve(r, floor)) },

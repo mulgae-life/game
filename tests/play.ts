@@ -1,5 +1,5 @@
 import { chooseOrders, type Orders } from '../src/core/ai';
-import { blockedBy, called, canAct, forecast, living, ratio, reachable, ready, resolveRound, skillTargets } from '../src/core/battle';
+import { blockedBy, called, canAct, forecast, has, living, questioned, ratio, reachable, ready, resolveRound, skillTargets } from '../src/core/battle';
 import { tallyBattle, tallyRound } from '../src/core/deeds';
 import type { MobGroup } from '../src/core/field';
 import { gearGain, rollGear } from '../src/core/loot';
@@ -22,8 +22,8 @@ export const auto: Choose = (b, u) => autoAll(b)[u.uid]!;
 
 /** 많이 다쳤다고 보고 살리기 시작하는 체력 */
 const HURT = 0.45;
-/** 예고를 읽지 않는 초보의 명령. 늘 보통 자세다. 많이 다친 사람을 고치고, 기세가 차면 합격기를, 아니면 가장 세게 때리는 기술을 약한 적에게 쓴다 */
-function blunt(b: Battle, u: Unit): Command {
+/** 예고를 읽지 않는 초보의 명령. 늘 보통 자세다. duo는 이번 턴에 아직 합격기를 고르지 않았는지다. 많이 다친 사람을 고치고, 기세가 차면 합격기를, 아니면 가장 세게 때리는 기술을 약한 적에게 쓴다 */
+function blunt(b: Battle, u: Unit, duo = true): Command {
   const low = living(b, 'ally').reduce((a, c) => (ratio(c) < ratio(a) ? c : a));
   const usable = u.slots.filter((id) => blockedBy(b, u, id) === null);
   const weak = (list: Unit[]): Unit => list.reduce((a, c) => (c.hp < a.hp ? c : a));
@@ -32,7 +32,7 @@ function blunt(b: Battle, u: Unit): Command {
   if (called(b, u) || foes.length === 0) return { kind: 'rest' };
   const cure = usable.find((id) => SKILLS[id].mend);
   if (cure && ratio(low) < HURT) return { kind: 'skill', skill: cure, target: low.uid };
-  const mate = living(b, 'ally').find((m) => ready(b, u, m) && !called(b, m));
+  const mate = duo ? living(b, 'ally').find((m) => ready(b, u, m) && !called(b, m)) : undefined;
   if (mate) return { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid, target: weak(foes).uid };
   const near = reachable(b, u, 'near');
   const hits: Command[] = [
@@ -42,13 +42,19 @@ function blunt(b: Battle, u: Unit): Command {
   const worth = (cmd: Command): number => forecast(b, u, { stance: 'normal', cmd }) ?? 0;
   return hits.length > 0 ? hits.reduce((a, c) => (worth(c) > worth(a) ? c : a)) : { kind: 'rest' };
 }
-/** 주인공은 초보가 몰고 동료는 스스로 싸운다 */
+/** 주인공은 초보가 몰고 동료는 스스로 싸운다. 화면처럼 맨 앞사람과, 지휘를 꺼 두었어도 물어볼 사람의 명령을 초보가 고른다 */
 export function noviceAll(b: Battle): Orders {
   const team = living(b, 'ally');
-  const me = team.find((u) => u.uid === 'me');
-  if (!me || !canAct(me)) return chooseOrders(b, team);
-  const mine: Order = { stance: 'normal', cmd: blunt(b, me) };
-  return { ...chooseOrders(b, team.filter((u) => u !== me), { me: mine }), me: mine };
+  const held = questioned(b, 'me');
+  const given: Orders = {};
+  let partner: string | null = null;
+  for (const u of team.filter((x) => canAct(x) && !has(x, 'charm'))) {
+    if (u.uid === partner || (Object.keys(given).length > 0 && !held.includes(u.uid))) continue;
+    const cmd = blunt(b, u, partner === null);
+    given[u.uid] = { stance: 'normal', cmd };
+    if (cmd.kind === 'combo') partner = cmd.mate;
+  }
+  return { ...chooseOrders(b, team.filter((u) => !given[u.uid]), given), ...given };
 }
 
 /** 원하는 무리를 지금 층에 세운다 */

@@ -1042,7 +1042,7 @@ SPOTS: dict[str, tuple[int, int]] = {
     "goblin": (160, 164), "haunt": (54, 158), "lake": (74, 84), "void": (176, 58),
 }
 # 나중에 생기는 곳. 지도에는 자리만 있고 그림은 화면이 얹는다
-LATER: dict[str, tuple[int, int]] = {"cave": (32, 205)}
+LATER: dict[str, tuple[int, int]] = {"cave": (32, 205), "zodiac": (234, 58)}
 # 길이 지나는 점. 이름은 그곳의 발치
 TRAIL: list[str | Pt] = ["town", (100, 268), "meadow", (188, 266), "ratden", (262, 194), "foxden", (204, 176), "goblin",
                          (112, 186), "haunt", (24, 126), "lake", (124, 104), "void"]

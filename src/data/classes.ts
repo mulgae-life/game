@@ -1,4 +1,4 @@
-import type { ArtId, ClassId, SkillId, StanceId } from '../core/types';
+import type { ArtId, ClassId, SkillId, SpiritId, StanceId } from '../core/types';
 import { fill } from './fill';
 import type { Give } from './skills';
 
@@ -157,10 +157,25 @@ export interface ArtDef {
   desc: string;
 }
 
-const A = <D extends ArtDef>(d: D): D => ({ ...d, desc: fill(d.desc, { ...d, ease: d.eases?.by, turns: d.turns ?? d.adds?.gives.turns }) });
+/** ticks는 독이 다치게 하는 턴. 거는 턴의 끝까지 친다 */
+const A = <D extends ArtDef>(d: D): D => ({ ...d, desc: fill(d.desc, { ...d, ease: d.eases?.by, turns: d.turns ?? d.adds?.gives.turns, ticks: (d.turns ?? 0) + 1 }) });
 
-/** 승급하면 몸에 배는 재주 */
+/** 띠의 신이 나눠 주는 기운. 직업마다 정해져 있다 */
+export interface SpiritDef extends ArtDef {
+  cls: ClassId;
+  icon: string;
+}
+export const SPIRITS = {
+  gallop: A({ cls: 'warrior', icon: 'spirit_gallop', name: '내달린 발굽', by: 0.5, desc: '맹공 자세로 적을 때린 다음 턴에 선공 자세로 때리면 {by%} 더 아프게 때린다. 합격기에는 실리지 않는다.' }),
+  snakebite: A({ cls: 'rogue', icon: 'spirit_snakebite', name: '덧나는 이빨', turns: 3, desc: '맹공 자세의 기본 공격이 {ticks}턴 동안 중독시킨다. 이미 중독된 적이면 독이 그 자리에서 한 번 더 듣는다.' }),
+  gustcall: A({ cls: 'mage', icon: 'spirit_gustcall', name: '번갈아 부는 바람', by: 0.2, desc: '앞서 때린 기술과 속성이 다른 기술로 때리면 {by%} 더 아프게 때린다. 속성이 없는 것도 한 속성으로 센다.' }),
+  fleece: A({ cls: 'taoist', icon: 'spirit_fleece', name: '포근한 털', by: 0.12, desc: '수비 자세로 있는 동안 곁의 사람들도 {by%} 덜 다친다' }),
+} satisfies Record<SpiritId, SpiritDef>;
+export const SPIRIT_IDS = Object.keys(SPIRITS) as SpiritId[];
+
+/** 승급하면 몸에 배는 재주와, 띠의 신에게서 받은 기운 */
 export const ARTS = {
+  ...SPIRITS,
   callus: A({ name: '굳은살', eases: { stance: 'guard', by: 0.14 }, desc: '수비 자세로 맞을 때 {ease%}를 더 막아 낸다' }),
   riposte: A({ name: '되갚기', by: 5, eases: { stance: 'counter', by: 0.15 }, desc: '반격 자세로 맞을 때 {ease%}를 더 막아 내고, 한 턴에 {by}번까지 앞줄 모두를 되받아친다' }),
   unyield: A({ name: '불굴', desc: '전투마다 한 번, 쓰러질 피해를 체력 1로 버틴다' }),

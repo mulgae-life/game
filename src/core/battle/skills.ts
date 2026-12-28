@@ -6,7 +6,7 @@ import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost,
 import { charmOf } from '../../data/gear';
 import { STATUSES, statusOf } from '../../data/status';
 import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { SURE, backOf, bounces, burning, critRate, ducks, flips, glimmers, lasting, mended, novelty, plainDamage, roomOf, skims, smart, soaks, spurns, swells, worn, type Hit } from './damage';
+import { SURE, backOf, bounces, burning, critRate, ducks, flips, glimmers, lasting, mended, novelty, plainDamage, roomOf, skims, smart, soaks, spurns, swells, worn, type Hit, tickOf, gusted } from './damage';
 import { linksOn, timesOf } from './links';
 import { BAD, aimable, around, bearer, buried, dozes, fallen, foretold, has, living, moveNo, poised, reachable, seen, shaken, unitOf, weakest } from './state';
 import { turnOf } from './turn';
@@ -298,9 +298,9 @@ export function blowsOf(b: Battle, u: Unit, cmd: Aimed, stance: StanceId): numbe
   if (s.follows) return read ? [0] : swing(s.gives!.status);
   if (!s.blow) return [];
   if (read && !s.later) return [0];
-  const how: Hit = { kind: 'skill', raw: s.blow.raw, elem: s.blow.elem, near: s.reach === 'near', wide: s.target === 'foes' || s.later, bonus: s.later, move: s.later ? 0 : move };
+  const how: Hit = { kind: 'skill', raw: s.blow.raw, elem: s.blow.elem, near: s.reach === 'near', wide: s.target === 'foes' || s.later, sweep: s.target === 'foes', bonus: s.later, move: s.later ? 0 : move };
   const power = force(u, s.blow) * masteryBoost(masteryLv(u, cmd.skill));
-  if (s.later) return [felt(to, plainDamage({ ...b, round: b.round + 1 }, later(u, pose), later(to, to.stance), power * novelty(u, move), how))];
+  if (s.later) return [felt(to, plainDamage({ ...b, round: b.round + 1 }, later(u, pose), later(to, to.stance), power * novelty(u, move) * gusted(u, s.blow.elem), how))];
   // 치기 전에 제 몸에 거는 힘은 이번 한 방부터 듣는다
   const lift = s.own === 'first' && s.gives && !has(u, s.gives.status) ? (statusOf(s.gives.status).deals ?? 1) : 1;
   const once = power * lift * timesOf(sparked(b, u, cmd.skill, to, pose), 'rate') * (s.blow.crit ? critRate(u) : 1);
@@ -313,12 +313,20 @@ export function forecast(b: Battle, u: Unit, { cmd, stance }: Order): number | n
   if (cmd.kind === 'skill' && SKILLS[cmd.skill].mend) return Math.round(mended(cmd.target ? unitOf(b, cmd.target) : u, healPower(u, cmd.skill) * masteryBoost(masteryLv(u, cmd.skill))));
   const blows = blowsOf(b, u, cmd, stance);
   const total = blows.reduce((n, x) => n + x, 0);
+  if (cmd.kind === 'attack' && total > 0) return Math.round(total + fangOf(b, u, seen(unitOf(b, cmd.target)), poised(u) ? stance : 'normal'));
   if (cmd.kind !== 'skill' || !cmd.target || SKILLS[cmd.skill].follows) return blows.length > 0 ? Math.round(total) : null;
   const to = seen(unitOf(b, cmd.target));
   const pose = poised(u) ? stance : 'normal';
   const sear = evades(b, u, cmd.skill, to, pose) || bearer(b, to).uid !== to.uid ? 0 : searOf(u, cmd.skill, to).all;
   if (blows.length === 0) return sear ? Math.round(sear) : null;
   return Math.round(total + (SKILLS[cmd.skill].later ? 0 : burstBy(sparked(b, u, cmd.skill, to, pose), to)) + sear);
+}
+
+/** 뱀의 기운을 받은 맹공이 독으로 더 주는 피해. 이미 중독된 적이면 그 독이 한 번 더 듣고, 아니면 새로 걸린 독이 꺼질 때까지다 */
+export function fangOf(b: Battle, u: Unit, to: Unit, pose: StanceId): number {
+  if (!u.arts.includes('snakebite') || pose !== 'assault') return 0;
+  const host = bearer(b, to);
+  return has(host, 'poison') ? tickOf(host, 'poison') : smart(host, 'poison', poisonTick(u)) * (ARTS.snakebite.turns + 1);
 }
 
 /** 묻어 있는 독이 한꺼번에 터질 때의 피해 */

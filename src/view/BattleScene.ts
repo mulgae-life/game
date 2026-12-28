@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BACKDROP, bossSheet } from '../assets';
 import { BUDDY, called, has, posture, veiled } from '../core/battle';
+import { rankOf } from '../core/party';
 import type { Battle, BattleEvent, Rank, StatusId, Unit } from '../core/types';
 import { ALL_FLOORS } from '../data/floors';
 import { MOB_SKILLS, STANCES } from '../data/skills';
@@ -45,6 +46,8 @@ const HEEL = 16;
 const ARROW = 16;
 /** 두 사람을 잇는 실이 매인 높이와, 가운데가 처지는 깊이(도트) */
 const THREAD = { waist: 20, sag: 9 };
+/** 두 사람을 잇는 상태와 실의 빛깔. 왕이 묶은 것은 붉은 실, 뜨개실이 엮은 것은 털실이다 */
+const THREADS: readonly (readonly [StatusId, number])[] = [['tied', 0xc83c2c], ['snagged', 0xe8c878]];
 
 export class BattleScene extends Phaser.Scene {
   battle!: Battle;
@@ -122,7 +125,8 @@ export class BattleScene extends Phaser.Scene {
     const arrow = (color: string, depth: number): Phaser.GameObjects.Text => this.add.text(0, 0, '▼', { fontFamily: FONT, fontSize: '12px', color, stroke: '#181010', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(depth).setVisible(false);
     this.cursor = arrow('#f0d870', 9500);
     this.more = Array.from({ length: 5 }, () => arrow('#f0d870', 9500));
-    this.leaderMark = arrow('#98d0b8', 9400);
+    // 적의 머리 위 글과 겹치면 글이 읽혀야 한다
+    this.leaderMark = arrow('#98d0b8', 8900);
     this.warnings = Array.from({ length: 4 }, () => this.add.text(0, 0, '!', { fontFamily: FONT, fontSize: '12px', color: '#fff', backgroundColor: '#c83c2c', padding: { x: 4, y: 0 } }).setOrigin(0.5, 1).setDepth(9300).setVisible(false));
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => this.tap(p));
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => this.hover(p));
@@ -134,19 +138,21 @@ export class BattleScene extends Phaser.Scene {
   /** 묶인 두 사람은 움직이는 동안에도 실로 이어져 있다 */
   update(): void {
     this.thread?.clear();
-    const [a, c] = [...this.views.values()].filter((v) => v.status.includes('tied') && !v.down && !v.hidden);
-    if (a && c) this.tether(a, c);
+    for (const [mark, color] of THREADS) {
+      const [a, c] = [...this.views.values()].filter((v) => v.status.includes(mark) && !v.down && !v.hidden);
+      if (a && c) this.tether(a, c, color);
+    }
   }
 
   /** 허리께에서 허리께로 늘어진 실을 도트로 찍는다 */
-  private tether({ sprite: a }: Fighter, { sprite: c }: Fighter): void {
+  private tether({ sprite: a }: Fighter, { sprite: c }: Fighter, thread: number): void {
     const g = this.thread!.setDepth(Math.max(a.depth, c.depth) + 0.5);
     const steps = Math.ceil(Math.max(Math.abs(c.x - a.x), Math.abs(c.y - a.y))) || 1;
     const dots = Array.from({ length: steps + 1 }, (_, i) => {
       const k = i / steps;
       return [Math.round(a.x + (c.x - a.x) * k), Math.round(a.y + (c.y - a.y) * k - THREAD.waist + Math.sin(Math.PI * k) * THREAD.sag)] as const;
     });
-    for (const [color, grow] of [[0x181010, 1], [0xc83c2c, 0]] as const) {
+    for (const [color, grow] of [[0x181010, 1], [thread, 0]] as const) {
       g.fillStyle(color);
       for (const [x, y] of dots) g.fillRect(x - grow, y - grow, 1 + grow * 2, 1 + grow * 2);
       // 두 끝에 맨 매듭
@@ -160,7 +166,7 @@ export class BattleScene extends Phaser.Scene {
   async open(b: Battle, ready: () => void = () => undefined): Promise<void> {
     this.clear();
     this.battle = b;
-    this.ranks = Object.fromEntries(b.units.filter((u) => u.cls).map((u) => [u.cls!, u.arts.length as Rank]));
+    this.ranks = Object.fromEntries(b.units.filter((u) => u.cls).map((u) => [u.cls!, rankOf(u)]));
     const { region } = ALL_FLOORS.find((f) => f.id === b.floor)!;
     const key = BACKDROP[region];
     // 옆으로 아주 넓은 화면에서는 뒤집은 그림을 양옆에 잇는다

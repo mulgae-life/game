@@ -1220,7 +1220,7 @@ it('기계에게 듣지 않는 상태를 도감과 정보 창에 적는다', () 
 });
 
 describe('하늘문 둘레의 글의 꼴', () => {
-  const dens = DEN_IDS.map(denOf).filter((x) => x.land === 'void');
+  const dens = DEN_IDS.map(denOf).filter((x) => x.land === 'void' && !x.ring);
   const groups: { king?: KingId; mobs: MobId[] }[] = dens.flatMap((x) => [...x.floor.groups.map((mobs) => ({ mobs })), { king: x.king, mobs: [x.king, ...escortOf(x.king)] }]);
 
   it('두 문장부터는 끝에도 마침표를 찍는다. 자료와 머리 위의 예고', () => {

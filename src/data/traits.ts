@@ -142,6 +142,22 @@ export const TRAITS = {
   unstring: T({ name: '끈 풀기', desc: '서 있는 동안 우리가 단 노리개가 모두 듣지 않는다', tip: '먼저 잡는다. 굳히면 그친다.' }),
   namecall: T({ name: '이름 부르기', turns: 1, desc: '턴마다 한 사람의 이름을 부른다. 그 사람이 나서서 치면 대답한 것이 되어 홀린다.', tip: '불린 사람은 치지 않는다. 쉬거나 고치거나 물건을 쓰거나, 반격 자세로 기다린다.' }),
   dread: T({ name: '무서운 곶감', by: 0.35, desc: '서 있는 동안 곁의 적이 겁을 내어 {by%} 덜 아프게 때린다', tip: '맨 나중까지 남겨 둔다. 혼자 남으면 떡을 두고 떠난다.' }),
+  tug: T({ name: '줄 당기기', by: 0.15, desc: '우리 가운데 맹공 자세인 사람마다 이 적이 {by%}씩 더 다친다. 치지 않는 사람도 센다.', tip: '여럿이 함께 맹공 자세를 잡고 친다' }),
+  windguard: T({ name: '바람막이', by: 0.6, desc: '서 있는 동안 적 모두를 때리는 기술이 {by%}만 듣는다. 합격기는 그대로 듣는다.', tip: '이것부터 잡거나 하나씩 친다. 굳히면 그친다.' }),
+  reel: T({ name: '얼레 감기', desc: '턴마다 곁의 적 하나를 끌어당겨 먼저 움직이게 한다', tip: '끌리는 적을 막거나 이것부터 잡는다. 합격기와 먼저 걸리는 기술은 더 빠르다.' }),
+  hiccup: T({ name: '딸꾹질', by: 1.8, turns: 3, desc: '{turns}턴마다 딸꾹질을 한다. 그 턴에는 아무것도 못 하고 {by}배로 다친다.', tip: '목이 간질간질하다고 하면 다음 턴에 몰아친다' }),
+  sidelong: T({ name: '딴청', desc: '보고 있는 사람이 아니라 그다음 자리에 선 사람을 문다', tip: '눈길을 받은 사람의 다음 사람이 막는다. 호령하면 딴청을 피우지 못한다.' }),
+  long: T({ name: '긴 몸', by: 1.6, desc: '적 모두를 때리는 기술에는 {by}배로 다친다', tip: '모두를 때리는 기술을 쓴다. 이것 하나만 남아도 듣는다.' }),
+  mellow: T({ name: '익어 가기', by: 0.15, turns: 3, desc: '{turns}턴이 지나면 빨갛게 익는다. 익은 것을 쓰러뜨리면 모두 체력을 {by%} 되찾는다.', tip: '익을 때까지 두었다가 잡는다. 급하면 그냥 잡아도 된다.' }),
+  dice: T({ name: '주사위', by: 0.4, most: 1.6, desc: '턴마다 눈을 굴려 눈마다 {by%}의 힘으로 때린다. 하나가 나오면 헛디뎌 아무것도 못 하고 {most}배로 다친다.', tip: '큰 눈이 나온 턴에는 막고, 하나가 나온 턴에 몰아친다' }),
+  kickback: T({ name: '뒷발질', by: 0.7, desc: '저보다 늦게 움직여 가까이서 친 사람을 {by%}의 힘으로 걷어찬다', tip: '먼저 움직여서 치거나 멀리서 친다' }),
+  toss: T({ name: '엎어지고 젖혀지기', by: 0.6, desc: '턴마다 엎어지거나 젖혀진다. 엎어진 것은 피해가 {by%}만 들어간다. 둘 이상이 모두 같은 쪽이면 한 번씩 더 때린다.', tip: '젖혀진 것부터 친다. 하나만 남으면 더 때리지 못한다.' }),
+  hitch: T({ name: '고삐 쥐기', desc: '서 있는 동안 선공 자세를 잡아도 먼저 움직이지 못한다. 빈틈은 그대로 보인다.', tip: '선공 말고 다른 자세를 잡는다. 이것부터 잡거나 굳힌다.' }),
+  harbor: T({ name: '촉수 이불', desc: '턴마다 가장 다친 곁의 적을 촉수 속에 숨긴다. 숨은 것은 따로 겨눌 수 없다.', tip: '모두를 때리는 기술은 닿는다. 이것을 잡거나 굳히면 드러난다.' }),
+  parted: T({ name: '짝 찾기', desc: '한 짝만 남은 채 턴이 끝나면 짝을 찾아 떠난다. 떠난 것에게서는 얻을 것이 없다.', tip: '둘 다 얻으려면 한 턴에 함께 쓰러뜨린다' }),
+  snarl: T({ name: '실 엮기', by: 0.35, desc: '턴마다 두 사람을 실로 엮는다. 한 사람이 맞으면 다른 사람도 그 {by%}만큼 다친다.', tip: '엮인 둘이 함께 막는다. 이것을 잡거나 굳히면 풀린다.' }),
+  peel: T({ name: '겹겹 껍질', hits: 3, turns: 1, desc: '껍질이 {hits}겹이고 한 대에 한 겹씩 벗겨진다. 다 벗기기 전에는 거의 다치지 않고, 가까이서 벗긴 사람은 눈물이 나 앞이 흐려진다.', tip: '멀리서 벗긴다. 여러 번 치면 빨리 벗겨진다.' }),
+  aloof: T({ name: '제멋대로', by: 0.8, hits: 2, turns: 3, desc: '건드리지 않으면 {turns}턴 뒤에 선물을 두고 떠난다. 건드리면 턴마다 {hits}번씩 할퀸다.', tip: '내버려 두고 나머지부터 잡는다' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -198,7 +214,10 @@ export type Trait =
   /** 튕겨 올라 덮치는 기술 */
   | { id: 'spring'; skill: MobSkillId }
   /** 혼자 남아 떠나며 두고 가는 것과, 그때 적는 말. 이름 뒤에 이어진다 */
-  | { id: 'dread'; leaves: { item: ItemId; how: string } };
+  | { id: 'dread'; leaves: { item: ItemId; how: string } }
+  | { id: 'tug' | 'windguard' | 'reel' | 'hiccup' | 'sidelong' | 'long' | 'mellow' | 'dice' | 'kickback' | 'toss' | 'hitch' | 'harbor' | 'parted' | 'snarl' | 'peel' }
+  /** 건드렸을 때 적는 말과, 떠나며 두고 가는 것과 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
+  | { id: 'aloof'; wakes: string; leaves: { item: ItemId; how: string } };
 
 /** 거꾸로 움직이는 몹이 머리 위에 내거는 자세 */
 export const MIRROR: Record<StanceId, StanceId> = { normal: 'normal', assault: 'guard', guard: 'assault', first: 'counter', counter: 'first' };

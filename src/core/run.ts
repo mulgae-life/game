@@ -1,7 +1,7 @@
 import { FEED, FIRST, bondStage } from '../data/buddies';
 import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
 import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
-import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf } from '../data/dens';
+import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf, denWith, ringDens } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { charmOf } from '../data/gear';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
@@ -17,11 +17,11 @@ import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
 import { makeField, walkable, type Field, type MobGroup } from './field';
 import { gearGain, gearStep, isHeirloom, priceOf, rollGear, stepAt, stepOf, type GearSource } from './loot';
-import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, statsOf, suggest, writeBack } from './party';
+import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, spiritFlag, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { shutRoads } from './room';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
-import type { Bag, Battle, BossId, Buddy, CharmId, ClassId, DenId, Difficulty, Dir, Gear, Hero, ItemId, LordId, MobId, Pt, RegionId, SkillId, StoryRegion, WishKind } from './types';
+import type { Bag, Battle, BossId, Buddy, CharmId, ClassId, DenId, Difficulty, Dir, Gear, Hero, ItemId, LordId, MobId, Pt, RegionId, RingId, SkillId, SpiritId, StoryRegion, WishKind } from './types';
 
 export const SAVE_VERSION = 2;
 
@@ -123,12 +123,15 @@ export const cleared = (run: Run): boolean => run.beaten.includes('bulgasari');
 export const openRegions = (run: Run): StoryRegion[] => REGION_IDS.filter((r) => firstFloor(r) <= run.reached);
 /** 이 바퀴까지 생긴 사냥터인지. 아직 생기지 않은 곳과, 호랑이굴에서 아직 닿지 못한 곳은 있다는 말도 하지 않는다 */
 function made(run: Run | null, id: RegionId): boolean {
-  const { since = 0, deep } = REGIONS[id];
-  return deep ? run !== null && count(run, 'cave:best') >= deep : since <= (run?.loop ?? 0);
+  const { since = 0, after, deep } = REGIONS[id];
+  if (deep) return run !== null && count(run, 'cave:best') >= deep;
+  return since <= (run?.loop ?? 0) && (!after || (run !== null && count(run, `kill:${after}`) > 0));
 }
 export const madeRegions = (run: Run | null): RegionId[] => [...REGION_IDS, ...ALL_DENS].filter((id) => made(run, id));
 /** 이 큰 사냥터의 둘레에 지금 있는 곁 사냥터 */
 export const densAt = (run: Run | null, land: RegionId): DenId[] => densIn(land).filter((id) => made(run, id));
+/** 따로 묶은 사냥터 가운데 지금 있는 곳. 열린 차례대로 */
+export const ringAt = (run: Run | null, ring: RingId): DenId[] => ringDens(ring).filter((id) => made(run, id));
 /** 이 사냥터가 생긴 뒤로 몇 바퀴째인지. 몹의 레벨은 이 수를 따라 오른다. 호랑이굴에만 있는 곳은 바퀴가 아니라 층을 따라 오른다 */
 export const loopIn = (run: Run, region: RegionId): number => (REGIONS[region].deep ? 0 : Math.max(0, run.loop - (REGIONS[region].since ?? 0)));
 /** 들어갈 수 있는 곁 사냥터. 딸린 큰 사냥터의 주인을 이번 바퀴에 이기면 열린다. 나중에 생긴 곳은 생긴 바퀴부터 열려 있다 */
@@ -453,7 +456,7 @@ function passGuard(run: Run, g: MobGroup, floor: number, got: Spoils): void {
   run.tally['cave:gate'] = Math.max(count(run, 'cave:gate'), floor);
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   const tiger = g.mobs.find(isBoss)!;
-  if (native(tiger)) gain(run, charmFrom(tiger));
+  if (native(tiger)) yields(run, tiger);
   // 셋 가운데 하나는 지금 것보다 나은 것으로 고른다
   const good = int(run.rng, 0, CAVE.picks - 1);
   for (let i = 0; i < CAVE.picks; i++) run.loot.push(i === good ? finest(run, 'tiger') : roll(run, 'tiger'));
@@ -486,12 +489,21 @@ export function gain(run: Run, charm: CharmId): void {
   raiseFlag(run, `owe:${charm}`);
 }
 
+/** 주인이나 왕이 처음 졌을 때 내어 주는 것. 노리개나 기운이다 */
+function yields(run: Run, boss: BossId): void {
+  const [charm, spirit] = [charmFrom(boss), spiritFrom(boss)];
+  if (charm) gain(run, charm);
+  if (!spirit || flagged(run, spiritFlag(spirit))) return;
+  raiseFlag(run, spiritFlag(spirit));
+  raiseFlag(run, `owe:${spirit}`);
+}
+
 function beatBoss(run: Run, b: Battle, got: Spoils): void {
   if (!b.boss) throw new Error('주인이 없는 싸움입니다');
   if (!run.beaten.includes(b.boss)) run.beaten.push(b.boss);
   run.tally[`lose:${b.boss}`] = 0;
   run.loot.push(roll(run, 'boss'));
-  gain(run, charmFrom(b.boss));
+  yields(run, b.boss);
   if (!isLord(b.boss)) return;
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   // 한 번 훑어서는 두 장까지만 줍는다. 다 끝낸 사냥터에 숙제로 남지 않게 주인 자리에서 한 장을 더 준다
@@ -507,8 +519,10 @@ function beatBoss(run: Run, b: Battle, got: Spoils): void {
 export const CHARM_OF: Record<LordId, CharmId> = {
   tusk: 'tusk', ratlord: 'gat', gumiho: 'foxbead', dokkaebi: 'gamtu', reaper: 'deathcoin', imugi: 'pearl', bulgasari: 'ironscale',
 };
-/** 이 주인이나 왕이 주는 노리개 */
-export const charmFrom = (id: BossId): CharmId => (isLord(id) ? CHARM_OF[id] : KING_CHARMS[id]);
+/** 이 주인이나 왕이 주는 노리개. 띠의 신은 노리개 대신 기운을 준다 */
+export const charmFrom = (id: BossId): CharmId | null => (isLord(id) ? CHARM_OF[id] : (KING_CHARMS[id] ?? null));
+/** 이 왕이 나눠 주는 기운 */
+export const spiritFrom = (id: BossId): SpiritId | null => (isLord(id) ? null : (denWith(id).spirit ?? null));
 
 /** 지금 있는 곳에서 나오는 장비의 급. 굴에서는 그 레벨의 사냥터에서 나올 것이 나온다 */
 function gradeOf(run: Run): { tier: number; loop: number } {

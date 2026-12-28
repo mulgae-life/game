@@ -9,7 +9,7 @@ export type Bane = Partial<Record<Elem, number>>;
 /** 걸음새. 지도에서 옮겨 다니는 모습을 정한다 */
 export type Gait = 'walk' | 'hop' | 'fly' | 'slide';
 /** 기본 공격으로 치는 모양 */
-export type Strike = 'claw' | 'bite' | 'bash' | 'slash' | 'fire' | 'water';
+export type Strike = 'claw' | 'bite' | 'bash' | 'slash' | 'fire' | 'water' | 'kick' | 'dice';
 
 export interface MobDef {
   id: MobId;

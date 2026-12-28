@@ -1,0 +1,56 @@
+{
+ "kitehill_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 158,
+  "h": 148
+ },
+ "kitehill_tree": {
+  "x": 0,
+  "y": 149,
+  "w": 68,
+  "h": 78
+ },
+ "kitehill_kites0": {
+  "x": 69,
+  "y": 149,
+  "w": 46,
+  "h": 66
+ },
+ "kitehill_kites1": {
+  "x": 0,
+  "y": 228,
+  "w": 46,
+  "h": 66
+ },
+ "kitehill_windsock": {
+  "x": 47,
+  "y": 228,
+  "w": 54,
+  "h": 62
+ },
+ "kitehill_lamp0": {
+  "x": 102,
+  "y": 228,
+  "w": 38,
+  "h": 58
+ },
+ "kitehill_lamp1": {
+  "x": 0,
+  "y": 295,
+  "w": 38,
+  "h": 58
+ },
+ "kitehill_spools": {
+  "x": 39,
+  "y": 295,
+  "w": 42,
+  "h": 48
+ },
+ "kitehill_rack": {
+  "x": 82,
+  "y": 295,
+  "w": 58,
+  "h": 44
+ }
+}

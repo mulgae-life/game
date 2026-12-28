@@ -6,11 +6,12 @@ import { QUESTS, QUEST_LIMIT, questOf, type QuestDef, type QuestId } from '../da
 import { ITEM_IDS } from '../data/items';
 import { CLASSES } from '../data/classes';
 import { DEN_IDS, denOf } from '../data/dens';
+import type { DenDef } from '../data/dens/def';
 import { densIn } from '../data/floors';
 import { COMBOS } from '../data/skills';
 import { bossUnit } from './battle';
 import { bondOf, buddiesOf, count, flagged, leader, madeRegions, tally, type Run } from './run';
-import type { Battle, BattleEvent, StoryRegion } from './types';
+import type { Battle, BattleEvent, DenId, StoryRegion } from './types';
 
 // 무엇을 몇 번 했는지 세고, 의뢰와 기록을 매긴다
 
@@ -44,7 +45,12 @@ export function tallyBattle(run: Run, b: Battle): void {
 // ───────── 의뢰 ─────────
 
 /** 지금 게시판에 붙어 있는 부탁. 끝낸 것은 뺀다 */
-export const posted = (run: Run, tier: number): QuestDef[] => QUESTS.filter((q) => q.tier <= tier && !run.quests[q.id]);
+export const posted = (run: Run, tier: number): QuestDef[] => QUESTS.filter((q) => q.tier <= tier && !run.quests[q.id] && !denFor(run, q.id)?.after);
+/** 이 부탁이 딸린 사냥터가 아직 없으면 그 사냥터 */
+const denFor = (run: Run, id: QuestId): DenDef<DenId> | undefined => {
+  const den = DEN_IDS.find((d) => d === id);
+  return den && !madeRegions(run).includes(den) ? denOf(den) : undefined;
+};
 export const underway = (run: Run): QuestDef[] => QUESTS.filter((q) => run.quests[q.id] && !run.quests[q.id]!.done);
 export const finished = (run: Run): QuestDef[] => QUESTS.filter((q) => run.quests[q.id]?.done);
 
@@ -74,11 +80,7 @@ export function finish(run: Run, id: QuestId): void {
 // ───────── 기록 ─────────
 
 /** 이 바퀴까지 나온 부탁을 모두 들어주었는지. 나중에 생기는 사냥터의 부탁은 그곳이 생긴 뒤부터 센다 */
-function helped(r: Run): boolean {
-  const made = madeRegions(r);
-  const coming: readonly string[] = DEN_IDS.filter((id) => !made.includes(id));
-  return QUESTS.every(({ id }) => r.quests[id]?.done || coming.includes(id));
-}
+const helped = (r: Run): boolean => QUESTS.every(({ id }) => r.quests[id]?.done || denFor(r, id) !== undefined);
 /** 이 땅에 딸린 왕을 모두 이겼는지 */
 const toured = (r: Run, land: StoryRegion): boolean => densIn(land).every((id) => count(r, `kill:${denOf(id).king}`) > 0);
 
@@ -109,6 +111,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   hauntkings: (r) => toured(r, 'haunt'),
   swampkings: (r) => toured(r, 'lake'),
   updatekings: (r) => toured(r, 'void'),
+  stamps4: (r) => (['kitedragon', 'riddlesnake', 'yuthorse', 'yarnsheep'] as const).every((id) => count(r, `kill:${id}`) > 0),
   cave10: (r) => count(r, 'cave:gate') >= 10,
   cave30: (r) => count(r, 'cave:gate') >= 30,
   cave40: (r) => count(r, 'kill:papertiger') >= 1,

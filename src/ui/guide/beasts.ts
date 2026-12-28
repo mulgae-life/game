@@ -1,12 +1,14 @@
 import { habitsOf } from '../../core/battle';
 import { josa } from '../../core/korean';
 import { adviseOf } from '../../core/market';
-import { charmFrom, densAt, knownRegions, loopIn, met, native, type Run } from '../../core/run';
-import type { CharmId, MobId, MobSkillId, RegionId, StanceId } from '../../core/types';
+import { spiritFlag } from '../../core/party';
+import { charmFrom, densAt, flagged, knownRegions, loopIn, met, native, ringAt, spiritFrom, type Run } from '../../core/run';
+import type { CharmId, MobId, MobSkillId, RegionId, RingId, SpiritId, StanceId } from '../../core/types';
 import { BESTIARY } from '../../data/bestiary';
 import { CAVE } from '../../data/cave';
-import { DEEP_DENS, DEN_IDS } from '../../data/dens';
-import { REGIONS, REGION_IDS, dwellers, isDen, landOf } from '../../data/floors';
+import { CLASSES, SPIRITS, SPIRIT_IDS } from '../../data/classes';
+import { DEEP_DENS, DEN_IDS, RINGS, RING_IDS } from '../../data/dens';
+import { REGIONS, REGION_IDS, dwellers, isDen, landOf, ringOf } from '../../data/floors';
 import { CHARMS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import type { RuleDef } from '../../data/kings';
@@ -20,6 +22,8 @@ import { ended } from '../words';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
 // 설명서의 여섯째 장: 사냥터마다 사는 몹과 주인. 만나 본 것만 풀어 쓴다
+
+type Owned = readonly (CharmId | SpiritId)[];
 
 /** 이 사냥터에 사는 것 모두. 주인과 그 곁에 있는 것이 끝에 온다 */
 export const folkOf = (r: RegionId): MobId[] => [...dwellers(r), REGIONS[r].boss, ...retinue(REGIONS[r].boss)];
@@ -46,12 +50,12 @@ function habits(id: MobId): string | null {
   return `자주 잡는 자세: ${odds.filter(([, n]) => n * 3 >= most).sort((a, b) => b[1] - a[1]).map(([s]) => STANCES[s].name).join(', ')}`;
 }
 
-/** owned는 이미 지닌 노리개. 주인은 다시 주지 않는다 */
-function drops(id: MobId, owned: readonly CharmId[]): string | null {
+/** owned는 이미 지닌 노리개와 기운. 다시 주지 않는다 */
+function drops(id: MobId, owned: Owned): string | null {
   const m = MOBS[id];
   if (isBoss(id)) {
-    const charm = charmFrom(id);
-    return `물러나며 주는 것: ${[...(owned.includes(charm) ? [] : [CHARMS[charm].name]), ...(isLord(id) || native(id) ? [ITEMS.ginseng.name] : []), '장비'].join(', ')}`;
+    const [charm, spirit] = [charmFrom(id), spiritFrom(id)];
+    return `물러나며 주는 것: ${[...(charm && !owned.includes(charm) ? [CHARMS[charm].name] : []), ...(spirit && !owned.includes(spirit) ? [`${CLASSES[SPIRITS[spirit].cls].name}의 기운`] : []), ...(isLord(id) || native(id) ? [ITEMS.ginseng.name] : []), '장비'].join(', ')}`;
   }
   // 싸우는 도중에 불려 나온 것은 쓰러뜨려도 얻을 것이 없다
   if (keeperOf(id)) return null;
@@ -98,7 +102,7 @@ const told = (id: MobId): boolean => {
 };
 
 /** 몹 하나를 풀어 쓴 항목. 싸우는 중(fighting)이면 싸우는 데 쓸 것만 적는다 */
-export function beastEntry(id: MobId, level: number, { fighting = false, owned = [] }: { fighting?: boolean; owned?: readonly CharmId[] }): Entry {
+export function beastEntry(id: MobId, level: number, { fighting = false, owned = [] }: { fighting?: boolean; owned?: Owned }): Entry {
   const m = MOBS[id];
   const [looks, tip] = BESTIARY[id]!;
   const facts = [nature(id, fighting), weakness(id), m.numb ? DEAF : null, habits(id), tricks(id), fighting ? null : drops(id, owned)].filter((x) => x !== null);
@@ -132,16 +136,23 @@ function den(r: RegionId, { run }: Reader): Block[] | null {
   const all = folkOf(r);
   const seen = all.filter((id) => run && met(run, id));
   const plain = dwellers(r);
-  const list = (ids: MobId[]): Block => ({ kind: 'list', of: ids.map((id) => (run && seen.includes(id) ? beastEntry(id, MOBS[id].level + loopIn(run, r) * LOOP_LEVELS, { owned: run.charms }) : { pic: { mob: id, known: false }, name: '아직 만나지 못한 것', notes: [] })) });
+  const list = (ids: MobId[]): Block => ({ kind: 'list', of: ids.map((id) => (run && seen.includes(id) ? beastEntry(id, MOBS[id].level + loopIn(run, r) * LOOP_LEVELS, { owned: [...run.charms, ...SPIRIT_IDS.filter((s) => flagged(run, spiritFlag(s)))] }) : { pic: { mob: id, known: false }, name: '아직 만나지 못한 것', notes: [] })) });
   return [
     ...(isDen(r) ? [head(REGIONS[r].name, lure(r, run))] : []),
     say(seen.length === 0 ? '아직 하나도 만나지 못했다. 만나 본 것만 풀어 적는다.' : seen.length < all.length ? `${all.length}가지 가운데 ${seen.length}가지를 만났다. 만나 본 것만 풀어 적는다.` : `${REGIONS[r].name}에 사는 것을 모두 만났다.`),
     list(plain),
-    head(isDen(r) ? '이곳의 왕' : '사냥터의 주인'),
+    head(ringOf(r) ? '이곳의 신' : isDen(r) ? '이곳의 왕' : '사냥터의 주인'),
     list(all.filter((id) => !plain.includes(id))),
     ...around(r, run),
   ];
 }
+
+/** 따로 묶은 사냥터. 열린 곳만 적는다 */
+export const ringed = (ring: RingId) => ({ run }: Reader): Block[] | null => {
+  const open = run ? ringAt(run, ring) : [];
+  if (open.length === 0) return null;
+  return [say('띠의 신들이 저마다 지키는 마당이다. 하나를 이기면 다음 마당이 열린다.'), ...open.map((id) => crowdOf(id, run, `${REGIONS[id].name}, ${lure(id, run)}`))];
+};
 
 /** 호랑이굴에만 있는 사냥터. 닿아 본 곳만 적는다 */
 function deep({ run }: Reader): Block[] | null {
@@ -155,5 +166,5 @@ export const BEASTS: Chapter = {
   id: 'beast',
   name: '몹',
   home: ({ region }) => region,
-  leaves: [...REGION_IDS.map((r) => leaf(r)), { id: 'cave', name: CAVE.name, fill: deep }, ...DEN_IDS.map((id) => leaf(id, landOf(id))), ...DEEP_DENS.map((id) => leaf(id, 'cave'))],
+  leaves: [...REGION_IDS.map((r) => leaf(r)), ...RING_IDS.map((id) => ({ id, name: RINGS[id].name, fill: ringed(id) })), { id: 'cave', name: CAVE.name, fill: deep }, ...DEN_IDS.map((id) => leaf(id, ringOf(id) ?? landOf(id))), ...DEEP_DENS.map((id) => leaf(id, 'cave'))],
 };

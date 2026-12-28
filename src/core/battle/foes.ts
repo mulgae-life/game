@@ -11,7 +11,7 @@ import type { Battle, BattleEvent, Command, ItemId, MobId, MobSkillId, StanceId,
 import { SCORCH, alight, enwrap, expose, fall, hurt, lose, mend, plainDamage, unclench, winded } from './damage';
 import { countered, stun } from './heroes';
 import { assails } from './skills';
-import { BAD, MAX_FOES, around, bearer, become, biterOf, buried, canAct, caught, cleanse, clearStatus, dozes, dragOut, flit, freeLane, hangs, has, held, hitters, joins, living, mobUnit, placed, poised, proof, quarry, rangeOf, ratio, reachable, remains, seatOf, seated, setStatus, sings, spend, sting, summon, traitOf, unitOf, weakest } from './state';
+import { BAD, MAX_FOES, around, bearer, become, biterOf, buried, canAct, caught, cleanse, clearStatus, dozes, dragOut, flit, freeLane, hangs, has, held, hitters, joins, living, mobUnit, nested, placed, poised, proof, quarry, rangeOf, ratio, reachable, remains, seatOf, seated, setStatus, sings, spend, sting, summon, traitOf, unitOf, weakest } from './state';
 
 // 적이 하려는 일을 정하고(예고) 실제로 움직인다
 
@@ -73,9 +73,19 @@ const OMENS: Partial<Record<TraitId, Tell>> = {
   famine: { text: '솥을 핥는다', tone: 'warn' },
   unstring: { text: '끈을 풀고 있다', tone: 'warn' },
   dread: { text: '모두 겁낸다', tone: 'info' },
+  tug: { text: '바람을 탄다', tone: 'info' },
+  windguard: { text: '바람을 막아선다', tone: 'info' },
+  reel: { text: '줄을 감는다', tone: 'info' },
+  sidelong: { text: '딴청을 부린다', tone: 'warn' },
+  long: { text: '길게 늘어졌다', tone: 'info' },
+  kickback: { text: '뒷발을 고른다', tone: 'info' },
+  hitch: { text: '고삐를 쥐었다', tone: 'info' },
+  harbor: { text: '촉수를 벌린다', tone: 'info' },
+  parted: { text: '짝과 붙어 섰다', tone: 'info' },
+  snarl: { text: '실을 엮는다', tone: 'info' },
 };
 /** 기술을 쓰려는 턴에도 머리 위에 띄우는 말. 그 턴에 어떻게 맞설지가 이 말에 달렸다 */
-const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late', 'testrun', 'wish', 'famine', 'unstring', 'dread'];
+const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late', 'testrun', 'wish', 'famine', 'unstring', 'dread', 'hiccup', 'dice', 'mellow', 'peel', 'hitch', 'windguard'];
 /** 양을 셀 때 하는 말과, 몇 번째인지 말할 때의 말 */
 const COUNTS = ['한', '두', '세', '네', '다섯'];
 const NTH = ['첫', ...COUNTS.slice(1)];
@@ -103,9 +113,26 @@ function omenOf(b: Battle, u: Unit, target: string | undefined): Tell | undefine
   if (trait?.id === 'testrun') return { text: runsLeft(u) > 0 ? `${runsLeft(u)}번 더 채운다` : '더는 못 채운다', tone: 'info' };
   if (trait?.id === 'counting') return tallier(b)?.uid === u.uid ? { text: `${NTH[TRAITS.counting.turns - (u.mem.count ?? 0) - 1]} 번째가 잠든다`, tone: 'warn' } : { text: '따라 센다', tone: 'info' };
   if (trait?.id === 'wish') return { text: u.mem.folds ? `학을 ${u.mem.folds}마리 접었다` : '접을 참이다', tone: folded(u) ? 'warn' : 'info' };
+  if (trait?.id === 'hiccup') return { text: hiccups(u, 1) ? '목이 간질간질하다' : '숨을 참고 있다', tone: 'info' };
+  if (trait?.id === 'dice') return { text: `눈이 ${u.mem.eye} 나왔다`, tone: u.mem.eye! >= BIG_EYE ? 'warn' : 'info' };
+  if (trait?.id === 'mellow') return { text: u.form === 1 ? '다 익었다' : `${u.mem.left}턴 뒤 익는다`, tone: 'info' };
+  if (trait?.id === 'peel') return { text: u.mem.shell ? `껍질이 ${u.mem.shell}겹이다` : '속이 드러났다', tone: 'info' };
   // 소리를 내지 못하면 부르지도 못한다
   if (trait?.id === 'namecall') return target ? { text: '이름을 부른다', tone: 'warn' } : undefined;
   return trait && OMENS[trait.id];
+}
+
+/** 이보다 작지 않은 눈이 나오면 조심하라고 알린다 */
+const BIG_EYE = 5;
+/** 세 턴에 한 번 딸꾹질을 하는 턴인지. ahead는 몇 턴 뒤인지다 */
+const hiccups = (u: Unit, ahead = 0): boolean => (u.mem.clock! + ahead) % TRAITS.hiccup.turns === 0;
+/** 딴청을 부리는 것이 보고 있는 사람과, 실제로 물 그다음 자리의 사람. 호령한 사람이 있으면 그 사람을 보고 그대로 문다 */
+function glance(b: Battle, u: Unit): { eyes: Unit; prey: Unit } | null {
+  const to = foeTarget(b, u, 'any');
+  if (!to) return null;
+  const line = drawn(b, u) ? [to] : reachable(b, u, 'any');
+  const at = line.indexOf(to);
+  return { eyes: line[(at + line.length - 1) % line.length]!, prey: to };
 }
 
 /** 명령을 고르기 전에 자세와 행동을 정한다. 플레이어는 이 예고를 보고 고른다 */
@@ -138,6 +165,25 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (trait?.id === 'lurk' && u.mem.lurk) {
     Object.assign(u, { stance: 'normal', plan: { kind: 'skill', skill: trait.pounce }, tell: { text: trait.hint, tone: 'warn' } });
     return;
+  }
+  if (trait?.id === 'aloof' && dozes(u)) {
+    Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: u.mem.left! > 1 ? `${u.mem.left}턴 뒤 떠난다` : '곧 떠나려 한다', tone: 'info' } });
+    return;
+  }
+  if (trait?.id === 'hiccup') {
+    u.mem.clock! += 1;
+    if (hiccups(u)) {
+      u.mem.hic = b.round;
+      Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: '딸꾹질을 한다', tone: 'info' } });
+      return;
+    }
+  }
+  if (trait?.id === 'dice') {
+    Object.assign(u.mem, { eye: int(b.rng, 1, 6), eyeAt: b.round });
+    if (u.mem.eye === 1) {
+      Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: '하나가 나와 헛디뎠다', tone: 'info' } });
+      return;
+    }
   }
   if (trait?.id === 'train') {
     follow(b, u);
@@ -196,7 +242,8 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
     return;
   }
   // 다친 사람을 쫓거나 한 사람에게 들러붙거나 이름을 부르는 적은 누구에게 갈지 미리 알린다
-  const target = trait?.id === 'namecall' ? callee(b, u)?.uid : trait?.id === 'hunter' || u.mem.latch ? foeTarget(b, u, 'near', seated(b, u.mem.latch)?.uid)?.uid : undefined;
+  const look = trait?.id === 'sidelong' ? glance(b, u) : null;
+  const target = look ? look.prey.uid : trait?.id === 'namecall' ? callee(b, u)?.uid : trait?.id === 'hunter' || u.mem.latch ? foeTarget(b, u, 'near', seated(b, u.mem.latch)?.uid)?.uid : undefined;
   const omen = omenOf(b, u, target);
   u.plan = { kind: 'attack', target };
   if (omen) u.tell = { ...omen, target };
@@ -208,6 +255,52 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
     u.tell = omen && (prey || (trait && OPEN.includes(trait.id)) || m.trait?.id === 'todo') ? { ...omen, target: prey } : null;
     if (u.stance === 'counter') u.stance = 'normal';
     break;
+  }
+  if (!look) return;
+  u.mem.eyes = seatOf(b, look.eyes);
+  // 머리 위에는 보고 있는 사람만 뜬다. 되받아치려고 기다리는 턴에는 아무도 물지 않는다
+  if (u.stance === 'counter') u.tell = null;
+  else if (u.tell) u.tell.target = look.eyes.uid;
+}
+
+/** 모두 할 일을 정한 뒤에, 곁의 적이나 우리에게 손을 대는 것들이 움직인다. 얼레는 하나를 끌고, 말미잘은 하나를 숨기고, 윷가락은 한꺼번에 뒤집히고, 뜨개실은 둘을 엮는다 */
+export function conspire(b: Battle, ev: BattleEvent[]): void {
+  const foes = living(b, 'enemy');
+  for (const x of foes) delete x.mem.nest;
+  for (const x of foes) if (traitOf(x)?.id === 'hiccup') shape(ev, x, x.mem.hic === b.round ? 1 : 0);
+  const sticks = foes.filter((x) => traitOf(x)?.id === 'toss');
+  for (const x of sticks) shape(ev, x, chance(b.rng, 0.5) ? 1 : 0);
+  const alike = sticks.length > 1 && sticks.every((x) => x.form === sticks[0]!.form);
+  for (const x of sticks) {
+    x.mem.alike = alike ? 1 : 0;
+    if (canAct(x) && !has(x, 'charm')) x.tell = alike ? { text: '모두 같은 쪽이다', tone: 'warn' } : { text: x.form === 1 ? '엎어졌다' : '젖혀졌다', tone: 'info' };
+  }
+  for (const u of foes) {
+    const id = traitOf(u)?.id;
+    if (!canAct(u) || has(u, 'charm')) continue;
+    const mates = foes.filter((x) => x.uid !== u.uid && traitOf(x)?.id !== id && !buried(x));
+    if (id === 'reel') {
+      const hauled = mates.filter((x) => canAct(x) && !has(x, 'frost') && !x.charging && x.plan !== null && x.plan.kind !== 'idle' && x.mem.hauled !== b.round && !(traitOf(x)?.id === 'hiccup' && hiccups(x, 1)));
+      const to = hauled.length > 0 ? pick(b.rng, hauled) : undefined;
+      if (to) {
+        to.mem.hauled = b.round;
+        to.tell = { ...to.tell, text: '줄에 끌린다', tone: 'warn' };
+      }
+    }
+    if (id === 'harbor') {
+      // 다친 것이 없으면 맨 앞의 것을 감싼다
+      const to = weakest(mates.filter((x) => !isBoss(x.mob) && !nested(b, x)));
+      if (to) {
+        to.mem.nest = seatOf(b, u);
+        to.tell = { ...to.tell, text: '촉수 속에 숨었다', tone: 'info' };
+      }
+    }
+    if (id === 'snarl') {
+      const free = around(b, 'ally');
+      if (free.length < 2 || free.some((x) => has(x, 'snagged'))) continue;
+      const one = pick(b.rng, free);
+      for (const x of [one, pick(b.rng, free.filter((y) => y !== one))]) setStatus(ev, x, 'snagged', 0);
+    }
   }
 }
 
@@ -510,6 +603,8 @@ export function pall(b: Battle, ev: BattleEvent[]): void {
       else if (!has(x, s)) setStatus(ev, x, s, Infinity);
     }
   }
+  // 뜨개실이 쓰러지거나 굳으면 엮인 것도 풀린다
+  if (!living(b, 'enemy').some((x) => traitOf(x)?.id === 'snarl' && canAct(x))) for (const x of living(b, 'ally')) clearStatus(b, ev, x, 'snagged');
   // 숨긴 것을 보는 노리개도 끈이 풀린 동안에는 보지 못한다
   for (const x of living(b, 'enemy')) if (x.mem.bared) x.mem.bared = palled(b, 'unstring') ? 2 : 1;
 }
@@ -603,6 +698,29 @@ export function avenge(b: Battle, ev: BattleEvent[], by: Unit, hit: readonly str
   }
 }
 
+/** 저보다 늦게 움직인 by에게 방금 가까이서 맞아 걷어찰 것들. 한 사람이 움직일 때마다 한 번이다 */
+export const buckers = (b: Battle, by: Unit): Unit[] => living(b, 'enemy').filter((x) => x.mem.kicked && by.side === 'ally' && canAct(x) && !has(x, 'charm'));
+export function buck(b: Battle, ev: BattleEvent[], by: Unit): void {
+  for (const x of buckers(b, by)) {
+    if (by.hp <= 0) break;
+    ev.push({ t: 'act', uid: x.uid }, { t: 'log', text: `${josa(x.name, '이', '가')} 뒷발로 걷어찬다!`, tone: 'bad' }, { t: 'melee', uid: x.uid, target: by.uid });
+    bite(b, ev, x, by, TRAITS.kickback.by);
+  }
+  // 차인 사람이 되받아친 것까지 지워야, 다음 사람이 대신 차이지 않는다
+  for (const x of b.units) delete x.mem.kicked;
+}
+
+/** 껍질을 가까이서 벗긴 사람의 눈에 눈물이 난다. 이어 치던 것을 마친 뒤다 */
+export function weep(b: Battle, ev: BattleEvent[]): void {
+  for (const x of b.units) {
+    if (x.mem.tears && x.hp > 0) {
+      ev.push({ t: 'quirk', uid: x.uid, trait: 'peel' });
+      setStatus(ev, x, 'sooty', TRAITS.peel.turns);
+    }
+    delete x.mem.tears;
+  }
+}
+
 /** 때가 되면 달아난다. 달아날 턴이면 true */
 function bolt(u: Unit): boolean {
   const { left = 0 } = u.mem;
@@ -683,6 +801,10 @@ export function restore(b: Battle, ev: BattleEvent[], u: Unit): void {
   if (trait?.id === 'arms' && u.mem.arms! < TRAITS.arms.hits) {
     u.mem.arms! += 1;
     turn(TRAITS.arms.hits - u.mem.arms!);
+  }
+  if (trait?.id === 'mellow' && u.form === 0) {
+    u.mem.left = (u.mem.left ?? 1) - 1;
+    if (u.mem.left <= 0) turn(1, `${josa(u.name, '이', '가')} 빨갛게 익었다`, 'good');
   }
   if (trait?.id === 'rehome' && u.form === 1) {
     u.mem.left = (u.mem.left ?? 1) - 1;
@@ -792,12 +914,27 @@ export function drift(b: Battle, ev: BattleEvent[]): void {
     }
     return;
   }
-  if (!foes.every(departs)) return;
-  for (const u of foes) {
-    const trait = traitOf(u) as Extract<Trait, { id: 'lazy' | 'cook' | 'dread' }>;
-    b.bag[trait.leaves.item] += 1;
+  if (foes.every(departs)) for (const u of foes) bequeath(b, ev, u);
+}
+/** 가진 것을 두고 떠난다 */
+function bequeath(b: Battle, ev: BattleEvent[], u: Unit): void {
+  const { leaves } = traitOf(u) as Extract<Trait, { id: 'lazy' | 'cook' | 'dread' | 'aloof' }>;
+  b.bag[leaves.item] += 1;
+  u.gone = true;
+  ev.push({ t: 'leave', uid: u.uid }, { t: 'log', text: `${josa(u.name, '이', '가')} ${leaves.how}`, tone: 'gold' });
+}
+/** 턴이 끝날 때 제 발로 떠나는 것. 아무도 건드리지 않은 길고양이는 선물을 두고, 저만 남은 짝은 짝을 찾으러 간다 */
+export function estrange(b: Battle, ev: BattleEvent[]): void {
+  for (const u of living(b, 'enemy')) {
+    const id = traitOf(u)?.id;
+    if (!canAct(u)) continue;
+    if (id === 'aloof' && dozes(u)) {
+      u.mem.left = (u.mem.left ?? 1) - 1;
+      if (u.mem.left <= 0) bequeath(b, ev, u);
+    }
+    if (id !== 'parted' || !b.units.some((x) => x.uid !== u.uid && x.mob === u.mob) || living(b, 'enemy').some((x) => x.uid !== u.uid && x.mob === u.mob)) continue;
     u.gone = true;
-    ev.push({ t: 'leave', uid: u.uid }, { t: 'log', text: `${josa(u.name, '이', '가')} ${trait.leaves.how}`, tone: 'gold' });
+    ev.push({ t: 'leave', uid: u.uid }, { t: 'log', text: `${josa(u.name, '이', '가')} 짝을 찾아 떠났다`, tone: 'plain' });
   }
 }
 
@@ -861,8 +998,8 @@ export function habitsOf(id: MobId): Partial<Record<StanceId, number>> {
   if (trait?.id === 'hatch' || trait?.id === 'bloom' || trait?.id === 'train') return { normal: 1 };
   const winds = (1 - twitch) * (windup?.chance ?? 0);
   // 기를 모으면 모으는 턴과 터뜨리는 턴이 모두 보통 자세다
-  // 땅속에 숨는 적은 세 턴에 한 번만, 달아나는 적은 마지막 턴을, 태엽을 감는 적은 멎은 턴을 빼고 자세를 고른다
-  const poses = trait?.id === 'burrow' ? 1 / 3 : trait?.id === 'runner' ? trait.turns / (trait.turns + 1) : trait?.id === 'mayfly' || trait?.id === 'cuckoo' ? (trait.turns - 1) / trait.turns : trait?.id === 'unwind' ? TRAITS.unwind.turns / (TRAITS.unwind.turns + 1) : 1;
+  // 땅속에 숨는 적은 세 턴에 한 번만, 달아나는 적은 마지막 턴을, 태엽을 감는 적은 멎은 턴을, 딸꾹질하는 적은 딸꾹질하는 턴을 빼고 자세를 고른다
+  const poses = trait?.id === 'burrow' ? 1 / 3 : trait?.id === 'runner' ? trait.turns / (trait.turns + 1) : trait?.id === 'mayfly' || trait?.id === 'cuckoo' ? (trait.turns - 1) / trait.turns : trait?.id === 'unwind' ? TRAITS.unwind.turns / (TRAITS.unwind.turns + 1) : trait?.id === 'hiccup' ? (TRAITS.hiccup.turns - 1) / TRAITS.hiccup.turns : 1;
   const free = ((1 - twitch - winds) / (1 + winds)) * poses;
   const plain = trait?.id === 'thief' ? 0 : Object.values(skills).reduce((n, p) => n * (1 - p), 1);
   const total = Object.values(stances).reduce((n, w) => n + w, 0);
@@ -913,6 +1050,11 @@ export function foeTarget(b: Battle, u: Unit, reach: 'near' | 'any', want?: stri
   // 이미 겨눈 사람은 그새 크게 다쳤어도 바꾸지 않는다
   const wanted = rangeOf(b, u, reach).find((x) => x.uid === want);
   if (wanted) return wanted;
+  // 딴청을 부리던 것은 그새 숨거나 쓰러진 사람 대신, 보고 있던 사람의 그다음 사람을 문다
+  if (want && traitOf(u)?.id === 'sidelong') {
+    const line = reachable(b, u, 'any');
+    return line.find((x) => seatOf(b, x) > u.mem.eyes!) ?? line[0] ?? null;
+  }
   const pool = quarry(b, u, reach);
   if (pool.length === 0) return null;
   const low = weakest(pool)!;
@@ -991,6 +1133,9 @@ export function volley(u: Unit): [number, ...number[]] {
   if (u.mem.mimic) return [Math.min(TRAITS.parrot.most, 1 + (u.mem.mimic * TRAITS.parrot.by) / u.atk)];
   if (u.mem.place) return [1 + TRAITS.train.by * u.mem.place];
   if (u.mem.arms) return [TRAITS.arms.by, ...Array.from({ length: u.mem.arms - 1 }, () => TRAITS.arms.by)];
+  if (traitOf(u)?.id === 'dice') return [TRAITS.dice.by * (u.mem.eye ?? 1)];
+  if (traitOf(u)?.id === 'aloof') return [TRAITS.aloof.by, ...Array.from({ length: TRAITS.aloof.hits - 1 }, () => TRAITS.aloof.by)];
+  if (u.mem.alike) return [1, 1];
   return u.mem.twice ? [1, 0.8] : [1];
 }
 

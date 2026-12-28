@@ -20,7 +20,7 @@ import { copy, squad, win } from './play';
 // 결말 뒤 이틀째부터 생기는 사냥터
 
 describe('이틀째부터 생기는 곳', () => {
-  const NEW = DEN_IDS.filter((id) => denOf(id).since !== undefined);
+  const NEW = DEN_IDS.filter((id) => denOf(id).since !== undefined && !denOf(id).ring);
   const OLD = DEN_IDS.filter((id) => denOf(id).since === undefined);
   /** 주인과 왕을 모두 이긴 첫날의 판 */
   const veteran = (): Run => Object.assign(squad('warrior', 25), { reached: FLOORS.length - 1, beaten: [...BOSS_IDS, ...OLD.map((id): BossId => denOf(id).king)] });

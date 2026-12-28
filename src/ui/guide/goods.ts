@@ -60,10 +60,10 @@ function charms({ run }: Reader): Block[] {
   const entry = (r: RegionId): Entry => {
     const { boss, name } = REGIONS[r];
     const id = charmFrom(boss);
-    if (run?.charms.includes(id)) return { pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, tag: MOBS[boss].name, notes: [{ text: CHARMS[id].desc }] };
+    if (id && run?.charms.includes(id)) return { pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, tag: MOBS[boss].name, notes: [{ text: CHARMS[id].desc }] };
     return { pic: { icon: 'ui_lock' }, name: '아직 얻지 못한 것', notes: [{ text: known.includes(r) ? `${name}의 ${josa(MOBS[boss].name, '이', '가')} 갖고 있다.` : '아직 모르는 곳에 있다.' }] };
   };
-  const all = madeRegions(run).filter(isDen);
+  const all = madeRegions(run).filter(isDen).filter((id) => charmFrom(REGIONS[id].boss) !== null);
   const open = all.filter((id) => known.includes(id));
   const [dens, deep] = [open.filter((id) => !REGIONS[id].deep), open.filter((id) => REGIONS[id].deep)];
   const left = all.length - open.length;

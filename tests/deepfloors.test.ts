@@ -354,7 +354,7 @@ describe('굴의 깊은 층', () => {
     const book = (run: Run): Block[] => REGION_IDS.flatMap((region) => CHAPTERS.flatMap((c) => c.leaves.flatMap((l) => flat(l.fill({ run, inside: true, mouse: false, region }) ?? []))));
     const secrets = (id: DenId): string[] => {
       const { name, mobs, king, charm } = denOf(id);
-      return [name, MOBS[king].name, CHARMS[charm].name, ...Object.values(mobs).map((m) => m.name)];
+      return [name, MOBS[king].name, ...(charm ? [CHARMS[charm].name] : []), ...Object.values(mobs).map((m) => m.name)];
     };
     const leaf = (run: Run, id: string): Block[] | null => CHAPTERS.find((c) => c.id === 'beast')!.leaves.find((l) => l.id === id)!.fill({ run, inside: true, mouse: false, region: 'void' });
 

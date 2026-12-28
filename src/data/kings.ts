@@ -654,4 +654,80 @@ export interface Guises extends Rule {
   down: string;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises;
+/** 연을 날리는 왕. 턴이 끝날 때 예고한 바람과 우리의 자세를 더해 줄이 당겨지거나 늦춰진다. 맹공은 한 칸 당기고 수비는 한 칸 늦춘다. 가운데에 있으면 더 아프게 맞고, 이어서 지키면 제 줄에 감긴다 */
+export interface Kite extends Rule {
+  kind: 'kite';
+  /** 줄이 끊어지는 칸. 0이면 감긴다 */
+  top: number;
+  /** 더 아프게 맞는 칸의 처음과 끝 */
+  sweet: readonly [number, number];
+  /** 처음의 줄. 끊어지거나 감기거나 무너진 뒤에도 여기서 다시 시작한다 */
+  start: number;
+  winds: { by: number; name: string }[];
+  /** 가운데에 있는 동안 곱해 맞는 배율 */
+  soft: number;
+  /** 가운데를 이만큼 이어서 지키면 감겨 무너진다 */
+  holds: number;
+  falls: number;
+  down: string;
+  /** 줄이 끊긴 다음 턴에 모두를 덮치는 기술과, 그때 머리 위에 띄우는 말 */
+  snap: MobSkillId;
+  hint: string;
+  /** 줄이 감길 때 맨 나중에 움직인 사람을 휘감는 기술 */
+  reeled: MobSkillId;
+}
+
+/** 수수께끼의 답. 말이 아니라 이번 턴에 하는 일이다 */
+export type RiddleId = 'rest' | 'guard' | 'counter' | 'first' | 'heal' | 'fire' | 'ice' | 'bolt' | 'solo' | 'alike';
+/** 턴마다 수수께끼를 내는 왕. 맞히면 동그라미가 하나 늘고 다음 턴에 더 아프게 맞는다. 못 맞히면 다음 턴에 한 번 더 물고, 도움말을 붙여 다시 낸다 */
+export interface Riddle extends Rule {
+  kind: 'riddle';
+  marks: number;
+  /** 답마다 묻는 글과, 다시 낼 때 붙이는 도움말 */
+  quiz: { id: RiddleId; asks: readonly string[]; hint: string }[];
+  /** 문제를 내는 동안 머리 위에 띄우는 말. again은 다시 낸 문제, bites는 못 맞혀 한 번 더 무는 턴, both는 둘 다일 때다 */
+  says: { fresh: string; again: string; bites: string; both: string };
+  soft: number;
+  falls: number;
+  down: string;
+  /** 맞힌 사람들에게 동그라미를 쳐 주는 기술 */
+  seal: MobSkillId;
+}
+
+/** 윷을 두는 왕. 나서서 친 사람의 수만큼 우리 말이 가고, 예고한 만큼 왕의 말이 간다. 같은 칸에 닿은 쪽이 다른 쪽을 잡는다 */
+export interface Yut extends Rule {
+  kind: 'yut';
+  /** 고리의 칸 수 */
+  cells: number;
+  /** 왕의 말이 놓이는 칸. 우리 말은 0에서 시작한다 */
+  start: number;
+  /** 끗마다의 이름. 한 칸이 맨 앞이다 */
+  names: readonly [string, string, string, string, string];
+  /** 왕이 끗을 고르는 몫 */
+  odds: readonly [number, number, number, number, number];
+  /** 잡혀서 무너져 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  falls: number;
+  down: string;
+  /** 우리 말을 잡은 다음 턴에 모두를 밟는 기술과, 그때 머리 위에 띄우는 말 */
+  trample: MobSkillId;
+  hint: string;
+  /** 우리 말이 나면 모두가 되찾는 체력의 몫과 차는 기세 */
+  home: { heal: number; momentum: number };
+  /** 왕의 말이 나면 다음 턴에 더 아프게 때리는 배율 */
+  laps: number;
+  throws: MobSkillId;
+}
+
+/** 실을 뜨는 왕. 털이 겹마다 피해를 막는다. 턴마다 두 사람을 차례대로 짚고, 그 차례로 잇달아 움직이면 한 겹이 풀린다 */
+export interface Yarn extends Rule {
+  kind: 'yarn';
+  coats: number;
+  /** 한 겹이 막는 몫. 겹마다 곱한다 */
+  wool: number;
+  /** 두 사람을 이을 때 보이는 기술 */
+  link: MobSkillId;
+  falls: number;
+  down: string;
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises | Kite | Riddle | Yut | Yarn;

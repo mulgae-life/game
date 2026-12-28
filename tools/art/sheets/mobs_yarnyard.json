@@ -1,0 +1,13 @@
+{
+ "fw": 48,
+ "fh": 48,
+ "rows": [
+  "sock",
+  "skein",
+  "onion",
+  "onion+1",
+  "onion+2",
+  "alleycat",
+  "alleycat+1"
+ ]
+}

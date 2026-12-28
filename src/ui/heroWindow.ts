@@ -1,6 +1,6 @@
 import { EXP_PER_LEVEL } from '../core/battle';
 import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
-import { artsOf, awaited, knownSkills, slotSkill, statsOf, titleOf, wornBuild } from '../core/party';
+import { artsOf, awaited, knownSkills, slotSkill, spiritsOf, statsOf, titleOf, wornBuild } from '../core/party';
 import { forgeTop } from '../core/market';
 import { befriending, buddyOf, caveOf, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
@@ -70,7 +70,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         return [[el('div', 'window-foot', ...FIELD_ITEMS.map(feed))], [
           el('ul', 'stats', stat('hp', `${h.hp}/${s.maxHp}`), stat('mp', `${h.mp}/${s.maxMp}`), ...(['atk', 'def', 'spd', 'crit'] as const).map((k) => stat(k, statText(k, s[k]))), s.leech > 0 && stat('leech', statText('leech', s.leech)), s.power > 0 && stat('power', `+${statText('power', s.power)}`)),
           gearLine(run, h, 'weapon'), gearLine(run, h, 'armor'),
-          ...artsOf(h, run.flags).map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)),
+          ...[...artsOf(h, run.flags), ...spiritsOf(h.cls, run.flags)].map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)),
           names && el('p', 'gear-sub', h.level >= RANK_LEVELS[h.rank as 0 | 1] ? `서당에서 ${names(['으로', '로'])} 승급할 수 있다` : `${RANK_LEVELS[h.rank as 0 | 1]}레벨이 되면 서당에서 ${names(['이', '가'])} 된다`),
         ].filter((x): x is HTMLElement => x instanceof HTMLElement)];
       };

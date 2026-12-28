@@ -1,4 +1,4 @@
-import { partAt, sheetOf, stepOf } from '../core/battle';
+import { boardOf, partAt, sheetOf, stepOf } from '../core/battle';
 import type { StatusId, Unit } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { statusOf } from '../data/status';
@@ -13,6 +13,10 @@ export interface Dial {
   tug?: true;
   /** 차오를수록 위험하다 */
   hot?: true;
+  /** 이 칸들에 머물면 좋다. 처음과 끝 */
+  zone?: readonly [number, number];
+  /** 고리를 도는 두 말. 우리 말은 now에, 왕의 말은 여기에 있다 */
+  rival?: number;
   /** 앞으로 할 일을 칸마다 적은 차례표. 빠진 칸은 null이다. 이때 now는 지금 하는 칸이다 */
   sheet?: ({ mark: string; name: string; worst: boolean } | null)[];
 }
@@ -47,6 +51,16 @@ export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
     case 'wheel':
       // 마지막 칸이 빈칸이라 눈금이 다 차면 굴러떨어진다
       return { name: '물레', now, most: rule.slots.length - 1 };
+    case 'kite':
+      return { name: '줄', now, most: rule.top, zone: rule.sweet };
+    case 'riddle':
+      return { name: '정답', now, most: rule.marks };
+    case 'yut': {
+      const { ours, theirs } = boardOf({ mem }, rule);
+      return { name: '윷판', now: ours, most: rule.cells, rival: theirs };
+    }
+    case 'yarn':
+      return { name: '털', now, most: rule.coats };
     case 'lag':
       return { name: '오류', now, most: rule.errors };
     case 'program':
@@ -86,6 +100,8 @@ export class BossBar {
   private readonly job = el('p', { class: 'boss-mend', attrs: { hidden: '' } });
   private readonly jobShare = el('b');
   private readonly jobFill = el('i', 'fill');
+  /** 왕이 묻는 말. 답을 고르는 동안 늘 보인다 */
+  private readonly quiz = el('p', { class: 'boss-quiz', attrs: { hidden: '' } });
   private list: StatusId[] = [];
   private hp = 0;
   private maxHp = 1;
@@ -94,7 +110,7 @@ export class BossBar {
 
   constructor() {
     this.job.append('쇠껍질이 깨지는 중', el('span', 'bar', this.jobFill), this.jobShare);
-    this.root.append(el('p', 'boss-top', this.name, this.plates, this.scale, el('span', 'boss-room', this.marks, this.call), this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
+    this.root.append(el('p', 'boss-top', this.name, this.plates, this.scale, el('span', 'boss-room', this.marks, this.call), this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job, this.quiz);
   }
 
   /** 쇠껍질이 깨진 만큼. 다 깨졌거나 깰 것이 없으면 null */
@@ -103,6 +119,12 @@ export class BossBar {
     const text = `${Math.round((share ?? 0) * 100)}%`;
     this.jobFill.style.width = text;
     this.jobShare.textContent = text;
+  }
+
+  /** 왕이 이번 턴에 묻는 말. 묻는 왕이 아니면 null */
+  ask(text: string | null): void {
+    this.quiz.hidden = text === null;
+    this.quiz.textContent = text;
   }
 
   /** 싸우다 이름이 바뀌는 왕이 있다 */
@@ -116,6 +138,7 @@ export class BossBar {
     this.status([]);
     this.shell(0);
     this.dial(null);
+    this.ask(null);
     this.mend(null);
     this.ghost.style.width = '100%';
     this.set(hp, maxHp, 0);
@@ -157,17 +180,23 @@ export class BossBar {
   dial(d: Dial | null): void {
     this.scale.replaceChildren();
     if (!d) return;
-    const { name, now, most, tug, hot, sheet } = d;
+    const { name, now, most, tug, hot, zone, rival, sheet } = d;
     this.scale.classList.toggle('listed', sheet !== undefined);
+    this.scale.classList.toggle('racing', rival !== undefined);
     this.scale.classList.toggle('hot', hot === true && now >= most - 1);
     if (sheet) {
       const cells = sheet.map((part, i) => el('i', [i === now && 'on', i < now && 'past', part?.worst && 'worst'].filter(Boolean).join(' '), part?.mark ?? '×'));
       this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...cells, el('span', 'aloud', `${name}표 ${most}칸 가운데 ${now + 1}칸째. ${sheet.map((part) => part?.name ?? '빠짐').join(', ')}`));
       return;
     }
+    if (rival !== undefined) {
+      const cells = Array.from({ length: most }, (_, i) => el('i', [i === 0 && 'mid', i === now && 'on', i === rival && 'foe'].filter(Boolean).join(' '), i === now ? '우' : i === rival && '신'));
+      this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...cells, el('span', 'aloud', `${name} ${most}칸. 우리 말은 ${now}칸, 신의 말은 ${rival}칸에 있다`));
+      return;
+    }
     // 왕은 오른쪽에 서서 왼쪽으로 다가온다
     const on = (i: number): boolean => (tug ? i === most - now : i < now);
-    const pips = Array.from({ length: tug ? most * 2 + 1 : most }, (_, i) => el('i', [on(i) && 'on', tug && i === most && 'mid'].filter(Boolean).join(' ')));
+    const pips = Array.from({ length: tug ? most * 2 + 1 : most }, (_, i) => el('i', [on(i) && 'on', tug && i === most && 'mid', zone && i >= zone[0] - 1 && i < zone[1] && 'zone'].filter(Boolean).join(' ')));
     const says = tug ? (now === 0 ? '한가운데' : `${Math.abs(now)}걸음 ${now > 0 ? '다가옴' : '밀려남'}`) : `${most}칸 가운데 ${now}칸`;
     this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...pips, el('span', 'aloud', `${name} ${says}`));
   }

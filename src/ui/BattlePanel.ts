@@ -1,7 +1,7 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, oddsOf, poised, proof, reachable, ready, readyLinks, skillTargets, skims, stockOf, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, nested, oddsOf, poised, proof, reachable, ready, readyLinks, seated, skillTargets, skims, stockOf, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { FEED } from '../data/buddies';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
@@ -9,7 +9,7 @@ import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, MobId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
+import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, outcome, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -341,6 +341,10 @@ export class BattlePanel {
       this.describe(a, null, '숨어 있어 따로 겨눌 수 없다. 모두를 때리는 기술로 들춰내거나, 나올 때까지 막는다.');
       return '숨어 있다';
     }
+    if (nested(b, foe) && !aimable(b, u, 'any').some((x) => x.uid === uid)) {
+      this.describe(a, null, `촉수 속에 숨어 따로 겨눌 수 없다. 모두를 때리는 기술로 치거나, ${josa(seated(b, foe.mem.nest)!.name, '을', '를')} 먼저 잡거나 굳힌다.`);
+      return '숨어 있다';
+    }
     if (a.kind === 'item' && a.item === FEED.item && feedable(b).some((x) => x.uid === uid)) {
       this.describe(a, null, `건넬 ${josa(ITEMS[a.item].name, '이', '가')} 없다`);
       return '건넬 것이 없다';
@@ -476,7 +480,7 @@ export class BattlePanel {
     this.lastStance.set(t.u.uid, id);
     Object.assign(t, foreseen(t.b, t.u, t.given, id));
     this.draw();
-    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain(poseSays(t.b, id, t.u)));
+    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain([outcome(t.b, t.u, t.given, this.orderFor(this.aimed ?? '')), poseSays(t.b, id, t.u)].filter(Boolean).join('. ')));
   }
 
   private commit(target: string): void {
@@ -743,7 +747,7 @@ export class BattlePanel {
   private guide(): string | null {
     const { b, u, given, soon, links } = this.turn!;
     // 앞사람이 겁을 씻어 주기로 했어도 자세는 턴이 시작될 때 정해지므로, 나는 지금의 모습으로 본다
-    const urgent = advice(soon.b, u, this.switches.command, given, soon.turn);
+    const urgent = advice(soon.b, u, this.switches.command, given, soon.turn, this.stance);
     if (urgent) return urgent;
     this.hint?.seen();
     return this.hint?.text ?? chain(b, u, links);

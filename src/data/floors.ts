@@ -1,4 +1,4 @@
-import type { BossId, DenId, FloorId, MobId, RegionId, StoryRegion } from '../core/types';
+import type { BossId, DenId, FloorId, MobId, RegionId, RingId, StoryRegion } from '../core/types';
 import { ALL_DENS, DEN_IDS, denFloor, denOf, denProp, type DenDef, type DenPropKind, type ShapeId } from './dens';
 import { LOOP_LEVELS } from './mobs';
 
@@ -22,6 +22,10 @@ export interface RegionDef {
   land?: StoryRegion;
   /** 처음 생기는 바퀴. 없으면 처음부터 있다 */
   since?: number;
+  /** 이 주인이나 왕을 한 번이라도 이겨야 생긴다 */
+  after?: BossId;
+  /** 땅의 둘레가 아니라 따로 묶어 보이는 곳 */
+  ring?: RingId;
   /** 호랑이굴에만 있는 곳이 처음 나오는 굴의 층 */
   deep?: number;
   /** 굴의 방마다 꼭 하나 두는 소품 */
@@ -56,9 +60,9 @@ function tierOf({ land, advise, since = 0 }: DenDef): number {
 }
 
 function den(id: DenId): RegionDef {
-  const { land, since, deep, sign, name, advise, king, lord, shape, props, scatter, seat } = denOf(id);
+  const { land, since, after, ring, deep, sign, name, advise, king, lord, shape, props, scatter, seat } = denOf(id);
   return {
-    id, tier: tierOf(denOf(id)), land, since, deep, sign: sign ? denProp(id, sign) : undefined, name, advise, boss: king, bossTitle: lord.title, shape, hostile: true,
+    id, tier: tierOf(denOf(id)), land, since, after, ring, deep, sign: sign ? denProp(id, sign) : undefined, name, advise, boss: king, bossTitle: lord.title, shape, hostile: true,
     props: Object.entries(props).flatMap(([prop, { count = 1 }]) => new Array<PropKind>(count).fill(denProp(id, prop))), scatter, altar: denProp(id, 'seat'), seat: { side: seat.shade[0], back: seat.back },
   };
 }
@@ -123,9 +127,11 @@ export const dwellers = (r: RegionId): MobId[] => [...new Set(floorsOf(r).flatMa
 
 /** 사냥터의 첫 층 번호 */
 export const firstFloor = (r: RegionId): number => ALL_FLOORS.findIndex((f) => f.region === r);
-/** 이 큰 사냥터에 딸린 곁 사냥터. 호랑이굴에만 있는 곳은 어디에도 딸리지 않는다 */
-export const densIn = (r: RegionId): DenId[] => DEN_IDS.filter((id) => denOf(id).land === r);
+/** 이 큰 사냥터의 둘레에 있는 곁 사냥터. 호랑이굴에만 있는 곳과 따로 묶은 곳은 어디에도 딸리지 않는다 */
+export const densIn = (r: RegionId): DenId[] => DEN_IDS.filter((id) => denOf(id).land === r && !denOf(id).ring);
 /** 이야기 밖의 사냥터인지. 곁 사냥터와 호랑이굴에만 있는 곳이다 */
 export const isDen = (r: RegionId): r is DenId => (ALL_DENS as RegionId[]).includes(r);
+/** 이 사냥터를 묶은 것. 땅에 딸린 곳이면 없다 */
+export const ringOf = (r: RegionId): RingId | undefined => (isDen(r) ? denOf(r).ring : undefined);
 /** 곁 사냥터면 딸린 큰 사냥터, 아니면 그대로 */
 export const landOf = (r: RegionId): StoryRegion => (isDen(r) ? denOf(r).land : r);

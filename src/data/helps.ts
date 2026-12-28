@@ -57,6 +57,11 @@ export const HELP_SKILLS: Record<HelpSkill, MobSkillDef> = {
   rainrinse: { name: '단비 뿌리기', fx: 'raincloud', reach: 'mates', power: 0, washes: true, heal: 0.06 },
   vshape: { name: '앞장서 날기', fx: 'gust', reach: 'mates', power: 0, gives: { status: 'dodge', turns: 1, chance: 1 } },
   wetgrip: { name: '발목 잡기', fx: 'splash', reach: 'any', power: 0.8, gives: { status: 'frost', turns: 2, chance: 0.9 } },
+  berryshare: { name: '잘 익은 딸기 나누기', fx: 'heal', reach: 'mates', power: 0, heal: 0.09 },
+  luckydice: { name: '좋은 눈 굴려 주기', fx: 'diceroll', reach: 'self', power: 0, rouses: 12 },
+  stickthrow: { name: '던져지기', fx: 'yutthrow', reach: 'front', power: 0.8 },
+  doorgift: { name: '문 앞에 두고 가기', fx: 'poof', reach: 'self', power: 0, brings: 'wine', uses: 1 },
+  eyesting: { name: '눈 맵게 하기', fx: 'onionmist', reach: 'front', power: 0.45, gives: { status: 'sooty', turns: 1, chance: 0.7 } },
   // 싸울 때의 폭죽은 제 목숨과 바꾸는 것이라 훨씬 세다
   lastspark: { name: '작은 폭죽', fx: 'firecracker', reach: 'all', power: 0.6 },
   // 처음 만나는 길동무다. 금이 끊이지 않게 하는 것은 나중에 만나는 것의 몫으로 남긴다
@@ -82,5 +87,6 @@ export const HELPS: Partial<Record<MobId, MobSkillId>> = {
   gnat: 'sipshare', mudskipper: 'mudspray',
   xpheasant: 'rewindtape', clawdino: 'widengap', crestdino: 'marchhorn', pterosaur: 'wingscare', penguin: 'icesplash', camel: 'watershare', cloudsheep: 'sheepcount', wildgoose: 'vshape', cloudjelly: 'rainrinse',
   foldcrane: 'wishfold',
+  shieldkite: 'barricade', snakeberry: 'berryshare', dicesnake: 'luckydice', yutstick: 'stickthrow', onion: 'eyesting', alleycat: 'doorgift',
   mini: 'ironbite',
 };

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ATLAS, bossSheet, mobSheet } from '../src/assets';
 import { habitsOf, planFoe, startBattle } from '../src/core/battle';
-import { makeHero } from '../src/core/party';
+import { makeHero, spiritFlag } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
 import { knownRegions, newRun, openBattle, raiseFlag, tally, enter, type Run } from '../src/core/run';
 import { openYard, rivalsOf } from '../src/core/yard';
 import type { MobId, StanceId, StatusId } from '../src/core/types';
 import { BESTIARY_IDS } from '../src/data/bestiary';
-import { ARTS, BUILDS, CLASSES, CLASS_IDS, type ArtDef } from '../src/data/classes';
+import { ARTS, BUILDS, CLASSES, CLASS_IDS, SPIRIT_IDS, type ArtDef } from '../src/data/classes';
 import { ALL_DENS } from '../src/data/dens';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
@@ -57,6 +57,7 @@ function veteran(): Run {
   // 굴에만 있는 사냥터는 그 층까지 내려가 보아야 안다
   tally(run, 'cave:best', 50);
   raiseFlag(run, 'scene:buddy');
+  for (const id of SPIRIT_IDS) raiseFlag(run, spiritFlag(id));
   return run;
 }
 

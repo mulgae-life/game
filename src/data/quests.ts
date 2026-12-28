@@ -1,4 +1,4 @@
-import type { DenId, ItemId, StoryRegion } from '../core/types';
+import type { DenId, ItemId, RingId, StoryRegion } from '../core/types';
 import { DEN_IDS, denOf } from './dens';
 import { REGION_IDS } from './floors';
 
@@ -18,8 +18,8 @@ export interface QuestDef {
   thanks: string;
   /** 이 사냥터(순서)까지 열려야 붙는다 */
   tier: number;
-  /** 게시판에서 묶어 놓는 땅 */
-  land: StoryRegion;
+  /** 게시판에서 묶어 놓는 땅이나 묶음 */
+  land: StoryRegion | RingId;
 }
 
 const OLD: Omit<QuestDef, 'land'>[] = [
@@ -39,10 +39,10 @@ const OLD: Omit<QuestDef, 'land'>[] = [
 
 /** 곁 사냥터의 부탁. 딸린 큰 사냥터의 주인을 이겨 그곳이 열리면 붙는다 */
 const pleaOf = (id: DenId): QuestDef[] => {
-  const { land, mobs, plea } = denOf(id);
+  const { land, ring, mobs, plea } = denOf(id);
   if (!plea) return [];
   const { mob, n, ...note } = plea;
-  return [{ ...note, id, need: { key: `kill:${mob}`, n, label: mobs[mob].name }, tier: REGION_IDS.indexOf(land) + 1, land }];
+  return [{ ...note, id, need: { key: `kill:${mob}`, n, label: mobs[mob].name }, tier: REGION_IDS.indexOf(land) + 1, land: ring ?? land }];
 };
 
 export const QUESTS: QuestDef[] = [...OLD.map((q) => ({ ...q, land: REGION_IDS[q.tier]! })), ...DEN_IDS.flatMap(pleaOf)].sort((a, b) => a.tier - b.tier);

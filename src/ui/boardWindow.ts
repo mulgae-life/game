@@ -1,6 +1,7 @@
 import { accept, finish, finished, fulfilled, posted, progress, underway } from '../core/deeds';
 import { lordsDown, openRegions, type Run } from '../core/run';
-import type { StoryRegion } from '../core/types';
+import type { RingId, StoryRegion } from '../core/types';
+import { RINGS, RING_IDS } from '../data/dens';
 import { REGIONS, REGION_IDS } from '../data/floors';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { BOSS_IDS } from '../data/mobs';
@@ -9,6 +10,9 @@ import { POSTS, type PostDef } from '../data/story/board';
 import { about, button, el, keepFocus, tab, uiSound } from './dom';
 import { openWindow } from './window';
 import { jeon } from './words';
+
+/** 부탁을 묶어 놓는 땅. 어느 땅에도 딸리지 않은 묶음도 따로 놓는다 */
+type Land = StoryRegion | RingId;
 
 const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.flatMap((id) => (q.reward.items?.[id] ? `${ITEMS[id].name} ${q.reward.items[id]}개` : []))].join(', ');
 
@@ -36,14 +40,16 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
       /** 전에 끝낸 부탁. 방금 끝낸 것까지 뒤로 보내면 이어 누르던 자리에 다른 부탁이 온다 */
       const gone = (q: QuestDef): boolean => run.quests[q.id]?.done === true && !thanked.has(q.id);
       /** 이 땅의 부탁. 맡아도 자리를 옮기지 않고, 전에 끝낸 것만 뒤로 간다 */
-      const notices = (r: StoryRegion): QuestDef[] => {
-        const all = QUESTS.filter((q) => q.land === r && (q.tier <= tier || run.quests[q.id]));
+      const notices = (r: Land): QuestDef[] => {
+        const up = posted(run, tier);
+        const all = QUESTS.filter((q) => q.land === r && (up.includes(q) || run.quests[q.id]));
         return [...all.filter((q) => !gone(q)), ...all.filter(gone)];
       };
-      const fresh = (r: StoryRegion): number => posted(run, tier).filter((q) => q.land === r).length;
-      const lands = REGION_IDS.filter((r) => notices(r).length > 0);
+      const fresh = (r: Land): number => posted(run, tier).filter((q) => q.land === r).length;
+      const lands = [...REGION_IDS, ...RING_IDS].filter((r) => notices(r).length > 0);
+      const nameOf = (r: Land): string => (r in RINGS ? RINGS[r as RingId] : REGIONS[r as StoryRegion]).name;
       /** 고른 갈피. null이면 맡은 부탁이다. 맡은 것이 없으면 새 부탁이 붙은 가장 먼 땅부터 연다 */
-      let land: StoryRegion | null = underway(run).length > 0 ? null : (lands.findLast((r) => fresh(r) > 0) ?? null);
+      let land: Land | null = underway(run).length > 0 ? null : (lands.findLast((r) => fresh(r) > 0) ?? null);
       const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
 
@@ -116,7 +122,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
           return;
         }
         const list = lands.length < 2 ? [...underway(run), ...posted(run, tier), ...finished(run)] : land ? notices(land) : mine();
-        const leaf = (to: StoryRegion | null, name: string, n: string, said: string): HTMLElement =>
+        const leaf = (to: Land | null, name: string, n: string, said: string): HTMLElement =>
           tab([name, n !== '' && el('small', '', n)], to === land, () => {
             land = to;
             keepFocus(draw);
@@ -125,7 +131,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
           el('p', 'gear-sub full', `붙어 있는 부탁이다. 한 번에 ${QUEST_LIMIT}개까지 맡는다.`),
           ...(lands.length < 2 ? [] : [el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '땅' } },
             leaf(null, '맡은 부탁', `${underway(run).length}/${QUEST_LIMIT}`, `맡은 부탁, ${QUEST_LIMIT}개 가운데 ${underway(run).length}개`),
-            ...lands.map((r) => leaf(r, REGIONS[r].name, fresh(r) > 0 ? String(fresh(r)) : '', fresh(r) > 0 ? `${REGIONS[r].name}, 새 부탁 ${fresh(r)}개` : REGIONS[r].name)))]),
+            ...lands.map((r) => leaf(r, nameOf(r), fresh(r) > 0 ? String(fresh(r)) : '', fresh(r) > 0 ? `${nameOf(r)}, 새 부탁 ${fresh(r)}개` : nameOf(r))))]),
           ...(list.length > 0 ? list.map(questRow) : [el('p', 'gear-sub full', '맡은 부탁이 없다. 땅을 고르면 붙어 있는 부탁이 보인다.')]),
         );
       };

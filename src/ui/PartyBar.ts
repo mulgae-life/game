@@ -1,5 +1,5 @@
 import { EXP_PER_LEVEL } from '../core/battle';
-import { nameByArt, statsOf, titleOf, type Flags } from '../core/party';
+import { lastArt, nameByArt, rankOf, statsOf, titleOf, type Flags } from '../core/party';
 import type { ClassId, Hero, Rank, StatusId, Unit } from '../core/types';
 import { statusOf } from '../data/status';
 import { button, el, icon } from './dom';
@@ -33,7 +33,7 @@ export function heroVital(h: Hero, flags: Flags): Vital {
 export function unitVital(u: Unit): Vital {
   const status = Object.keys(u.status) as StatusId[];
   const layers = Object.fromEntries(status.filter((s) => statusOf(s).stacks).map((s) => [s, u.mem[s] ?? 1]));
-  return { uid: u.uid, cls: u.cls!, rank: u.arts.length as Rank, name: u.name, title: nameByArt(u.cls!, u.arts.at(-1)), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status, layers, named: u.mem.named ?? 0 };
+  return { uid: u.uid, cls: u.cls!, rank: rankOf(u), name: u.name, title: nameByArt(u.cls!, lastArt(u)), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status, layers, named: u.mem.named ?? 0 };
 }
 
 interface Cell {

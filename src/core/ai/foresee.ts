@@ -8,8 +8,8 @@ import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/s
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
-  aimable, answer, around, avengers, backOf, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
-  REST_GAIN, SURE, SWING_GAIN, feedable, munch,
+  aimable, answer, envenom, fangOf, around, avengers, backOf, buckers, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
+  REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, weep,
 } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
@@ -137,6 +137,8 @@ function happen(d: Deed): void {
   if (elemOf(cmd) === 'fire') flutter(d);
   if (ahead) {
     revenge(d, hitBy(b, u, before));
+    kicked(d);
+    weep(b, d.ev);
     bounce(d);
   }
   if (rackets(cmd)) scatter(d);
@@ -193,6 +195,12 @@ function revenge({ b, u }: Deed, hit: string[]): void {
     f.mem.bit = b.round;
     suffer(u, plainDamage(b, f, u, f.atk * TRAITS.avenge.by, { kind: 'hit' }));
   }
+}
+
+/** 먼저 움직인 조랑말을 가까이서 친 사람이 걷어차인다 */
+function kicked({ b, u }: Deed): void {
+  for (const f of buckers(b, u)) suffer(u, plainDamage(b, f, u, f.atk * TRAITS.kickback.by, { kind: 'hit' }));
+  for (const x of b.units) delete x.mem.kicked;
 }
 
 /** 가까이서 눌린 것이 튕겨 올라 덮친다 */
@@ -353,6 +361,8 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   if (ahead && stood && near) recoil(b, d.ev, u, to, dealt);
   if (ahead && n > 0) {
     expose(d.ev, to);
+    // 되차는 것은 먼저 움직인 뒤에만 찬다. 앞섰는지 모르면 차지 않는 것으로 본다
+    if (leads(now, u, stance, cmd, to) <= 0) to.mem.acted = b.round;
     if (to.hp > 0) flinch(b, d.ev, u, to, took, { duo: cmd.kind === 'combo', elem, move: bonus ? 0 : moveNo(cmd, stance), near });
   }
   // 훔친 것을 안은 왕은 크게 얻어맞는 순간 떨어뜨린다
@@ -371,6 +381,7 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
     onTurn.set(to.uid, left(onTurn.get(to.uid)!, least));
     if (n > 0 && id === 'chime') refill(d.ev, u, u.maxMp * TRAITS.chime.by);
     if (to.hp > 0) {
+      if (n > 0 && near) sniff(u, to);
       if (n > 0) crack(d.ev, to);
       seethe(d.ev, to);
       if (n > 0) unhook(b, d.ev, to);
@@ -400,12 +411,18 @@ function blast(d: Deed, u: Unit): void {
 
 /** 기본 공격. 맞힐 때마다 마력이 돌아오고 칼에 바른 독이 묻는다. 숨어 있던 것은 드러난다 */
 function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
-  const { b, u, ahead, ev } = d;
+  const { b, u, stance, ahead, ev } = d;
   const blows = guess(d, cmd, to);
-  for (const n of blows) {
-    land(d, to, n, { near: true, own: true });
-    if (ahead && n > 0 && to.hp > 0) coat(ev, u, bearer(b, to));
-  }
+  // 뱀의 기운은 기본 공격에서 처음 맞은 한 대에만 실린다
+  const first = cmd.kind === 'attack' ? blows.findIndex((n) => n > 0) : -1;
+  blows.forEach((n, i) => {
+    // 이미 중독된 적에게는 독이 한 번 더 듣고, 아니면 새로 걸린다
+    const stung = i === first && has(bearer(b, to), 'poison');
+    land(d, to, n, { near: true, own: true, burst: stung ? fangOf(b, u, to, stance) : 0 });
+    if (!ahead || n <= 0 || to.hp <= 0) return;
+    if (i === first && !stung) envenom(b, ev, u, to);
+    coat(ev, u, bearer(b, to));
+  });
   refill(ev, u, u.maxMp * SWING_GAIN * blows.filter((n) => n > 0).length);
   if (ahead) clearStatus(b, ev, u, 'hide');
 }

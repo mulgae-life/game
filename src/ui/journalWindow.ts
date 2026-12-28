@@ -1,13 +1,13 @@
 import { fulfilled, progress, underway } from '../core/deeds';
-import { befriending, bondOf, count, knownRegions, madeRegions, met, type Run } from '../core/run';
+import { befriending, bondOf, count, knownRegions, madeRegions, met, ringAt, type Run } from '../core/run';
 import { goalOf } from '../core/story';
 import { finished, leadsOf, type Lead } from '../core/tales';
-import type { MobId, RegionId, StoryRegion } from '../core/types';
+import type { MobId, RegionId, RingId, StoryRegion } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { CAVE } from '../data/cave';
-import { DEEP_DENS } from '../data/dens';
+import { DEEP_DENS, RINGS, RING_IDS } from '../data/dens';
 import { FEATS } from '../data/feats';
-import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
+import { REGIONS, REGION_IDS, densIn, landOf, ringOf } from '../data/floors';
 import { followable } from '../data/buddies';
 import { MOBS, isBoss } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
@@ -50,7 +50,7 @@ export function journalWindow(run: Run): Promise<void> {
       let more = false;
       const here = regionNow(run);
       /** 도감에서 보고 있는 땅. 호랑이굴에만 있는 곳은 어느 땅에도 딸리지 않아 따로 모은다 */
-      let land: StoryRegion | 'cave' = REGIONS[here].deep ? 'cave' : landOf(here);
+      let land: StoryRegion | RingId | 'cave' = REGIONS[here].deep ? 'cave' : (ringOf(here) ?? landOf(here));
       const tabs = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div', 'stack');
 
@@ -126,8 +126,8 @@ export function journalWindow(run: Run): Promise<void> {
         }, { cls: 'leaf' });
         return present([
           el('p', 'gear-sub full', `물리친 것 ${all.filter((id) => wins(id) > 0).length}/${all.length}. ${befriending(run) ? `사귄 것 ${all.filter((id) => bondOf(run, id) > 0).length}/${all.filter(followable).length}. ` : ''}그림을 누르면 자세히 본다.`),
-          lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => leaf(REGIONS[r].name, r)), DEEP_DENS.some((id) => known.includes(id)) && leaf(CAVE.name, 'cave')),
-          ...(land === 'cave' ? DEEP_DENS : [land, ...densIn(land)]).filter((r) => known.includes(r)).map(page),
+          lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => leaf(REGIONS[r].name, r)), ...RING_IDS.filter((r) => ringAt(run, r).length > 0).map((r) => leaf(RINGS[r].name, r)), DEEP_DENS.some((id) => known.includes(id)) && leaf(CAVE.name, 'cave')),
+          ...(land === 'cave' ? DEEP_DENS : land in RINGS ? ringAt(run, land as RingId) : [land as StoryRegion, ...densIn(land as StoryRegion)]).filter((r) => known.includes(r)).map(page),
           left > 0 && el('p', 'gear-sub full', `아직 가 보지 못한 곳에 ${left}가지가 더 있다.`),
         ]);
       };

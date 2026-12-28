@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet, POSE } from '../../assets';
 import { hangs } from '../../core/battle';
+import { rankOf } from '../../core/party';
 import type { MobId, Rank, StanceId, StatusId, Unit } from '../../core/types';
 import { MOBS, isBoss } from '../../data/mobs';
 import { statusOf } from '../../data/status';
@@ -9,7 +10,7 @@ import { flairOf, type Dip } from './acts';
 import { SWAY } from './Effects';
 import { formsOf, inked, shared, type Box, type Head, type Stood, type Tag } from './tags';
 
-export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow' | 'hang' | 'buried' | 'fix';
+export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow' | 'hang' | 'buried' | 'fix' | 'hush' | 'upset';
 
 export interface Spot {
   x: number;
@@ -59,7 +60,7 @@ const PERCH = { lift: 18, up: 56, w: 30, h: 5, end: 4 };
 /** 갈라진 반쪽이 땅 위로 내놓는 몸의 몫 */
 const HALF = 0.62;
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
-const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle', burst: 'hurt', tangled: 'hurt', dizzy: 'hurt', stuck: 'hurt', drop: 'hurt', gag: 'hurt', stamp: 'cast', tea: 'idle', bow: 'ready', hang: 'hurt', buried: 'hurt', fix: 'hurt' };
+const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 'idle', lean: 'ready', back: 'ready', fall: 'hurt', tail: 'strike', eat: 'strike', spit: 'strike', strike: 'cast', cast: 'ready', fly: 'idle', crash: 'hurt', hide: 'ready', pulled: 'hurt', dark: 'idle', parry: 'ready', trance: 'idle', burst: 'hurt', tangled: 'hurt', dizzy: 'hurt', stuck: 'hurt', drop: 'hurt', gag: 'hurt', stamp: 'cast', tea: 'idle', bow: 'ready', hang: 'hurt', buried: 'hurt', fix: 'hurt', hush: 'hurt', upset: 'hurt' };
 
 const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
@@ -105,9 +106,9 @@ function mobBody(u: Unit): Body {
   return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, cut, frame: (p) => base + at(p) };
 }
 
-export function bodyOf(scene: Phaser.Scene, u: Unit, rankOf: (cls: keyof typeof HERO_ROW) => Rank): Body {
-  if (u.cls) return heroBody(u.cls, u.arts.length as Rank, false);
-  if (u.look) return heroBody(u.look, rankOf(u.look), true);
+export function bodyOf(scene: Phaser.Scene, u: Unit, rankBy: (cls: keyof typeof HERO_ROW) => Rank): Body {
+  if (u.cls) return heroBody(u.cls, rankOf(u), false);
+  if (u.look) return heroBody(u.look, rankBy(u.look), true);
   const body = u.mob! in ATLAS.bosses ? bossBody(scene, u.mob!, u.form) : mobBody(u);
   // 몹의 그림은 왼쪽을 본다. 거들러 온 길동무는 적을 보게 뒤집는다
   return u.side === 'enemy' ? body : { ...body, flip: true, wide: [body.wide[1], body.wide[0]] };
