@@ -4,7 +4,7 @@ import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import { leftIn, prizeOf } from '../core/room';
 import {
-  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
+  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, heed, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
 import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf } from '../core/story';
 import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
@@ -464,7 +464,7 @@ export class Walk implements FieldHooks {
     for (const id of run.charms.filter((c) => flagged(run, `owe:${c}`))) await this.charm(id);
     for (const id of SPIRIT_IDS.filter((s) => flagged(run, `owe:${s}`))) {
       this.h.sound.jingle('item');
-      await spiritWindow(run, id);
+      if (await spiritWindow(run, id)) heed(run, id);
       lowerFlag(run, `owe:${id}`);
       this.h.shell.log.add(`${josa(SPIRITS[id].name, '이', '가')} ${CLASSES[SPIRITS[id].cls].name}의 몸에 배었다`, 'gold');
       this.h.save();

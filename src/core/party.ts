@@ -72,6 +72,13 @@ export const lastArt = (u: Pick<Unit, 'arts'>): ArtId | undefined => rankArts(u)
 export const spiritFlag = (id: SpiritId): string => `spirit:${id}`;
 /** 띠의 신에게서 받아 이 직업의 몸에 깃든 기운 */
 export const spiritsOf = (cls: ClassId, flags: Flags): SpiritId[] => SPIRIT_IDS.filter((id) => SPIRITS[id].cls === cls && flags.includes(spiritFlag(id)));
+/** 이 기운을 듣겠다고 골랐다는 깃발 */
+export const heedFlag = (id: SpiritId): string => `heed:${id}`;
+/** 받은 기운 가운데 지금 듣는 하나. 고르지 않았으면 먼저 받은 것이다 */
+export function heededOf(cls: ClassId, flags: Flags): SpiritId | undefined {
+  const own = spiritsOf(cls, flags);
+  return own.find((id) => flags.includes(heedFlag(id))) ?? own[0];
+}
 
 type Worn = Pick<Hero, 'cls' | 'rank' | 'slots'>;
 /** 이 사람이 적에게 그 상태를 걸 수 있게 하는 재주가 있는지. 재주가 듣는 기술도 끼워야 한다 */
@@ -107,7 +114,8 @@ export function makeHero(cls: ClassId, uid: string, level = START_LEVEL, name = 
 /** 싸울 때의 모습. 설 자리는 싸움을 여는 쪽이 정한다 */
 export function heroUnit(h: Hero, flags: Flags = [], strung: CharmId[] = []): Unit {
   const s = statsOf(h);
-  const arts = [...artsOf(h, flags), ...spiritsOf(h.cls, flags)];
+  const spirit = heededOf(h.cls, flags);
+  const arts = [...artsOf(h, flags), ...(spirit ? [spirit] : [])];
   return {
     uid: h.uid, side: 'ally', name: h.name, cls: h.cls, form: 0, look: null, level: h.level, exp: h.exp,
     hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, atk: s.atk, def: s.def, spd: s.spd,

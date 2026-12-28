@@ -39,7 +39,7 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
   const hit = (x: Unit): number => {
     const dealt = blow ? hurt(b, ev, u, x, comboForce(u, mate) * comboRate(blow, targets.length), { kind: 'skill', raw: true, sure: true, pure: blow.pure, elem: blow.elem, wide: c.target === 'foes', lit: has(mate, 'moonlit'), duo: true }) : 0;
     // 둘이 함께 때린 것이다
-    if (dealt > 0) mark(b, mate, x);
+    if (dealt > 0) mark(b, mate, x, false, true);
     return dealt;
   };
   if (blow?.times) {

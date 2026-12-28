@@ -220,6 +220,14 @@
   line-height: 1.15;
   text-shadow: none;
 }
+/* 칸 사이나 끝에 어느 쪽인지 적는 눈금. 서로 따낸 판과, 가운데에서 두 쪽으로 기우는 것 */
+.boss-dial.sided {
+  grid-auto-columns: auto;
+  justify-content: start;
+}
+.boss-dial.sided i {
+  width: calc(4 * var(--u));
+}
 /* 앞으로 할 일을 칸마다 한 글자로 적은 차례표. 지금 칸은 밝게, 지난 칸은 흐리게, 가장 아픈 칸은 붉게 적는다 */
 .boss-dial.listed {
   grid-auto-columns: auto;

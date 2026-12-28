@@ -2,7 +2,7 @@ import { ARTS } from '../../data/classes';
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
 import type { Battle, Command, Order, StanceId, Unit } from '../types';
 import { again, biters, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
@@ -46,11 +46,19 @@ function dealOf(v: View, stance: StanceId, cmd: Command): number {
   return (STANCES[readAs(v.b, stance)].deal * gallop * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
 }
 
-/** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘치거나 딱지가 뒤집힐지는 한 대의 세기에 달려 있어, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
-function sent(v: View, { cmd, later }: Idea, h: Idea['hits'][number], stance: StanceId): number {
-  if (later) return h.n;
+/** 의리가 듣는 몫. 나보다 먼저 움직여 다른 사람을 때릴 적이면 그만큼 더 아프게 친다 */
+export function loyalty(v: View, stance: StanceId, cmd: Command, f: Unit): number {
+  if (!v.me.arts.includes('loyal') || (cmd.kind !== 'attack' && cmd.kind !== 'skill') || bullied(v.turn, v.me, f)) return 1;
+  const struck = 1 - v.threats.reduce((n, t) => (t.from === f.uid && t.to !== v.me.uid ? n * (1 - t.odds * t.lands) : n), 1);
+  return struck > 0 ? 1 + ARTS.loyal.by * struck * (1 - sooner(v, stance, cmd, f)) : 1;
+}
+/** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘치거나 딱지가 뒤집힐지는 한 대의 세기에 달려 있고, 손을 낸 왕에게는 자세가 곧 손이라, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
+function sent(v: View, i: Idea, h: Idea['hits'][number], stance: StanceId): number {
+  return i.later ? h.n : posed(v, i, h, stance) * loyalty(v, stance, i.cmd, h.to);
+}
+function posed(v: View, { cmd }: Idea, h: Idea['hits'][number], stance: StanceId): number {
   const { id } = traitOf(h.to) ?? {};
-  if ((id !== 'thick' && id !== 'overflow' && id !== 'flip') || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
+  if ((id !== 'thick' && id !== 'overflow' && id !== 'flip' && handOf(v.turn, h.to) < 0) || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
   const sum = (pose: StanceId): number => blowsOf(v.turn, v.me, { ...cmd, target: h.to.uid }, pose).reduce((n, x) => n + x, 0);
   const plain = sum('normal');
   // 보통 자세로 한 대도 들어가지 않으면 치명타가 보태는 평균만 얹는다
@@ -138,7 +146,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   n += courtWorth(v, order, struck) - dozeCost(v, order);
   // 뱀의 기운은 맹공으로 칠 때 독을 남기거나, 남아 있던 독을 한 번 더 듣게 한다
   if (i.cmd.kind === 'attack' && mark && i.hits.some((h) => h.n > 0)) n += harmWorth(v, Math.min(mark.hp, fangOf(v.turn, v.me, atTurn(v, mark), stance)));
-  for (const h of i.haste) n += h.worth * sooner(v, stance, i.cmd, h.than);
+  for (const h of i.haste) n += h.worth * sooner(v, stance, i.cmd, h.than, h.plan);
   // 버티는 것은 이번 턴에 받을 것까지 모두 받은 몸으로 셈한다
   const hp = unitOf(v.b, v.me.uid).hp - i.paid;
   if (dealt > 0 && i.back > 0) n += hpWorth(v, v.me, hp, Math.min(v.me.maxHp, hp + dealt * i.back));
@@ -267,7 +275,7 @@ const best = (list: readonly Weighed[]): Weighed | null => list.reduce<Weighed |
 const before = (b: Battle, u: Unit, given: Orders, { stance, cmd }: Order): string =>
   [...(living(b, 'enemy').some((f) => traitOf(f)?.id === 'probe') ? [stance === 'normal'] : []), ...Object.entries(given).filter(([uid, o]) => turnOf(b, unitOf(b, uid), o.stance, o.cmd) > turnOf(b, u, stance, cmd)).map(([uid]) => uid), ...living(b, 'enemy').filter((f) => traitOf(f)?.id === 'dart').map((f) => leads(b, u, stance, cmd, f).toFixed(1))].join();
 
-function decide(b: Battle, u: Unit, given: Orders, { lead, auto }: { lead: boolean; auto: boolean }, free: readonly Unit[]): Order {
+function decide(b: Battle, u: Unit, given: Orders, { lead, bag, auto }: { lead: boolean; bag: boolean; auto: boolean }, free: readonly Unit[]): Order {
   if (hushed(b, u)) return quiet(b, u);
   if (!canAct(u) || has(u, 'charm') || living(b, 'enemy').length === 0) return REST;
   const v = survey(b, u, given, free, auto);
@@ -287,7 +295,7 @@ function decide(b: Battle, u: Unit, given: Orders, { lead, auto }: { lead: boole
   const list = poses.flatMap((stance): Weighed[] => {
     const { line, w } = at({ ...PLAIN, stance });
     // 자세가 달라도 차례는 대개 같다. 모든 자세를 한꺼번에 셈하므로 차례마다 한 번이면 된다
-    const all = lines.get(line) ?? weigh(w, ideasOf(w, lead));
+    const all = lines.get(line) ?? weigh(w, ideasOf(w, bag));
     lines.set(line, all);
     return all.filter((x) => poses.length === 1 || x.order.stance === stance).map((x) => ({ ...x, line }));
   });
@@ -324,15 +332,16 @@ export function soften(b: Battle, orders: Orders): Orders {
   }));
 }
 
-/** 이미 정한 명령을 보고 나머지 사람의 명령을 함께 고른다. lead는 가방과 합격기까지 맡는다 */
+/** 이미 정한 명령을 보고 나머지 사람의 명령을 함께 고른다. lead는 합격기까지 맡고, 가방은 손이 큰 사람이 있으면 그 사람이 맡는다 */
 export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: Unit | null = null): Orders {
   const plan: Orders = { ...given };
   const others = (u: Unit): string => JSON.stringify(without(plan, u.uid));
   /** 저마다 고를 때 본 남의 명령 */
   const known = new Map<string, string>();
+  const keeper = lead && (who.find((u) => u.arts.includes('bighand') && canAct(u) && !has(u, 'charm')) ?? lead);
   const choose = (u: Unit, free: readonly Unit[]): void => {
     known.set(u.uid, others(u));
-    plan[u.uid] = decide(b, u, without(plan, u.uid), { lead: u === lead, auto: lead !== null }, free);
+    plan[u.uid] = decide(b, u, without(plan, u.uid), { lead: u === lead, bag: u === keeper, auto: lead !== null }, free);
   };
   // 혼자 고를 때는 다시 볼 것이 없다
   for (let pass = who.length > 1 ? 0 : PASSES - 1; pass < PASSES; pass++) {

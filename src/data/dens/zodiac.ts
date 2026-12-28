@@ -5,7 +5,7 @@ import type { DenDef } from './def';
 // 새해의 책력에 도장을 찍어 줄 열두 띠의 마당 가운데 앞의 네 곳. 신마다 설 놀이 하나로 겨룬다
 
 /** 그 사람이 꼭 하는 말. 그가 주인공이면 제 입으로 한다 */
-const always = (cls: ClassId, mate: string, hero = mate): Step[] => [say(cls, mate, 'normal', { other: cls }), own(cls, hero)];
+export const always = (cls: ClassId, mate: string, hero = mate): Step[] => [say(cls, mate, 'normal', { other: cls }), own(cls, hero)];
 /** 도적이 신마다 묻는 말 */
 const why = (mate: string, hero: string): Step[] => always('rogue', mate, hero);
 

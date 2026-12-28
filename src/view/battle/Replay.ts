@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
 import { BUDDY, REST_GAIN } from '../../core/battle';
-import type { Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
+import type { ArtId, Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
 import { FEED } from '../../data/buddies';
 import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
@@ -9,7 +9,7 @@ import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
+import { ART_ACTS, COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
 import type { Effects } from './Effects';
 import { sheetOfIcon, type Body, type Fighter, type Spot } from './Fighter';
 import { arrange, isHit, partOf } from './order';
@@ -365,6 +365,8 @@ export class Replay {
         return v ? this.showTrip(v, together) : undefined;
       case 'quirk':
         return v ? this.showQuirk(v, e.trait) : undefined;
+      case 'art':
+        return v ? this.showArt(v, e.art) : undefined;
       case 'even':
         return this.showEven(e.shares);
       case 'become':
@@ -1122,6 +1124,16 @@ export class Replay {
     await this.fx.wait(q.fx ? this.impact(q.fx) : 200);
   }
 
+  /** 몸에 밴 기운이 이번 턴에 듣는다 */
+  private async showArt(v: Fighter, id: ArtId): Promise<void> {
+    const a = ART_ACTS[id];
+    if (!a) return;
+    void this.fxOn(a.fx, v);
+    this.fx.pop(v, a.word, '#f0d870', 1, -10);
+    this.cue(a.sfx);
+    await this.fx.wait(this.impact(a.fx));
+  }
+
   /** 붙어 선 것들이 체력을 고르게 나눈다 */
   private async showEven(shares: Extract<BattleEvent, { t: 'even' }>['shares']): Promise<void> {
     this.cue('heal', { rate: 1.3, volume: 0.5 });
@@ -1145,6 +1157,11 @@ export class Replay {
       if (sign.word) await this.fx.wait(280);
       this.cue(sign.sfx, { rate: 1 + (sign.climbs ?? 0) * now, volume: 0.6 });
       if (sign.fx) void this.fxOn(sign.fx, v);
+      if (sign.pose) {
+        this.engage(v);
+        v.pose(sign.pose);
+        this.later(v, 480, () => this.home(v));
+      }
       if (sign.word) {
         this.fx.sweep(v);
         this.fx.pop(v, sign.word, '#f0d870', 1);

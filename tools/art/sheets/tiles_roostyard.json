@@ -1,0 +1,212 @@
+{
+ "roostyard_base0": {
+  "x": 0,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_base1": {
+  "x": 25,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_base2": {
+  "x": 50,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge1": {
+  "x": 75,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge10": {
+  "x": 100,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge11": {
+  "x": 125,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge12": {
+  "x": 150,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge13": {
+  "x": 175,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge14": {
+  "x": 200,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge15": {
+  "x": 225,
+  "y": 0,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge2": {
+  "x": 0,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge3": {
+  "x": 25,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge4": {
+  "x": 50,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge5": {
+  "x": 75,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge6": {
+  "x": 100,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge7": {
+  "x": 125,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge8": {
+  "x": 150,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_edge9": {
+  "x": 175,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_extra0": {
+  "x": 200,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_extra1": {
+  "x": 225,
+  "y": 25,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_face0": {
+  "x": 0,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_face1": {
+  "x": 25,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_face2": {
+  "x": 50,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_floor0": {
+  "x": 75,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_floor1": {
+  "x": 100,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_floor2": {
+  "x": 125,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_floor3": {
+  "x": 150,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_floor4": {
+  "x": 175,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_floor5": {
+  "x": 200,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_path0": {
+  "x": 225,
+  "y": 50,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_path1": {
+  "x": 0,
+  "y": 75,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_path2": {
+  "x": 25,
+  "y": 75,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_path3": {
+  "x": 50,
+  "y": 75,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_top0": {
+  "x": 75,
+  "y": 75,
+  "w": 24,
+  "h": 24
+ },
+ "roostyard_top1": {
+  "x": 100,
+  "y": 75,
+  "w": 24,
+  "h": 24
+ }
+}

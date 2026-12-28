@@ -88,15 +88,18 @@ export const BACKDROP: Record<RegionId, string> = {
 
 /** 그 땅에 딸린 사냥터의 기술과 왕만 쓰는 효과 그림 */
 export const LAND_FX: Partial<Record<StoryRegion, string>> = { foxden: 'fx7', goblin: 'fx8', haunt: 'fx9', lake: 'fx10', void: 'fx11' };
-/** 따로 묶은 사냥터가 쓰는 효과 그림 */
-export const RING_FX: Record<RingId, string> = { zodiac: 'fx13' };
+/** 따로 묶은 사냥터가 쓰는 효과 그림. 묶음 안에서도 함께 지은 마당끼리 나눠 쓴다 */
+const [KITES, FAIRS] = [['fx13'], ['fx14', 'fx15']];
+export const RING_FX: Record<RingId, Partial<Record<DenId, string[]>>> = {
+  zodiac: { kitehill: KITES, longporch: KITES, yutfield: KITES, yarnyard: KITES, trickfair: FAIRS, roostyard: FAIRS, ballalley: FAIRS, fortuneyard: FAIRS },
+};
 /** 호랑이굴에만 있는 사냥터가 쓰는 효과 그림 */
 export const DEEP_FX = 'fx12';
 /** 곁 사냥터에서만 쓰는 그림. 처음에 모두 받으면 오래 걸리므로 들어설 때 받는다 */
 export const denSheets = (id: DenId): string[] => {
   const { king, land, deep, ring } = denOf(id);
-  const fx = deep ? DEEP_FX : ring ? RING_FX[ring] : LAND_FX[land];
-  return [`tiles_${id}`, `props_${id}`, BACKDROP[id], `mobs_${id}`, `boss_${king}`, ...(fx ? [fx] : [])];
+  const fx = deep ? [DEEP_FX] : ring ? RING_FX[ring][id] : [LAND_FX[land]];
+  return [`tiles_${id}`, `props_${id}`, BACKDROP[id], `mobs_${id}`, `boss_${king}`, ...(fx ?? []).filter((x) => x !== undefined)];
 };
 
 export function mobSheet(mob: MobId): MobSheet {

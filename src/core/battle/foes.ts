@@ -2,16 +2,16 @@ import { CLASSES } from '../../data/classes';
 import { charmOf } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import { MOBS, isBoss } from '../../data/mobs';
-import { MOB_SKILLS } from '../../data/skills';
+import { MOB_SKILLS, SKILLS } from '../../data/skills';
 import { SHARED, STATUSES, lendable } from '../../data/status';
 import { TRAITS, type Trait } from '../../data/traits';
 import { jeon, josa } from '../korean';
 import { chance, int, pick, weighted } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, MobId, MobSkillId, StanceId, StatusId, Tell, TraitId, Unit } from '../types';
-import { SCORCH, alight, enwrap, expose, fall, hurt, lose, mend, plainDamage, unclench, winded } from './damage';
+import { SCORCH, VOW, alight, enwrap, expose, fall, gulp, hurt, lose, mend, plainDamage, unclench, winded } from './damage';
 import { countered, stun } from './heroes';
 import { assails } from './skills';
-import { BAD, MAX_FOES, around, bearer, become, biterOf, buried, canAct, caught, cleanse, clearStatus, dozes, dragOut, flit, freeLane, hangs, has, held, hitters, joins, living, mobUnit, nested, placed, poised, proof, quarry, rangeOf, ratio, reachable, remains, seatOf, seated, setStatus, sings, spend, sting, summon, traitOf, unitOf, weakest } from './state';
+import { BAD, MAX_FOES, around, bearer, become, biterOf, buried, canAct, caught, cleanse, clearStatus, dozes, dragOut, flit, freeLane, hangs, has, held, hitters, joins, living, mobUnit, nested, placed, poised, proof, quarry, rangeOf, ratio, reachable, remains, seatOf, seated, setStatus, sings, skillNo, spend, sting, summon, traitOf, unitOf, watchedRow, weakest } from './state';
 
 // 적이 하려는 일을 정하고(예고) 실제로 움직인다
 
@@ -83,9 +83,21 @@ const OMENS: Partial<Record<TraitId, Tell>> = {
   harbor: { text: '촉수를 벌린다', tone: 'info' },
   parted: { text: '짝과 붙어 섰다', tone: 'info' },
   snarl: { text: '실을 엮는다', tone: 'info' },
+  ape: { text: '따라 할 참이다', tone: 'info' },
+  juggle: { text: '차이고 싶어 한다', tone: 'info' },
+  puppet: { text: '매어 둘 것이 없다', tone: 'info' },
+  dusky: { text: '그늘에 숨었다', tone: 'info' },
+  clang: { text: '속이 울린다', tone: 'info' },
+  beg: { text: '먹을 것을 찾는다', tone: 'info' },
+  cozy: { text: '포근해 보인다', tone: 'info' },
+  rub: { text: '지울 것을 찾는다', tone: 'info' },
+  refute: { text: '점괘를 고른다', tone: 'info' },
+  sieve: { text: '복을 거른다', tone: 'info' },
 };
 /** 기술을 쓰려는 턴에도 머리 위에 띄우는 말. 그 턴에 어떻게 맞설지가 이 말에 달렸다 */
-const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late', 'testrun', 'wish', 'famine', 'unstring', 'dread', 'hiccup', 'dice', 'mellow', 'peel', 'hitch', 'windguard'];
+const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late', 'testrun', 'wish', 'famine', 'unstring', 'dread', 'hiccup', 'dice', 'mellow', 'peel', 'hitch', 'windguard', 'vane', 'lucky', 'dusky', 'fry'];
+/** 복주머니의 그림마다 띄우는 말 */
+const POUCH = ['돈이 보인다', '떡이 보인다', '비어 보인다'];
 /** 양을 셀 때 하는 말과, 몇 번째인지 말할 때의 말 */
 const COUNTS = ['한', '두', '세', '네', '다섯'];
 const NTH = ['첫', ...COUNTS.slice(1)];
@@ -117,6 +129,11 @@ function omenOf(b: Battle, u: Unit, target: string | undefined): Tell | undefine
   if (trait?.id === 'dice') return { text: `눈이 ${u.mem.eye} 나왔다`, tone: u.mem.eye! >= BIG_EYE ? 'warn' : 'info' };
   if (trait?.id === 'mellow') return { text: u.form === 1 ? '다 익었다' : `${u.mem.left}턴 뒤 익는다`, tone: 'info' };
   if (trait?.id === 'peel') return { text: u.mem.shell ? `껍질이 ${u.mem.shell}겹이다` : '속이 드러났다', tone: 'info' };
+  if (trait?.id === 'vane') return { text: u.mem.side === 0 ? '앞줄을 본다' : '뒷줄을 본다', tone: 'warn' };
+  if (trait?.id === 'lucky') return { text: POUCH[u.form]!, tone: 'info' };
+  if (trait?.id === 'piggy') return { text: (u.mem.gulps ?? 0) >= TRAITS.piggy.hits ? '배가 부르다' : '돈 냄새를 맡는다', tone: 'info' };
+  if (trait?.id === 'fry') return { text: u.form === 1 ? '한쪽이 익었다' : '아직 덜 익었다', tone: 'info' };
+  if (trait?.id === 'sworn') return target ? VOW : { text: '싸울 데를 찾는다', tone: 'info' };
   // 소리를 내지 못하면 부르지도 못한다
   if (trait?.id === 'namecall') return target ? { text: '이름을 부른다', tone: 'warn' } : undefined;
   return trait && OMENS[trait.id];
@@ -145,6 +162,10 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
     return;
   }
   if (trait?.id === 'mirage') shape(ev, u, 1);
+  if (trait?.id === 'vane') {
+    u.mem.side = u.mem.side === 0 ? 1 : 0;
+    shape(ev, u, u.mem.side);
+  }
   if (trait?.id === 'unwind' && u.form === 1) {
     Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: trait.hint, tone: 'info' } });
     return;
@@ -241,9 +262,9 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
     u.tell = { text: hint, tone: 'info', target: to?.uid };
     return;
   }
-  // 다친 사람을 쫓거나 한 사람에게 들러붙거나 이름을 부르는 적은 누구에게 갈지 미리 알린다
+  // 다친 사람을 쫓거나 한 사람에게 들러붙거나 이름을 부르거나 끝장을 보려는 적은 누구에게 갈지 미리 알린다
   const look = trait?.id === 'sidelong' ? glance(b, u) : null;
-  const target = look ? look.prey.uid : trait?.id === 'namecall' ? callee(b, u)?.uid : trait?.id === 'hunter' || u.mem.latch ? foeTarget(b, u, 'near', seated(b, u.mem.latch)?.uid)?.uid : undefined;
+  const target = look ? look.prey.uid : trait?.id === 'namecall' ? callee(b, u)?.uid : trait?.id === 'hunter' || u.mem.latch || (trait?.id === 'sworn' && reachable(b, u, 'any').some((x) => seatOf(b, x) === u.mem.sworn)) ? foeTarget(b, u, 'near', seated(b, u.mem.latch)?.uid)?.uid : undefined;
   const omen = omenOf(b, u, target);
   u.plan = { kind: 'attack', target };
   if (omen) u.tell = { ...omen, target };
@@ -263,10 +284,13 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   else if (u.tell) u.tell.target = look.eyes.uid;
 }
 
-/** 모두 할 일을 정한 뒤에, 곁의 적이나 우리에게 손을 대는 것들이 움직인다. 얼레는 하나를 끌고, 말미잘은 하나를 숨기고, 윷가락은 한꺼번에 뒤집히고, 뜨개실은 둘을 엮는다 */
+/** 모두 할 일을 정한 뒤에, 곁의 적이나 우리에게 손을 대는 것들이 움직인다. 얼레는 하나를 끌고, 말미잘은 하나를 숨기고, 윷가락은 한꺼번에 뒤집히고, 뜨개실은 둘을 엮고, 꼭두각시는 하나에 줄을 맨다 */
 export function conspire(b: Battle, ev: BattleEvent[]): void {
   const foes = living(b, 'enemy');
-  for (const x of foes) delete x.mem.nest;
+  for (const x of foes) {
+    delete x.mem.nest;
+    delete x.mem.pulled;
+  }
   for (const x of foes) if (traitOf(x)?.id === 'hiccup') shape(ev, x, x.mem.hic === b.round ? 1 : 0);
   const sticks = foes.filter((x) => traitOf(x)?.id === 'toss');
   for (const x of sticks) shape(ev, x, chance(b.rng, 0.5) ? 1 : 0);
@@ -295,12 +319,74 @@ export function conspire(b: Battle, ev: BattleEvent[]): void {
         to.tell = { ...to.tell, text: '촉수 속에 숨었다', tone: 'info' };
       }
     }
+    if (id === 'puppet') tie(b, ev, u, mates);
     if (id === 'snarl') {
       const free = around(b, 'ally');
       if (free.length < 2 || free.some((x) => has(x, 'snagged'))) continue;
       const one = pick(b.rng, free);
       for (const x of [one, pick(b.rng, free.filter((y) => y !== one))]) setStatus(ev, x, 'snagged', 0);
     }
+  }
+}
+
+/** 그냥 치려는 곁의 적 하나에 줄을 맨다. 맨 턴에는 저는 치지 않는다. 기다렸다 되받아치려는 것과 왕에게는 매지 못한다 */
+function tie(b: Battle, ev: BattleEvent[], u: Unit, mates: readonly Unit[]): void {
+  const trait = traitOf(u);
+  const free = mates.filter((x) => canAct(x) && !has(x, 'charm') && !isBoss(x.mob) && !x.mem.pulled && x.plan?.kind === 'attack' && x.stance !== 'counter');
+  if (trait?.id !== 'puppet' || free.length === 0) return;
+  const to = pick(b.rng, free);
+  to.mem.pulled = seatOf(b, u);
+  to.tell = { ...to.tell, text: '매여서 두 번 친다', tone: 'warn' };
+  Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: '줄을 당긴다', tone: 'warn' } });
+  ev.push({ t: 'mobskill', uid: u.uid, skill: trait.skill, targets: [to.uid] });
+}
+/** 줄을 쥔 꼭두각시가 쓰러지거나 굳으면 매인 것이 풀려난다 */
+export function untie(b: Battle, ev: BattleEvent[]): void {
+  for (const x of living(b, 'enemy')) {
+    const by = seated(b, x.mem.pulled);
+    if (!by || (!by.gone && canAct(by) && !has(by, 'charm'))) continue;
+    delete x.mem.pulled;
+    x.tell = null;
+    if (x.mem.acted !== b.round) ev.push({ t: 'log', text: `${josa(x.name, '을', '를')} 당기던 줄이 풀렸다`, tone: 'good' });
+  }
+}
+/** 도로 꽂는 것에게 by가 건 나쁜 것을 by에게 옮긴다. 적이 거는 것만큼만 아프다. 누가 걸었는지 모르면 그대로 둔다 */
+export function rebut(b: Battle, ev: BattleEvent[], by?: Unit): void {
+  for (const u of living(b, 'enemy').filter((x) => traitOf(x)?.id === 'refute')) {
+    const put = BAD.filter((s) => u.mem[`back:${s}`] !== undefined);
+    for (const s of put) {
+      const turns = u.mem[`back:${s}`]!;
+      delete u.mem[`back:${s}`];
+      if (!by || by.hp <= 0 || !has(u, s)) continue;
+      clearStatus(b, ev, u, s);
+      if (s === 'stun') delete u.status.steady;
+      ev.push({ t: 'quirk', uid: u.uid, trait: 'refute' }, { t: 'log', text: `${josa(u.name, '이', '가')} ${josa(STATUSES[s].name, '을', '를')} ${by.name}에게 도로 꽂았다`, tone: 'bad' });
+      if (proof(by, s)) ev.push({ t: 'block', uid: by.uid });
+      else afflicted(ev, u, by, s, turns);
+    }
+  }
+}
+/** 우리가 되찾은 체력을 복조리가 걸러 가장 다친 적에게 준다. 굳으면 거르지 못한다. healed는 되찾은 체력을 모두 더한 것이다 */
+export function sift(b: Battle, ev: BattleEvent[], healed: number): void {
+  if (healed <= 0) return;
+  for (const u of living(b, 'enemy').filter((x) => traitOf(x)?.id === 'sieve' && canAct(x) && !has(x, 'charm'))) {
+    const low = weakest(living(b, 'enemy').filter((x) => x.hp < x.maxHp && !buried(x)));
+    if (!low) return;
+    ev.push({ t: 'quirk', uid: u.uid, trait: 'sieve' });
+    mend(ev, low, healed * TRAITS.sieve.by, { by: u.uid });
+  }
+}
+/** 던져졌던 원반이 돌아오며 뒷줄을 친다. 맞거나 굳었으면 돌아오지 못한다 */
+export function homing(b: Battle, ev: BattleEvent[]): void {
+  for (const u of living(b, 'enemy')) {
+    const trait = traitOf(u);
+    if (trait?.id !== 'boomerang' || u.mem.flown !== b.round) continue;
+    delete u.mem.flown;
+    if (!canAct(u) || has(u, 'charm') || !exposed(b).some((x) => x.row === 1)) continue;
+    u.mem.side = 1;
+    ev.push({ t: 'act', uid: u.uid });
+    foeSkill(b, ev, u, trait.back);
+    u.mem.side = 0;
   }
 }
 
@@ -350,6 +436,20 @@ const under = (b: Battle): Unit[] => b.units.filter((x) => x.hp > 0 && !x.gone &
 /** 이 사람에게 걸린, 잘라 낼 수 있는 좋은 상태 */
 const locks = (x: Unit): StatusId[] => (Object.keys(x.status) as StatusId[]).filter((s) => has(x, s) && lendable(s));
 
+/** 마지막에 쓴 기술이 있고, 그것이 기다리는 중이 아닌 사람인지 */
+const scrawled = (x: Unit): boolean => {
+  const id = skillNo(x.mem.wrote ?? 0);
+  return id !== undefined && (x.cooldown[id] ?? 0) === 0;
+};
+/** 문 사람이 마지막에 쓴 기술을 지운다. 노리던 사람이면 미리 알린 그 기술이다. 이미 기다리는 기술은 지울 것이 없다. 기다림은 턴이 끝날 때 걸린다 */
+function rubOut(ev: BattleEvent[], u: Unit, to: Unit): void {
+  const no = (u.plan?.kind === 'skill' && u.plan.target === to.uid ? u.mem.rubs : to.mem.wrote) ?? 0;
+  const id = skillNo(no);
+  if (!id || (to.cooldown[id] ?? 0) > 0) return;
+  to.mem.wiped = no;
+  ev.push({ t: 'quirk', uid: to.uid, trait: 'rub' }, { t: 'log', text: `${to.name}의 ${josa(SKILLS[id].name, '이', '가')} 지워졌다. 다음 턴에는 쓰지 못한다.`, tone: 'bad' });
+}
+
 /** 이번 턴에 제 성질을 부리려는지. 그러면 쓸 기술과 머리 위에 띄울 말을 돌려준다 */
 function quirkOf(b: Battle, u: Unit, trait: Trait): { skill: MobSkillId; tell: Tell } | null {
   switch (trait.id) {
@@ -377,6 +477,17 @@ function quirkOf(b: Battle, u: Unit, trait: Trait): { skill: MobSkillId; tell: T
       // 덮칠 줄에 아무도 없으면 남은 줄을 이어서 덮친다
       u.mem.side = exposed(b).some((x) => x.row === next) ? next : 1 - next;
       return { skill: trait.skill, tell: { text: u.mem.side === 0 ? '앞줄을 덮친다' : '뒷줄을 덮친다', tone: 'warn' } };
+    }
+    case 'boomerang':
+      u.mem.side = 0;
+      return { skill: trait.skill, tell: { text: '던져졌다 돌아온다', tone: 'warn' } };
+    case 'rub': {
+      const loud = drawn(b, u);
+      const inked = (loud ? [loud] : reachable(b, u, 'any')).filter(scrawled);
+      if (inked.length === 0) return null;
+      const to = pick(b.rng, inked);
+      u.mem.rubs = to.mem.wrote!;
+      return { skill: trait.skill, tell: { text: `'${SKILLS[skillNo(u.mem.rubs)!].name}' 지우기`, tone: 'warn', target: to.uid } };
     }
     case 'rainy':
       return living(b, 'ally').some((x) => !has(x, 'wet')) ? { skill: trait.skill, tell: { text: '비를 뿌리려 한다', tone: 'info' } } : null;
@@ -615,6 +726,7 @@ export function regroup(b: Battle, ev: BattleEvent[]): void {
   grant(b, ev);
   flit(b, ev);
   tumble(b, ev);
+  untie(b, ev);
   plummet(b, ev);
   resent(b);
   clearUp(b, ev);
@@ -762,7 +874,7 @@ function usurp(b: Battle, ev: BattleEvent[], u: Unit): void {
   ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} ${josa(out.name, '을', '를')} 둥지 밖으로 밀어냈다!`, tone: 'good' }, { t: 'leave', uid: out.uid });
 }
 
-/** 턴이 끝날 때 저마다 다시 갖추는 것. 맞지 않았으면 폭포를 한 칸 오르고, 떨어진 다리가 돋고, 새 집을 주워 쓰고, 조금 전으로 되감기고, 체력을 도로 채우고, 태엽이 풀리거나 감기고, 전구에 불이 들어온다 */
+/** 턴이 끝날 때 저마다 다시 갖추는 것. 맞지 않았으면 폭포를 한 칸 오르고, 떨어진 다리가 돋고, 새 집을 주워 쓰고, 조금 전으로 되감기고, 체력을 도로 채우고, 태엽이 풀리거나 감기고, 전구에 불이 들어온다. 그늘에 다시 숨고, 복주머니의 그림이 바뀐다 */
 export function restore(b: Battle, ev: BattleEvent[], u: Unit): void {
   const trait = traitOf(u);
   const turn = (form: number, text?: string, tone: 'good' | 'bad' = 'bad'): void => {
@@ -806,6 +918,8 @@ export function restore(b: Battle, ev: BattleEvent[], u: Unit): void {
     u.mem.left = (u.mem.left ?? 1) - 1;
     if (u.mem.left <= 0) turn(1, `${josa(u.name, '이', '가')} 빨갛게 익었다`, 'good');
   }
+  if (trait?.id === 'dusky' || trait?.id === 'beg') turn(0);
+  if (trait?.id === 'lucky') turn((u.form + 1) % POUCH.length);
   if (trait?.id === 'rehome' && u.form === 1) {
     u.mem.left = (u.mem.left ?? 1) - 1;
     if (u.mem.left > 0) return;
@@ -1036,7 +1150,9 @@ function grow(ev: BattleEvent[], u: Unit, { steps, how }: Extract<Trait, { id: '
 
 /** 호령한 사람이 있으면 그쪽으로 쏠린다. 없으면 표적이 된 사람이다. 밤눈이 밝은 적과 줄만 보는 적은 호령에 끌리지 않는다 */
 export function drawn(b: Battle, u: Unit): Unit | undefined {
-  const open = reachable(b, u, 'any');
+  const all = reachable(b, u, 'any');
+  // 한 줄만 보는 것은 등 뒤에서 부르는 소리를 듣지 못한다
+  const open = traitOf(u)?.id === 'vane' ? watchedRow(u, all) : all;
   const deaf = traitOf(u)?.id === 'seer' || traitOf(u)?.id === 'queue';
   return (deaf ? undefined : open.find((x) => has(x, 'taunt'))) ?? open.find((x) => has(x, 'marked'));
 }
@@ -1078,23 +1194,27 @@ export function lost(b: Battle, ev: BattleEvent[], u: Unit): void {
     ev.push({ t: 'interrupt', uid: u.uid });
   }
   const [id, seen] = [traitOf(u)?.id, around(b, 'ally')];
-  const why = id === 'dart' && seen.every((x) => x.mem.acted === b.round) ? '모두 먼저 움직여 허탕을 쳤다' : id === 'probe' && seen.length > 0 ? '빈틈을 찾지 못해 맴돈다' : '아무도 보이지 않아 두리번거린다';
+  const why = id === 'dart' && seen.every((x) => x.mem.acted === b.round) ? '모두 먼저 움직여 허탕을 쳤다' : id === 'probe' && seen.length > 0 ? '빈틈을 찾지 못해 맴돈다' : id === 'vane' && seen.length > 0 ? '보는 줄에 아무도 없어 헛돈다' : '아무도 보이지 않아 두리번거린다';
   ev.push({ t: 'log', text: `${u.name}, ${why}`, tone: 'plain' });
 }
 
-/** 가까이 다가가 때린다 */
-export function strike(b: Battle, ev: BattleEvent[], u: Unit, rate = 1, want?: string): void {
+/** 가까이 다가가 때린다. 때린 사람을 돌려준다 */
+export function strike(b: Battle, ev: BattleEvent[], u: Unit, rate = 1, want?: string): Unit | null {
   const to = foeTarget(b, u, 'near', want);
-  if (!to) return lost(b, ev, u);
+  if (!to) {
+    lost(b, ev, u);
+    return null;
+  }
   ev.push({ t: 'melee', uid: u.uid, target: to.uid });
   bite(b, ev, u, to, rate);
+  return to;
 }
 /** 다가선 사람을 이 힘으로 때린다 */
 function bite(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, rate: number): void {
   sink(b, ev, u, to, hurt(b, ev, u, to, u.atk * rate, { kind: 'hit' }));
   countered(b, ev, u, to);
 }
-/** 물고 난 뒤에 벌어지는 일. 문 만큼 배에 모으거나, 들러붙거나, 물고 늘어지거나, 자세를 무너뜨린다. 수비로 받아 내면 떨어진다 */
+/** 물고 난 뒤에 벌어지는 일. 문 만큼 배에 모으거나, 들러붙거나, 물고 늘어지거나, 자세를 무너뜨리거나, 기술을 지우거나, 돈을 삼킨다. 수비로 받아 내면 떨어진다 */
 function sink(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, dealt: number): void {
   const trait = traitOf(u)?.id;
   if (u.hp <= 0 || to.side === u.side) return;
@@ -1103,6 +1223,8 @@ function sink(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, dealt: number): v
     ev.push({ t: 'quirk', uid: to.uid, trait });
   }
   const stuck = dealt > 0 && to.hp > 0 && to.stance !== 'guard';
+  if (trait === 'rub' && stuck && u.plan?.kind === 'skill') rubOut(ev, u, to);
+  if (trait === 'piggy' && dealt > 0) gulp(b, ev, u);
   if (trait === 'siphon' && dealt > 0) {
     u.mem.sac = (u.mem.sac ?? 0) + dealt * TRAITS.siphon.by;
     if (u.form === 0) {
@@ -1126,8 +1248,13 @@ function sink(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, dealt: number): v
   }
 }
 
-/** 기본 공격 한 번에 이어 때리는 힘. 맨 앞이 첫 대다. 여러 발로 차는 몹, 맞은 것을 흉내 내는 몹, 앞을 따라 무는 몹, 두 번 움직이는 깨진 몹이 있다 */
+/** 기본 공격 한 번에 이어 때리는 힘. 맨 앞이 첫 대다. 줄에 매인 것은 한 대를 더 친다 */
 export function volley(u: Unit): [number, ...number[]] {
+  const own = flails(u);
+  return u.mem.pulled ? [...own, own[0]] : own;
+}
+/** 제 버릇대로 이어 때리는 힘. 여러 발로 차는 몹, 맞은 것을 흉내 내는 몹, 앞을 따라 무는 몹, 두 번 움직이는 깨진 몹이 있다 */
+function flails(u: Unit): [number, ...number[]] {
   const { by, hits } = TRAITS.flurry;
   if (traitOf(u)?.id === 'flurry') return [by, ...Array.from({ length: hits - 1 }, () => by)];
   if (u.mem.mimic) return [Math.min(TRAITS.parrot.most, 1 + (u.mem.mimic * TRAITS.parrot.by) / u.atk)];
@@ -1139,9 +1266,12 @@ export function volley(u: Unit): [number, ...number[]] {
   return u.mem.twice ? [1, 0.8] : [1];
 }
 
-/** 뒤이어 더 때린다. 때릴 사람이 없으면 그친다 */
-export function again(b: Battle, ev: BattleEvent[], u: Unit, rates: readonly number[]): void {
-  for (const rate of rates) if (u.hp > 0 && living(b, 'ally').length > 0 && quarry(b, u, 'near').length > 0) strike(b, ev, u, rate);
+/** 뒤이어 더 때린다. 때릴 사람이 없으면 그친다. want는 줄에 매여 이어서 치는 같은 사람이고, 그 사람이 쓰러지거나 숨으면 그친다 */
+export function again(b: Battle, ev: BattleEvent[], u: Unit, rates: readonly number[], want?: string): void {
+  for (const rate of rates) {
+    if (u.hp <= 0 || quarry(b, u, 'near').length === 0 || (want && !reachable(b, u, 'any').some((x) => x.uid === want))) return;
+    strike(b, ev, u, rate, want);
+  }
 }
 
 /** 곁에 있어야 하는 몹이 사라져 쓰지 못하게 된 기술을 거둔다 */
@@ -1200,9 +1330,13 @@ export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
     case 'attack': {
       if (trait?.id === 'train') u.mem.bit = b.round;
       if (hangs(u)) alight(b, ev, u);
+      if (trait?.id === 'ape' && !aped(b)) {
+        ev.push({ t: 'log', text: `${u.name}, ${b.prior ? '가만히 따라 한다' : '따라 할 사람이 없어 두리번거린다'}`, tone: 'plain' });
+        return;
+      }
       const [first, ...rest] = volley(u);
-      strike(b, ev, u, first, plan.target);
-      again(b, ev, u, rest);
+      const to = strike(b, ev, u, first, plan.target);
+      again(b, ev, u, rest, u.mem.pulled ? to?.uid : undefined);
       return;
     }
     case 'skill':
@@ -1210,8 +1344,12 @@ export function foeAct(b: Battle, ev: BattleEvent[], u: Unit): void {
       foeSkill(b, ev, u, plan.skill, plan.target);
       if ((trait?.id === 'bloom' || trait?.id === 'mayfly') && plan.skill === trait.skill && u.hp > 0) wither(ev, u);
       if (trait?.id === 'cuckoo' && plan.skill === trait.skill) forsake(b, ev, u, trait.egg);
+      if (trait?.id === 'boomerang' && plan.skill === trait.skill && u.hp > 0) u.mem.flown = b.round;
   }
 }
+
+/** 따라쟁이가 지금 움직이면 칠지. 바로 앞에 나선 우리 한 사람이 쳤어야 한다 */
+export const aped = (b: Battle): boolean => b.prior !== null && assails(b.prior.cmd);
 
 /** 할 일을 다 하고 진다. 쓰러뜨린 것이 아니라 얻을 것이 없다 */
 export function wither(ev: BattleEvent[], u: Unit): void {
@@ -1279,7 +1417,7 @@ export function skillAim(b: Battle, u: Unit, id: MobSkillId, want?: string): Uni
     case 'front': {
       // 공을 굴리는 것은 앞줄과 뒷줄을 번갈아 덮친다
       const line = exposed(b).filter((x) => x.row === (u.mem.side ?? 0));
-      return line.length > 0 ? line : exposed(b);
+      return line.length > 0 || traitOf(u)?.id === 'vane' ? line : exposed(b);
     }
     default: {
       const to = foeTarget(b, u, s.reach, want);
@@ -1360,15 +1498,21 @@ function afflict(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, id: MobSkillId
     if (MOB_SKILLS[id].power === 0 && !friendly) ev.push({ t: 'miss', uid: to.uid });
     return;
   }
-  if (g.status === 'burn') sting(ev, to, 'burn', g.turns, u.atk * SCORCH);
-  else if (g.status === 'poison') sting(ev, to, 'poison', g.turns, to.maxHp * 0.06);
-  // 묶인 사람을 또 묶어 아무것도 못 하게 하지 않는다
-  else if (g.status === 'stun') {
-    if (has(to, 'steady')) return;
-    setStatus(ev, to, 'stun', g.turns);
-    to.status.steady = g.turns + 3;
-  } else setStatus(ev, to, g.status, g.turns);
+  if (!afflicted(ev, u, to, g.status, g.turns)) return;
   if (!friendly && has(to, g.status)) mirror(b, ev, u, to, g);
+}
+
+/** 적이 상태 하나를 건다. 버티는 사람을 또 묶지는 못해 false를 돌려준다 */
+function afflicted(ev: BattleEvent[], u: Unit, to: Unit, status: StatusId, turns: number): boolean {
+  if (status === 'burn') sting(ev, to, 'burn', turns, u.atk * SCORCH);
+  else if (status === 'poison') sting(ev, to, 'poison', turns, to.maxHp * 0.06);
+  // 묶인 사람을 또 묶어 아무것도 못 하게 하지 않는다
+  else if (status === 'stun') {
+    if (has(to, 'steady')) return false;
+    setStatus(ev, to, 'stun', turns);
+    to.status.steady = turns + 3;
+  } else setStatus(ev, to, status, turns);
+  return true;
 }
 
 /** 우리 쪽에서 적에게 나쁜 상태를 건다. 화상과 독은 거는 쪽의 힘만큼 아프다 */

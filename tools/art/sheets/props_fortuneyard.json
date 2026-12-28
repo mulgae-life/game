@@ -1,0 +1,56 @@
+{
+ "fortuneyard_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 146
+ },
+ "fortuneyard_sieves": {
+  "x": 0,
+  "y": 147,
+  "w": 48,
+  "h": 68
+ },
+ "fortuneyard_tables": {
+  "x": 49,
+  "y": 147,
+  "w": 54,
+  "h": 66
+ },
+ "fortuneyard_lamp0": {
+  "x": 104,
+  "y": 147,
+  "w": 36,
+  "h": 64
+ },
+ "fortuneyard_lamp1": {
+  "x": 0,
+  "y": 216,
+  "w": 36,
+  "h": 64
+ },
+ "fortuneyard_bowls": {
+  "x": 37,
+  "y": 216,
+  "w": 36,
+  "h": 62
+ },
+ "fortuneyard_cakes": {
+  "x": 74,
+  "y": 216,
+  "w": 48,
+  "h": 58
+ },
+ "fortuneyard_pots": {
+  "x": 0,
+  "y": 281,
+  "w": 58,
+  "h": 52
+ },
+ "fortuneyard_jars": {
+  "x": 59,
+  "y": 281,
+  "w": 48,
+  "h": 44
+ }
+}

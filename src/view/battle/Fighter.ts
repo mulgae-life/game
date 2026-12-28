@@ -10,7 +10,7 @@ import { flairOf, type Dip } from './acts';
 import { SWAY } from './Effects';
 import { formsOf, inked, shared, type Box, type Head, type Stood, type Tag } from './tags';
 
-export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'bow' | 'hang' | 'buried' | 'fix' | 'hush' | 'upset';
+export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'gulp' | 'bow' | 'hang' | 'buried' | 'fix' | 'hush' | 'upset';
 
 export interface Spot {
   x: number;
@@ -363,7 +363,7 @@ export class Fighter {
   get stood(): Stood {
     const icon = this.tagIcon.visible ? TELL : 0;
     const wide = this.forms.map((f) => icon + (f === '' ? 0 : this.tag.setText(f).width));
-    return { ...this.head, body: this.hidden ? null : this.box, bar: this.bar && !this.hidden ? this.barBox : null, lord: this.boss, wide };
+    return { ...this.head, body: this.hidden ? null : this.box, bar: this.bar && !this.hidden ? this.barBox : null, lord: this.boss, face: flairOf(this).face, wide };
   }
 
   /** 제자리에 선 몸의 네모 */

@@ -158,6 +158,22 @@ export const TRAITS = {
   snarl: T({ name: '실 엮기', by: 0.35, desc: '턴마다 두 사람을 실로 엮는다. 한 사람이 맞으면 다른 사람도 그 {by%}만큼 다친다.', tip: '엮인 둘이 함께 막는다. 이것을 잡거나 굳히면 풀린다.' }),
   peel: T({ name: '겹겹 껍질', hits: 3, turns: 1, desc: '껍질이 {hits}겹이고 한 대에 한 겹씩 벗겨진다. 다 벗기기 전에는 거의 다치지 않고, 가까이서 벗긴 사람은 눈물이 나 앞이 흐려진다.', tip: '멀리서 벗긴다. 여러 번 치면 빨리 벗겨진다.' }),
   aloof: T({ name: '제멋대로', by: 0.8, hits: 2, turns: 3, desc: '건드리지 않으면 {turns}턴 뒤에 선물을 두고 떠난다. 건드리면 턴마다 {hits}번씩 할퀸다.', tip: '내버려 두고 나머지부터 잡는다' }),
+  ape: T({ name: '따라쟁이', desc: '저보다 바로 앞에 움직인 사람을 따라 한다. 그 사람이 쳤으면 치고, 쉬거나 고쳤으면 가만히 있는다.', tip: '이것 바로 앞에 치지 않을 사람을 둔다' }),
+  boomerang: T({ name: '되돌아오기', desc: '앞줄을 치고, 턴이 끝날 때 돌아오며 뒷줄을 친다', tip: '던져진 뒤에 맞히면 떨어져 돌아오지 못한다. 이것보다 늦게 움직인다.' }),
+  juggle: T({ name: '이어 차기', by: 0.25, most: 1.75, desc: '한 턴에 먼저 친 사람 하나마다 {by%}씩 더 다친다. 합격기는 한 사람으로 센다. {most}배까지고, 턴이 바뀌면 처음부터다.', tip: '여럿이 한 턴에 몰아 친다. 가장 센 사람이 맨 나중에 친다.' }),
+  puppet: T({ name: '줄 인형', desc: '턴마다 곁의 적 하나에 줄을 매어, 같은 사람을 한 번 더 때리게 한다', tip: '줄을 쥔 이것부터 잡거나 굳힌다. 매인 적이 움직이기 전이면 줄이 풀린다.' }),
+  sworn: T({ name: '끝장 보기', desc: '저를 마지막으로 때린 사람을 쫓아가 때린다. 뒷줄에 있어도 찾아간다.', tip: '튼튼한 사람이 마지막에 친다' }),
+  dusky: T({ name: '그늘', by: 0.4, desc: '이번 턴에 우리가 불이나 번개를 쓰기 전에는 피해가 {by%}만 들어간다', tip: '불이나 번개를 먼저 쓴다. 불빛이 비추면 그 턴에는 누가 쳐도 온전히 듣는다.' }),
+  vane: T({ name: '한쪽 보기', by: 1.35, desc: '앞줄과 뒷줄을 번갈아 본다. 보고 있는 줄만 때리고, 등진 줄이 치면 {by}배로 다친다. 둘이 함께 치는 합격기도 {by}배다.', tip: '등진 줄이 친다. 보고 있는 줄에 선 사람은 수비로 받는다.' }),
+  clang: T({ name: '울림', by: 0.3, desc: '맞아서 깎인 체력의 {by%}가 곁의 적 모두에게 울린다', tip: '이것을 가장 세게 친다. 맨 나중에 잡는다.' }),
+  beg: T({ name: '먹을 것 앞에서', desc: '저보다 먼저 누가 물건을 쓰면 그 턴에는 덤비지 않고 쳐다본다', tip: '선공 자세로 떡이나 식혜를 먹는다' }),
+  cozy: T({ name: '포근함', turns: 1, desc: '가까이서 친 사람은 졸린다', tip: '멀리서 친다. 졸리면 다음 턴에 쉬거나 막지 않는다.' }),
+  rub: T({ name: '지우기', turns: 1, desc: '한 사람이 마지막에 쓴 기술을 지워 다음 턴에 쓰지 못하게 한다', tip: '무엇을 지울지 머리 위에 뜬다. 그 사람이 수비로 받으면 지워지지 않는다.' }),
+  fry: T({ name: '앞뒤로 익기', by: 0.06, hits: 2, desc: '불 기술에 맞을 때마다 한쪽이 익는다. {hits}쪽이 다 익으면 바로 쓰러지고 모두 체력을 {by%} 되찾는다.', tip: '불 기술로 두 번 지진다. 화상으로는 익지 않는다.' }),
+  piggy: T({ name: '저금통', by: 0.5, hits: 3, desc: '때릴 때마다 돈을 삼킨다. {hits}번이면 배가 부르고, 깨뜨리면 삼킨 것보다 {by%} 더 나온다.', tip: '배가 부를 때까지 두었다가 깬다' }),
+  lucky: T({ name: '무엇이 나올까', by: 1, desc: '턴마다 주머니의 그림이 돈, 떡, 꽝의 차례로 바뀐다. 쓰러뜨린 턴의 그림대로 나온다.', tip: '돈이나 떡이 보이는 턴에 쓰러뜨린다' }),
+  refute: T({ name: '도로 꽂기', desc: '저에게 걸린 나쁜 상태를 건 사람에게 도로 꽂는다', tip: '아무것도 걸지 말고 때리기만 한다' }),
+  sieve: T({ name: '복 거르기', by: 0.25, desc: '우리가 되찾은 체력의 {by%}만큼 가장 다친 적을 고친다', tip: '이것부터 잡는다. 서 있는 동안에는 덜 고친다. 굳히면 그친다.' }),
 } satisfies Record<TraitId, TraitDef>;
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -216,6 +232,13 @@ export type Trait =
   /** 혼자 남아 떠나며 두고 가는 것과, 그때 적는 말. 이름 뒤에 이어진다 */
   | { id: 'dread'; leaves: { item: ItemId; how: string } }
   | { id: 'tug' | 'windguard' | 'reel' | 'hiccup' | 'sidelong' | 'long' | 'mellow' | 'dice' | 'kickback' | 'toss' | 'hitch' | 'harbor' | 'parted' | 'snarl' | 'peel' }
+  | { id: 'ape' | 'juggle' | 'sworn' | 'dusky' | 'vane' | 'clang' | 'beg' | 'cozy' | 'fry' | 'piggy' | 'refute' | 'sieve' }
+  /** 던져지며 쓰는 기술과, 돌아오며 쓰는 기술 */
+  | { id: 'boomerang'; skill: MobSkillId; back: MobSkillId }
+  /** 줄을 당길 때 보이는 기술과, 마지막에 쓴 것을 지우는 기술 */
+  | { id: 'puppet' | 'rub'; skill: MobSkillId }
+  /** 떡 그림일 때 나오는 물건 */
+  | { id: 'lucky'; item: ItemId }
   /** 건드렸을 때 적는 말과, 떠나며 두고 가는 것과 그때 적는 말. 적는 말은 이름 뒤에 이어진다 */
   | { id: 'aloof'; wakes: string; leaves: { item: ItemId; how: string } };
 

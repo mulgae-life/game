@@ -1,12 +1,12 @@
-import type { Orders } from '../core/ai';
+import { loyalty, type Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, nested, oddsOf, poised, proof, reachable, ready, readyLinks, seated, skillTargets, skims, stockOf, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, borrowed, bossUnit, bullied, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, nested, oddsOf, poised, portions, proof, reachable, ready, readyLinks, seated, skillTargets, skims, stockOf, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { FEED } from '../data/buddies';
-import { CLASSES, SLOTS } from '../data/classes';
+import { ARTS, CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
-import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
+import { COMBOS, ELEMS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, MobId, Order, SkillId, StanceId, Unit } from '../core/types';
 import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, outcome, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
@@ -644,11 +644,21 @@ export class BattlePanel {
     const a = this.action;
     const guest = this.guest(a, this.aimed);
     if (guest) return el('span', 'info-sum', `따라올 확률 ${percent(oddsOf(this.turn!.b, guest))}`);
-    const { turn, me } = this.sight();
+    const sight = this.sight();
+    const { turn, me } = sight;
     const amount = this.aimed ? forecast(turn, me, this.orderFor(this.aimed)) : null;
     const healing = a.kind === 'skill' && SKILLS[a.skill].mend !== undefined;
     // 날쌘 적은 처음 오는 한 대를 피하고, 수를 읽는 왕은 흘려 낸다
-    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : a.kind === 'attack' && this.stance === 'counter' ? '맞으면' : '피해'} 약 ${amount}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : (this.hitch(a)?.sum ?? '피한다'))));
+    return amount !== null && el('span', 'info-sum', amount > 0 ? `${healing ? '회복' : a.kind === 'attack' && this.stance === 'counter' ? '맞으면' : '피해'} 약 ${amount}${this.spurred(sight, a, amount)}` : (this.rebuffed(a, this.aimed)?.sum ?? ((a.kind === 'skill' || a.kind === 'combo') && feedsOn(turn, me, { ...a, target: this.aimed! }) ? '먹는다' : (this.hitch(a)?.sum ?? '피한다'))));
+  }
+
+  /** 겨눈 적이 나보다 먼저 동료를 때릴 것 같으면 의리가 들을 때의 피해를 덧붙인다. 앞사람이 그 적을 멈추면 듣지 않으므로 이름을 함께 적는다 */
+  private spurred(v: View, a: Action, amount: number): string {
+    if (!this.aimed || (a.kind !== 'attack' && a.kind !== 'skill') || this.stance === 'counter') return '';
+    if (a.kind === 'skill' && (!SKILLS[a.skill].blow || SKILLS[a.skill].later)) return '';
+    const f = unitOf(v.turn, this.aimed);
+    // 이미 때린 적이면 예상 피해에 들어 있다
+    return !bullied(v.turn, v.me, f) && loyalty(v, this.stance, { ...a, target: f.uid }, f) > 1 + ARTS.loyal.by / 2 ? `, ${ARTS.loyal.name} ${Math.round(amount * (1 + ARTS.loyal.by))}` : '';
   }
 
   /** 겨눈 적에게 들어가지 않거나 덜 듣는 까닭 */
@@ -725,7 +735,7 @@ export class BattlePanel {
             const stops = distracted(b, guest) ? '받아먹느라 하려던 일을 잊는다. ' : guest.charging ? '기를 모으고 있어 멈추지 않는다. ' : '';
             return { name: `${ITEMS[a.item].name} 건네기`, note: old ? '이미 사귄 길동무' : '', desc: `${stops}${old ? '또 따라오면 정이 더 든다' : '크게 다칠수록, 나쁜 상태가 많을수록 잘 따라온다'}` };
           }
-          return { name: ITEMS[a.item].name, note: '', desc: a.item === FEED.item && this.feedable().length > 0 ? `${ITEMS[a.item].desc}. 적에게 건네면 길동무로 사귀기도 한다` : ITEMS[a.item].desc };
+          return { name: ITEMS[a.item].name, note: '', desc: a.item === FEED.item && this.feedable().length > 0 ? `${this.itemDesc(a.item)}. 적에게 건네면 길동무로 사귀기도 한다` : this.itemDesc(a.item) };
         }
         case 'rest':
           return { name: '쉬기', note: '', desc: `숨을 골라 마력을 ${percent(REST_GAIN)} 채운다. 한 번 더 누르면 쉰다` };
@@ -735,12 +745,21 @@ export class BattlePanel {
       }
     })();
     // 겨눈 대상은 그림 위의 화살표로만 보이므로 낭독기에는 이름으로 알린다
-    const target = !why && this.aimed && !this.wide(a) && a.kind !== 'rest' && a.kind !== 'flee' ? unitOf(b, this.aimed).name : null;
+    const shared = a.kind === 'item' && !this.guest(a, this.aimed) && portions(b, u, a.item, u).length > 1;
+    const target = !why && this.aimed && !this.wide(a) && a.kind !== 'rest' && a.kind !== 'flee' ? (shared ? '모두' : unitOf(b, this.aimed).name) : null;
     this.info.replaceChildren(
       el('p', 'info-head', el('b', '', text.name), target && el('span', 'aloud', `${target}에게`), text.note && el('span', 'info-note', text.note), !!text.mp && el('span', 'info-mp', `마력 ${text.mp}/${u.mp}`), why ? el('span', 'info-why', why) : same(a, this.action) && this.sum()),
       // 가방과 합격기는 펼쳤을 때부터 무엇을 하는지 알아야 고른다. 못 쓰는 것은 스스로 눌러 본 것이다
       explain(desc ?? (this.opening && !why && this.page === 'skills' && a.kind !== 'attack' ? this.guide() : null) ?? text.desc),
     );
+  }
+
+  /** 물건의 설명. 손이 큰 사람이 꺼내면 모두에게 나누어 돌아가는 몫을 적는다 */
+  private itemDesc(id: ItemId): string {
+    const { b, u } = this.turn!;
+    const { hp, mp, desc } = ITEMS[id];
+    const each = portions(b, u, id, u);
+    return each.length > 1 ? `모두의 ${hp ? '체력을' : '마력을'} ${percent((hp ?? mp ?? 0) * each[0]!.share)}씩 채운다` : desc;
   }
 
   /** 지금 알아야 할 것. 급한 것부터, 없으면 가르칠 것 */
@@ -767,7 +786,8 @@ export class BattlePanel {
     if (lead) return lead;
     if (this.stance === 'counter') return STANCES.counter.desc;
     if (has(u, 'hide')) return `숨어 있어 이번 공격은 ${STATUSES.hide.by}배로 들어간다`;
-    return hitch?.why ?? (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe, u))) ?? `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`;
+    const hue = borrowed(soon.turn, u);
+    return hitch?.why ?? (foe && (readStance(soon.turn, u, foe) ?? readNature(soon.turn, foe, u))) ?? (hue ? `${ELEMS[hue]} 속성을 흉내 내 ${percent(ARTS.mimicry.by)} 더 아프게 때린다` : `적을 눌러 때린다. 맞히면 마력이 ${percent(SWING_GAIN)} 돌아온다`);
   }
 
   /** 턴이 끝나면 정보 창이 열린다고 단추에 불을 켜 둔다 */

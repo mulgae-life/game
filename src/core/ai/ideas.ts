@@ -7,13 +7,13 @@ import { MOB_SKILLS, SKILLS, comboOf, givenTurns, masteryBoost, raisedAt, type C
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
-  BAD, aimable, around, assails, avengers, backOf, bearer, blockedBy, blowsOf, brimming, burning, burstBy, burstOf, called, callersOf, canAct, casts, comboHeal, comboSear, counterPower, critMean, dazesOn, delves, dive, dodges, ducks, elemOf, evades, extrasOf, fallen, feasted, forecast, has, healPower, hpSpend, itemTargets, karmaTo, lasts, leftover, linksOn, living, loaded, masteryLv, mended, missOf, mpCost, mpSpend, pierced, plainDamage, poisonTick, pressed, proof, rackets, ratio, reachable,
-  readerOf, ready, rinses, scorches, searOf, seen, sings, skillTargets, slips, smart, soaks, spares, spentOn, springy, stake, startled, stockOf, swings, tainted, tickOf, tiedTo, traitOf, unitOf, wastesHide, watched, weakest,
+  BAD, aimable, around, assails, avengers, backOf, bearer, blockedBy, blowsOf, brimming, burning, burstBy, burstOf, called, callersOf, canAct, casts, comboHeal, comboSear, counterPower, critMean, dazesOn, delves, dive, dodges, ducks, elemOf, evades, extrasOf, fallen, feasted, forecast, has, healPower, hpSpend, itemTargets, karmaTo, lasts, leftover, linksOn, living, loaded, masteryLv, mended, missOf, mpCost, mpSpend, pierced, plainDamage, poisonTick, portions, pressed, proof, rackets, ratio, reachable,
+  readerOf, ready, rinses, scorches, searOf, seen, sings, skillTargets, slips, smart, soaks, spares, spentOn, springy, rung, stake, startled, stockOf, swings, tainted, tickOf, tiedTo, traitOf, unitOf, wastesHide, watched, weakest,
   FULL, REST_GAIN, SCORCH, SURE, SWING_GAIN,
 } from '../battle';
-import type { Battle, Command, SkillId, StatusId, Unit } from '../types';
+import type { Battle, Command, Order, SkillId, StatusId, Unit } from '../types';
 import { karma } from './foresee';
-import { W, ails, ambush, atTurn, awaits, bite, bloom, danger, hazy, wiped, wishWorth, finds, halted, harmWorth, hpWorth, hush, incoming, isCaster, lifeWorth, menace, mpWorth, output, peril, rateOf, type View } from './view';
+import { W, ails, ambush, atTurn, awaits, bite, bloom, danger, hazy, wiped, wishWorth, finds, halted, harmWorth, hpWorth, hush, incoming, isCaster, lifeWorth, loosed, menace, mpWorth, output, peril, rateOf, type View } from './view';
 
 // 지금 고를 수 있는 일과 저마다의 값어치. 기술의 이름이 아니라 자료에 적힌 힘과 상태로 셈하므로 무엇을 끼워도 통한다
 
@@ -23,8 +23,8 @@ export interface Idea {
   hits: { to: Unit; n: number; burst?: number; burns?: boolean; last?: number; top?: number }[];
   /** 피해 말고 얻는 것에서 치르는 값을 뺀 것 */
   gain: number;
-  /** 그 사람보다 먼저 움직여야 얻는 것 */
-  haste: { than: Unit; worth: number }[];
+  /** 그 사람보다 먼저 움직여야 얻는 것. plan은 그 사람이 이미 정한 일이라, 그 일의 차례와 견준다 */
+  haste: { than: Unit; worth: number; plan?: Order }[];
   /** 거는 체력 */
   paid: number;
   /** 이 일 때문에 내가 더 맞게 되는 피해 */
@@ -72,8 +72,10 @@ function touchCost(v: View, i: Idea, f: Unit): number {
   if (!i.near || has(v.me, 'vajra')) return 0;
   const numb = traitOf(f)?.id === 'battery' && f.form === 1 && !has(v.me, 'steady') ? harmWorth(v, rateOf(v, v.me)) * TRAITS.battery.turns : 0;
   const itch = traitOf(f)?.id === 'rash' && !has(v.me, 'curse') ? ails(v, v.me, 'curse', Math.min(TRAITS.rash.turns, v.long)) : 0;
+  // 졸리면 다음 턴에 쉬거나 막지 못한다
+  const doze = traitOf(f)?.id === 'cozy' ? ails(v, v.me, 'drowsy', TRAITS.cozy.turns) : 0;
   const scorch = scorches(f) && !has(v.me, 'burn') ? smart(v.me, 'burn', f.atk * SCORCH) * Math.min(TRAITS.ignite.turns + 1, v.long) : 0;
-  return numb + itch + hpWorth(v, v.me, v.me.hp - scorch, v.me.hp);
+  return numb + itch + doze + hpWorth(v, v.me, v.me.hp - scorch, v.me.hp);
 }
 /** 번개를 삼킨 것은 다치지 않고 불이 켜져 세진다 */
 function addSpark(v: View, i: Idea, targets: readonly Unit[]): void {
@@ -114,6 +116,86 @@ function addFolds(v: View, i: Idea): void {
   const full = (atTurn(v, crane).mem.folds ?? 0) + n >= hits;
   // 아직 다 접지 못했으면, 다 접을 때쯤 적들이 반쯤 다쳐 있을 것으로 본다
   i.gain -= full ? wishWorth(v, (f) => i.hits.find((h) => h.to === f)?.n ?? 0) : (n / hits) * harmWorth(v, v.foes.reduce((sum, f) => sum + f.maxHp, 0) * by * 0.5);
+}
+/** 꽹과리를 친 피해가 곁의 적에게 울린다 */
+function addRing(v: View, i: Idea): void {
+  if (i.later) return;
+  for (const h of [...i.hits]) for (const { to, n } of h.n > 0 ? rung(v.b, h.to, Math.min(h.n, h.to.hp)) : []) {
+    const x = i.hits.find((y) => y.to.uid === to.uid);
+    if (x) x.n += n;
+    else i.hits.push({ to, n });
+  }
+}
+/** 불에 한쪽씩 익는 것. 다 익히면 바로 쓰러지고 모두 기운을 차린다. 한쪽만 익혀도 그만큼 가까워진다 */
+function addGrill(v: View, i: Idea): void {
+  if (i.later) return;
+  for (const h of i.hits) {
+    if (!h.burns || h.n <= 0 || traitOf(h.to)?.id !== 'fry') continue;
+    if ((atTurn(v, h.to).mem.cooked ?? 0) + 1 >= TRAITS.fry.hits) {
+      Object.assign(h, { burst: Infinity, last: 0 });
+      for (const m of v.mates) mendWorth(v, i, m, m.maxHp * TRAITS.fry.by);
+    } else i.gain += harmWorth(v, Math.max(0, h.to.hp - h.n)) / TRAITS.fry.hits;
+  }
+}
+/** 불이나 번개로 그늘을 비추면 뒤이어 치는 사람들의 공격이 온전히 듣는다 */
+function addLight(v: View, i: Idea): void {
+  const elem = elemOf(i.cmd);
+  if (i.later || i.hits.length === 0 || (elem !== 'fire' && elem !== 'bolt')) return;
+  const dark = v.foes.filter((f) => traitOf(f)?.id === 'dusky' && atTurn(v, f).mem.lit !== v.b.round);
+  if (dark.length === 0) return;
+  for (const m of v.mates) {
+    if (m.uid === v.me.uid || !acts(v, m)) continue;
+    const plan = v.given[m.uid];
+    const lost = plan ? shaded(v, m, plan, dark) : (rateOf(v, m) * (1 / TRAITS.dusky.by - 1) * dark.length) / v.foes.length;
+    i.haste.push({ than: m, worth: harmWorth(v, lost), plan });
+  }
+}
+/** 이 사람이 정한 일이 그늘에 가려 덜 들어가는 피해 */
+function shaded(v: View, m: Unit, { stance, cmd }: Order, dark: readonly Unit[]): number {
+  if ((cmd.kind !== 'attack' && cmd.kind !== 'skill') || (cmd.kind === 'attack' && stance === 'counter') || (cmd.kind === 'skill' && SKILLS[cmd.skill].later)) return 0;
+  const elem = elemOf(cmd);
+  if (elem === 'fire' || elem === 'bolt') return 0;
+  const me = unitOf(v.now, m.uid);
+  const aimed = cmd.kind === 'skill' && SKILLS[cmd.skill].target === 'foes' ? skillTargets(v.now, me, cmd.skill) : [unitOf(v.now, cmd.target ?? m.uid)];
+  return aimed.filter((f) => dark.some((x) => x.uid === f.uid)).reduce((n, f) => {
+    const dealt = forecast(v.now, me, { stance, cmd: { ...cmd, target: f.uid } }) ?? 0;
+    return n + Math.max(0, Math.min(f.hp, dealt / TRAITS.dusky.by) - dealt);
+  }, 0);
+}
+/** 끝장을 보려는 것을 먼저 치면, 이번 턴에 남을 노리던 것까지 나에게 온다 */
+function addVow(v: View, i: Idea): void {
+  if (i.later) return;
+  for (const h of i.hits) {
+    if (traitOf(h.to)?.id !== 'sworn' || h.n <= 0 || h.n * SURE >= h.to.hp) continue;
+    for (const t of v.threats) {
+      const m = t.from === h.to.uid && !t.wide && t.to !== v.me.uid ? v.mates.find((x) => x.uid === t.to) : undefined;
+      if (!m) continue;
+      const mine = plainDamage(v.b, h.to, v.me, (t.blow / Math.max(1, plainDamage(v.b, h.to, m, 1, { kind: 'hit' }))), { kind: 'hit' }) * t.odds;
+      i.haste.push({ than: h.to, worth: hpWorth(v, m, m.hp - t.amount, m.hp) - hpWorth(v, v.me, v.me.hp - mine, v.me.hp) - lifeWorth(v, 0.3) * falling(mine / v.me.hp) });
+    }
+  }
+}
+/** 던져진 원반은 그 뒤에 맞히면 돌아오지 못한다. 그래서 늦게 칠수록 뒷줄이 덜 맞는다 */
+function addDrop(v: View, i: Idea): void {
+  if (i.later) return;
+  for (const h of i.hits) {
+    const f = h.n > 0 && h.n * SURE < h.to.hp && traitOf(h.to)?.id === 'boomerang' ? v.acting.find((x) => x.uid === h.to.uid) : undefined;
+    if (!f) continue;
+    const worth = v.threats.filter((t) => t.from === f.uid).reduce((n, t) => {
+      const m = v.mates.find((x) => x.uid === t.to && x.row === 1);
+      return m ? n + hpWorth(v, m, m.hp - t.amount, m.hp) : n;
+    }, 0);
+    i.gain += worth;
+    i.haste.push({ than: f, worth: -worth });
+  }
+}
+/** 때리는 일에 새 성질들이 보태는 것 */
+function addQuirks(v: View, i: Idea): void {
+  addRing(v, i);
+  addGrill(v, i);
+  addLight(v, i);
+  addVow(v, i);
+  addDrop(v, i);
 }
 /** 남은 체력에 견준 몫이 이만한 한 대에, 운까지 따져 쓰러질 확률 */
 const falling = (share: number): number => Math.max(0, Math.min(1, (share - SURE) / (2 * (1 - SURE))));
@@ -195,10 +277,21 @@ const doom = (v: View, f: Unit, turns: number): number => (v.b.boss && f.mob !==
 
 /** 실로 이어져, 이것에게 건 나쁜 상태가 옮아 갈 다른 적들 */
 const wiredTo = (v: View, to: Unit): Unit[] => (traitOf(to)?.id === 'wired' ? v.foes.filter((x) => x.uid !== to.uid && !has(x, 'under')) : []);
+/** 건 것이 저에게 도로 꽂혀 잃을 몫. 굳거나 홀리면 그동안 아무것도 못 한다 */
+function backfire(v: View, s: StatusId, turns: number): number {
+  if (proof(v.me, s) || (s === 'stun' && has(v.me, 'steady'))) return 0;
+  if (s === 'stun' || s === 'charm') return harmWorth(v, rateOf(v, v.me)) * Math.min(turns, v.long);
+  const tick = s === 'burn' ? v.foes[0]!.atk * SCORCH : s === 'poison' ? v.me.maxHp * 0.06 : 0;
+  return ails(v, v.me, s, Math.min(turns, v.long)) + hpWorth(v, v.me, v.me.hp - tick * Math.min(turns, v.long), v.me.hp);
+}
 /** 상태 하나가 하는 일의 값어치. 실 나팔에 건 것은 곁의 적에게 건 값까지 더한다 */
 function addStatus(v: View, i: Idea, who: Unit, s: StatusId, turns: number, echoed = false): void {
   // 견줄 피해(rates)가 모두 끝낸 싸움의 것이라, 제 몸에 걸 때도 그 싸움의 나로 셈한다. 액막이가 서 있으면 적에게 거는 것은 그것이 받는다
   const to = bearer(v.b, unitOf(v.b, who.uid));
+  if (traitOf(to)?.id === 'refute' && BAD.includes(s)) {
+    i.gain -= backfire(v, s, turns);
+    return;
+  }
   if (!echoed && !statusOf(s).good) for (const x of wiredTo(v, to)) addStatus(v, i, x, s, turns, true);
   if (numbTo(to.mob, s)) return;
   const d = statusOf(s);
@@ -300,7 +393,7 @@ function addStun(v: View, i: Idea, to: Unit, turns: number): void {
   if (to.charging) return;
   if (has(to, 'steady') || has(to, 'stun')) return;
   const boss = to.mob === v.b.boss;
-  i.haste.push({ than: to, worth: halted(v, to) + (brimming(to) ? 0.35 : 0) });
+  i.haste.push({ than: to, worth: halted(v, to) + (brimming(to) ? 0.35 : 0) }, ...loosed(v, to));
   i.gain += hush(v, to, turns);
   // 주인은 이번 턴만 묶인다
   if (!boss) i.gain += danger(v, to) * Math.min(turns, v.long);
@@ -343,6 +436,12 @@ function lending(v: View, x: Unit): { boss: Unit; lent: number; interest: number
   const rule = boss && MOBS[boss.mob!].rule;
   return rule?.kind === 'loan' && casts(boss!, rule.lend) ? { boss: boss!, lent: Math.min(x.maxHp - x.hp, x.maxHp * rule.heals), interest: rule.interest } : null;
 }
+/** 이만큼 되찾으면 복조리가 걸러 가장 다친 적을 고칠 몫 */
+function siftedWorth(v: View, amount: number): number {
+  const low = weakest(v.foes);
+  const sieves = v.foes.filter((f) => traitOf(f)?.id === 'sieve' && canAct(f)).length;
+  return low && sieves > 0 ? harmWorth(v, Math.min(low.maxHp - low.hp, amount * TRAITS.sieve.by * sieves)) : 0;
+}
 /** 이만큼 고치는 값어치. 맞은 뒤에 고치면 이번 턴에 맞을 것까지 채운다. 한 실에 묶인 사람은 함께 낫는다 */
 function mendWorth(v: View, i: Idea, x: Unit, heal: number, shared = false): void {
   const amount = mended(x, heal);
@@ -356,7 +455,7 @@ function mendWorth(v: View, i: Idea, x: Unit, heal: number, shared = false): voi
     i.haste.push({ than: loan.boss, worth: hpWorth(v, x, x.maxHp - saved, x.maxHp) });
   }
   const later = filled(x.hp + (loan?.lent ?? 0) - Math.min(x.hp - 1, incoming(v, x.uid) * 0.7));
-  i.gain += later;
+  i.gain += later - siftedWorth(v, Math.min(x.maxHp - x.hp, amount));
   // 그냥 두면 이번 턴에 쓰러질 사람은 맞기 전에 고쳐야 산다
   const saves = lifeWorth(v, 0.2) * (peril(v, x.uid, x.hp) - peril(v, x.uid, Math.min(x.maxHp, x.hp + amount)));
   const by = foesOn(v, x);
@@ -383,7 +482,7 @@ function addWake(v: View, i: Idea, x: Unit): void {
 }
 
 /** 쓰러진 사람을 일으키는 값어치 */
-const raiseWorth = (v: View, x: Unit, share: number): number => lifeWorth(v, share) + harmWorth(v, (isCaster(x) ? x.maxMp * 0.3 : x.atk) * Math.min(3, v.long));
+const raiseWorth = (v: View, x: Unit, share: number): number => lifeWorth(v, share) + harmWorth(v, (isCaster(x) ? x.maxMp * 0.3 : x.atk) * Math.min(3, v.long)) - siftedWorth(v, x.maxHp * share);
 
 /** 내 차례가 왔을 때 서 있을 사람인지 */
 const up = (v: View, x: Unit): boolean => unitOf(v.turn, x.uid).hp > 0;
@@ -437,7 +536,8 @@ function skillIdeas(v: View, id: SkillId): Idea[] {
         i.hits.push({ to: x, n, burst, burns: s.blow.elem === 'fire', last: burst > 0 ? 0 : lastOf(v, i.cmd, x, n), top: topOf(v, i.cmd, x) });
         for (const l of links) if (l.share || l.longer || l.burst) i.gain += linkWorth(v, l, me, id, x);
       }
-      if (s.sting && !missed) {
+      if (s.sting && !missed && traitOf(host)?.id === 'refute') i.gain -= backfire(v, s.sting.status, burning(me, s.sting.turns));
+      else if (s.sting && !missed) {
         for (const y of [host, ...wiredTo(v, host)]) {
           i.gain += harmWorth(v, Math.min(y.hp, searOf(me, id, y).tick * longer(v, y, s.sting.status, burning(me, s.sting.turns) + 1)));
           addLinks(v, i, y, s.sting.status);
@@ -473,6 +573,7 @@ function skillIdeas(v: View, id: SkillId): Idea[] {
     addSpark(v, i, targets);
     addStartle(v, i);
     addFolds(v, i);
+    addQuirks(v, i);
     addBounce(v, i);
     addAnswer(v, i);
     addRevenge(v, i);
@@ -516,7 +617,7 @@ function reprisal(v: View, foe: Unit, times: number): number {
 
 /** 칼에 바른 독이 묻는 값어치. given은 막 바르려는 것이다 */
 const coatWorth = (v: View, f: Unit, given?: StatusId): number =>
-  has(v.me, 'venom') || given === 'venom' ? [f, ...wiredTo(v, f)].reduce((n, x) => n + harmWorth(v, Math.min(x.hp, smart(x, 'poison', poisonTick(v.me)) * longer(v, x, 'poison', SKILLS.venom.coat!.turns + 1))), 0) : 0;
+  traitOf(f)?.id === 'refute' ? (has(v.me, 'venom') || given === 'venom' ? -backfire(v, 'poison', SKILLS.venom.coat!.turns) : 0) : has(v.me, 'venom') || given === 'venom' ? [f, ...wiredTo(v, f)].reduce((n, x) => n + harmWorth(v, Math.min(x.hp, smart(x, 'poison', poisonTick(v.me)) * longer(v, x, 'poison', SKILLS.venom.coat!.turns + 1))), 0) : 0;
 /** 기본 공격이 맞을 때마다 얻는 것의 값어치. 되찾는 마력과 칼에서 묻는 독이다. 날쌘 적은 첫 대를 피한다 */
 function swingWorth(v: View, f: Unit, given?: StatusId): number {
   const n = swings(v.me, given).length - (ducks(v.turn, v.me, atTurn(v, f)) ? 1 : 0);
@@ -538,6 +639,7 @@ function attackIdeas(v: View): Idea[] {
     i.draws += reprisal(v, f, swings(me).length);
     addSpill(v, i);
     addFolds(v, i);
+    addQuirks(v, i);
     addBounce(v, i);
     addAnswer(v, i);
     return addDaze(v, addRevenge(v, i));
@@ -577,6 +679,7 @@ function comboIdea(v: View, c: ComboDef, mate: Unit, targets: Unit[]): Idea {
   addSpark(v, i, targets);
   addStartle(v, i);
   addFolds(v, i);
+  addQuirks(v, i);
   addAnswer(v, i, [v.me, mate]);
   addRevenge(v, i);
   if (c.raise) for (const x of fallen(v.b, 'ally')) i.gain += raiseWorth(v, x, c.raise);
@@ -594,8 +697,12 @@ function apt(v: View, d: ItemDef, x: Unit): boolean {
   if (d.raise) return fallen(v.now, 'ally').length > living(v.now, 'ally').filter((u) => raises(v, u)).length;
   if (!up(v, x)) return false;
   if (d.washes) return tainted(x);
-  return d.mp ? isCaster(x) && mpRatio(x) < 0.3 && v.long > 2 : ratio(x) < 0.5;
+  return d.mp ? isCaster(x) && mpRatio(x) < 0.3 && v.long > 2 : ratio(x) < (begging(v).length > 0 ? PECKISH : 0.5);
 }
+/** 먹을 것을 보면 하려던 일을 잊을 적들 */
+const begging = (v: View): Unit[] => v.acting.filter((f) => traitOf(f)?.id === 'beg' && f.plan?.kind !== 'idle');
+/** 먹을 것으로 적을 멈출 수 있으면, 이만큼만 다쳤어도 꺼낸다 */
+const PECKISH = 0.85;
 
 const itemIdeas = (v: View): Idea[] =>
   ITEM_IDS.filter((id) => stockOf(v.b, v.me, id) > 0).flatMap((id) => {
@@ -609,8 +716,11 @@ const itemIdeas = (v: View): Idea[] =>
         i.gain += washWorth(v, x);
         addWake(v, i, x);
       }
-      if (d.hp) mendWorth(v, i, x, x.maxHp * d.hp);
-      if (d.mp) i.gain += mpWorth(v, x, x.maxMp * d.mp) * 2.2;
+      for (const { to, share } of portions(v.b, v.me, id, x)) {
+        if (d.hp) mendWorth(v, i, to, to.maxHp * d.hp * share);
+        if (d.mp) i.gain += mpWorth(v, to, Math.min(to.uid === x.uid ? Infinity : to.maxMp - to.mp, to.maxMp * d.mp * share)) * 2.2;
+      }
+      for (const f of begging(v)) i.haste.push({ than: f, worth: menace(v, f) });
       return i;
     });
   });
@@ -637,9 +747,9 @@ export function again(v: View, { cmd }: Idea): Idea | undefined {
   return list.find((i) => !('target' in cmd) || ('target' in i.cmd && i.cmd.target === cmd.target));
 }
 
-/** 혼자 할 수 있는 일 모두. lead는 가방까지 맡는다 */
-export function ideasOf(v: View, lead: boolean): Idea[] {
+/** 혼자 할 수 있는 일 모두. bag은 가방을 맡았는지다 */
+export function ideasOf(v: View, bag: boolean): Idea[] {
   const { me } = v;
   const skills = me.slots.filter((id) => !wastesHide(me, id)).flatMap((id) => skillIdeas(v, id));
-  return [restIdea(v), ...attackIdeas(v), ...skills, ...(lead ? itemIdeas(v) : [])];
+  return [restIdea(v), ...attackIdeas(v), ...skills, ...(bag ? itemIdeas(v) : [])];
 }

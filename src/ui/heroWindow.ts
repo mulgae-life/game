@@ -1,8 +1,8 @@
 import { EXP_PER_LEVEL } from '../core/battle';
 import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
-import { artsOf, awaited, knownSkills, slotSkill, spiritsOf, statsOf, titleOf, wornBuild } from '../core/party';
+import { artsOf, awaited, heededOf, knownSkills, slotSkill, spiritsOf, statsOf, titleOf, wornBuild } from '../core/party';
 import { forgeTop } from '../core/market';
-import { befriending, buddyOf, caveOf, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
+import { befriending, buddyOf, caveOf, heed, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
 import { ARTS, BUILDS, CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
 import { charmsAt } from '../data/cave';
@@ -52,6 +52,28 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         redraw();
       };
 
+      /** 띠의 신에게서 받은 기운. 둘을 받았으면 들을 것을 고른다 */
+      const spiritRow = (h: Hero): HTMLElement | null => {
+        const now = heededOf(h.cls, run.flags);
+        if (!now) return null;
+        const says = `${ARTS[now].name}: ${ARTS[now].desc}`;
+        const own = spiritsOf(h.cls, run.flags);
+        if (own.length === 1) return el('p', 'gear-sub', says);
+        return el('div', 'set-row wide',
+          el('p', '', '띠 신의 기운'),
+          el('div', { class: 'choice', attrs: { role: 'group', 'aria-label': '띠 신의 기운' } }, ...own.map((id) => {
+            const b = button(ARTS[id].name, () => {
+              heed(run, id);
+              uiSound('equip');
+              changed();
+            }, 'tab');
+            b.dataset.sound = 'none';
+            b.setAttribute('aria-pressed', String(id === now));
+            return b;
+          })),
+          el('p', 'gear-sub', says));
+      };
+
       /** 왼쪽에 둘 먹을 것과 오른쪽에 둘 능력. 먹이는 단추는 사람을 바꿔도 같은 자리에 있다 */
       const bodyPage = (h: Hero): [HTMLElement[], HTMLElement[]] => {
         const s = statsOf(h);
@@ -70,7 +92,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         return [[el('div', 'window-foot', ...FIELD_ITEMS.map(feed))], [
           el('ul', 'stats', stat('hp', `${h.hp}/${s.maxHp}`), stat('mp', `${h.mp}/${s.maxMp}`), ...(['atk', 'def', 'spd', 'crit'] as const).map((k) => stat(k, statText(k, s[k]))), s.leech > 0 && stat('leech', statText('leech', s.leech)), s.power > 0 && stat('power', `+${statText('power', s.power)}`)),
           gearLine(run, h, 'weapon'), gearLine(run, h, 'armor'),
-          ...[...artsOf(h, run.flags), ...spiritsOf(h.cls, run.flags)].map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)),
+          ...artsOf(h, run.flags).map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)), spiritRow(h),
           names && el('p', 'gear-sub', h.level >= RANK_LEVELS[h.rank as 0 | 1] ? `서당에서 ${names(['으로', '로'])} 승급할 수 있다` : `${RANK_LEVELS[h.rank as 0 | 1]}레벨이 되면 서당에서 ${names(['이', '가'])} 된다`),
         ].filter((x): x is HTMLElement => x instanceof HTMLElement)];
       };

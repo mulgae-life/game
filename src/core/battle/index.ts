@@ -1,4 +1,4 @@
-export { EXP_PER_LEVEL, SCORCH, SURE, backOf, backing, baneOf, braceOf, bruise, burning, crack, critMean, dazesOn, duck, ducks, used, endure, evadeOf, expose, face, favored, flinch, flips, fold, glimmers, inStep, lasting, lasts, lingers, mark, mended, missOf, nextInLine, gusted, pierces, plainDamage, pop, pricks, raise, recoil, refill, ripple, scorches, seethe, skims, slips, smart, snaggedTo, sentry, soaks, spill, splits, sprawl, sprawls, spread, spurns, stands, takesBy, tickOf, unhook, wager, watched, wrapOf, sniff } from './damage';
+export { EXP_PER_LEVEL, LUCKS, SCORCH, SURE, backOf, backing, baneOf, beats, braceOf, brighten, bruise, bullied, burning, crack, critMean, dazesOn, duck, ducks, used, endure, evadeOf, expose, face, favored, flinch, flips, fold, glimmers, inStep, lasting, lasts, lingers, mark, mended, missOf, nextInLine, dawned, earnsOf, gusted, handNo, handOf, kicks, rung, pierces, plainDamage, pop, pricks, raise, recoil, refill, ripple, scorches, seethe, sizzle, skims, slips, smart, snaggedTo, sentry, soaks, spill, splits, sprawl, sprawls, spread, spurns, stands, takesBy, tickOf, unhook, wager, watched, wrapOf, sniff } from './damage';
 export { BUDDY, buddyName, distracted, dueIn, feedable, mayNumb, munch, oddsOf } from './buddy';
 export { FULL, comboHeal, comboSear, leave, leftover, ready } from './combos';
 export { LEANS } from './bosses/dokkaebi';
@@ -32,13 +32,16 @@ export { answerers, consulted, riddleOf, solves, together } from './bosses/riddl
 export { questioned } from './asked';
 export { boardOf, played, throwOf, thrownBy } from './bosses/yut';
 export { adjoins, threaded } from './bosses/yarn';
+export { beater, echoed, takes } from './bosses/hands';
+export { beneath, braced, canPush, heaves, hopOf, nudge, pushes, settled, shifted, strides, type Footing } from './bosses/tilt';
+export { cursed } from './bosses/oracle';
 export { casts } from './bosses/rule';
 export { assailants, benumbed } from './deeds';
 export { bringsOf, coolOf, encore, prizeOf, react, rinses, topples, transform } from './bosses';
-export { ENVIED, answer, avengers, belled, buckers, blotted, boltAim, callersOf, choirOf, clad, clearUp, departs, dive, drawn, foil, folded, grant, habitsOf, lineUp, ousted, pall, palled, planFoe, plummet, powerOf, pressed, relay, resent, runsLeft, springy, sprung, startled, tallier, tally, trails, tumble, volley, weep } from './foes';
-export { COUNTERS, REST_GAIN, SWING_GAIN, bestow, coat, envenom, countersOf, interrupt, lend, relish, smear, struckBack, thaw, wash } from './heroes';
+export { ENVIED, answer, aped, avengers, belled, buckers, blotted, boltAim, callersOf, choirOf, clad, clearUp, departs, dive, drawn, foil, folded, grant, habitsOf, lineUp, ousted, pall, palled, planFoe, plummet, powerOf, pressed, rebut, relay, resent, runsLeft, sift, springy, sprung, startled, tallier, tally, trails, tumble, untie, volley, weep } from './foes';
+export { COUNTERS, REST_GAIN, SWING_GAIN, bestow, coat, envenom, countersOf, interrupt, lend, ogle, relish, smear, snatch, struckBack, thaw, wash } from './heroes';
 export { linksOn } from './links';
 export { SEEP, resolveRound, startBattle, type BattleSetup } from './round';
 export { hitched, lineOf, marchOf, turnOf } from './turn';
-export { assails, behind, spentOn, counterBlows, counterPower, blockedBy, blowsOf, burstBy, burstOf, dodges, fangOf, elemOf, evades, waitOf, extrasOf, feasted, force, forecast, swings, healPower, hpSpend, inkCost, itemTargets, karmaTo, stake, masteryLv, mpCost, felt, mpSpend, pierced, poisonTick, rackets, readerOf, tooSoon, readyLinks, robbed, searOf, skillTargets, strays, tainted, undrained, wastesHide } from './skills';
+export { assails, behind, borrowed, catches, portions, spentOn, counterBlows, counterPower, blockedBy, blowsOf, burstBy, burstOf, dodges, fangOf, elemOf, evades, waitOf, extrasOf, feasted, force, forecast, swings, healPower, hpSpend, inkCost, itemTargets, karmaTo, stake, masteryLv, mpCost, felt, mpSpend, pierced, poisonTick, rackets, readerOf, tinge, tooSoon, readyLinks, robbed, searOf, skillTargets, strays, tainted, undrained, wastesHide } from './skills';
 export { BAD, MAX_FOES, aimable, around, bearer, biterOf, bossUnit, canAct, caught, clearStatus, delves, dozes, dueling, fallen, flit, foretold, hangs, has, hitBy, hitters, living, loaded, moveNo, nested, placed, poised, posture, proof, quarry, queues, ratio, reachable, readAs, remains, seated, seatOf, seen, setStatus, sings, skillNo, spares, spend, sting, stockOf, summon, traitOf, unearth, unitOf, veiled, weakest } from './state';

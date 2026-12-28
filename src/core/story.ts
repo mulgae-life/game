@@ -11,7 +11,7 @@ import { BUDDY_FOUND } from '../data/story/buddy';
 import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
-import { FOUR, LEAP } from '../data/story/zodiac';
+import { EIGHT, FAIR, FOUR, LEAP } from '../data/story/zodiac';
 import { CLASS_IDS } from '../data/classes';
 import { stageKey, type Stage, type Tale } from '../data/tales';
 import type { PlaceId } from '../data/town';
@@ -98,6 +98,8 @@ const DAWNED: readonly (Scene & { when(run: Run): boolean })[] = [
   { id: 'cave', steps: CAVE_FOUND, when: caveOpen },
   { id: 'zodiac', steps: LEAP, when: (run) => ringAt(run, 'zodiac').includes(ringDens('zodiac')[0]!) },
   { id: 'zodiac-four', steps: FOUR, when: (run) => flagged(run, 'scene:zodiac') && count(run, 'kill:yarnsheep') > 0 },
+  { id: 'zodiac-fair', steps: FAIR, when: (run) => flagged(run, 'scene:zodiac-four') && count(run, 'kill:rpsmonkey') === 0 },
+  { id: 'zodiac-eight', steps: EIGHT, when: (run) => flagged(run, 'scene:zodiac-four') && count(run, 'kill:lotpig') > 0 },
 ];
 
 function find(run: Run, m: Moment): Scene | null {

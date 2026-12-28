@@ -72,6 +72,8 @@ export const STATUSES = {
   sealed: T('sealed', { name: '봉인', good: false, shout: '부적이 붙었다', desc: '이마에 부적이 붙어 기술을 쓰지 못한다. 한 턴 쉬면 떨어진다.' }),
   tied: T('tied', { name: '묶임', good: false, own: true, by: 0.6, shout: '묶였다!', desc: '두 사람이 한 실에 묶였다. 한 사람이 다치면 다른 사람도 그 {by%}만큼 다치고, 낫거나 북돋우면 함께 받는다.' }),
   snagged: T('snagged', { name: '엮임', good: false, own: true, by: TRAITS.snarl.by, shout: '엮였다!', desc: '두 사람이 털실에 엮였다. 한 사람이 맞으면 다른 사람도 그 {by%}만큼 다친다. 엮은 적을 잡거나 굳히면 풀린다.' }),
+  blessed: T('blessed', { name: '대길', good: true, own: true, deals: 1.5, shout: '대길!', desc: '점괘가 좋다. 이번 턴에 주는 피해가 {deals%} 늘어난다.' }),
+  jinxed: T('jinxed', { name: '흉', good: false, own: true, deals: 0.6, by: 0.08, shout: '흉!', desc: '점괘가 나쁘다. 이번 턴에 주는 피해가 {deals%} 줄고, 치면 저도 체력의 {by%}를 다친다. 쉬면 액땜이 되어 다음 점괘에 대길이 오고, 쉬지 않으면 신이 다음 턴에 노린다.' }),
   hexed: T('hexed', { name: '저주', good: false, takes: 1.07, stacks: 3, shout: '저주가 옮았다', desc: '한 겹마다 받는 피해가 {takes%} 늘고, {stacks}겹이 되면 홀린다. 쉬거나 씻으면 되돌아간다.' }),
   owing: T('owing', { name: '빚', good: false, own: true, shout: '빚을 졌다', desc: '체력을 꾸었다. 기한이 되면 이자를 얹어 빨린다. 씻어 낼 수 없다.' }),
   beckoned: T('beckoned', { name: '꾀임', good: false, own: true, shout: '꾀였다!', desc: '울음소리에 끌린다. 이번 턴 안에 동료가 붙잡지 않으면 물속으로 끌려간다.' }),

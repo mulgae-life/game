@@ -313,9 +313,9 @@ describe('떡을 받는 것과 받지 않는 것', () => {
     expect(seen).toBeGreaterThan(5);
   });
 
-  it('따라올 수 있는 것은 218종이고, 저만 아는 기술로 거드는 것은 없다', () => {
+  it('따라올 수 있는 것은 234종이고, 저만 아는 기술로 거드는 것은 없다', () => {
     const pals = BESTIARY_IDS.filter(followable);
-    expect(pals.length).toBe(218);
+    expect(pals.length).toBe(234);
     for (const id of BESTIARY_IDS) if (isBoss(id) || planted(id) || keeperOf(id) || MOBS[id].was) expect(followable(id), id).toBe(false);
     for (const id of pals) if (!HELPS[id]) for (const s of helpsOf(id)) expect([MOB_SKILLS[s].reach === 'self', MOB_SKILLS[s].needs, MOB_SKILLS[s].rallies], `${id} ${s}`).toEqual([false, undefined, undefined]);
   });

@@ -1,12 +1,12 @@
-import type { Avalanche, Blaze, Boast, Bout, Climb, Guises, Hex, Kite, Lesson, Loan, Lure, Patch, Program, Redlight, Riddle, Robber, Shove, Song, Stars, Thirst, Tie, Turncoat, Wheel, Yarn, Yut } from '../../data/kings';
+import type { Avalanche, Blaze, Boast, Bout, Climb, Fetch, Guises, Hands, Hex, Kite, Lesson, Loan, Lure, Oracle, Patch, Program, Redlight, Riddle, Robber, Shove, Song, Stars, Thirst, Tie, Tilt, Turncoat, Wheel, Yarn, Yut } from '../../data/kings';
 import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { adjoins, answerers, around, assailants, bannedBy, beatOf, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, canAct, casts, cloakOf, coolOf, debtors, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, has, holding, holdsOn, looksIn, marchOf, mpSpend, partAt, plainDamage, played, poised, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, shines, snowBy, snowLeft, solves, spentBy, spurns, starOf, stepOf, struckBack, surgeOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed } from '../battle';
+import { adjoins, answerers, around, assailants, assails, bannedBy, beatOf, beater, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, debtors, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, handOf, has, heaves, holding, holdsOn, looksIn, marchOf, mpSpend, partAt, plainDamage, played, poised, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, spentBy, spurns, starOf, stepOf, struckBack, surgeOf, takes, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
-import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, lifeWorth, menace, rateOf, shaky, sooner, spurtOf, type View } from './view';
+import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, incoming, lifeWorth, menace, rateOf, shaky, sooner, spurtOf, type View } from './view';
 
 // 저마다 다른 것을 겨루는 왕들. 때려서 깎는 값어치 말고, 왕의 규칙이 이 일에 매기는 값을 셈한다
 
@@ -314,6 +314,80 @@ function yarn(v: View, boss: Unit, d: Yarn, order: Order): number {
   if (odds === undefined) v.rates.set(key, (odds = Number(fits(free, { ...v.given, [v.me.uid]: order }))));
   return odds * (slumpWorth(v, boss, d.falls) / d.coats + harmWorth(v, v.pace * (1 / (1 - d.wool) - 1) * Math.min(3, v.long)));
 }
+/** 가위바위보를 하는 왕. 절반을 넘겨 이겨야 한 판을 딴다. 아직 정하지 않은 사람은 이기는 자세를 잡을 것으로 본다 */
+function hands(v: View, boss: Unit, d: Hands, { stance }: Order): number {
+  const at = handOf(v.b, boss);
+  if (boss.mem.down || at < 0) return 0;
+  const given = around(v.b, 'ally').filter((x) => poised(unitOf(v.now, x.uid))).map((x) => (x.uid === v.me.uid ? stance : (v.given[x.uid]?.stance ?? beater(d, at))));
+  const out = takes(d, at, given);
+  return out > 0 ? slumpWorth(v, boss, d.falls) / d.rounds : out < 0 ? -castWorth(v, boss, d.gloat) / d.rounds : 0;
+}
+
+/** 넘어지는 데에 얼마나 가까워졌는지에 매기는 값의 몫. 다음 턴에 어긋날 수 있어 조금 깎는다 */
+const NEARER = 0.8;
+/** 한 다리로 선 왕. 모두가 한쪽으로 밀어야 넘어진다. 아직 정하지 않은 사람은 저마다 한 칸씩 나은 쪽으로 밀 것으로 본다 */
+function tilt(v: View, boss: Unit, d: Tilt, order: Order): number {
+  if (boss.mem.down) return 0;
+  const pushed = heaves(v.now, unitOf(v.now, boss.uid), d, { ...v.given, [v.me.uid]: order });
+  const numb = has(boss, 'stun') || benumbed(marching(v, order), boss);
+  const worth = (at: number): number => {
+    const gain = slumpWorth(v, boss, at > 0 ? d.falls.front : d.falls.back);
+    if (Math.abs(at) < d.edge) return (NEARER * gain * Math.abs(at)) / d.edge - danger(v, boss) * d.leans * at;
+    // 앞으로 엎어지면 앞줄이 깔린다
+    return gain - (at > 0 ? beneath(v.mates).reduce((n, x) => n + wounds(v, boss, x, d.crush, x.uid === v.me.uid ? order.stance : undefined), 0) : 0);
+  };
+  const free = undecided(v, order).map((x) => unitOf(v.now, x.uid));
+  const ends = ([-1, 1] as const).map((way) => {
+    const crew = free.filter((x) => canPush(v.now, x, way)).length;
+    // 버티고 있으면 한 사람은 반대쪽에서 쳐서 풀어야 한다
+    const loose = pushed.held === 0 ? crew : pushed.held !== way && crew > 0 ? crew - 1 : free.some((x) => canPush(v.now, x, -way)) ? crew - 1 : 0;
+    return worth(settled(v.b, boss, d, shifted(d, boss.mem.gauge ?? 0, pushed.push + way * Math.max(0, loose)), numb));
+  });
+  return Math.max(...ends);
+}
+
+/** 공을 기다리지도 물고 오지도 않은 왕이 선 싸움 */
+const sated = (b: Battle, boss: Unit): Battle => ({ ...b, units: b.units.map((x) => (x.uid === boss.uid ? { ...x, mem: { ...x.mem, waits: 0, petted: b.round } } : x)) });
+/** 받아 물리지 않으면 이 사람이 이번 턴에 낼 가장 큰 한 방 */
+function peakOf(v: View, boss: Unit, x: Unit): number {
+  const key = `peak ${x.uid}`;
+  const n = v.rates.get(key) ?? spurtOf({ b: sated(v.b, boss), rates: new Map() }, x, boss);
+  v.rates.set(key, n);
+  return n;
+}
+/** 공을 물어 오는 왕. 턴마다 가벼운 것을 하나 던져 주고, 물고 돌아온 턴에는 가장 세게 칠 사람이 먼저 친다 */
+function fetch(v: View, boss: Unit, d: Fetch, order: Order): number {
+  if (boss.mem.down) return 0;
+  const { cmd } = order;
+  if (boss.mem.back === v.b.round) {
+    if (atTurn(v, boss).mem.petted === v.b.round || !strikes(order, boss)) return 0;
+    // 먼저 치면 뒤에 더 세게 칠 사람의 몫을 빼앗는다
+    const others = around(v.b, 'ally').filter((x) => x.uid !== v.me.uid && (v.given[x.uid] ? strikes(v.given[x.uid]!, boss) : undecided(v, order).includes(x)));
+    return -harmWorth(v, Math.max(0, ...others.map((x) => peakOf(v, boss, x))) * (d.soft - 1));
+  }
+  const to = atTurn(v, boss);
+  if (cmd.kind !== 'skill' || !catches(v.turn, v.me, cmd.skill, to)) return 0;
+  // 물려 버린 기술은 기다렸다가 다시 써야 한다. 아끼면 이번 턴에 이만큼 때렸다
+  const lost = SKILLS[cmd.skill].wait > 0 ? (forecast(sated(v.turn, boss), v.me, { stance: 'normal', cmd: { ...cmd, target: boss.uid } }) ?? 0) : 0;
+  const prize = Math.max(...v.mates.map((x) => peakOf(v, boss, x))) * (d.soft - 1);
+  return slumpWorth(v, boss, d.falls) / d.tires + harmWorth(v, prize - lost) + castWorth(v, boss, d.bites) / d.bored;
+}
+
+/** 점을 보는 왕. 흉인 사람이 쉬면 왕이 하나 삼키고, 그 사람은 다음 턴에 크게 때린다. 그래도 치면 저도 다치고 다음 턴에 왕이 노린다 */
+function oracle(v: View, boss: Unit, d: Oracle, { cmd: own }: Order): number {
+  if (boss.mem.down) return 0;
+  const cmd = doing(v, v.me.uid, own);
+  const crew = cmd.kind === 'combo' ? [v.me, unitOf(v.b, cmd.mate === v.me.uid ? partnerOf(v) : cmd.mate)] : [v.me];
+  const bad = crew.find((x) => cursed(v.b, boss, x));
+  if (!bad) return 0;
+  if (cmd.kind === 'rest') return slumpWorth(v, boss, d.falls) / d.bags + harmWorth(v, rateOf(v, bad) * (STATUSES.blessed.deals - 1) * Math.min(1, v.long)) + bite(v, boss.atk) / 2;
+  if (!assails(cmd) || has(bad, 'vajra')) return 0;
+  const n = bad.maxHp * STATUSES.jinxed.by;
+  return -hpWorth(v, bad, bad.hp - n, bad.hp) - lifeWorth(v, 0.3) * shaky(bad.hp - incoming(v, bad.uid), n);
+}
+/** 나를 합격기에 데려가는 사람 */
+const partnerOf = (v: View): string => Object.entries(v.given).find(([, o]) => o.cmd.kind === 'combo')?.[0] ?? v.me.uid;
+
 /** 되받아치려고 기다리지 않는 자세들 */
 const BRISK = STANCE_IDS.filter((s) => s !== 'counter');
 
@@ -475,6 +549,8 @@ export function foiled(v: View, order: Order, dealt: number): { boss: Unit; odds
   if (!boss) return null;
   const cool = rule?.kind === 'blaze' && casts(boss, rule.inferno) ? coolOf(v.b, order.cmd) : 0;
   if (rule?.kind === 'blaze' && cool > 0 && enough(v, rule, (boss.mem.doused ?? 0) + cool, rule.bursts)) return { boss, odds: 1, swells: 1 };
+  // 받아 물면 하려던 일을 잊는다
+  if (rule?.kind === 'fetch' && order.cmd.kind === 'skill' && catches(v.turn, v.me, order.cmd.skill, atTurn(v, boss))) return { boss, odds: 1, swells: 1 };
   const { brink = 0 } = boss.mem;
   const odds = Math.max(brink > 0 && dealt > 0 && strikes(order, boss) ? over(dealt / Math.max(1, boss.hp - brink)) : 0, rule?.kind === 'guises' ? sheds(v, boss, rule, order, dealt) : 0);
   return odds > 0 ? { boss, odds, swells: 1 } : null;
@@ -519,6 +595,14 @@ export function courtWorth(v: View, order: Order, dealt: number): number {
       return yut(v, boss!, rule, order);
     case 'yarn':
       return yarn(v, boss!, rule, order);
+    case 'hands':
+      return hands(v, boss!, rule, order);
+    case 'tilt':
+      return tilt(v, boss!, rule, order);
+    case 'fetch':
+      return fetch(v, boss!, rule, order);
+    case 'oracle':
+      return oracle(v, boss!, rule, order);
     case 'program':
       return program(v, boss!, rule, dealt);
     case 'redlight':

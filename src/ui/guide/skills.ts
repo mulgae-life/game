@@ -26,7 +26,7 @@ function about(cls: ClassId, { run }: Reader): Block[] {
       head(step === 0 ? '첫 승급' : '둘째 승급', `${RANK_LEVELS[step as 0 | 1]}레벨부터`),
       { kind: 'terms', of: pair.map((w) => [w.name, `${ARTS[w.art].name}: ${ended(ARTS[w.art].desc)}`]) },
     ]),
-    ...(run && spiritsOf(cls, run.flags).length > 0 ? [head('띠 신의 기운', '몸에 밴 것'), { kind: 'terms', of: spiritsOf(cls, run.flags).map((id) => [SPIRITS[id].name, ended(SPIRITS[id].desc)]) } satisfies Block] : []),
+    ...(run && spiritsOf(cls, run.flags).length > 0 ? [head('띠 신의 기운', spiritsOf(cls, run.flags).length > 1 ? '하나만 듣는다. 인물 창에서 고른다' : '몸에 밴 것'), { kind: 'terms', of: spiritsOf(cls, run.flags).map((id) => [SPIRITS[id].name, ended(SPIRITS[id].desc)]) } satisfies Block] : []),
     head('권하는 짜임'),
     ...BUILDS[cls].map((b, i): Block => ({ kind: 'list', of: [{ pic: { icon: SKILLS[b.order[0]!].icon }, name: b.name, notes: [{ text: b.desc }, { text: planOf(cls, GROWN, i).map((id) => SKILLS[id].name).join(', '), tone: 'cost' }] }] })),
   ];

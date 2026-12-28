@@ -1,0 +1,56 @@
+{
+ "roostyard_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 150
+ },
+ "roostyard_ladder": {
+  "x": 0,
+  "y": 151,
+  "w": 48,
+  "h": 68
+ },
+ "roostyard_perch": {
+  "x": 49,
+  "y": 151,
+  "w": 56,
+  "h": 56
+ },
+ "roostyard_coop": {
+  "x": 0,
+  "y": 220,
+  "w": 56,
+  "h": 54
+ },
+ "roostyard_gong": {
+  "x": 57,
+  "y": 220,
+  "w": 44,
+  "h": 54
+ },
+ "roostyard_lamp0": {
+  "x": 102,
+  "y": 220,
+  "w": 26,
+  "h": 50
+ },
+ "roostyard_lamp1": {
+  "x": 129,
+  "y": 220,
+  "w": 26,
+  "h": 50
+ },
+ "roostyard_nest": {
+  "x": 0,
+  "y": 275,
+  "w": 36,
+  "h": 28
+ },
+ "roostyard_trough": {
+  "x": 37,
+  "y": 275,
+  "w": 46,
+  "h": 28
+ }
+}

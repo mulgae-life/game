@@ -62,6 +62,13 @@ export const HELP_SKILLS: Record<HelpSkill, MobSkillDef> = {
   stickthrow: { name: '던져지기', fx: 'yutthrow', reach: 'front', power: 0.8 },
   doorgift: { name: '문 앞에 두고 가기', fx: 'poof', reach: 'self', power: 0, brings: 'wine', uses: 1 },
   eyesting: { name: '눈 맵게 하기', fx: 'onionmist', reach: 'front', power: 0.45, gives: { status: 'sooty', turns: 1, chance: 0.7 } },
+  copycheer: { name: '덩달아 덤비기', fx: 'mpup', reach: 'mates', power: 0, gives: { status: 'might', turns: 1, chance: 1 } },
+  stringtie: { name: '줄로 동여매기', fx: 'stringpull', reach: 'any', power: 0.6, gives: { status: 'stun', turns: 1, chance: 0.4 } },
+  naptime: { name: '베고 눕게 해 주기', fx: 'heal', reach: 'mates', power: 0, heal: 0.1 },
+  smudgewipe: { name: '묻은 것 지워 주기', fx: 'rubout', reach: 'mates', power: 0, heal: 0.05, washes: true },
+  oilsplash: { name: '뜨거운 기름 튀기기', fx: 'sizzle', reach: 'front', power: 0.55, elem: 'fire', gives: { status: 'burn', turns: 2, chance: 0.6 } },
+  goodlot: { name: '좋은 점괘 뽑아 주기', fx: 'lotshake', reach: 'self', power: 0, rouses: 14 },
+  luckshare: { name: '복 걸러 주기', fx: 'ricesift', reach: 'mates', power: 0, heal: 0.07, refills: 0.05 },
   // 싸울 때의 폭죽은 제 목숨과 바꾸는 것이라 훨씬 세다
   lastspark: { name: '작은 폭죽', fx: 'firecracker', reach: 'all', power: 0.6 },
   // 처음 만나는 길동무다. 금이 끊이지 않게 하는 것은 나중에 만나는 것의 몫으로 남긴다
@@ -88,5 +95,6 @@ export const HELPS: Partial<Record<MobId, MobSkillId>> = {
   xpheasant: 'rewindtape', clawdino: 'widengap', crestdino: 'marchhorn', pterosaur: 'wingscare', penguin: 'icesplash', camel: 'watershare', cloudsheep: 'sheepcount', wildgoose: 'vshape', cloudjelly: 'rainrinse',
   foldcrane: 'wishfold',
   shieldkite: 'barricade', snakeberry: 'berryshare', dicesnake: 'luckydice', yutstick: 'stickthrow', onion: 'eyesting', alleycat: 'doorgift',
+  mockape: 'copycheer', discus: 'discthrow', stringdoll: 'stringtie', pillowling: 'naptime', rubber: 'smudgewipe', pancake: 'oilsplash', piggybank: 'pennydrop', luckybag: 'snackfind', lotjar: 'goodlot', ricesieve: 'luckshare',
   mini: 'ironbite',
 };

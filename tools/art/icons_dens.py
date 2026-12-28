@@ -10,6 +10,7 @@ from pathlib import Path
 
 import den_anthill
 import den_badgerden
+import den_ballalley
 import den_bamboo
 import den_beehill
 import den_belltower
@@ -28,6 +29,7 @@ import den_dinovale
 import den_dunes
 import den_flowerbed
 import den_foldroom
+import den_fortuneyard
 import den_frogpond
 import den_ginsengvale
 import den_granary
@@ -45,6 +47,7 @@ import den_owlwood
 import den_pinepass
 import den_reedbed
 import den_ricefield
+import den_roostyard
 import den_shrine
 import den_silkhouse
 import den_snakepit
@@ -52,6 +55,7 @@ import den_snowfield
 import den_spiderwood
 import den_testroom
 import den_tigeryard
+import den_trickfair
 import den_watermill
 import den_wolfden
 import den_yarnyard
@@ -78,7 +82,8 @@ CHARMS = {
     "drycanteen": den_dunes.charm, "starchart": den_cloudsea.charm, "patchnote": den_testroom.charm,
     "pupbell": den_foldroom.charm, "tigerclaw": den_tigeryard.charm,
 }
-SPIRITS = {"gustcall": den_kitehill.charm, "snakebite": den_longporch.charm, "gallop": den_yutfield.charm, "fleece": den_yarnyard.charm}
+SPIRITS = {"gustcall": den_kitehill.charm, "snakebite": den_longporch.charm, "gallop": den_yutfield.charm, "fleece": den_yarnyard.charm,
+           "mimicry": den_trickfair.charm, "daybreak": den_roostyard.charm, "loyal": den_ballalley.charm, "bighand": den_fortuneyard.charm}
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
     "s_rage": ([
@@ -236,6 +241,32 @@ STATUS = {
         ".2.2..2.2.",
         "2.2....2.2",
     ], {"w": P["ivory"][3], "#": INK, "b": P["blue"][3], "3": P["ivory"][1], "y": P["brass"][3], "2": P["red"][3]}),
+    # 활짝 핀 다섯 꽃잎과 금빛 꽃술
+    "s_blessed": ([
+        "...3333...",
+        "..333322..",
+        "333r33r333",
+        "3333yy3332",
+        "333yyyy332",
+        ".33yyyy32.",
+        "..33yy32..",
+        ".33332333.",
+        "3333223333",
+        ".322..223.",
+    ], {"3": P["red"][3], "2": P["red"][2], "r": P["red"][1], "y": P["brass"][3]}),
+    # 고개를 떨군 막대와 내리는 잿빛 줄
+    "s_jinxed": ([
+        "3.3.33.3.3",
+        "3.3.33.3.3",
+        "..2.33.2..",
+        "2.........",
+        "..333333.2",
+        ".33333322.",
+        ".3##33##2.",
+        ".33333322.",
+        ".33####22.",
+        "..322222..",
+    ], {"3": P["purple"][3], "2": P["purple"][1], "#": INK}),
     # 검은 기운 속에서 뜬 외눈
     "s_hexed": ([
         "...3....3.",

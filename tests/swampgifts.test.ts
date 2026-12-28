@@ -453,8 +453,8 @@ describe('왕의 마비', () => {
   });
 
   it('다른 땅의 왕은 굳은 턴에도 눈금과 모습이 가만히 있던 턴과 똑같이 바뀐다', () => {
-    // 모래판의 왕은 본디 굳으면 다가오지 못한다. 용은 바람을 타지 못하고, 말은 윷을 놓친다
-    for (const id of KING_IDS.filter((k) => !KINGS.includes(k) && !['shove', 'kite', 'yut'].includes(MOBS[k].rule!.kind))) {
+    // 모래판의 왕은 본디 굳으면 다가오지 못한다. 용은 바람을 타지 못하고, 말은 윷을 놓치고, 닭은 가운데로 뛰어 돌아오지 못한다
+    for (const id of KING_IDS.filter((k) => !KINGS.includes(k) && !['shove', 'kite', 'yut', 'tilt'].includes(MOBS[k].rule!.kind))) {
       const [idle, stiff] = [false, true].map((stuns) => {
         const b = hardy(court(id, ['warrior', 'rogue'], { alone: true }));
         for (let i = 0; i < 4; i++) turn(b);

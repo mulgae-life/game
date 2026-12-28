@@ -94,6 +94,11 @@ const DENS: Partial<Record<DenId, Kind>> = {
   longporch: { ...DUST, count: 16, colors: [0xf8e0a8, 0xe0b878] },
   yutfield: { count: 22, colors: [0xf0d078, 0xc89048], size: [1, 2], vx: [16, 34], vy: [-6, 5], sway: 8, blink: 0, alpha: 0.85 },
   yarnyard: { count: 16, colors: [0xf8f0e0, 0xf0a8b8, 0xa8c8f0], size: [1, 2], vx: [-7, 7], vy: [-6, 4], sway: 16, blink: 0, alpha: 0.9 },
+  // 난전에 날리는 색종이, 새벽 어스름의 깃털, 굴러다니는 지푸라기, 굴뚝에서 오르는 불티와 김
+  trickfair: { count: 18, colors: [0xf0d870, 0xe87858, 0x98d0b8, 0xf0e8d8], size: [2, 3], vx: [-8, 10], vy: [5, 13], sway: 15, blink: 0, alpha: 0.85 },
+  roostyard: { count: 14, colors: [0xf0e8d8, 0xc8a078, 0xa8c0e0], size: [2, 3], vx: [-6, 6], vy: [3, 9], sway: 18, blink: 0, alpha: 0.75 },
+  ballalley: { count: 18, colors: [0xf0d078, 0xc89048], size: [1, 2], vx: [10, 26], vy: [-6, 5], sway: 8, blink: 0, alpha: 0.85 },
+  fortuneyard: { count: 18, colors: [0xf8c878, 0xf0e8d8, 0xe89058], size: [1, 2], vx: [-4, 5], vy: [-13, -5], sway: 10, blink: 0.4, alpha: 0.85 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

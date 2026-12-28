@@ -730,4 +730,85 @@ export interface Yarn extends Rule {
   down: string;
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises | Kite | Riddle | Yut | Yarn;
+/** 가위바위보로 내는 손. 자세가 곧 손이다. 앞의 것이 바로 다음 것을 이기고, 맨 끝의 것은 맨 앞의 것을 이긴다 */
+export interface Hand {
+  pose: 'assault' | 'first' | 'guard';
+  name: string;
+  /** 이 손을 낸 턴에 쓰는 기술 */
+  skill: MobSkillId;
+}
+/** 가위바위보를 하는 왕. 지난 턴에 우리가 가장 많이 낸 손을 낸다. 이긴 사람은 더 아프게, 진 사람은 덜 아프게 때린다. 절반을 넘겨 이기면 한 판이고, 세 판을 먼저 딴 쪽이 이긴다 */
+export interface Hands extends Rule {
+  kind: 'hands';
+  hands: readonly [Hand, Hand, Hand];
+  /** 낸 손의 기술을 쓰는 몫. 남은 몫은 그냥 때린다 */
+  often: number;
+  wins: number;
+  loses: number;
+  /** 이만큼 따면 판이 끝난다 */
+  rounds: number;
+  /** 우리가 따면 무너져 있는 턴과, 그동안 머리 위에 띄우는 말 */
+  falls: number;
+  down: string;
+  /** 왕이 따면 다음 턴에 모두를 덮치는 기술과, 그때 머리 위에 띄우는 말 */
+  gloat: MobSkillId;
+  hint: string;
+}
+
+/** 한 다리로 선 왕. 가까이서 친 사람은 뒤로, 멀리서 친 사람은 앞으로 민다. 턴이 끝날 때마다 가운데로 뛰어 돌아오고, 끝에 닿으면 넘어진다 */
+export interface Tilt extends Rule {
+  kind: 'tilt';
+  /** 가운데에서 끝까지의 칸 */
+  edge: number;
+  /** 맹공 자세로 밀 때의 칸 */
+  shoves: number;
+  /** 한 턴에 밀리는 칸의 끝 */
+  most: number;
+  /** 턴이 끝날 때 돌아오는 칸과, 한 사람만 남았을 때 돌아오는 칸 */
+  hops: number;
+  lone: number;
+  /** 이만큼 기울면 그쪽 발로 버틴다. 움직일 수 있는 사람이 crew보다 적으면 버티지 않는다 */
+  braces: number;
+  crew: number;
+  /** 앞으로 한 칸 기울 때마다 더 아프게, 뒤로 한 칸마다 덜 아프게 때리는 몫 */
+  leans: number;
+  /** 뒤로 넘어졌을 때와 앞으로 넘어졌을 때 무너져 있는 턴 */
+  falls: { back: number; front: number };
+  down: string;
+  /** 앞으로 넘어지며 앞줄을 깔아뭉개는 기술 */
+  crush: MobSkillId;
+}
+
+/** 공을 물어 오는 왕. 턴마다 맨 먼저 멀리서 친 기술 하나를 받아 문다. 다음 턴에 물고 돌아와 첫 공격에 크게 다친다. 여러 번 물어 오면 지치고, 던져 주지 않으면 심심해한다 */
+export interface Fetch extends Rule {
+  kind: 'fetch';
+  /** 공을 받아 무는 기술 */
+  catches: MobSkillId;
+  /** 기다릴 때와 물고 돌아왔을 때 머리 위에 띄우는 말 */
+  waits: string;
+  back: string;
+  /** 물고 돌아온 턴의 첫 공격에 곱해 맞는 배율 */
+  soft: number;
+  /** 이만큼 물어 오면 지친다 */
+  tires: number;
+  falls: number;
+  down: string;
+  /** 받을 수 있는 턴이 이만큼 이어 비면 다음 턴에 모두를 문다. 그 기술과 그때 머리 위에 띄우는 말 */
+  bored: number;
+  bites: MobSkillId;
+  hint: string;
+}
+
+/** 점을 보는 왕. 턴마다 한 사람에게 대길을, 한 사람에게 흉을 뽑아 준다. 흉인 사람이 쉬면 액땜이 되어 다음 턴에 대길이 되고, 왕의 주머니가 하나 찬다 */
+export interface Oracle extends Rule {
+  kind: 'oracle';
+  draws: MobSkillId;
+  /** 액땜이 이만큼 모이면 배가 불러 무너진다 */
+  bags: number;
+  falls: number;
+  down: string;
+  /** 점괘를 뽑아 준 턴과, 흉이던 사람을 노리는 턴과, 뽑아 줄 것이 없는 턴에 머리 위에 띄우는 말 */
+  says: { fresh: string; aims: string; plain: string };
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises | Kite | Riddle | Yut | Yarn | Hands | Tilt | Fetch | Oracle;

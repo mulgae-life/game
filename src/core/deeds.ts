@@ -112,6 +112,7 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   swampkings: (r) => toured(r, 'lake'),
   updatekings: (r) => toured(r, 'void'),
   stamps4: (r) => (['kitedragon', 'riddlesnake', 'yuthorse', 'yarnsheep'] as const).every((id) => count(r, `kill:${id}`) > 0),
+  stamps8: (r) => (['rpsmonkey', 'dawncock', 'balldog', 'lotpig'] as const).every((id) => count(r, `kill:${id}`) > 0),
   cave10: (r) => count(r, 'cave:gate') >= 10,
   cave30: (r) => count(r, 'cave:gate') >= 30,
   cave40: (r) => count(r, 'kill:papertiger') >= 1,

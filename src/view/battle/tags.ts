@@ -21,6 +21,8 @@ export interface Stood extends Head {
   bar: Box | null;
   /** 몸집이 큰 주인인지 */
   lord: boolean;
+  /** 주인의 눈과 입이 있는 높이. 머리 꼭대기에서 잰다 */
+  face?: readonly [from: number, to: number];
   /** 띄울 글의 꼴마다의 너비. 긴 꼴부터 적는다. 띄울 글이 없으면 비운다 */
   wide: readonly number[];
 }
@@ -49,14 +51,14 @@ const LINE = 19;
 const INK = 16;
 /** 머리와 글 사이 */
 const CLEAR = 4;
-/** 글을 올리거나 옆으로 밀어 볼 간격과, 내리고 올려 볼 높이. 위도 옆도 막혔으면 제 이마를 덮을 만큼, 주인은 가슴께까지 내린다 */
+/** 글을 올리거나 옆으로 밀어 볼 간격과, 내리고 올려 볼 높이. 위도 옆도 막혔으면 제 이마를 덮을 만큼, 주인은 얼굴 아래로 chest만큼 내려 가슴께까지 내린다 */
 const STEP = 4;
-const LIFT = { up: 32, down: 16, chest: 72 };
+const LIFT = { up: 32, down: 16, chest: 26 };
 /** 옆으로 밀어도 글이 이만큼은 제 머리 위에 걸친다 */
 const HOLD = 6;
 /** 나란한 글 사이에 두려는 틈. 맞닿으면 한 낱말로 읽힌다 */
 const APART = 4;
-/** 주인의 눈과 입이 있는 높이. 머리 꼭대기에서 잰다. 관과 뿔은 가려도 된다 */
+/** 따로 재지 않은 주인의 얼굴 높이. 관과 뿔은 가려도 된다 */
 const FACE = [10, 46] as const;
 /** 덮은 넓이 하나의 값. 글끼리는 겹치지 않는 것이 먼저고, 체력 막대와 작은 표시, 주인의 얼굴, 몸의 차례로 비켜 간다 */
 const OVER = { tag: 9, near: 1, mark: 3, face: 2, body: 1 };
@@ -98,7 +100,8 @@ interface Try {
 
 /** 이 적의 글을 놓아 볼 자리 모두. 덜 가리는 것부터 적는다 */
 function tries(me: Stood, rest: readonly Stood[], { right, roof, marks }: Sky): Try[] {
-  const faceOf = (s: Stood): Box | null => (s.lord && s.body ? { ...s.body, y: s.top + FACE[0], h: FACE[1] - FACE[0] } : null);
+  const spanOf = (s: Stood): readonly [number, number] => s.face ?? FACE;
+  const faceOf = (s: Stood): Box | null => (s.lord && s.body ? { ...s.body, y: s.top + spanOf(s)[0], h: spanOf(s)[1] - spanOf(s)[0] } : null);
   const small = [...marks, ...rest.flatMap((o) => (o.bar ? [widened(o.bar, 2)] : []))];
   const faces = [me, ...rest].flatMap((s) => faceOf(s) ?? []);
   const bodies = [me, ...rest].flatMap((s) => (s.lord ? [] : (s.body ?? [])));
@@ -113,7 +116,7 @@ function tries(me: Stood, rest: readonly Stood[], { right, roof, marks }: Sky): 
     for (let at = mid - Math.floor((mid - least) / STEP) * STEP; at <= most; at += STEP) {
       const x = Math.round(Math.min(right - w - 2, Math.max(2, at)));
       const low = roof(x, x + w) + LINE;
-      for (let lift = me.lord ? -LIFT.chest : -LIFT.down; lift <= LIFT.up; lift += STEP) {
+      for (let lift = me.lord ? -(spanOf(me)[1] + LIFT.chest) : -LIFT.down; lift <= LIFT.up; lift += STEP) {
         const y = Math.round(Math.max(low, me.top - CLEAR - lift));
         const key = `${x},${y}`;
         if (out.has(key)) continue;

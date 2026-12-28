@@ -150,14 +150,19 @@ export function placed(b: Battle, f: Unit): Unit | undefined {
   return end === undefined ? undefined : b.line.map((uid) => unitOf(b, uid)).filter((x) => x.hp > 0).at(end);
 }
 
-/** 적의 버릇이 닿는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노리고, 이름을 부르는 적은 뒷줄에 있어도 찾아간다. 달빛을 따라가는 왕과 한 사람하고만 겨루는 왕은 그 사람이 뒷줄에 있어도 가서 친다 */
+/** 한 줄만 보는 적이 이번 턴에 보고 있는 줄의 사람들 */
+export const watchedRow = (u: Unit, list: Unit[]): Unit[] => list.filter((x) => x.row === u.mem.side);
+
+/** 적의 버릇이 닿는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노리고, 이름을 부르는 적은 뒷줄에 있어도 찾아간다. 달빛을 따라가는 왕과 한 사람하고만 겨루는 왕, 흉이던 사람을 노리는 왕, 끝장을 보려는 적은 그 사람이 뒷줄에 있어도 가서 친다. 바람개비는 보고 있는 줄만 친다 */
 export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const trait = traitOf(u)?.id;
   const rule = u.mob && MOBS[u.mob].rule?.kind;
-  if (rule === 'moon' || rule === 'bout') {
-    const mark = reachable(b, u, 'any').filter((x) => (rule === 'moon' ? has(x, 'moonlit') : seatOf(b, x) === u.mem.rival));
+  if (rule === 'moon' || rule === 'bout' || rule === 'oracle' || trait === 'sworn') {
+    const want = trait === 'sworn' ? u.mem.sworn : rule === 'oracle' ? u.mem.aims : u.mem.rival;
+    const mark = reachable(b, u, 'any').filter((x) => (rule === 'moon' ? has(x, 'moonlit') : seatOf(b, x) === want));
     if (mark.length > 0) return mark;
   }
+  if (trait === 'vane') return watchedRow(u, reachable(b, u, 'any'));
   if (trait === 'leap') {
     const back = reachable(b, u, 'any').filter((x) => x.row === 1);
     if (back.length > 0) return back;
@@ -213,6 +218,8 @@ export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number
   if (statusOf(s).pose === 'drop') u.stance = 'normal';
   // 실로 이어진 것은 걸린 것을 적어 두었다가, 한 사람의 일이 끝나면 곁으로 옮긴다
   if (traitOf(u)?.id === 'wired' && BAD.includes(s)) u.mem[`wire:${s}`] = turns;
+  // 도로 꽂는 것도 적어 두었다가, 건 사람의 일이 끝나면 그 사람에게 옮긴다
+  if (traitOf(u)?.id === 'refute' && BAD.includes(s)) u.mem[`back:${s}`] = turns;
   ev.push({ t: 'status', uid: u.uid, status: s, on: true, ...(stacks ? { n: u.mem[s] } : {}) });
 }
 
@@ -302,6 +309,7 @@ function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   if (trait?.id === 'lurk') return { lurk: 1 };
   // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
   if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };
+  if (trait?.id === 'vane') return { side: int(b.rng, 0, 1) };
   if (trait?.id === 'todo') return { guise: int(b.rng, 0, trait.draws.length - 1) };
   return {};
 }
@@ -322,11 +330,14 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number, same?: 
   const fresh = isBoss(mob) ? 1 - b.tired : 1;
   const might = b.deep?.might[isBoss(mob) ? 'boss' : 'pack'] ?? { hp: 1, atk: 1 };
   const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh * might.hp * (b.yard?.tough ?? 1)));
+  const uid = `e${b.nextUid++}`;
+  const mem: Record<string, number> = { ...primed(b, m.trait), ...(bared ? { bared: 1 } : {}) };
   return {
-    uid: `e${b.nextUid++}`, side: 'enemy', name: m.name, mob, form: 0, look: null, level, exp: 0,
+    // 기습한 턴에는 예고 없이 시작하므로, 바람개비가 보는 쪽은 처음부터 모습에 맞춘다
+    uid, side: 'enemy', name: m.name, mob, form: m.trait?.id === 'vane' ? mem.side! : 0, look: null, level, exp: 0,
     hp, maxHp: hp, mp: 0, maxMp: 0, atk: Math.round(m.atk * (then.atk / now.atk) * hard.atk * lord.atk * fresh * might.atk), def: Math.round(m.def * (1 + 0.4 * loops)), spd: Math.round(m.spd + loops * 12),
     crit: 5, leech: 0, power: 0, evade: m.evade ?? 0.03, row, lane, stance: 'normal', status: {}, sting: {}, slots: [], cooldown: {}, mastery: {},
-    arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem: { ...primed(b, m.trait), ...(bared ? { bared: 1 } : {}) }, gone: false,
+    arts: [], charm: null, spent: [], counters: 0, plan: null, tell: null, charging: null, mem, gone: false,
   };
 }
 

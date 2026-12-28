@@ -9,6 +9,7 @@ import { caveOf, closeBattle, count, densAt, enter, flagged, floorOf, goTown, jo
 import { errandOf, goalOf, markSeen, sceneFor } from '../src/core/story';
 import type { ClassId, DenId, KingId, MobId, Rank, SpiritId } from '../src/core/types';
 import { openYard, rivalsOf } from '../src/core/yard';
+import { BESTIARY } from '../src/data/bestiary';
 import { CAVE } from '../src/data/cave';
 import { CLASS_IDS, SPIRITS, SPIRIT_IDS } from '../src/data/classes';
 import { DEEP_DENS, DEN_IDS, RINGS, denOf, ringDens } from '../src/data/dens';
@@ -55,9 +56,9 @@ describe('열두 띠의 문', () => {
   const owed = (run: Run): SpiritId[] => SPIRIT_IDS.filter((id) => flagged(run, `owe:${id}`));
 
   describe('열리는 때', () => {
-    it('용, 뱀, 말, 양의 마당이 차례대로 있고 층 번호는 앞서 있던 곳의 뒤에 붙는다', () => {
-      expect(COURTS).toEqual(['kitehill', 'longporch', 'yutfield', 'yarnyard']);
-      expect(COURTS.map(godOf)).toEqual(['kitedragon', 'riddlesnake', 'yuthorse', 'yarnsheep']);
+    it('용부터 돼지까지의 마당이 차례대로 있고 층 번호는 앞서 있던 곳의 뒤에 붙는다', () => {
+      expect(COURTS).toEqual(['kitehill', 'longporch', 'yutfield', 'yarnyard', 'trickfair', 'roostyard', 'ballalley', 'fortuneyard']);
+      expect(COURTS.map(godOf)).toEqual(['kitedragon', 'riddlesnake', 'yuthorse', 'yarnsheep', 'rpsmonkey', 'dawncock', 'balldog', 'lotpig']);
       const ids = ALL_FLOORS.map((f) => f.id);
       const last = ids.indexOf('tigeryard1') + 1;
       expect(ids.slice(last, last + COURTS.length)).toEqual(COURTS.map((id) => `${id}1`));
@@ -139,12 +140,12 @@ describe('열두 띠의 문', () => {
       expect(hear(run)).toEqual([]);
     });
 
-    it('양까지 이기고 마을에 오면 네 도장 이야기가 한 번 나온다', () => {
+    it('양까지 이기고 마을에 오면 네 도장 이야기와 난전이 열린 소식이 한 번 나온다', () => {
       const run = stamped(3);
       hear(run);
       expect(flagged(run, 'scene:zodiac-four')).toBe(false);
       beat(run, 'yarnyard');
-      expect(hear(goTown(run))).toEqual(['zodiac-four']);
+      expect(hear(goTown(run))).toEqual(['zodiac-four', 'zodiac-fair']);
       nextLoop(run);
       expect(hear(run)).toEqual([]);
     });
@@ -152,7 +153,7 @@ describe('열두 띠의 문', () => {
     it('밀린 장면이 있으면 앞의 것부터 나온다. 네 도장 이야기가 책력 이야기를 앞지르지 않는다', () => {
       const run = stamped(4);
       tally(run, `kill:${CAVE.key}`);
-      expect(hear(run)).toEqual(['day2', 'update', 'cave', 'zodiac', 'zodiac-four']);
+      expect(hear(run)).toEqual(['day2', 'update', 'cave', 'zodiac', 'zodiac-four', 'zodiac-fair']);
     });
 
     it('누가 주인공이든, 곁에 없는 사람은 말하지 않는다', () => {
@@ -349,7 +350,10 @@ describe('열두 띠의 문', () => {
     });
 
     it('설명서에 마당에 사는 몹의 이름도 없다', () => {
-      const all = RUNS.map(([, make]) => book(make())).join('\n');
+      // 다른 땅의 몹을 풀어 쓴 글에는 제기와 베개가 여느 말로 나온다
+      const own = new Set<MobId>(COURTS.flatMap(dwellers));
+      const plain = Object.entries(BESTIARY).flatMap(([id, lines]) => (own.has(id as MobId) ? [] : lines));
+      const all = plain.reduce((s, line) => s.replaceAll(JSON.stringify(line).slice(1, -1), ''), RUNS.map(([, make]) => book(make())).join('\n'));
       expect(COURTS.flatMap(dwellers).map((id) => MOBS[id].name).filter((name) => all.includes(name))).toEqual([]);
     });
 
@@ -548,7 +552,7 @@ describe('열두 띠의 문', () => {
         seen.push(...hear(goTown(run)));
       }
       expect(new Set(seen).size).toBe(seen.length);
-      expect(seen.slice(-5)).toEqual(['day2', 'update', 'cave', 'zodiac', 'zodiac-four']);
+      expect(seen.slice(-7)).toEqual(['day2', 'update', 'cave', 'zodiac', 'zodiac-four', 'zodiac-fair', 'zodiac-eight']);
       expect(spiritsIn(run)).toEqual(SPIRIT_IDS);
       expect(run.party.map((h) => heroUnit(h, run.flags).arts.filter((a) => a in SPIRITS).length)).toEqual([1, 1, 1, 1]);
       expect(isRun(copy(run))).toBe(true);

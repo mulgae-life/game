@@ -9,10 +9,10 @@ import { MOBS, isBoss } from '../../data/mobs';
 import { josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
-import { burning, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo } from './damage';
+import { burning, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, burstOf, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
-import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
+import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, mpCost, mpSpend, poisonTick, portions, skillTargets, stake, swings, waitOf } from './skills';
+import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -114,6 +114,8 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, f
   // 노리던 적이 먼저 숨거나 날아오를 수 있다
   if (aimable(b, u, 'near').every((x) => dozes(x) && x.uid !== target)) return spare(b, ev, u);
   const hidden = has(u, 'hide');
+  // 흉내 낸 속성은 기본 공격에만 실린다
+  const copied = follows ? undefined : borrowed(b, u);
   let landed = 0;
   const { extra = 0 } = charmOf(u) ?? {};
   // 짚신을 단 사람은 가끔 한 발 더 나간다. 달지 않은 사람은 운을 쓰지 않는다
@@ -122,7 +124,7 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, f
     const to = aim(b, u, target, aimable(b, u, 'near'));
     if (!to || u.hp <= 0) return;
     ev.push({ t: 'melee', uid: u.uid, target: to.uid });
-    const dealt = hurt(b, ev, u, to, u.atk * share, { kind: 'hit', follows });
+    const dealt = hurt(b, ev, u, to, u.atk * share * lent(copied), { kind: 'hit', follows, elem: copied });
     if (dealt > 0) {
       landed += 1;
       if (landed === 1 && !follows) envenom(b, ev, u, to);
@@ -216,6 +218,17 @@ interface Cast {
   dodged: Unit[];
 }
 
+/** 공을 기다리던 왕이 던진 기술을 받아 문다. 하려던 일은 잊는다 */
+export function snatch(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, to: Unit): void {
+  const { rule } = MOBS[to.mob!];
+  if (rule?.kind !== 'fetch') throw new Error(`공을 물지 않는 왕입니다: ${to.name}`);
+  // 아직 움직이지 않았을 때 물면 덤비려던 것을 잊는다
+  const spared = to.mem.acted !== b.round && to.plan?.kind !== 'idle' && canAct(to);
+  Object.assign(to.mem, { ball: b.round, thrower: seatOf(b, u) });
+  Object.assign(to, { form: 1, plan: { kind: 'idle' }, tell: null });
+  ev.push({ t: 'mobskill', uid: to.uid, skill: rule.catches, targets: [to.uid] }, { t: 'form', uid: to.uid, form: 1 }, { t: 'log', text: `${josa(to.name, '이', '가')} ${josa(SKILLS[id].name, '을', '를')} 덥석 받아 물었다!${spared ? ' 덤비려던 것을 잊었다.' : ''}`, tone: 'good' });
+}
+
 /** 저승 명부에 적힌 이름을 하나 지운다 */
 function unname(ev: BattleEvent[], u: Unit): void {
   if (!u.mem.named) return;
@@ -235,7 +248,10 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   const eased = pay(c, up);
   const wait = waitOf(u, id);
   if (wait > 0) u.cooldown[id] = wait + 1;
+  /** 던진 것을 받아 문 왕. 맞기 전에 물었으므로 이 명령은 통째로 듣지 않는다 */
+  const catcher = targets.find((x) => catches(b, u, id, x));
   ev.push({ t: 'skill', uid: u.uid, skill: id, targets: s.follows ? [u.uid] : targets.map((x) => x.uid), lv });
+  if (catcher) snatch(b, ev, u, id, catcher);
   for (const l of eased) ev.push({ t: 'link', link: l.id, by: u.uid, uid: u.uid });
   // 때리지 않는 기술은 빗나갔다고 알릴 데가 따로 없다
   if (!s.blow && !s.follows && !s.feasts) for (const x of c.dodged) whiff(ev, u, x);
@@ -244,7 +260,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (s.shakes) for (const x of targets) unearth(b, ev, x);
   if (s.coats) ev.push({ t: 'melee', uid: u.uid, target: to.uid, behind: true });
   if (s.later) {
-    b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost * novelty(u, moveNo({ kind: 'skill', skill: id }, 'normal')) * gusted(u, s.blow?.elem) });
+    b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost * novelty(u, moveNo({ kind: 'skill', skill: id }, 'normal')) * gusted(u, s.blow?.elem) * dawned(u) });
     ev.push({ t: 'log', text: '하늘 끝에서 별 하나가 기울었다', tone: 'good' });
   } else if (s.blow) strike(c);
   if (s.shows) clearStatus(b, ev, u, 'hide');
@@ -424,8 +440,20 @@ function useItem(b: Battle, ev: BattleEvent[], u: Unit, item: ItemId, target: st
     if (broth) for (const x of around(b, u.side)) if (x.uid !== to.uid) mend(ev, x, x.maxHp * broth, { by: u.uid });
   }
   if (d.washes) wash(b, ev, to);
-  if (d.hp) mend(ev, to, to.maxHp * d.hp);
-  if (d.mp) refill(ev, to, to.maxMp * d.mp);
+  for (const { to: x, share } of portions(b, u, item, to)) {
+    if (d.hp) mend(ev, x, x.maxHp * d.hp * share);
+    if (d.mp) refill(ev, x, x.maxMp * d.mp * share);
+  }
+  ogle(b, ev);
+}
+
+/** 먹을 것을 꺼낸 것을 보고, 아직 움직이지 않은 누렁이가 하려던 일을 잊는다. sees는 이 적이 제때 볼 수 있는지다 */
+export function ogle(b: Battle, ev: BattleEvent[], sees: (x: Unit) => boolean = () => true): void {
+  for (const x of living(b, 'enemy')) {
+    if (traitOf(x)?.id !== 'beg' || x.mem.acted === b.round || !canAct(x) || has(x, 'charm') || x.form === 1 || !sees(x)) continue;
+    Object.assign(x, { form: 1, stance: 'normal', plan: { kind: 'idle' }, tell: { text: '먹을 것만 쳐다본다', tone: 'info' } });
+    ev.push({ t: 'form', uid: x.uid, form: 1 }, { t: 'log', text: `${josa(x.name, '이', '가')} 먹을 것만 쳐다본다`, tone: 'good' });
+  }
 }
 
 /** 홀리면 넋을 놓거나 제 편을 친다 */

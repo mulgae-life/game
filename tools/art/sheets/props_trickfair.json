@@ -1,0 +1,56 @@
+{
+ "trickfair_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 146
+ },
+ "trickfair_poles": {
+  "x": 0,
+  "y": 147,
+  "w": 48,
+  "h": 68
+ },
+ "trickfair_rope": {
+  "x": 49,
+  "y": 147,
+  "w": 62,
+  "h": 62
+ },
+ "trickfair_lamp0": {
+  "x": 112,
+  "y": 147,
+  "w": 32,
+  "h": 60
+ },
+ "trickfair_lamp1": {
+  "x": 0,
+  "y": 216,
+  "w": 32,
+  "h": 60
+ },
+ "trickfair_masks": {
+  "x": 33,
+  "y": 216,
+  "w": 46,
+  "h": 60
+ },
+ "trickfair_stall": {
+  "x": 80,
+  "y": 216,
+  "w": 56,
+  "h": 48
+ },
+ "trickfair_drums": {
+  "x": 0,
+  "y": 277,
+  "w": 50,
+  "h": 46
+ },
+ "trickfair_crate": {
+  "x": 51,
+  "y": 277,
+  "w": 46,
+  "h": 44
+ }
+}

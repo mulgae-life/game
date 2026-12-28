@@ -35,7 +35,7 @@ export function beastLook(id: BossId | 'orb' | 'dragon', spread = 0.5, row = 0):
 
 /** 지고 나서 그 자리에 앉아 말할 때의 줄. 싸우다 바뀐 모습이 진 뒤의 말과 맞는 왕만 적는다 */
 export const BEATEN: Partial<Record<BossId | 'dragon', number>> = {
-  ratlord: 1, snailking: 1, housesnake: 1, centking: 2, flowerstag: 1, weaselking: 1, mantisking: 1, flametiger: 2, laughing: 1, cursetiger: 2, tyrant: 1, sandwhale: 1, papertiger: 2, sangun: 1, yarnsheep: 2,
+  ratlord: 1, snailking: 1, housesnake: 1, centking: 2, flowerstag: 1, weaselking: 1, mantisking: 1, flametiger: 2, laughing: 1, cursetiger: 2, tyrant: 1, sandwhale: 1, papertiger: 2, sangun: 1, yarnsheep: 2, dawncock: 3, balldog: 2, lotpig: 1,
 };
 export function beatenLook(id: BossId | 'dragon'): { look: Look; tall: number } {
   const { tall, talls } = bossSheet(id);

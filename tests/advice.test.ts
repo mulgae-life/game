@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
-import { LEANS, ORB_FULL, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets } from '../src/core/battle';
-import { SEALED, advice, breaks, chain, choosing, dueFoe, hindsight, lures, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
+import { LEANS, ORB_FULL, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets, unitOf } from '../src/core/battle';
+import { SEALED, advice, breaks, chain, choosing, dueFoe, hindsight, lures, outcome, poseSays, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
+import { followable, helpsOf } from '../src/data/buddies';
 import { DEEP_DENS, DEN_IDS, denOf } from '../src/data/dens';
 import { REGIONS } from '../src/data/floors';
 import { LINKS } from '../src/data/links';
 import type { Battle, ClassId, DenId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
 import { ITEMS } from '../src/data/items';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../src/data/mobs';
-import { COMBOS, ELEMS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
+import { COMBOS, ELEMS, MOB_SKILLS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, hit, rule, stage, turn } from './kit';
 
 describe('이야기의 주인과 맞설 때', () => {
@@ -1048,6 +1049,8 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     for (const text of said) {
       expect(text).not.toMatch(/undefined|null|NaN|\.\.|\s{2}|^\s|\s$|\[object/);
       expect(linesOf(text), text).toBeLessThan(3);
+      // 받침이 없거나 ㄹ이면 '로'다
+      for (const [, last] of text.matchAll(/([가-힣])으로/g)) expect([0, 8], text).not.toContain((last!.charCodeAt(0) - 0xac00) % 28);
     }
   };
   const packsOf = (ids: DenId[]): MobId[][] => ids.flatMap((id) => [...denOf(id).floor.groups, [denOf(id).king, ...escortOf(denOf(id).king)]]);
@@ -1083,6 +1086,29 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
     expect(said.size).toBeGreaterThan(20);
     // 기록도 두 문장부터는 문장 부호로 맺는다
     expect([...logs].filter((x) => /undefined|null|NaN|\[object/.test(x) || (x.includes('. ') && !/[.!]$/.test(x)))).toEqual([]);
+    fits(said);
+  });
+
+  it('자세를 고를 때는 왕의 규칙과 자세의 설명을 이어도 두 줄에 담긴다', () => {
+    const said = new Set<string>();
+    const mob = (Object.keys(MOBS) as MobId[]).find((x) => followable(x) && helpsOf(x).some((k) => MOB_SKILLS[k].gives?.status === 'stun'))!;
+    for (const [seed, king] of KING_IDS.entries()) {
+      const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs: [king], boss: king, level: 9, seed: seed + 1, more: { buddy: { mob, stage: 1 } } });
+      for (let i = 0; i < 14 && !b.over; i++) {
+        for (const u of living(b, 'ally')) for (const id of STANCE_IDS) {
+          const [f, pose] = [living(b, 'enemy')[0]!, poseSays(b, id, u)];
+          const does: Order['cmd'][] = [{ kind: 'attack', target: f.uid }, { kind: 'rest' }, ...u.slots.map((skill): Order['cmd'] => ({ kind: 'skill', skill, target: f.uid }))];
+          for (const gauge of MOBS[king].rule?.kind === 'tilt' ? [-5, -4, 0, 4, 5] : [f.mem.gauge]) {
+            const k = structuredClone(b);
+            const boss = living(k, 'enemy')[0]!;
+            if (gauge !== undefined) boss.mem.gauge = gauge;
+            for (const cmd of does) said.add([outcome(k, unitOf(k, u.uid), {}, { stance: id, cmd }), pose].filter(Boolean).join('. '));
+          }
+        }
+        resolveRound(b, chooseOrders(b, living(b, 'ally')));
+      }
+    }
+    expect([...said].some((x) => x.includes('길동무가 굳히면 앞줄이 깔린다'))).toBe(true);
     fits(said);
   });
 

@@ -1,5 +1,6 @@
 import { wornIn } from '../core/cave';
 import { compareGear, gearGain, isHeirloom } from '../core/loot';
+import { heededOf } from '../core/party';
 import { caveOf, takeLoot, wearer, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, SpiritId } from '../core/types';
 import { charmsAt } from '../data/cave';
@@ -79,19 +80,27 @@ export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): 
   }
 }
 
-/** 띠의 신이 나눠 준 기운을 보인다. 달거나 고르는 것이 아니라 그 직업의 몸에 밴다 */
-export function spiritWindow(run: Run, id: SpiritId): Promise<void> {
+/** 띠의 신이 나눠 준 기운을 보인다. 그 직업의 몸에 배고, 먼저 받은 것이 있으면 어느 것이 들을지 고른다. 새것을 고르면 참이다 */
+export function spiritWindow(run: Run, id: SpiritId): Promise<boolean> {
   const s = SPIRITS[id];
-  const who = run.party.find((h) => h.cls === s.cls);
-  return openWindow<void>({
+  const old = heededOf(s.cls, run.flags);
+  const whose = `${run.party.find((h) => h.cls === s.cls)?.name ?? CLASSES[s.cls].name}의`;
+  const row = (x: SpiritId, note?: string): HTMLElement => el('div', 'gear', icon(SPIRITS[x].icon, 'big'), el('div', '', el('p', 'gear-name r3', SPIRITS[x].name, note && el('small', '', ` ${note}`)), el('p', 'gear-sub', SPIRITS[x].desc)));
+  return openWindow<boolean>({
     title: '띠 신의 기운',
+    cls: old && old !== id ? 'sides' : undefined,
     sound: null,
-    escape: { value: undefined },
-    fill: (close) => [
-      el('div', 'gear', icon(s.icon, 'big'), el('div', '', el('p', 'gear-name r3', s.name), el('p', 'gear-sub', s.desc))),
-      el('p', 'gear-sub', `${who ? `${who.name}의` : `${CLASSES[s.cls].name}의`} 몸에 밴다. 달지 않아도 늘 듣고, 인물 창에서 다시 본다.`),
-      closeFoot(() => close(undefined), '받는다'),
-    ],
+    escape: { value: false },
+    fill: (close) => {
+      if (!old || old === id) return [row(id), el('p', 'gear-sub', `${whose} 몸에 밴다. 달지 않아도 늘 듣고, 인물 창에서 다시 본다.`), closeFoot(() => close(false), '받는다')];
+      const swap = button(`${josa(s.name, '으로', '로')} 바꾼다`, () => close(true), 'btn main');
+      swap.dataset.sound = 'equip';
+      return [
+        row(old, '지금 듣는다'), row(id, '새로 받았다'),
+        el('p', 'gear-sub', `${whose} 몸에는 기운이 하나만 듣는다. 인물 창에서 언제든 바꾼다.`),
+        el('div', 'window-foot', button('그대로 둔다', () => close(false)), swap),
+      ];
+    },
   });
 }
 

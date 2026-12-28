@@ -1,5 +1,5 @@
 import { FEED, FIRST, bondStage } from '../data/buddies';
-import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
+import { BUILDS, CLASSES, SPIRITS, START_LEVEL } from '../data/classes';
 import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
 import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf, denWith, ringDens } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
@@ -17,7 +17,7 @@ import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
 import { makeField, walkable, type Field, type MobGroup } from './field';
 import { gearGain, gearStep, isHeirloom, priceOf, rollGear, stepAt, stepOf, type GearSource } from './loot';
-import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, spiritFlag, statsOf, suggest, writeBack } from './party';
+import { buildFlag, equip, heedFlag, keepShare, knownSkills, makeHero, planOf, spiritFlag, spiritsOf, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { shutRoads } from './room';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
@@ -496,6 +496,12 @@ function yields(run: Run, boss: BossId): void {
   if (!spirit || flagged(run, spiritFlag(spirit))) return;
   raiseFlag(run, spiritFlag(spirit));
   raiseFlag(run, `owe:${spirit}`);
+}
+
+/** 받아 둔 기운 가운데 이것이 듣게 한다. 한 사람의 몸에는 하나만 듣는다 */
+export function heed(run: Run, id: SpiritId): void {
+  for (const own of spiritsOf(SPIRITS[id].cls, run.flags)) lowerFlag(run, heedFlag(own));
+  raiseFlag(run, heedFlag(id));
 }
 
 function beatBoss(run: Run, b: Battle, got: Spoils): void {

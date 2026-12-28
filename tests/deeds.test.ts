@@ -245,6 +245,7 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   swampkings: { tier: 6, act: (r) => densIn('lake').forEach((id) => hunt(r, [denOf(id).king])) },
   updatekings: { tier: 7, act: (r) => densIn('void').forEach((id) => hunt(r, [denOf(id).king])) },
   stamps4: { tier: 7, act: (r) => (['kitehill', 'longporch', 'yutfield', 'yarnyard'] as const).forEach((id) => hunt(r, [denOf(id).king])) },
+  stamps8: { tier: 7, act: (r) => (['trickfair', 'roostyard', 'ballalley', 'fortuneyard'] as const).forEach((id) => hunt(r, [denOf(id).king])) },
   cave10: { tier: 7, act: (r) => delve(r, 10) },
   cave30: { tier: 7, act: (r) => [10, 20, 30].forEach((floor) => delve(r, floor)) },
   cave40: { tier: 7, act: (r) => [10, 20, 30, 40].forEach((floor) => delve(r, floor)) },

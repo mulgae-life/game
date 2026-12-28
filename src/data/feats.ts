@@ -3,7 +3,7 @@ import { FORGE_MAX } from './gear';
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
   | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30' | 'cave40' | 'cave50'
-  | 'stamps4' | 'buddy' | 'buddy30' | 'buddy100' | 'bond';
+  | 'stamps4' | 'stamps8' | 'buddy' | 'buddy30' | 'buddy100' | 'bond';
 
 export interface FeatDef {
   id: FeatId;
@@ -30,6 +30,7 @@ export const FEATS: FeatDef[] = [
   { id: 'swampkings', name: '셈이 맞았다', desc: '이무기 늪 둘레의 왕을 모두 이겼다', icon: 'ch_dragonscale' },
   { id: 'updatekings', name: '빈자리를 채우다', desc: '하늘문 둘레의 왕을 모두 이겼다', icon: 'ch_starchart', secret: true },
   { id: 'stamps4', name: '첫 획', desc: '용, 뱀, 말, 양의 도장을 책력에 받았다', icon: 'spirit_gustcall', secret: true },
+  { id: 'stamps8', name: '글자 반쪽', desc: '원숭이, 닭, 개, 돼지의 도장을 책력에 받았다', icon: 'spirit_daybreak', secret: true },
   { id: 'cave10', name: '호랑이에게 물려 가도', desc: '호랑이굴 10층의 호랑이를 이겼다', icon: 'ch_tigerember', secret: true },
   { id: 'cave30', name: '정신만 차리면 산다', desc: '호랑이굴 30층의 호랑이를 이겼다', icon: 'ch_mainspring', secret: true },
   { id: 'cave40', name: '하룻강아지 범 무서운 줄 모른다', desc: '호랑이굴 40층의 호랑이를 이겼다', icon: 'ch_pupbell', secret: true },

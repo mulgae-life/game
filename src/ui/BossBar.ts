@@ -3,6 +3,7 @@ import type { StatusId, Unit } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { statusOf } from '../data/status';
 import { el, icon } from './dom';
+import { josa } from './words';
 
 /** 왕마다 다른 것을 겨루는 눈금 */
 export interface Dial {
@@ -15,6 +16,10 @@ export interface Dial {
   hot?: true;
   /** 이 칸들에 머물면 좋다. 처음과 끝 */
   zone?: readonly [number, number];
+  /** 가운데에서 이쪽(왼쪽)과 저쪽으로 기운다. 가운데부터 그 자리까지 찬다. 두 쪽의 이름이다 */
+  sways?: readonly [near: string, far: string];
+  /** 서로 따낸 판을 나란히 센다. 왕이 따낸 수다 */
+  against?: number;
   /** 고리를 도는 두 말. 우리 말은 now에, 왕의 말은 여기에 있다 */
   rival?: number;
   /** 앞으로 할 일을 칸마다 적은 차례표. 빠진 칸은 null이다. 이때 now는 지금 하는 칸이다 */
@@ -61,6 +66,14 @@ export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
     }
     case 'yarn':
       return { name: '털', now, most: rule.coats };
+    case 'hands':
+      return { name: '판', now, most: rule.rounds, against: mem.lost ?? 0 };
+    case 'tilt':
+      return { name: '기울기', now, most: rule.edge, sways: ['앞', '뒤'] };
+    case 'fetch':
+      return { name: '공', now, most: rule.tires };
+    case 'oracle':
+      return { name: '주머니', now, most: rule.bags };
     case 'lag':
       return { name: '오류', now, most: rule.errors };
     case 'program':
@@ -180,9 +193,10 @@ export class BossBar {
   dial(d: Dial | null): void {
     this.scale.replaceChildren();
     if (!d) return;
-    const { name, now, most, tug, hot, zone, rival, sheet } = d;
+    const { name, now, most, tug, sways, against, hot, zone, rival, sheet } = d;
     this.scale.classList.toggle('listed', sheet !== undefined);
     this.scale.classList.toggle('racing', rival !== undefined);
+    this.scale.classList.toggle('sided', against !== undefined || sways !== undefined);
     this.scale.classList.toggle('hot', hot === true && now >= most - 1);
     if (sheet) {
       const cells = sheet.map((part, i) => el('i', [i === now && 'on', i < now && 'past', part?.worst && 'worst'].filter(Boolean).join(' '), part?.mark ?? '×'));
@@ -192,6 +206,16 @@ export class BossBar {
     if (rival !== undefined) {
       const cells = Array.from({ length: most }, (_, i) => el('i', [i === 0 && 'mid', i === now && 'on', i === rival && 'foe'].filter(Boolean).join(' '), i === now ? '우' : i === rival && '신'));
       this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, name), ...cells, el('span', 'aloud', `${name} ${most}칸. 우리 말은 ${now}칸, 신의 말은 ${rival}칸에 있다`));
+      return;
+    }
+    if (against !== undefined) {
+      const row = (n: number, who: string): HTMLElement[] => Array.from({ length: most }, (_, i) => el('i', i < n ? who : ''));
+      this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, '우리'), ...row(now, 'on'), el('span', { attrs: { 'aria-hidden': 'true' } }, '신'), ...row(against, 'foe'), el('span', 'aloud', `${name}. ${most}판을 먼저 따면 이긴다. 우리 ${now}, 신 ${against}`));
+      return;
+    }
+    if (sways) {
+      const pips = Array.from({ length: most * 2 + 1 }, (_, i) => el('i', [i === most && 'mid', i !== most && (i - most) * -Math.sign(now) > 0 && Math.abs(i - most) <= Math.abs(now) && 'on'].filter(Boolean).join(' ')));
+      this.scale.append(el('span', { attrs: { 'aria-hidden': 'true' } }, sways[0]), ...pips, el('span', { attrs: { 'aria-hidden': 'true' } }, sways[1]), el('span', 'aloud', `${name} ${now === 0 ? '한가운데' : `${josa(sways[now > 0 ? 0 : 1], '으로', '로')} ${most}칸 가운데 ${Math.min(most, Math.abs(now))}칸`}`));
       return;
     }
     // 왕은 오른쪽에 서서 왼쪽으로 다가온다
