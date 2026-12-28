@@ -1,5 +1,5 @@
 import { flagged, folkOf, leader, raiseFlag, returned } from '../core/run';
-import { clockOf, markSeen, onlineOf, sceneFor, stayer, type Moment } from '../core/story';
+import { hourOf, markSeen, onlineOf, sceneFor, stayer, type Moment } from '../core/story';
 import type { Rank } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
@@ -86,7 +86,7 @@ export class Story implements TalkStage {
     const { run, shell, sound, stage } = this.h;
     const from = this.heads < n ? Math.max(this.heads, onlineOf(run)) : onlineOf(run);
     this.heads = n;
-    shell.setClock(clockOf(run), n);
+    shell.setClock(hourOf(run), n);
     shell.log.add(`현재 접속자 ${digits(n)}명`, 'gold');
     // 싸우는 동안에는 시계 줄이 숨어 있어 한가운데에 크게 세어 올린다
     if (!this.fighting) return;

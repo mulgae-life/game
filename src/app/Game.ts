@@ -2,7 +2,7 @@ import { Sound } from '../audio/Sound';
 import { realign } from '../core/cave';
 import { carve } from '../core/deeds';
 import { caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, resettle, type Run } from '../core/run';
-import { clockOf, goalOf, onlineOf } from '../core/story';
+import { goalOf, hourOf, onlineOf } from '../core/story';
 import type { Dir, RegionId } from '../core/types';
 import { FEATS } from '../data/feats';
 import { fontsFor } from '../fonts';
@@ -265,7 +265,7 @@ export class Game implements Host {
     const { run, shell } = this;
     shell.party.set(run.party.map((h) => heroVital(h, run.flags)));
     shell.setPlace(placeOf(run));
-    shell.setClock(clockOf(run), onlineOf(run));
+    shell.setClock(hourOf(run), onlineOf(run));
     shell.setGoal(goalOf(run));
     shell.setPurse(run.coins, run.bag.acorn, run.wish);
     shell.setNews(flagged(run, 'skill-later'));

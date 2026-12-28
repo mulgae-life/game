@@ -58,7 +58,7 @@ export class TitleScreen {
     }
     this.left = Math.max(1, this.left - 1);
     const two = (n: number): string => String(Math.floor(n)).padStart(2, '0');
-    this.note.replaceChildren('버들 서버 종료까지 ', el('b', '', `${two(this.left / 3600)}:${two((this.left / 60) % 60)}:${two(this.left % 60)}`));
+    this.note.replaceChildren('이야기 속 버들 서버 종료까지 ', el('b', '', `${two(this.left / 3600)}:${two((this.left / 60) % 60)}:${two(this.left % 60)}`));
   }
 
   fit(): void {

@@ -219,6 +219,13 @@
   padding: calc(2 * var(--u)) calc(4 * var(--u));
   background: var(--glass-deep);
 }
+/* 좁은 화면에서는 접속자를 아랫줄로 내려 왼쪽의 일행과 할 일에 자리를 준다 */
+@media (max-width: 400px) {
+  .clock {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
 .clock .icon {
   --s: var(--u);
 }

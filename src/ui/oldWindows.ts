@@ -31,6 +31,7 @@ export const noticeWindow = (): Promise<boolean> =>
     title: '버들 서버 종료 안내',
     escape: { value: false },
     lines: [
+      el('p', 'gear-sub', '이야기 속 2025년 12월 24일의 안내문'),
       '안녕하세요. 버들 서버 운영자입니다.',
       '1999년에 문을 연 버들 서버가 오늘 밤 12시에 문을 닫습니다. 26년 동안 고마웠습니다.',
       '남은 시간에도 접속하실 수 있습니다. 아무도 없을 수는 있습니다.',

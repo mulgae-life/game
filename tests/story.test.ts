@@ -4,11 +4,11 @@ import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
 import { pathTo, type MobGroup } from '../src/core/field';
 import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, type Run } from '../src/core/run';
-import { errandOf, goalOf, learning, lordAhead, markSeen, quarryOf, sceneFor } from '../src/core/story';
+import { errandOf, goalOf, hourOf, learning, lordAhead, markSeen, quarryOf, sceneFor } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { DENS } from '../src/data/dens';
-import { firstFloor } from '../src/data/floors';
+import { REGIONS, REGION_IDS, firstFloor } from '../src/data/floors';
 import { BOSS_IDS } from '../src/data/mobs';
 import { questOf } from '../src/data/quests';
 import { GM_NOTE, LATE, NOTES } from '../src/data/story/notes';
@@ -81,6 +81,32 @@ describe('네 직업으로 처음부터 다음 날까지', () => {
     const s = sceneFor(run, { at: 'town' })!;
     markSeen(run, s);
     expect(sceneFor(run, { at: 'town' })).toBeNull();
+  });
+});
+
+describe('지도 옆에 적는 때', () => {
+  it('지금 시각으로 읽히지 않게 자정까지 남은 시간으로 적고, 주인을 이길 때마다 줄어든다', () => {
+    const run = goTown(newRun('warrior', 3));
+    const said = [hourOf(run)];
+    for (const id of REGION_IDS) {
+      run.beaten.push(REGIONS[id].boss);
+      said.push(hourOf(run));
+    }
+    for (const x of said) expect(x).toMatch(/^자정까지 \d:\d\d$/);
+    const left = said.map((x) => Number(x.slice(5).replace(':', '')));
+    expect(left).toEqual([...new Set(left)].sort((a, c) => c - a));
+    expect([said[0], said.at(-1)]).toEqual(['자정까지 5:55', '자정까지 0:01']);
+    raiseFlag(run, 'scene:silence');
+    expect(hourOf(run)).toBe('이튿날 아침');
+    run.loop = 1;
+    expect(hourOf(run)).toBe('2일째');
+  });
+
+  it('사냥터마다 적힌 때도 자정 전이다', () => {
+    for (const id of REGION_IDS) {
+      const run = enter(newRun('warrior', 3), firstFloor(id));
+      expect(hourOf(run), id).toMatch(/^자정까지 [0-5]:[0-5]\d$/);
+    }
   });
 });
 

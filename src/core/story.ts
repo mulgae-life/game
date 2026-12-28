@@ -208,6 +208,15 @@ export function clockOf(run: Run): string {
   return (run.place === 'field' && regionOf(run).clock) || now(run).clock;
 }
 
+/** 지도 옆에 적는 때. 지금 시각으로 읽히지 않게, 이야기 속 자정까지 남은 시간으로 적는다 */
+export function hourOf(run: Run): string {
+  if (run.loop > 0) return clockOf(run);
+  if (morning(run)) return '이튿날 아침';
+  const [h, m] = clockOf(run).split(':').map(Number) as [number, number];
+  const left = 24 * 60 - (h * 60 + m);
+  return `자정까지 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
 /** 밤이 깊은 정도. 0은 해 질 녘, 1은 한밤. 다음 날부터는 낮이다 */
 export const nightOf = (run: Run): number => (run.loop > 0 || morning(run) ? -1 : Math.min(1, lordsDown(run) / 4));
 
