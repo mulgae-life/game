@@ -84,6 +84,8 @@ game/
 - 굴에만 있는 사냥터는 자료에 `deep`(나오기 시작하는 층)을 적는다. 지도와 게시판에는 나오지 않는다
 - 둔갑하는 왕은 싸우는 동안 `Unit.mob`이 바뀐다. 싸움을 연 왕은 `Battle.self`에 그대로 있다
 - 굴에서 더 단 노리개는 `run.flags`의 `cave:wear:<사람>:<노리개>`에 적고 `Unit.strung`으로 넘긴다. 효과를 묻는 `wears`와 `charmOf`가 함께 읽는다
+- 곁 이야기는 `data/tales/`에 편마다 여는 때, 단계마다의 자리와 대본, 답에 따른 보상을 적는다. 지난 단계와 고른 답은 `run.flags`에 남기고, 지금 할 수 있는 단계는 `core/tales.ts`의 `leadsOf`가 그때그때 셈한다. 지도에는 `field.spots`에 `tale` 표시가 서고, 길을 막지 않는 칸만 쓴다
+- 장면은 시작할 때 조건을 한 번에 추린다. 같은 장면에서 방금 고른 답으로는 줄을 가를 수 없으므로 고른 답의 `then`에 적는다
 - 동료는 같은 턴에 앞사람이 할 일을 미리 그려 보고 고른다. 규칙과 같은 함수를 부르고, `tests/foresee.test.ts`가 실제 결과와 견준다
 - 첫 바퀴의 성 밖 풀밭에서는 `Fight`가 동료의 명령을 `soften`에 한 번 거른다. 처음 하는 사람이 해 볼 일을 동료가 다 해 버리지 않게 한다. 싸움의 규칙과 `npm run sim`은 이것을 모른다
 - 크기는 기기마다 나누지 않는다. `scale.ts`의 표가 폭, 높이, 화소 밀도에서 도트와 글자의 크기를 정하고, `ui/dress.ts`가 CSS 변수로 넣고, 스타일은 그 변수와 grid로 자리를 잡는다
@@ -108,6 +110,7 @@ game/
 | 길동무 | `src/core/battle/buddy.ts`, `src/data/{buddies,helps}.ts`, `src/ui/buddyWindow.ts` | 떡을 건네 사귀기와 따라올 확률, 뛰어들어 거드는 일, 몹마다의 버릇, 정의 단계, 고르는 창 | 영역 |
 | 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
 | 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 그믐이 며칠째인지, 옛 이야기로 하던 판에 앞일을 알려 주기, 대본. `road.ts`가 길의 장면, `mates.ts`가 동료, `summit.ts`가 하늘문과 결말, `village.ts`가 마을 | 영역 |
+| 곁 이야기 | `src/core/tales.ts`, `src/data/tales/`, `src/ui/taleWindow.ts` | 여는 때와 단계, 표시를 세울 칸, 보상, 대본 열두 편, 노리개와 하나뿐인 장비, 새 이웃, 가게와 이야기 가운데 고르는 창 | 영역 |
 | 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |
 | 화면 바탕 | `src/view/{Stage,BootScene,Captions}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록, 지도 위의 이름과 말 | 영역 |
 | 화면 바탕 | `src/ui/{dress,Stick,fingers}.ts` | 화면과 설정에 맞춰 도트와 글자 크기를 CSS 변수로 넣기, 방향 스틱, 스틱을 잡은 채 다른 손가락으로 단추 누르기 | 영역 |
