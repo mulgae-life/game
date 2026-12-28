@@ -386,6 +386,13 @@
   right: 0;
   transform: translate(40%, -40%);
 }
+/* 곁 이야기가 있는 곳. 이긴 표시의 맞은편 귀퉁이에 얹는다 */
+.map-tale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-40%, -40%);
+}
 /* 작게 줄인 지도에서는 이름이 서로 덮으므로 곳마다 표시 하나만 둔다. 이름은 지도 밖에 적힌다 */
 .worldmap.small .map-spot:not(.home) span {
   display: none;
@@ -436,6 +443,16 @@
 }
 .den .map-done {
   transform: translate(20%, -30%);
+}
+.den .map-tale {
+  transform: translate(-20%, -30%);
+}
+/* 단추 안에서 곁 이야기를 알리는 말풍선 */
+.told {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
 }
 /* 왕이 남은 다른 땅으로 건너가는 단추 */
 .wild {

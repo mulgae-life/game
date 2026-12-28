@@ -9,9 +9,11 @@ export interface Prop extends Pt {
 
 /** 싸우지 않고 들르는 곳 */
 export interface Spot extends Pt {
-  kind: 'note' | 'spring' | 'cairn' | 'peddler';
+  kind: 'note' | 'spring' | 'cairn' | 'peddler' | 'tale';
   /** 쪽지 번호 */
   note?: string;
+  /** 곁 이야기의 단계. 어디까지 했는지는 깃발이 알고, 이것은 놓인 자리일 뿐이다 */
+  tale?: string;
   used: boolean;
 }
 
@@ -491,10 +493,30 @@ function tryField(r: Rng, d: FloorDef, o: FieldOptions): Field | null {
 }
 
 /** 모든 것에 걸어갈 수 있는지. 상자나 돌탑이 좁은 길목을 막으면 지도를 다시 만든다 */
-function sound(f: Field): boolean {
-  const steps = flood(f, f.start);
+function sound(f: Field, from: Pt = f.start): boolean {
+  const steps = flood(f, from);
   const beside = (p: Pt): boolean => steps[at(f, p.x, p.y)]! >= 0 || ALL_DIRS.some((k) => inside(f, p.x + DIRS[k].x, p.y + DIRS[k].y) && steps[at(f, p.x + DIRS[k].x, p.y + DIRS[k].y)]! >= 0);
   return [...f.groups, ...f.chests, ...f.spots, ...(f.exit ? [f.exit] : []), ...(f.mate ? [f.mate] : [])].every(beside);
+}
+
+/** 지도를 만든 뒤에 표시 하나를 더 세울 칸. 지금 서 있는 곳에서 이만큼 걸으면 나오는 곳부터 찾는다. 길을 막지 않는 칸이 없으면 null */
+const STROLL = 8;
+export function roomFor(f: Field, pos: Pt): Pt | null {
+  const steps = flood(f, pos);
+  // 마을로 돌아가는 서낭당도 막지 않는다
+  const shrines = f.props.filter((p) => p.kind === 'shrine0');
+  const taken = [...f.groups, ...f.chests, ...f.spots, ...shrines, ...(f.exit ? [f.exit] : []), ...(f.mate ? [f.mate] : []), f.start, pos];
+  const far = (p: Pt): number => Math.abs(steps[at(f, p.x, p.y)]! - STROLL);
+  const cells = Array.from({ length: f.w * f.h }, (_, i) => ({ x: i % f.w, y: Math.floor(i / f.w) }))
+    .filter((p) => steps[at(f, p.x, p.y)]! >= 3 && !isFord(f, p.x, p.y) && !covered(f, p) && taken.every((t) => dist(t, p) >= 2))
+    .sort((a, b) => far(a) - far(b));
+  const free = (p: Pt): boolean => {
+    const block = [...f.block];
+    block[at(f, p.x, p.y)] = 1;
+    const shut = { ...f, block, spots: [...f.spots, ...[p, ...shrines].map(({ x, y }) => ({ x, y, kind: 'tale' as const, used: false }))] };
+    return sound(shut) && sound(shut, pos);
+  };
+  return cells.find(free) ?? null;
 }
 
 /** 키 큰 소품의 그림이 위쪽 칸을 얼마나 덮는지. [좌우, 위] */

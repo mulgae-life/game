@@ -7,7 +7,7 @@ import { statusOf } from '../../data/status';
 import { MIRROR, TRAITS, type Trait } from '../../data/traits';
 import { josa } from '../korean';
 import { int } from '../rng';
-import type { Battle, BattleEvent, Command, MobId, SkillId, StanceId, StatusId, Unit } from '../types';
+import type { Battle, BattleEvent, Command, ItemId, MobId, SkillId, StanceId, StatusId, Unit } from '../types';
 
 // 전투 상태를 들여다보고 상태 이상과 자리를 다루는 바탕 함수들
 
@@ -184,7 +184,12 @@ function molts(ev: BattleEvent[], u: Unit, s: StatusId): boolean {
   return true;
 }
 
-/** 이 상태가 걸리지 않는 쪽. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이, 겁 없는 방울을 달았으면 겁먹음이, 기계면 살아 있는 것에게나 듣는 것이 걸리지 않는다 */
+/** 봇짐과 따로 지닌 물건이 남았는지. 전투마다 하나다 */
+export const spares = (u: Unit, item: ItemId): boolean => charmOf(u)?.saves === item && !u.spent.includes('saves');
+/** 이 사람이 꺼낼 수 있는 수. 봇짐은 함께 쓰고, 따로 지닌 것은 저만 쓴다 */
+export const stockOf = (b: Battle, u: Unit, item: ItemId): number => b.bag[item] + (spares(u, item) ? 1 : 0);
+
+/** 이 상태가 걸리지 않는 쪽. 무적이면 나쁜 것이 모두, 여우구슬을 지녔으면 홀림이, 겁 없는 노리개를 달았으면 겁먹음이, 기계면 살아 있는 것에게나 듣는 것이 걸리지 않는다 */
 export const proof = (u: Unit, s: StatusId): boolean => has(u, 'vajra') || (s === 'charm' && wears(u, 'foxbead')) || (s === 'fear' && charmOf(u)?.bold !== undefined) || numbTo(u.mob, s);
 
 export function setStatus(ev: BattleEvent[], u: Unit, s: StatusId, turns: number): void {

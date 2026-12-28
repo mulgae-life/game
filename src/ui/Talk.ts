@@ -153,7 +153,8 @@ export class Talk {
     if (this.picks.childElementCount > 0) {
       const all = [...this.picks.querySelectorAll('button')];
       if (k >= '1' && k <= '9') {
-        all[Number(k) - 1]?.click();
+        // 누른 채로 있으면 다음 물음의 답까지 고른다
+        if (!e.repeat) all[Number(k) - 1]?.click();
         return true;
       }
       if (k === 'arrowdown' || k === 'arrowup') {

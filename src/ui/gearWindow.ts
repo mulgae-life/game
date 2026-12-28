@@ -1,5 +1,5 @@
 import { wornIn } from '../core/cave';
-import { compareGear, gearGain } from '../core/loot';
+import { compareGear, gearGain, isHeirloom } from '../core/loot';
 import { caveOf, takeLoot, wearer, type Run } from '../core/run';
 import type { CharmId, Gear, Hero } from '../core/types';
 import { charmsAt } from '../data/cave';
@@ -9,6 +9,23 @@ import { button, el, icon } from './dom';
 import { face } from './sprite';
 import { BARE, GEAR_ICON, gearStats, jeon, josa, statText } from './words';
 import { openWindow } from './window';
+
+/** 되찾을 길이 없는 물건을 파는 단추는 두 번 눌러야 듣는다. 대사를 넘기던 손이 잘못 팔지 않게 한다 */
+function twice(label: string, warn: string, does: () => void, cls: string, sound: string): HTMLButtonElement {
+  let sure = false;
+  const b = button(label, () => {
+    if (sure) return does();
+    sure = true;
+    b.textContent = warn;
+    b.dataset.sound = sound;
+  }, cls);
+  b.dataset.sound = 'move';
+  // 누르고 있는 Enter는 저절로 여러 번 눌린다. 두 번째는 손을 떼고 다시 눌러야 듣는다
+  b.addEventListener('keydown', (e) => {
+    if (e.repeat && e.key === 'Enter') e.preventDefault();
+  });
+  return b;
+}
 
 /** 지금 것보다 나을 것이 없는 장비인지. 신령한 것은 언제나 직접 고르게 한다 */
 const dull = (run: Run, g: Gear): boolean => g.rarity < 3 && gearGain(wearer(run, g), g) <= 0 && wearer(run, g)[g.slot] !== null;
@@ -34,22 +51,19 @@ export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): 
       sound: g.rarity >= 2 ? 'learn' : 'open',
       fill: (close) => {
         const forged = h.forge[g.slot];
-        // 나은 물건은 되찾을 길이 없으므로 두 번 눌러야 판다. 대사를 넘기던 손이 잘못 팔지 않게 한다
-        let sure = gain <= 0;
-        const sell = button(`${jeon(g.price)}에 판다`, () => {
-          if (sure) return close(false);
-          sure = true;
-          sell.textContent = '한 번 더 누르면 판다';
-          sell.dataset.sound = 'coin';
-        }, gain > 0 ? 'btn' : 'btn main');
-        const wear = button(g.slot === 'weapon' ? '바꿔 든다' : '갈아입힌다', () => close(true), gain > 0 ? 'btn main' : 'btn');
-        sell.dataset.sound = sure ? 'coin' : 'move';
-        wear.dataset.sound = 'equip';
+        const only = isHeirloom(g);
+        const losing = old && isHeirloom(old) ? old : null;
+        const [price, cls] = [`${jeon(g.price)}에 판다`, gain > 0 ? 'btn' : 'btn main'];
+        const sell = gain > 0 || only ? twice(price, only ? '다시 얻지 못한다. 그래도 판다' : '한 번 더 누르면 판다', () => close(false), cls, 'coin') : button(price, () => close(false), cls);
+        const [put, best] = [g.slot === 'weapon' ? '바꿔 든다' : '갈아입힌다', gain > 0 ? 'btn main' : 'btn'];
+        const wear = losing ? twice(put, `${josa(losing.name, '을', '를')} 팔고 ${put}`, () => close(true), best, 'equip') : button(put, () => close(true), best);
+        if (gain <= 0 && !only) sell.dataset.sound = 'coin';
+        if (!losing) wear.dataset.sound = 'equip';
         return [
           el(
             'div', 'stack',
-            el('div', 'gear', icon(GEAR_ICON[g.cls][g.slot], 'big'), el('div', '', el('p', `gear-name r${g.rarity}`, g.name), el('p', 'gear-sub', `${RARITY[g.rarity].name} ${CLASSES[g.cls].name} ${g.slot === 'weapon' ? '무기' : '옷'}`), el('p', 'gear-sub', gearStats(g)))),
-            el('div', 'gear-who', face(h.cls, h.rank), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? BARE[g.slot]}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다`))),
+            el('div', 'gear', icon(GEAR_ICON[g.cls][g.slot], 'big'), el('div', '', el('p', `gear-name r${g.rarity}`, g.name), el('p', 'gear-sub', `${only ? '하나뿐인' : RARITY[g.rarity].name} ${CLASSES[g.cls].name} ${g.slot === 'weapon' ? '무기' : '옷'}`), el('p', 'gear-sub', gearStats(g)))),
+            el('div', 'gear-who', face(h.cls, h.rank), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? BARE[g.slot]}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다${losing ? '. 하나뿐이라 다시 얻지 못한다' : ''}`))),
           ),
           el(
             'div', 'stack',

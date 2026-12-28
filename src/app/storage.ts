@@ -38,7 +38,7 @@ function hero(h: unknown): boolean {
 // 지도에 놓인 것들. 이름이 지금 판에 없으면 그리다가 멈춘다
 const group = (g: unknown): boolean => obj(g) && typeof g.boss === 'boolean' && texts(g.mobs) && g.mobs.length > 0 && g.mobs.every((m) => within(m, Object.keys(MOBS)));
 const chest = (c: unknown): boolean => obj(c) && typeof c.open === 'boolean' && typeof c.mimic === 'boolean';
-const stop = (s: unknown): boolean => obj(s) && within(s.kind, ['note', 'spring', 'cairn', 'peddler']) && (s.kind !== 'note' || within(s.note, KNOWN_NOTES));
+const stop = (s: unknown): boolean => obj(s) && within(s.kind, ['note', 'spring', 'cairn', 'peddler', 'tale']) && (s.kind !== 'note' || within(s.note, KNOWN_NOTES)) && (s.kind !== 'tale' || typeof s.tale === 'string');
 const prop = (p: unknown): boolean => obj(p) && typeof p.kind === 'string' && num(p.x) && num(p.y);
 
 function field(f: unknown, pos: unknown): boolean {

@@ -4,6 +4,7 @@ import { movers, strikers, waiters } from '../core/ai/kings';
 import { leftOf } from '../core/ai/view';
 import { CLASSES } from '../data/classes';
 import type { Battle, Command, Elem, Law, MobSkillId, NoteId, Order, SkillId, StanceId, TraitId, Unit } from '../core/types';
+import { charmOf } from '../data/gear';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import type { Avalanche, BanId, Loan, RuleDef } from '../data/kings';
 import { MOBS, type Bane } from '../data/mobs';
@@ -539,8 +540,10 @@ const BENT: Partial<Record<NoteId, Partial<Record<StanceId, string>>>> = {
     guard: '맹공과 맞바뀌어 더 세게 때리고 더 아프게 맞는다. 늦게 움직이는 것은 그대로다',
   },
 };
-/** 자세가 하는 일. 세상이 바뀐 동안에는 바뀐 대로 말한다 */
-export const poseSays = (b: Battle, id: StanceId): string => (b.law && BENT[b.law.id]?.[id]) ?? STANCES[id].desc;
+/** 선공 자세의 빈틈을 메우는 노리개를 달았을 때 */
+const firmly = (b: Battle): string => `${b.law?.id === 'slow' ? '차례가 거꾸로라 늦게' : '먼저'} 움직인다. 빈틈은 보이지 않는다`;
+/** 자세가 하는 일. 세상이 바뀐 동안에는 바뀐 대로, 노리개가 고치는 것은 고친 대로 말한다 */
+export const poseSays = (b: Battle, id: StanceId, u: Unit): string => (id === 'first' && charmOf(u)?.firm ? firmly(b) : ((b.law && BENT[b.law.id]?.[id]) ?? STANCES[id].desc));
 /** 왕은 걸린 턴에만 묶인다. 먼저 움직이는 자세를 일러 준다 */
 export const stunSays = (b: Battle, to: Unit): string => `${josa(to.name, '은', '는')} 이번 턴만 묶인다. ${b.law?.id === 'slow' ? '수비로' : '선공으로'} 먼저 걸어야 덕을 본다`;
 /** 먼저 걸리는 기술도 차례가 거꾸로인 동안에는 맨 나중에 걸린다 */

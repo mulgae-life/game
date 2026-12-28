@@ -189,6 +189,11 @@
   background: var(--c);
   box-shadow: 0 0 0 var(--dot) var(--rim);
 }
+/* 테의 네 귀퉁이를 비워 열십자로 보인다 */
+.mark.cross::before {
+  box-shadow: none;
+  clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%);
+}
 .sheet {
   width: 100%;
   border-collapse: collapse;

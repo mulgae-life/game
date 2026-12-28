@@ -6,12 +6,13 @@ import { STATUSES, lendable } from '../../data/status';
 import { HEAL_THANKS } from '../../data/lines';
 import { ITEMS } from '../../data/items';
 import { MOBS, isBoss } from '../../data/mobs';
+import { josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
 import { burning, glimmers, hurt, lasting, lose, mend, novelty, raise, refill, rouse, wager, whiff } from './damage';
 import { linksOn, timesOf } from './links';
 import { behind, blockedBy, burstOf, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, mpCost, mpSpend, poisonTick, skillTargets, stake, swings, waitOf } from './skills';
-import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, setStatus, sting, traitOf, unearth, weakest } from './state';
+import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -390,7 +391,7 @@ export function stun(ev: BattleEvent[], to: Unit, turns: number): void {
 }
 
 function useItem(b: Battle, ev: BattleEvent[], u: Unit, item: ItemId, target: string): void {
-  if (b.bag[item] <= 0) {
+  if (stockOf(b, u, item) <= 0) {
     ev.push({ t: 'log', text: '남은 것이 없다', tone: 'plain' });
     return;
   }
@@ -401,7 +402,8 @@ function useItem(b: Battle, ev: BattleEvent[], u: Unit, item: ItemId, target: st
     ev.push({ t: 'log', text: '쓰러진 사람이 없다', tone: 'plain' });
     return;
   }
-  b.bag[item] -= 1;
+  if (spares(u, item) && spend(u, 'saves')) ev.push({ t: 'log', text: `${u.name}, 따로 챙겨 둔 ${josa(d.name, '을', '를')} 꺼냈다`, tone: 'good' });
+  else b.bag[item] -= 1;
   ev.push({ t: 'item', uid: u.uid, item, target: to.uid });
   if (d.raise) {
     raise(ev, to, d.raise);

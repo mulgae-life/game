@@ -8,6 +8,7 @@ import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, DEN_MOBS, denOf } from '../src/data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
+import { TALE_CHARM_IDS } from '../src/data/tales';
 import { BOSS_IDS, KING_IDS, LOOP_LEVELS, MOBS, keeperOf, retinue } from '../src/data/mobs';
 import type { DenId } from '../src/core/types';
 import { clearFloor, copy, outfit, squad, win } from './play';
@@ -68,7 +69,9 @@ describe('얻는 것', () => {
   it('왕마다 서로 다른 노리개를 하나씩 준다', () => {
     const all = [...BOSS_IDS.map((id) => CHARM_OF[id]), ...KING_IDS.map(charmFrom)];
     expect(new Set(all).size).toBe(all.length);
-    expect(new Set(all)).toEqual(new Set(Object.keys(CHARMS)));
+    // 곁 이야기에서 얻는 것만 임자가 따로 없다
+    expect(new Set([...all, ...TALE_CHARM_IDS])).toEqual(new Set(Object.keys(CHARMS)));
+    expect(all.filter((id) => (TALE_CHARM_IDS as string[]).includes(id))).toEqual([]);
     const run = past();
     for (const id of densIn('meadow')) {
       win(enter(run, firstFloor(id)), lord(run));

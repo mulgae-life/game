@@ -1,4 +1,5 @@
 import { BENCH, CLERK, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, TOWN_YARD, type NpcId, type Place } from '../data/town';
+import { settlerOf } from '../data/tales';
 import type { Field } from './field';
 import type { LordId, MobId, Pt } from './types';
 
@@ -15,6 +16,8 @@ export type Folk = Pt & { name: string } & (
   | { kind: 'lord'; id: LordId | 'dragon' }
   /** 마을에 두고 다니는 길동무 */
   | { kind: 'buddy'; id: MobId }
+  /** 곁 이야기를 마치고 와서 사는 이. look은 소품 그림의 이름 */
+  | { kind: 'settler'; id: string; look: string }
 );
 
 /** 마을에 누가 있는지를 정하는 것 */
@@ -27,6 +30,8 @@ export interface Crowd {
   lords: { id: LordId | 'dragon'; name: string }[];
   /** 두고 다니는 길동무. 앞의 것부터 나와 있다 */
   buddies: { id: MobId; name: string }[];
+  /** 곁 이야기를 마치고 와서 사는 이 */
+  settlers?: { id: string; name: string; look: string }[];
 }
 
 export const NOBODY: Crowd = { clerk: false, users: [], lords: [], buddies: [] };
@@ -38,6 +43,7 @@ export function townFolk(c: Crowd): Folk[] {
   c.users.slice(0, BENCH.length - 1).forEach((u, i) => out.push({ kind: 'user', id: u.id, name: u.name, ...BENCH[i + 1]! }));
   for (const l of c.lords) out.push({ kind: 'lord', id: l.id, name: l.name, ...TOWN_LORDS[l.id === 'dragon' ? 'imugi' : l.id] });
   c.buddies.slice(0, TOWN_YARD.length).forEach((u, i) => out.push({ kind: 'buddy', id: u.id, name: u.name, ...TOWN_YARD[i]! }));
+  for (const s of c.settlers ?? []) out.push({ kind: 'settler', id: s.id, name: s.name, look: s.look, ...settlerOf(s.id).at });
   return out;
 }
 

@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items';
 import { REGIONS } from '../data/floors';
 import { LOOP_LEVELS } from '../data/mobs';
 import { questOf } from '../data/quests';
-import { healAll, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
+import { flagged, healAll, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
 import { keepShare, knownSkills, wayFlag, wornBuild, type Step, type Way } from './party';
 import type { Hero, ItemId, SlotId } from './types';
 
@@ -47,15 +47,22 @@ export function restAtInn(run: Run): number {
 
 // ───────── 벼리기 ─────────
 
+/** 대장장이가 이름을 새겨 준 자리라는 깃발. 모두가 그 자리를 한 단 더 벼린다 */
+export const forgeFlag = (slot: SlotId): string => `forge:${slot}`;
+const named = (run: Run, slot?: SlotId): number => (slot && flagged(run, forgeFlag(slot)) ? 1 : 0);
+/** 이 자리를 끝까지 벼렸을 때의 단계 */
+export const forgeTop = (run: Run, slot: SlotId): number => FORGE_MAX + named(run, slot);
 /** 지금 벼릴 수 있는 가장 높은 단계. 사냥터가 하나 열릴 때마다 한 단계씩 풀린다 */
-export const forgeLimit = (run: Run): number => (run.loop > 0 ? FORGE_MAX : Math.min(FORGE_MAX, openRegions(run).length));
+export const forgeLimit = (run: Run, slot?: SlotId): number => (run.loop > 0 ? FORGE_MAX : Math.min(FORGE_MAX, openRegions(run).length)) + named(run, slot);
 
-export const FORGE_COST = [60, 130, 260, 460, 740, 1100, 1600];
-export const forgePrice = (h: Hero, slot: SlotId): number | null => FORGE_COST[h.forge[slot]] ?? null;
+/** 맨 끝의 값은 이름을 새긴 자리에만 든다 */
+export const FORGE_COST = [60, 130, 260, 460, 740, 1100, 1600, 2300];
+/** 한 단 더 벼리는 값. top은 이름을 새긴 자리에서만 다르다 */
+export const forgePrice = (h: Hero, slot: SlotId, top = FORGE_MAX): number | null => (h.forge[slot] < top ? (FORGE_COST[h.forge[slot]] ?? null) : null);
 
 export function forge(run: Run, h: Hero, slot: SlotId): boolean {
-  const price = forgePrice(h, slot);
-  if (price === null || h.forge[slot] >= forgeLimit(run) || run.coins < price) return false;
+  const price = forgePrice(h, slot, forgeTop(run, slot));
+  if (price === null || h.forge[slot] >= forgeLimit(run, slot) || run.coins < price) return false;
   run.coins -= price;
   keepShare(h, () => (h.forge[slot] += 1));
   tally(run, 'forge');
@@ -93,7 +100,7 @@ const untouched = (h: Hero): boolean =>
 /** 해 두면 세지는데 아직 하지 않은 일. 품이 덜 드는 것부터 */
 export function choresOf(run: Run): Chore[] {
   const spare = run.charms.some((c) => run.party.every((h) => h.charm !== c));
-  const canForge = (h: Hero, slot: SlotId): boolean => h.forge[slot] < forgeLimit(run) && (forgePrice(h, slot) ?? Infinity) <= run.coins;
+  const canForge = (h: Hero, slot: SlotId): boolean => h.forge[slot] < forgeLimit(run, slot) && (forgePrice(h, slot, forgeTop(run, slot)) ?? Infinity) <= run.coins;
   const left: Record<Chore, boolean> = {
     skill: run.party.some(untouched),
     charm: spare && run.party.some((h) => !h.charm),

@@ -1,4 +1,4 @@
-import { bondOf, buddiesOf, buddyOf, takeAlong, type Run } from '../core/run';
+import { bondOf, buddiesOf, buddyOf, fondOf, takeAlong, type Run } from '../core/run';
 import type { Elem, MobId, MobSkillId, StatusId } from '../core/types';
 import { BOND, LUNGE, NURSE, blowOf, bondStage, everyOf, helpsOf } from '../data/buddies';
 import { ITEMS } from '../data/items';
@@ -84,7 +84,7 @@ export function buddyWindow(run: Run, first: MobId | null = null): Promise<void>
         const go = button(along ? '마을에 두고 간다' : '데리고 간다', () => take(along ? null : at), along ? 'btn' : 'btn main');
         go.dataset.sound = 'none';
         return [
-          el('div', 'buddy-card', portrait(at, true, SEAT.entry), el('div', '', el('p', '', el('b', '', MOBS[at].name), along && el('span', 'info-note', ' 함께 간다')), hearts(stage), el('p', 'gear-sub', next ? `${next.at - n}번 더 함께 이기면 ${growth(at, stage + 1)}` : '정이 가득 들었다'))),
+          el('div', 'buddy-card', portrait(at, true, SEAT.entry), el('div', '', el('p', '', el('b', '', MOBS[at].name), along && el('span', 'info-note', ' 함께 간다')), hearts(stage), el('p', 'gear-sub', next ? `${Math.ceil((next.at - n) / fondOf(run))}번 더 함께 이기면 ${growth(at, stage + 1)}` : '정이 가득 들었다'))),
           // 낮은 화면에서도 보이게 하는 일보다 앞에 둔다
           go,
           facts(at, stage),

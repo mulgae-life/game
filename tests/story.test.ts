@@ -15,6 +15,7 @@ import { questOf } from '../src/data/quests';
 import { GM_NOTE, LATE, NOTES } from '../src/data/story/notes';
 import { STARS, type Speaker, type Step } from '../src/data/story/step';
 import * as village from '../src/data/story/village';
+import { TALES, stageKey } from '../src/data/tales';
 import { flat, isUser, playthrough, wordsOf, type Beat, type Choice } from './playthrough';
 
 const MUSIC = Object.keys(music);
@@ -35,7 +36,8 @@ function gather(v: unknown): Step[] {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.values(v).flatMap(gather) : [];
 }
 const STORIES = import.meta.glob<Record<string, unknown>>('../src/data/story/*.ts', { eager: true });
-const RAW = [...Object.values(STORIES), DENS].flatMap((m) => gather({ ...m }));
+const TOLD = Object.fromEntries(TALES.flatMap((t) => t.stages.map((s) => [stageKey(t, s), s.steps])));
+const RAW = [...Object.values(STORIES), DENS, TOLD].flatMap((m) => gather({ ...m }));
 
 describe('네 직업으로 처음부터 다음 날까지', () => {
   it.each(CLASS_IDS)('%s: 장면이 비는 곳이 없다', (cls) => {

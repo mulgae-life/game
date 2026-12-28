@@ -1,7 +1,8 @@
-import type { CharmId, ClassId, Rarity, StatusId } from '../core/types';
+import type { CharmId, ClassId, ItemId, Rarity, StatusId } from '../core/types';
 import { DEN_CHARMS } from './dens';
 import { fill } from './fill';
 import type { Blow } from './skills';
+import { TALE_CHARMS } from './tales/goods';
 
 /** 사냥터 순서대로. 뒤로 갈수록 좋다 */
 export const WEAPONS: Record<ClassId, string[]> = {
@@ -146,13 +147,19 @@ export interface CharmDef {
   bold?: number;
   /** 무너진 적을 더 아프게 때리는 몫 */
   mauls?: number;
+  /** 전투마다 봇짐과 따로 하나씩 지니고 들어가는 물건 */
+  saves?: ItemId;
+  /** 선공 자세를 잡아도 더 아프게 맞지 않는다 */
+  firm?: true;
+  /** 함께 이길 때 길동무의 정이 드는 배수 */
+  fond?: number;
   desc: string;
 }
 
 /** ticks는 독이 다치게 하는 턴. 거는 턴의 끝까지 친다 */
 const H = <D extends Omit<CharmDef, 'id' | 'icon'>>(id: CharmId, d: D): D & { id: CharmId; icon: string } => ({ ...d, id, icon: `ch_${id}`, desc: fill(d.desc, { ...d, ...(d.spores && { ticks: d.spores.turns + 1 }) }) });
 
-/** 사냥터의 주인과 왕이 하나씩 주는 노리개. 누구나 하나 달 수 있다 */
+/** 사냥터의 주인과 왕, 곁 이야기가 주는 노리개. 누구나 하나 달 수 있다 */
 export const CHARMS = {
   tusk: H('tusk', { name: '부러진 엄니', by: 0.8, desc: '수비나 반격 자세로 맞으면 받은 피해의 {by%}를 되돌려 준다' }),
   gat: H('gat', { name: '서생원의 갓', desc: '전투마다 한 번, 쓰러질 공격을 피한다' }),
@@ -162,6 +169,7 @@ export const CHARMS = {
   pearl: H('pearl', { name: '여의주 조각', by: 1.4, desc: '기세가 {by}배로 찬다' }),
   ironscale: H('ironscale', { name: '불가살이 비늘', by: 0.15, desc: '받는 피해가 {by%} 줄어든다' }),
   ...DEN_CHARMS(H),
+  ...TALE_CHARMS(H),
 } satisfies Record<CharmId, CharmDef>;
 
 type Worn = { charm: CharmId | null; strung?: CharmId[]; status?: Partial<Record<StatusId, number>> };
@@ -171,8 +179,17 @@ export const wears = (u: Worn, id: CharmId): boolean => !unstrung(u) && (u.charm
 /** 끈이 묶여 있을 때 노리개가 기술에 더하는 몫 */
 export const drivesOf = (ids: readonly (CharmId | null)[]): number => ids.reduce((n, id) => n + (id === null ? 0 : ((CHARMS[id] as CharmDef).drives ?? 0)), 0);
 
+type Effect = number | true | string | { by?: number };
+/** 같은 효과가 둘이면 센 쪽 하나만 듣는다. 다는 차례에 따라 달라지지 않는다 */
+const weigh = (e: Effect): number => (typeof e === 'number' ? e : typeof e === 'object' ? (e.by ?? 0) : 0);
+function merge(all: readonly CharmDef[]): CharmDef {
+  const out: Record<string, Effect> = {};
+  for (const c of all) for (const [k, v] of Object.entries(c) as [string, Effect][]) if (out[k] === undefined || weigh(v) > weigh(out[k])) out[k] = v;
+  return out as unknown as CharmDef;
+}
+
 const merged = new Map<string, CharmDef>();
-/** 달고 있는 노리개의 효과. 여러 개를 달았으면 하나로 합친다. 효과의 칸은 노리개마다 달라서 합쳐도 섞이지 않는다 */
+/** 달고 있는 노리개의 효과. 여러 개를 달았으면 하나로 합친다. by와 turns, desc는 노리개마다 뜻이 달라 합친 것에서 읽지 않는다 */
 export function charmOf(u: Worn): CharmDef | null {
   if (unstrung(u)) return null;
   const one = u.charm ? CHARMS[u.charm] : null;
@@ -180,7 +197,7 @@ export function charmOf(u: Worn): CharmDef | null {
   const key = `${u.charm} ${u.strung.join(' ')}`;
   const known = merged.get(key);
   if (known) return known;
-  const all: CharmDef = Object.assign({}, ...u.strung.map((id) => CHARMS[id]), one);
+  const all = merge([...(one ? [one] : []), ...u.strung.map((id) => CHARMS[id])]);
   merged.set(key, all);
   return all;
 }

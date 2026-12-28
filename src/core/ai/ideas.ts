@@ -8,7 +8,7 @@ import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
   BAD, aimable, around, assails, avengers, backOf, bearer, blockedBy, blowsOf, brimming, burning, burstBy, burstOf, called, callersOf, canAct, casts, comboHeal, comboSear, counterPower, critMean, dazesOn, delves, dive, dodges, ducks, elemOf, evades, extrasOf, fallen, feasted, forecast, has, healPower, hpSpend, itemTargets, karmaTo, lasts, leftover, linksOn, living, loaded, masteryLv, mended, missOf, mpCost, mpSpend, pierced, plainDamage, poisonTick, pressed, proof, rackets, ratio, reachable,
-  readerOf, ready, rinses, scorches, searOf, seen, sings, skillTargets, slips, smart, soaks, spentOn, springy, stake, startled, swings, tainted, tickOf, tiedTo, traitOf, unitOf, wastesHide, watched, weakest,
+  readerOf, ready, rinses, scorches, searOf, seen, sings, skillTargets, slips, smart, soaks, spares, spentOn, springy, stake, startled, stockOf, swings, tainted, tickOf, tiedTo, traitOf, unitOf, wastesHide, watched, weakest,
   FULL, REST_GAIN, SCORCH, SURE, SWING_GAIN,
 } from '../battle';
 import type { Battle, Command, SkillId, StatusId, Unit } from '../types';
@@ -598,10 +598,10 @@ function apt(v: View, d: ItemDef, x: Unit): boolean {
 }
 
 const itemIdeas = (v: View): Idea[] =>
-  ITEM_IDS.filter((id) => v.b.bag[id] > 0).flatMap((id) => {
+  ITEM_IDS.filter((id) => stockOf(v.b, v.me, id) > 0).flatMap((id) => {
     const d = ITEMS[id];
     return itemTargets(v.b, v.me, id).filter((x) => apt(v, d, x)).map((x) => {
-      const i = idea({ kind: 'item', item: id, target: x.uid }, -costWorth(d));
+      const i = idea({ kind: 'item', item: id, target: x.uid }, spares(v.me, id) ? 0 : -costWorth(d));
       const { broth } = charmOf(v.me) ?? {};
       if (d.raise) i.gain += raiseWorth(v, x, d.raise);
       if (d.raise && broth) for (const m of v.mates) if (m.uid !== x.uid) mendWorth(v, i, m, m.maxHp * broth);

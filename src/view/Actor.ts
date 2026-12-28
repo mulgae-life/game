@@ -4,6 +4,8 @@ import type { Caption, Captions, NameStyle } from './Captions';
 export interface Look {
   sheet: string;
   frame: number;
+  /** 여러 그림을 모은 장에서 오려 쓰는 한 칸짜리 그림의 이름. 있으면 frame 대신 쓰고 자세를 바꾸지 않는다 */
+  piece?: string;
   /** 바닥선의 자리. 그림 칸에 견준 비율 */
   ox?: number;
   oy: number;
@@ -41,7 +43,7 @@ export class Actor {
   ) {
     const w = look.shadow ?? 18;
     this.shadow = scene.add.ellipse(0, 0, Math.max(1, w), Math.max(1, Math.round(w / 3)), 0x181010, 0.35).setVisible(w > 0);
-    this.sprite = scene.add.sprite(0, 0, look.sheet, look.frame).setOrigin(look.ox ?? 0.5, look.oy);
+    this.sprite = scene.add.sprite(0, 0, look.sheet, look.piece ?? look.frame).setOrigin(look.ox ?? 0.5, look.oy);
   }
 
   get x(): number {
@@ -64,18 +66,23 @@ export class Actor {
   /** 선 자세와 숨 쉬는 자세를 오간다 */
   breathe(): void {
     const { frame, breath = 0 } = this.look;
-    if (this.sprite.active) this.sprite.setFrame(Number(this.sprite.frame.name) === frame ? frame + breath : frame);
+    if (this.sprite.active) this.pose(Number(this.sprite.frame.name) === frame ? breath : 0);
+  }
+
+  private pose(off: number): void {
+    const { frame, piece } = this.look;
+    if (!piece) this.sprite.setFrame(frame + off);
   }
 
   /** 걷는 자세를 한다. foot은 내딛는 발이고, 0이면 선다 */
   tread(foot: 0 | 1 | 2): void {
-    const { frame, stride } = this.look;
-    this.sprite.setFrame(frame + (foot > 0 && stride ? stride[foot - 1]! : 0));
+    const { stride } = this.look;
+    this.pose(foot > 0 && stride ? stride[foot - 1]! : 0);
   }
 
   /** 말하는 자세를 한다. 다음 숨을 쉴 때 돌아온다 */
   speak(): void {
-    this.sprite.setFrame(this.look.frame + (this.look.talk ?? 0));
+    this.pose(this.look.talk ?? 0);
   }
 
   /** 그림을 따라 그림자와 이름표를 옮긴다 */

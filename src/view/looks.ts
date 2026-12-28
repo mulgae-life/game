@@ -47,6 +47,10 @@ export function beatenLook(id: BossId | 'dragon'): { look: Look; tall: number } 
 export function userLook(id: string): Guise {
   const look = NOTE_LOOK[id] ?? guestOf(id)?.look;
   if (!look) throw new Error(`생김새가 정해지지 않은 사람입니다: ${id}`);
+  return neighborLook(look);
+}
+/** 마을 사람의 그림. 직업의 이름이면 그 직업의 그림이다 */
+export function neighborLook(look: string): Guise {
   const row = ATLAS.users[look];
   return [row === undefined ? heroLook(look as ClassId) : personLook('users', row), TALL, NAME_COLOR.user];
 }
@@ -57,7 +61,15 @@ export const lordLook = (id: BossId | 'dragon'): Guise => (id === 'bulgasari' ? 
 /** 길동무. 작은 불가살이는 걷는 그림이 따로 있다 */
 export const buddyLook = (mob: MobId): { look: Look; tall: number } => (mob === FIRST.mob ? { look: miniLook(14), tall: 34 } : mobLook(mob));
 
+/** 한 칸짜리 소품 그림으로 서 있는 이 */
+export function pieceLook(name: string): Guise {
+  const piece = ATLAS.props[name];
+  if (!piece) throw new Error(`소품 그림이 없습니다: ${name}`);
+  return [{ sheet: piece.sheet, frame: 0, piece: name, oy: 1 }, piece.h, NAME_COLOR.user];
+}
+
 export function folkLook(f: Folk): Guise {
+  if (f.kind === 'settler') return pieceLook(f.look);
   if (f.kind === 'npc' || f.kind === 'clerk') return [personLook('npcs', ATLAS.npcs[f.id]!), TALL, NAME_COLOR.npc];
   if (f.kind === 'buddy') {
     const { look, tall } = buddyLook(f.id);

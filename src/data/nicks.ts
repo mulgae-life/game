@@ -2,6 +2,7 @@ import { CLASSES } from './classes';
 import { BOSS_IDS, MOBS } from './mobs';
 import { GUESTS } from './story/guests';
 import { NOTES } from './story/notes';
+import { SETTLERS } from './tales';
 import { CLERK, NPCS } from './town';
 
 /** 이름을 짓기 귀찮은 사람에게 권하는 이름 */
@@ -17,7 +18,7 @@ const CAST = [CLERK, '서기', '콩이', '콩', '산군', '서생원', '서선�
 
 /** 띄어 쓴 것만 다른 이름은 같은 이름으로 본다 */
 const bare = (name: string): string => name.replaceAll(' ', '');
-const TAKEN = new Set([...Object.values(CLASSES).map((c) => c.nick), ...NOTES.map((n) => n.who), ...GUESTS.map((g) => g.name), ...Object.values(NPCS).map((n) => n.name), ...CAST, ...BOSS_IDS.map((id) => MOBS[id].name)].map(bare));
+const TAKEN = new Set([...Object.values(CLASSES).map((c) => c.nick), ...NOTES.map((n) => n.who), ...GUESTS.map((g) => g.name), ...Object.values(NPCS).map((n) => n.name), ...SETTLERS.flatMap((s) => s.as.map((a) => a.name)), ...CAST, ...BOSS_IDS.map((id) => MOBS[id].name)].map(bare));
 
 /** 쓸 수 없는 이름이면 까닭을 돌려준다 */
 export function nickProblem(raw: string): string | null {

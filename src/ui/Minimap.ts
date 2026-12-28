@@ -1,6 +1,7 @@
-import { caveOf, type Run } from '../core/run';
+import { caveOf, folkOf, type Run } from '../core/run';
 import { at, isFord } from '../core/field';
 import { errandOf } from '../core/story';
+import { talesAt, taleWith } from '../core/tales';
 import type { Pt } from '../core/types';
 import { PLACES } from '../data/town';
 import { el } from './dom';
@@ -17,6 +18,7 @@ export const MARKS = {
   spot: { name: '옹달샘, 돌탑, 떠돌이 장수', color: '#98d0b8', size: 1 },
   mate: { name: '함께 갈 사람', color: '#60ccd8', size: 2 },
   place: { name: '마을에서 들르는 곳', color: '#c8a058', size: 2 },
+  tale: { name: '곁 이야기', color: '#f8f0d0', size: 3, rim: '#a02c2c', cross: true },
 } satisfies Record<string, Mark>;
 export interface Mark {
   name: string;
@@ -24,6 +26,8 @@ export interface Mark {
   size: number;
   /** 다른 점과 가르려고 두르는 테 */
   rim?: string;
+  /** 네모가 아니라 열십자로 찍는다 */
+  cross?: true;
 }
 
 /** 한 칸을 점 하나로 줄인 지도 */
@@ -57,9 +61,12 @@ export class Minimap {
     };
     // 굴의 방은 작아서 넓은 지도에 맞춘 점이 옆 칸까지 덮는다
     const fine = caveOf(run) > 0;
-    const dot = (p: Pt, { color, size, rim }: Mark): void => {
+    const dot = (p: Pt, { color, size, rim, cross }: Mark): void => {
       if (rim && !fine) square(p.x, p.y, rim, size + 2);
       square(p.x, p.y, color, fine ? 1 : size);
+      if (!cross || !rim) return;
+      const r = Math.floor(size / 2);
+      for (const [dx, dy] of [[-r, -r], [r, -r], [-r, r], [r, r]] as const) square(p.x + dx, p.y + dy, rim, 1);
     };
     const above = (p: Pt): Pt => ({ x: p.x, y: p.y - 1 });
     for (const p of f.props) if (p.kind === 'shrine0') dot(p, MARKS.shrine);
@@ -67,11 +74,13 @@ export class Minimap {
     if (town) {
       const errand = errandOf(run);
       for (const p of PLACES) dot(above(p.stand), MARKS.place);
+      for (const p of PLACES) if (talesAt(run, p.id).length > 0) dot(above(p.stand), MARKS.tale);
+      for (const f of folkOf(run)) if (f.kind !== 'npc' && taleWith(run, f.id)) dot(f, MARKS.tale);
       const p = PLACES.find((x) => x.id === errand?.at);
       if (p) dot(above(p.stand), MARKS.goal);
     }
     for (const c of f.chests) if (!c.open) dot(c, MARKS.chest);
-    for (const s of f.spots) if (!s.used || s.kind === 'peddler') dot(s, s.kind === 'note' ? MARKS.note : MARKS.spot);
+    for (const s of f.spots) if (!s.used || s.kind === 'peddler') dot(s, s.kind === 'note' ? MARKS.note : s.kind === 'tale' ? MARKS.tale : MARKS.spot);
     for (const m of f.groups) dot(m, m.boss ? MARKS.lord : MARKS.mob);
     if (f.mate) dot(f.mate, MARKS.mate);
     dot(run.pos, MARKS.me);

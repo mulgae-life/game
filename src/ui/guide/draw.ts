@@ -33,8 +33,8 @@ function picture(p: Pic): HTMLElement {
   if ('mob' in p) return portrait(p.mob, p.known, SEAT.entry);
   if ('thing' in p) return thing(p.thing, THING);
   if ('npc' in p) return npcFigure(p.npc);
-  const { color, size, rim } = p.mark;
-  return el('i', { class: 'mark', attrs: { 'aria-hidden': 'true' }, style: { '--c': color, '--n': String(size), '--rim': rim ?? 'transparent' } });
+  const { color, size, rim, cross } = p.mark;
+  return el('i', { class: cross ? 'mark cross' : 'mark', attrs: { 'aria-hidden': 'true' }, style: { '--c': color, '--n': String(size), '--rim': rim ?? 'transparent' } });
 }
 
 /** 자료의 한 문장짜리 설명에는 끝의 마침표가 없다. 설명서에서는 문장마다 찍는다 */

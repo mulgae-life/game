@@ -3,18 +3,20 @@ import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
 import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
 import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
+import { charmOf } from '../data/gear';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
-import { BOSS_IDS, LOOP_LEVELS, MOBS, escortOf, facesOf, isBoss, isLord, keeperOf } from '../data/mobs';
+import { BOSS_IDS, MOBS, escortOf, facesOf, isBoss, isLord, keeperOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
 import type { QuestId } from '../data/quests';
 import { TOWN_YARD } from '../data/town';
+import { SETTLERS } from '../data/tales';
 import type { FeatId } from '../data/feats';
 import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
 import { makeField, walkable, type Field, type MobGroup } from './field';
-import { gearGain, gearStep, priceOf, rollGear, stepOf, type GearSource } from './loot';
+import { gearGain, gearStep, isHeirloom, priceOf, rollGear, stepAt, stepOf, type GearSource } from './loot';
 import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { shutRoads } from './room';
@@ -180,6 +182,10 @@ function crowdOf(run: Run): Crowd {
     users: users.filter((id) => id !== GM_NOTE).map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
     lords: lords.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })),
     buddies: idle(run).map((id) => ({ id, name: MOBS[id].name })),
+    settlers: SETTLERS.flatMap((s) => {
+      const as = s.as.find((a) => flagged(run, a.on));
+      return as ? [{ id: s.id, name: as.name, look: as.look }] : [];
+    }),
   };
 }
 
@@ -404,7 +410,7 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     return null;
   }
   if (key === 'cave:lose') delete run.tally[key];
-  if (b.buddy) tally(run, `buddy:${b.buddy.mob}`);
+  if (b.buddy) tally(run, `buddy:${b.buddy.mob}`, fondOf(run));
 
   for (const mob of b.slain) {
     tally(run, 'kill');
@@ -447,11 +453,18 @@ function passGuard(run: Run, g: MobGroup, floor: number, got: Spoils): void {
   run.tally['cave:gate'] = Math.max(count(run, 'cave:gate'), floor);
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   const tiger = g.mobs.find(isBoss)!;
-  if (native(tiger)) award(run, tiger);
+  if (native(tiger)) gain(run, charmFrom(tiger));
   // 셋 가운데 하나는 지금 것보다 나은 것으로 고른다
   const good = int(run.rng, 0, CAVE.picks - 1);
   for (let i = 0; i < CAVE.picks; i++) run.loot.push(i === good ? finest(run, 'tiger') : roll(run, 'tiger'));
   raiseFlag(run, PICK);
+}
+
+/** 호랑이의 보물을 고르면 바로 갈아입는지. 다시 얻지 못하는 것을 쓰고 있으면 전리품 창에서 따로 묻는다 */
+export function donned(run: Run, g: Gear): boolean {
+  const h = wearer(run, g);
+  const old = h[g.slot];
+  return gearGain(h, g) > 0 && !(old && isHeirloom(old));
 }
 
 /** 호랑이가 지키던 장비 가운데 하나만 갖는다. 지금 것보다 나으면 바로 갈아입고 그 장비를 돌려준다 */
@@ -461,14 +474,13 @@ export function pickLoot(run: Run, i: number): Gear | null {
   if (!mine) throw new Error(`고를 수 없는 장비입니다: ${i}`);
   run.loot.unshift(mine);
   lowerFlag(run, PICK);
-  if (gearGain(wearer(run, mine), mine) <= 0) return null;
+  if (!donned(run, mine)) return null;
   takeLoot(run, true);
   return mine;
 }
 
-/** 처음 이겼으면 그 노리개를 얻는다 */
-function award(run: Run, boss: BossId): void {
-  const charm = charmFrom(boss);
+/** 처음 얻는 노리개면 챙긴다. 누가 달지는 나중에 묻는다 */
+export function gain(run: Run, charm: CharmId): void {
   if (run.charms.includes(charm)) return;
   run.charms.push(charm);
   raiseFlag(run, `owe:${charm}`);
@@ -479,7 +491,7 @@ function beatBoss(run: Run, b: Battle, got: Spoils): void {
   if (!run.beaten.includes(b.boss)) run.beaten.push(b.boss);
   run.tally[`lose:${b.boss}`] = 0;
   run.loot.push(roll(run, 'boss'));
-  award(run, b.boss);
+  gain(run, charmFrom(b.boss));
   if (!isLord(b.boss)) return;
   got.items.ginseng = (got.items.ginseng ?? 0) + 1;
   // 한 번 훑어서는 두 장까지만 줍는다. 다 끝낸 사냥터에 숙제로 남지 않게 주인 자리에서 한 장을 더 준다
@@ -501,7 +513,7 @@ export const charmFrom = (id: BossId): CharmId => (isLord(id) ? CHARM_OF[id] : K
 /** 지금 있는 곳에서 나오는 장비의 급. 굴에서는 그 레벨의 사냥터에서 나올 것이 나온다 */
 function gradeOf(run: Run): { tier: number; loop: number } {
   if (caveOf(run) === 0) return { tier: regionOf(run).tier, loop: run.loop };
-  const step = ((caveLevel(caveOf(run)) - REGIONS.meadow.advise) * REGION_IDS.length) / LOOP_LEVELS;
+  const step = stepAt(caveLevel(caveOf(run)));
   return { tier: step % REGION_IDS.length, loop: Math.floor(step / REGION_IDS.length) };
 }
 
@@ -654,6 +666,9 @@ export function strungOf(run: Run, uid: string, floor = caveOf(run)): CharmId[] 
   const free = run.charms.filter((id) => run.party.every((h) => h.charm !== id));
   return run.flags.filter((f) => f.startsWith(own)).flatMap((f) => free.find((id) => f === own + id) ?? []).slice(0, charmsAt(floor) - (run.party.find((h) => h.uid === uid)?.charm ? 1 : 0));
 }
+
+/** 함께 한 번 이길 때 길동무의 정이 드는 만큼. 정이 빨리 드는 노리개를 누가 달았으면 커진다 */
+export const fondOf = (run: Run): number => Math.max(...run.party.map((h) => charmOf({ charm: h.charm, strung: strungOf(run, h.uid) })?.fond ?? 1));
 
 /** 손수 끼워 준 적이 없는 동료는 권하는 짜임을 따른다. 새 기술을 배웠을 때와, 권하는 짜임이 달라진 판을 이어 할 때 맞춘다 */
 export function followPlans(run: Run): void {

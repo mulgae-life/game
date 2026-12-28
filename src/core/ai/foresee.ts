@@ -8,7 +8,7 @@ import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/s
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
-  aimable, answer, around, avengers, backOf, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
+  aimable, answer, around, avengers, backOf, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
   REST_GAIN, SURE, SWING_GAIN, feedable, munch,
 } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
@@ -118,9 +118,11 @@ function happen(d: Deed): void {
   } else if (cmd.kind === 'item') use(d, cmd);
   // 받아먹고 따라올지는 알 수 없어, 안 따라온 것으로 본다. 동료가 이것을 보고 다른 적부터 친다
   else if (cmd.kind === 'feed') {
-    b.bag[FEED.item] -= 1;
     const to = feedable(b).find((x) => x.uid === cmd.target);
-    if (to) munch(b, to);
+    if (to) {
+      b.bag[FEED.item] -= 1;
+      munch(b, to);
+    }
   }
   else if (cmd.kind === 'combo') together(d, cmd);
   else if (cmd.kind === 'skill') cast(d, cmd);
@@ -413,8 +415,8 @@ function use(d: Deed, { item, target }: Doing<'item'>): void {
   const it = ITEMS[item];
   const pool = itemTargets(b, u, item);
   const to = pool.find((x) => x.uid === target) ?? (it.raise ? pool[0] : u);
-  if (!to || b.bag[item] <= 0) return;
-  b.bag[item] -= 1;
+  if (!to || stockOf(b, u, item) <= 0) return;
+  if (!spares(u, item) || !spend(u, 'saves')) b.bag[item] -= 1;
   if (it.raise) {
     raise(ev, to, it.raise);
     const { broth } = charmOf(u) ?? {};

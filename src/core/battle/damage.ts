@@ -131,11 +131,13 @@ export const evadeOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ?
 export const missOf = (from: Unit, to: Unit): number => (charmOf(from)?.trues ? 0 : Math.min(1, evadeOf(to) + (has(from, 'sooty') ? STATUSES.sooty.by : 0)));
 
 /** 이 자세로 맞을 때의 배율. 몸에 밴 재주가 더 막아 준다 */
-export const braceOf = (to: Unit, pose: StanceId): number =>
-  to.arts.reduce((take, a) => {
+export const braceOf = (to: Unit, pose: StanceId): number => {
+  const take = to.arts.reduce((n, a) => {
     const { eases }: ArtDef = ARTS[a];
-    return eases?.stance === pose ? take - eases.by : take;
+    return eases?.stance === pose ? n - eases.by : n;
   }, STANCES[pose].take);
+  return pose === 'first' && charmOf(to)?.firm ? Math.min(take, 1) : take;
+};
 
 /** 맞는 자세가 바꾸는 배율. 뚫는 적 앞에서는 막아도 덜 다치지 않는다 */
 const guarded = (b: Battle, from: Unit, to: Unit, h: Hit): number => {

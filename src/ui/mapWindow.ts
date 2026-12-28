@@ -1,6 +1,7 @@
 import { caveOpen, gatesOf } from '../core/cave';
 import { adviseOf } from '../core/market';
 import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, type Run } from '../core/run';
+import { talesOn } from '../core/tales';
 import type { DenId, RegionId } from '../core/types';
 import { CAVE, caveLevel } from '../data/cave';
 import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf } from '../data/floors';
@@ -36,6 +37,8 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
   const densOf = (r: RegionId): DenId[] => densAt(run, r).filter((id) => free.includes(id));
   /** 지도에서 고를 수 있는 땅. 아직 들어가지 못해도 둘레에 열린 곳이 있으면 고른다 */
   const lands = REGION_IDS.filter((r) => open.includes(r) || densOf(r).length > 0);
+  /** 이 사냥터에 가서 할 곁 이야기가 있는지 */
+  const told = (r: RegionId): boolean => floorsOf(r).some((f) => talesOn(run, f.id).length > 0);
   let map: WorldMap | null = null;
   const fit = (): void => {
     if (!map) return;
@@ -58,7 +61,7 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
       let at: RegionId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : (open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
       const info = el('div', 'stack');
       const sheet = worldMap({
-        open: lands, done: (id) => beaten(run, id),
+        open: lands, done: (id) => beaten(run, id), tale: (id) => told(id) || densOf(id).some(told),
         pick: (id) => {
           at = id;
           draw();
@@ -88,8 +91,8 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
         const { name, boss } = REGIONS[id];
         const done = beaten(run, id);
         const level = adviseOf(run, id);
-        const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done')], () => close(firstFloor(id)), 'btn den');
-        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `왕 ${MOBS[boss].name}`}`);
+        const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done'), told(id) && icon('ui_tale', 'map-tale')], () => close(firstFloor(id)), 'btn den');
+        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `왕 ${MOBS[boss].name}`}${told(id) ? ', 곁 이야기가 있다' : ''}`);
         b.dataset.sound = 'gate';
         return b;
       };
@@ -108,7 +111,7 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
         const roads = floors.map((d) => {
           const f = ALL_FLOORS[d]!;
           const name = all.length === 1 ? `${josa(r.name, '으로', '로')} 들어간다` : `${f.stage + 1}층으로`;
-          const b = button([el('span', '', name), f.last && !beaten(run, here) && el('small', '', '주인이 있다')], () => close(d), d === floors.at(-1) ? 'btn main' : 'btn');
+          const b = button([el('span', '', name), f.last && !beaten(run, here) && el('small', '', '주인이 있다'), talesOn(run, f.id).length > 0 && el('small', 'told', icon('ui_tale'), '곁 이야기')], () => close(d), d === floors.at(-1) ? 'btn main' : 'btn');
           b.dataset.sound = 'gate';
           return b;
         });

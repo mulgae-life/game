@@ -1,6 +1,7 @@
 import { fulfilled, progress, underway } from '../core/deeds';
 import { befriending, bondOf, count, knownRegions, madeRegions, met, type Run } from '../core/run';
 import { goalOf } from '../core/story';
+import { finished, leadsOf, type Lead } from '../core/tales';
 import type { MobId, RegionId, StoryRegion } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { CAVE } from '../data/cave';
@@ -10,6 +11,7 @@ import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
 import { followable } from '../data/buddies';
 import { MOBS, isBoss } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
+import { TALES } from '../data/tales';
 import { wishDef } from '../data/wishes';
 import { button, el, icon, keepFocus, tab } from './dom';
 import { folkOf } from './guide/beasts';
@@ -30,6 +32,9 @@ export const playTime = (seconds: number): string => {
 
 const present = (list: (HTMLElement | false | null)[]): HTMLElement[] => list.filter((x) => x instanceof HTMLElement);
 
+/** 아직 시작하지 않은 곁 이야기는 이만큼만 먼저 적는다 */
+const FRESH = 3;
+
 /** 일지. 할 일, 주운 쪽지, 만난 몹, 이룬 기록을 모아 본다 */
 export function journalWindow(run: Run): Promise<void> {
   return openWindow<void>({
@@ -41,6 +46,8 @@ export function journalWindow(run: Run): Promise<void> {
     fill: () => {
       let open: Tab = 'todo';
       let mob: MobId | null = null;
+      /** 시작하지 않은 곁 이야기까지 다 펼쳤는지 */
+      let more = false;
       const here = regionNow(run);
       /** 도감에서 보고 있는 땅. 호랑이굴에만 있는 곳은 어느 땅에도 딸리지 않아 따로 모은다 */
       let land: StoryRegion | 'cave' = REGIONS[here].deep ? 'cave' : landOf(here);
@@ -50,8 +57,20 @@ export function journalWindow(run: Run): Promise<void> {
       const todo = (): HTMLElement[] => {
         const goal = goalOf(run);
         const quests = underway(run);
+        const leads = leadsOf(run);
+        const begun = leads.filter((l) => l.begun).length;
+        const shown = more ? leads : leads.slice(0, begun + FRESH);
+        const done = TALES.filter((t) => finished(run, t)).length;
+        const lead = ({ tale, stage, where, first }: Lead): HTMLElement => el('div', 'todo tale', el('p', '', icon('ui_tale'), tale.name, el('small', '', where)), el('p', 'gear-sub', first ? `${first}.` : stage.todo));
         return present([
           goal !== '' && el('p', 'goal-line full', goal),
+          leads.length + done > 0 && el('h3', 'sub-title full', '곁 이야기', el('small', '', `마친 것 ${done}/${TALES.length}`)),
+          ...shown.map(lead),
+          shown.length < leads.length && button(`${leads.length - shown.length}편 더 본다`, () => {
+            more = true;
+            keepFocus(draw);
+          }, 'btn full'),
+          leads.length + done > 0 && el('h3', 'sub-title full', '부탁'),
           ...quests.map((q) => el('div', 'todo', el('p', '', q.title), el('p', 'gear-sub', fulfilled(run, q.id) ? '다 했다. 게시판에 알리면 된다.' : `${q.need.label} ${progress(run, q.id)}/${q.need.n}`))),
           quests.length === 0 && el('p', 'gear-sub full', '맡은 부탁이 없다. 버들골 게시판에 묵은 부탁이 붙어 있다.'),
           run.wish && el('p', 'gear-sub full', `돌탑의 소원이 ${run.wish.left}번 더 이어진다. ${wishDef(run.wish.kind).desc}.`),

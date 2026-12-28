@@ -20,17 +20,17 @@ export interface WorldMap {
 }
 
 /** 사냥터가 모두 그려진 지도. cave는 버들골 뒷산에 생긴 굴을 골랐을 때 부른다. 아직 생기지 않았으면 적지 않는다 */
-export function worldMap(o: { open: readonly RegionId[]; done(r: RegionId): boolean; pick(r: RegionId): void; cave?: () => void }): WorldMap {
+export function worldMap(o: { open: readonly RegionId[]; done(r: RegionId): boolean; tale?(r: RegionId): boolean; pick(r: RegionId): void; cave?: () => void }): WorldMap {
   const spots = REGION_IDS.map((id) => {
     const [x, y] = ATLAS.worldmap[id]!;
     const known = o.open.includes(id);
     const done = o.done(id);
-    const b = button([known ? el('span', '', REGIONS[id].name) : icon('ui_lock'), done && icon('ui_check', 'map-done')], () => o.pick(id), `map-spot ${done ? 'done' : ''}`);
+    const b = button([known ? el('span', '', REGIONS[id].name) : icon('ui_lock'), done && icon('ui_check', 'map-done'), o.tale?.(id) && icon('ui_tale', 'map-tale')], () => o.pick(id), `map-spot ${done ? 'done' : ''}`);
     b.dataset.sound = 'move';
     b.style.setProperty('--x', String(x));
     b.style.setProperty('--y', String(y));
     b.disabled = !known;
-    b.setAttribute('aria-label', known ? `${REGIONS[id].name}${done ? ', 주인을 이겼다' : ''}` : '아직 모르는 곳');
+    b.setAttribute('aria-label', known ? `${REGIONS[id].name}${done ? ', 주인을 이겼다' : ''}${o.tale?.(id) ? ', 곁 이야기가 있다' : ''}` : '아직 모르는 곳');
     b.setAttribute('role', 'radio');
     return b;
   });

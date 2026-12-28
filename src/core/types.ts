@@ -217,8 +217,13 @@ export type ArtId =
   | 'callus' | 'unyield' | 'quickfoot' | 'keeneye' | 'manaflow' | 'ember' | 'warmth' | 'care'
   | 'riposte' | 'laststand' | 'contagion' | 'vanish' | 'bloodink' | 'hail' | 'cower' | 'karma';
 
-/** 누구나 하나씩 다는 노리개. 사냥터의 주인과 왕이 준다 */
-export type CharmId = 'tusk' | 'gat' | 'foxbead' | 'gamtu' | 'deathcoin' | 'pearl' | 'ironscale' | Dens[DenId]['charm'];
+/** 곁 이야기 */
+export type TaleId = 'squirrel' | 'eve' | 'hoe' | 'shoes' | 'exam' | 'debt' | 'plea' | 'face' | 'lamp' | 'bow' | 'match' | 'names';
+/** 곁 이야기에서 얻는 노리개 */
+export type TaleCharmId =
+  | 'acorntop' | 'winterstash' | 'lastcoin' | 'samecoins' | 'silkshoe' | 'newstraw' | 'paperflower' | 'inkstub' | 'laughmask' | 'crymask' | 'bowbell' | 'bentnail' | 'paintbrush';
+/** 누구나 하나씩 다는 노리개. 사냥터의 주인과 왕이 주고, 곁 이야기를 마쳐도 얻는다 */
+export type CharmId = 'tusk' | 'gat' | 'foxbead' | 'gamtu' | 'deathcoin' | 'pearl' | 'ironscale' | Dens[DenId]['charm'] | TaleCharmId;
 
 export type Difficulty = 'story' | 'normal' | 'spicy';
 export type WishKind = 'atk' | 'def' | 'exp';

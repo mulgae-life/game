@@ -12,6 +12,7 @@ import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
 import { CLASS_IDS } from '../data/classes';
+import { stageKey, type Stage, type Tale } from '../data/tales';
 import type { PlaceId } from '../data/town';
 import { fulfilled, underway } from './deeds';
 import { caveOpen } from './cave';
@@ -20,6 +21,7 @@ import { josa } from './korean';
 import { canRank } from './market';
 import { leftIn, slides } from './room';
 import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
+import { closeStage } from './tales';
 import type { BossId, ClassId, LordId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
@@ -43,11 +45,15 @@ export type Moment =
   /** 결말. 자정을 함께 세고, 불이 꺼지고, 해가 뜬다 */
   | { at: 'eve' }
   | { at: 'hush' }
-  | { at: 'dawn' };
+  | { at: 'dawn' }
+  /** 곁 이야기의 지금 단계 */
+  | { at: 'tale'; tale: Tale; stage: Stage };
 
 export interface Scene {
   id: string;
   steps: Step[];
+  /** 곁 이야기의 장면이면 그 이야기 */
+  tale?: Tale;
 }
 
 const BEFORE: Record<LordId, Step[]> = {
@@ -74,13 +80,14 @@ const BUDDY = 'buddy';
 export function sceneFor(run: Run, m: Moment): Scene | null {
   const found = find(run, m);
   if (!found || flagged(run, `scene:${found.id}`)) return null;
-  return { id: found.id, steps: adapt(run, found.steps, m.at === 'mate' ? m.cls : null) };
+  return { ...found, steps: adapt(run, found.steps, m.at === 'mate' ? m.cls : null) };
 }
 
 /** 장면을 다 보았다고 적는다 */
 export function markSeen(run: Run, s: Scene): void {
   raiseFlag(run, `scene:${s.id}`);
   if (s.id === BUDDY) befriend(run);
+  if (s.tale) closeStage(run, s.tale);
 }
 
 function find(run: Run, m: Moment): Scene | null {
@@ -134,6 +141,8 @@ function find(run: Run, m: Moment): Scene | null {
       return first ? { id: 'hush', steps: village.HUSH } : null;
     case 'dawn':
       return first ? { id: 'dawn', steps: village.DAWN } : null;
+    case 'tale':
+      return { id: `tale-${stageKey(m.tale, m.stage)}`, steps: m.stage.steps, tale: m.tale };
   }
 }
 
@@ -170,7 +179,7 @@ export const present = (run: Run, who: Speaker): boolean => !(CLASS_IDS as Speak
 
 function holds(run: Run, w: When | undefined): boolean {
   if (!w) return true;
-  return (!w.replied || run.replied.includes(w.replied)) && (!w.flag || flagged(run, w.flag)) && (!w.not || !flagged(run, w.not)) && (!w.hero || leader(run).cls === w.hero);
+  return (!w.replied || run.replied.includes(w.replied)) && (!w.flag || flagged(run, w.flag)) && (!w.not || !flagged(run, w.not)) && (!w.hero || leader(run).cls === w.hero) && (!w.other || leader(run).cls !== w.other) && (w.newyear === undefined || dawned(run) === w.newyear);
 }
 
 /** newcomer는 막 만나는 사람. 아직 일행이 아니지만 말한다 */

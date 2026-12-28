@@ -1182,7 +1182,7 @@ describe('자세의 설명', () => {
     b.law = id && { id, up: 1.5, down: 0.6, gains: 'warrior' };
     const u = hero(b, 'warrior');
     for (const pose of STANCE_IDS) {
-      const says = poseSays(b, pose);
+      const says = poseSays(b, pose, u);
       const [mine, plain, deal] = [turnOf(b, u, pose), turnOf(b, u, 'normal'), STANCES[readAs(b, pose)].deal];
       expect([/먼저 움직/.test(says), /늦게 움직|기다렸다가/.test(says)], `${pose} 차례`).toEqual([mine > plain, mine < plain]);
       expect([/더 세게 때리/.test(says), /약하게 때/.test(says)], `${pose} 힘`).toEqual([deal > 1, deal < STANCES.counter.deal]);

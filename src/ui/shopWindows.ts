@@ -1,8 +1,7 @@
-import { ACORN_PRICE, PEDDLER_MARKUP, buy, forge, forgeLimit, forgePrice, keptAcorns, restAtInn, roomPrice, sellAcorns } from '../core/market';
+import { ACORN_PRICE, PEDDLER_MARKUP, buy, forge, forgeLimit, forgePrice, forgeTop, keptAcorns, restAtInn, roomPrice, sellAcorns } from '../core/market';
 import { derive, titleOf } from '../core/party';
 import { bundleLeft, bundlePrice, buyBundle, type Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
-import { FORGE_MAX } from '../data/gear';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { questOf } from '../data/quests';
 import { about, button, el, icon, keepFocus, uiSound } from './dom';
@@ -126,24 +125,25 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
       const body = el('div', 'stack duo');
       const row = (h: Hero, slot: SlotId): HTMLElement => {
         const lv = h.forge[slot];
-        const price = forgePrice(h, slot);
-        const limit = forgeLimit(run);
+        const limit = forgeLimit(run, slot);
+        const top = forgeTop(run, slot);
+        const price = forgePrice(h, slot, top);
         const now = derive(h, h.level);
         const then = derive({ ...h, forge: { ...h.forge, [slot]: lv + 1 } }, h.level);
         // 방어는 조금씩 올라 오르지 않는 단도 있다. 오르는 것만 적는다
         const up = slot === 'weapon' ? { 공격: then.atk - now.atk, 마력: then.maxMp - now.maxMp } : { 체력: then.maxHp - now.maxHp, 방어: then.def - now.def };
         const gain = `벼리면 ${Object.entries(up).filter(([, n]) => n > 0).map(([name, n]) => `${name} +${n}`).join(', ')}`;
-        const full = lv >= FORGE_MAX || price === null;
+        const full = lv >= top || price === null;
         const b = about(`${h.name}의 ${slot === 'weapon' ? '무기' : '옷'}`, button(full ? '다 벼렸다' : lv >= limit ? '다음 사냥터부터' : `${jeon(price)}에 벼린다`, () => {
           if (!forge(run, h, slot)) return;
           uiSound('forge_ok');
-          say.textContent = lv + 1 >= FORGE_MAX ? '“더는 손댈 데가 없다. 내 평생 제일 잘된 놈이다.”' : `“${h.name}, ${lv + 1}단이다. 조심해서 다뤄라.”`;
+          say.textContent = lv + 1 >= top ? '“더는 손댈 데가 없다. 내 평생 제일 잘된 놈이다.”' : `“${h.name}, ${lv + 1}단이다. 조심해서 다뤄라.”`;
           t.onChange();
           keepFocus(draw);
         }));
         b.disabled = full || lv >= limit || run.coins < (price ?? 0);
         b.dataset.sound = 'none';
-        return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? BARE[slot]), el('p', 'pips', ...Array.from({ length: FORGE_MAX }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
+        return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? BARE[slot]), el('p', 'pips', ...Array.from({ length: top }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
       };
       const draw = (): void =>
         body.replaceChildren(purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, h.rank), el('span', '', h.name), el('small', '', titleOf(h, run.flags))), row(h, 'weapon'), row(h, 'armor'))));

@@ -1,4 +1,5 @@
 import { caveOpen } from '../../core/cave';
+import { forgeTop } from '../../core/market';
 import { AFTER, TIRED, TOLL, type Run } from '../../core/run';
 import { CAVE } from '../../data/cave';
 import { RANK_LEVELS, SLOTS } from '../../data/classes';
@@ -66,7 +67,7 @@ const growth = ({ run }: Reader): Block[] => [
     of: [
       { pic: { icon: 'mn_skill' }, name: '새 기술', tag: `${LEARN.join(', ')}레벨`, notes: [{ text: `싸움에는 ${SLOTS}개까지 들고 간다. 인물 창의 기술에서 바꿔 끼운다. 배운 기술이 ${SLOTS}개를 넘으면 권하는 짜임이 뜬다. 누르면 어울리는 것끼리 한꺼번에 끼운다.` }] },
       { pic: { icon: 'crown' }, name: '승급', tag: `${RANK_LEVELS.join(', ')}레벨`, notes: [{ text: '서당에서 두 갈래 가운데 하나를 고른다. 이름과 옷이 바뀌고 재주가 하나 몸에 밴다. 갈래는 언제든 다시 고른다.' }] },
-      { pic: { icon: 'hammer' }, name: '벼리기', tag: `${FORGE_MAX}단까지`, notes: [{ text: `대장간에서 무기와 옷을 벼린다. 한 단마다 ${percent(FORGE_STEP)}씩 세진다.` }] },
+      { pic: { icon: 'hammer' }, name: '벼리기', tag: `${FORGE_MAX}단까지`, notes: [{ text: `대장간에서 무기와 옷을 벼린다. 한 단마다 ${percent(FORGE_STEP)}씩 세진다.${run && Math.max(forgeTop(run, 'weapon'), forgeTop(run, 'armor')) > FORGE_MAX ? ' 이름을 새긴 쪽은 한 단 더 벼린다.' : ''}` }] },
       { pic: { icon: 'ch_tusk' }, name: '노리개', tag: '한 사람에 하나', notes: [{ text: `사냥터의 주인과 왕이 하나씩 갖고 있다. 저마다 다른 힘이 있다.${inCave(run, '여러 개 단다.')}` }] },
     ],
   },

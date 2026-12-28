@@ -29,7 +29,7 @@ interface PropLook {
 const FLAME: Motion = { order: [0, 1, 2], fps: 7 };
 const BLUE = 0x70b0e0;
 
-export const PROP_LOOKS: Partial<Record<PropKind | 'spring' | 'note', PropLook>> = {
+export const PROP_LOOKS: Partial<Record<PropKind | 'spring' | 'note' | 'tale' | 'glint', PropLook>> = {
   torch: { moves: FLAME, light: { up: 36 } },
   wisp: { moves: FLAME, light: { up: 14, tint: BLUE }, floats: 1300 },
   dokfire: { moves: FLAME, light: { up: 14, tint: BLUE }, floats: 1300 },
@@ -39,6 +39,8 @@ export const PROP_LOOKS: Partial<Record<PropKind | 'spring' | 'note', PropLook>>
   cursor: { moves: { order: [0, 1, 2], fps: 2.5 } },
   spring: { moves: { order: [0, 1, 2], fps: 4 } },
   note: { moves: { order: [0, 1], fps: 2 } },
+  tale: { moves: { order: [0, 1], fps: 2 } },
+  glint: { moves: { order: [0, 1, 2, 1], fps: 6, rest: 900 } },
   lily0: { flat: true },
   lily1: { flat: true },
   lotus0: { flat: true },

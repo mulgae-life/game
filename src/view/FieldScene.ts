@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, TILE } from '../assets';
 import { at, covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
 import { befriending, buddyOf, caveOf, cleared, folkOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
+import { taleBy, taleWith, talesAt } from '../core/tales';
 import { SIGHT } from '../core/room';
 import { nightOf } from '../core/story';
 import { placeAt, type Folk } from '../core/town';
@@ -10,13 +11,15 @@ import { FIRST } from '../data/buddies';
 import { CLASSES } from '../data/classes';
 import { MOBS, type Gait } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
-import { NPCS, PLACES, type Place } from '../data/town';
+import { noteOf } from '../data/story/notes';
+import type { Stand } from '../data/tales';
+import { NPCS, PLACES, TOWN_PROPS, type Place } from '../data/town';
 import type { Plate } from '../scale';
 import { Actor, type Look } from './Actor';
 import { Air } from './Air';
 import { Captions, type Caption } from './Captions';
 import { glide } from './glide';
-import { beastLook, beatenLook, buddyLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
+import { beastLook, beatenLook, buddyLook, folkLook, heroLook, lordLook, miniLook, mobLook, NAME_COLOR, neighborLook, userLook, type Guise } from './looks';
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
 import { thump } from './thump';
@@ -39,7 +42,7 @@ export interface FieldHooks {
   onRope(brushed: boolean): void;
   /** 문턱을 밟기 바로 앞. true를 돌려주면 멈춘다 */
   onDoor(): boolean;
-  /** 샘, 돌탑, 쪽지, 떠돌이 장수 */
+  /** 샘, 돌탑, 쪽지, 떠돌이 장수, 곁 이야기의 표시 */
   onSpot(i: number): void;
   onPlace(p: Place): void;
   onFolk(f: Folk): void;
@@ -106,6 +109,11 @@ const blend = (steps: typeof MORNING, t: number): number => {
   return Phaser.Display.Color.GetColor(r!, g!, bl!);
 };
 
+/** 곁 이야기가 있다고 머리 위에 띄우는 말풍선의 그림 */
+const SIGN = 'tale';
+/** 나란히 선 소품 사이의 간격(도트) */
+const SPACING = 26;
+
 const cx = (x: number): number => x * TILE + TILE / 2;
 const feet = (y: number): number => y * TILE + TILE - 3;
 const same = (a: Pt | null, b: Pt): boolean => a !== null && a.x === b.x && a.y === b.y;
@@ -128,6 +136,8 @@ export class FieldScene extends Phaser.Scene {
   private chests: Phaser.GameObjects.Image[] = [];
   private spots: (Phaser.GameObjects.Sprite | null)[] = [];
   private folk: { who: Folk; actor: Actor }[] = [];
+  /** 곁 이야기의 표시. 서 있는 사람이나 물건과, 그 위에 뜬 말풍선 */
+  private tales: { who: string; actor: Actor | null; things: Phaser.GameObjects.Sprite[]; sign: Phaser.GameObjects.Sprite; place: Place | null; thing: Pt | undefined }[] = [];
   private mate: Actor | null = null;
   /** 이야기 장면 동안 잠깐 서 있는 것 */
   private guest: { id: Guest; actor: Actor } | null = null;
@@ -278,6 +288,7 @@ export class FieldScene extends Phaser.Scene {
     while (this.heroes.length < this.run.party.length) this.addHero(this.heroes.length);
     this.leash();
     this.place();
+    this.retell();
   }
 
   /** 그 사람이 지금 지도에 서 있는 그림 */
@@ -290,6 +301,8 @@ export class FieldScene extends Phaser.Scene {
     if (this.mate && this.run.field.mate?.cls === who) return this.mate;
     const f = this.folk.find((x) => x.who.id === who);
     if (f) return f.actor;
+    const t = this.tales.find((x) => x.who === who);
+    if (t?.actor) return t.actor;
     return this.packs.find((p) => p.group.boss && p.group.mobs[0] === who)?.members[0] ?? null;
   }
 
@@ -687,6 +700,7 @@ export class FieldScene extends Phaser.Scene {
   private build(): void {
     this.stuff.forEach((o) => o.destroy());
     for (const a of [...this.heroes, ...this.packs.flatMap((p) => p.members), ...this.folk.map((f) => f.actor), this.mate, this.pet]) a?.destroy();
+    this.hushTales();
     this.dismiss();
     this.rival?.actor.destroy();
     this.rival = null;
@@ -717,7 +731,7 @@ export class FieldScene extends Phaser.Scene {
     this.apron = { side: -1, top: -1, foot: -1 };
     for (const p of f.props) this.addProp(p);
     for (const c of f.chests) this.chests.push(this.thing(c.open ? 'chest1' : 'chest0', c));
-    for (const s of f.spots) this.spots.push(this.addSpot(s.kind, s, s.used));
+    for (const s of f.spots) this.spots.push(s.kind === 'tale' ? null : this.addSpot(s.kind, s, s.used));
     for (const g of f.groups) this.addPack(g);
     if (this.town) for (const who of folkOf(this.run)) this.addFolk(who);
     if (f.mate) {
@@ -729,6 +743,7 @@ export class FieldScene extends Phaser.Scene {
     this.run.party.forEach((_, i) => this.addHero(i));
     this.leash();
     this.place();
+    this.retell();
     this.light();
     if (this.town && lastNight(this.run) && !cleared(this.run)) this.addRift(1);
     this.air.set(this.town ? (nightOf(this.run) > 0.2 ? 'night' : 'day') : region, this.calm);
@@ -900,6 +915,67 @@ export class FieldScene extends Phaser.Scene {
     return o;
   }
 
+  private hushTales(): void {
+    for (const t of this.tales) {
+      t.actor?.destroy();
+      t.things.forEach((o) => o.destroy());
+      t.sign.destroy();
+    }
+    this.tales = [];
+  }
+
+  /** 곁 이야기의 표시를 지금 단계에 맞춰 다시 세운다. 무엇이 서 있을지는 이야기의 자료가 정한다 */
+  private retell(): void {
+    this.hushTales();
+    const { run } = this;
+    /** 머리 위의 말풍선. 이름표보다 위에 뜬다 */
+    const sign = (x: number, y: number): Phaser.GameObjects.Sprite => this.add.sprite(x, y, ATLAS.props[`${SIGN}0`]!.sheet, `${SIGN}0`).setOrigin(0.5, 1).setDepth(y + 400).play(SIGN);
+    for (const s of run.field.spots) {
+      const at = s.kind === 'tale' ? taleBy(run, s.tale!)?.stage.at : undefined;
+      if (!at) continue;
+      const [x, y] = [cx(s.x), feet(s.y)];
+      const stand = 'stand' in at ? at.stand : undefined;
+      if (!stand || 'props' in stand) {
+        const row = stand?.props ?? [];
+        const things = row.map((name, i) => {
+          const piece = ATLAS.props[name]!;
+          const o = this.add.sprite(x + (i - (row.length - 1) / 2) * SPACING, y, piece.sheet, name).setOrigin(0.5, 1).setDepth(y);
+          const kind = name.slice(0, -1);
+          return this.anims.exists(kind) ? o.play(kind) : o;
+        });
+        this.tales.push({ who: '', actor: null, things, sign: sign(x, y - Math.max(20, ...things.map((o) => o.height)) - 4), place: null, thing: s });
+        continue;
+      }
+      const [who, name, [look, tall, color]] = this.standIn(stand);
+      const actor = new Actor(this, look);
+      actor.tall = tall;
+      actor.put(x, y);
+      if (name) actor.name(name, color);
+      this.tales.push({ who, actor, things: [], sign: sign(x, y - actor.top - 2), place: null, thing: s });
+    }
+    if (!this.town) return;
+    for (const { who, actor } of this.folk) {
+      const place = who.kind === 'npc' ? NPCS[who.id].place : null;
+      if (place ? talesAt(run, place).length === 0 : !taleWith(run, who.id)) continue;
+      this.tales.push({ who: '', actor: null, things: [], sign: sign(actor.x, actor.y - actor.top - 2), place: PLACES.find((p) => p.id === place) ?? null, thing: place ? undefined : who });
+    }
+    // 지키는 사람이 없는 곳에는 그 자리의 물건 위에 뜬다. 버드나무처럼 큰 것은 사람 키 위에 띄운다
+    for (const p of PLACES) {
+      const thing = TOWN_PROPS.find((o) => o.kind === p.id);
+      if (Object.values(NPCS).some((n) => n.place === p.id) || !thing || talesAt(run, p.id).length === 0) continue;
+      this.tales.push({ who: '', actor: null, things: [], sign: sign(cx(thing.x), feet(thing.y) - Math.min(ATLAS.props[thing.kind]!.h, 60)), place: p, thing: undefined });
+    }
+  }
+
+  /** 곁 이야기에서 말을 걸 상대의 번호와 이름표, 생김새. 몹은 이름표를 달지 않는다 */
+  private standIn(s: Exclude<Stand, { props: string[] }>): [who: string, name: string, look: Guise] {
+    if ('user' in s) return [s.user, noteOf(s.user).who, userLook(s.user)];
+    if ('lord' in s) return [s.lord, MOBS[s.lord].name, lordLook(s.lord)];
+    if ('look' in s) return ['', s.name, neighborLook(s.look)];
+    const { look, tall } = mobLook(s.mob);
+    return [s.mob, '', [look, tall, NAME_COLOR.user]];
+  }
+
   private addFolk(who: Folk): void {
     const [look, tall, color] = folkLook(who);
     const actor = new Actor(this, look);
@@ -993,6 +1069,10 @@ export class FieldScene extends Phaser.Scene {
   private under(p: Pt): { to: Pt; foe: MobGroup | undefined; place: Place | null; thing: Pt | undefined } {
     const w = this.cameras.main.getWorldPoint(p.x, p.y);
     const to = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
+    // 머리 위의 말풍선은 뒤에 선 사람의 칸에 걸쳐 뜬다. 누르면 그 말풍선의 임자로 안다
+    const off = ({ sign }: { sign: Phaser.GameObjects.Sprite }): number => Math.hypot(sign.x - w.x, sign.y - sign.height / 2 - w.y);
+    const [told] = this.tales.filter(({ sign }) => sign.getBounds().contains(w.x, w.y)).sort((a, c) => off(a) - off(c));
+    if (told) return { to, foe: undefined, place: told.place, thing: told.thing };
     const f = this.run.field;
     // 캐릭터 그림은 위 칸까지 올라오므로 한 칸 아래에 있는 것도 알아듣는다
     const over = (q: Pt): boolean => q.x === to.x && (q.y === to.y || q.y === to.y + 1);

@@ -1,11 +1,12 @@
 import { EXP_PER_LEVEL } from '../core/battle';
 import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
 import { artsOf, awaited, knownSkills, slotSkill, statsOf, titleOf, wornBuild } from '../core/party';
+import { forgeTop } from '../core/market';
 import { befriending, buddyOf, caveOf, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
 import { ARTS, BUILDS, CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
 import { charmsAt } from '../data/cave';
-import { CHARMS, FORGE_MAX, STAT, type StatId } from '../data/gear';
+import { CHARMS, STAT, type StatId } from '../data/gear';
 import { FIELD_ITEMS, ITEMS } from '../data/items';
 import { MASTERY_NAMES, SKILLS } from '../data/skills';
 import { buddyWindow } from './buddyWindow';
@@ -15,10 +16,10 @@ import { SEAT, face, heroSprite, portrait } from './sprite';
 import { BARE, GEAR_ICON, gearStats, josa, statText } from './words';
 import { openWindow } from './window';
 
-function gearLine(h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
+function gearLine(run: Run, h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
   const g: Gear | null = h[slot];
   const lv = h.forge[slot];
-  return el('div', 'gear', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? `gear-name r${g.rarity}` : 'gear-name', g ? g.name : BARE[slot], lv > 0 && el('span', 'forged', ` ${lv >= FORGE_MAX ? '끝까지 벼림' : `${lv}단`}`)), g && el('p', 'gear-sub', gearStats(g))));
+  return el('div', 'gear', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? `gear-name r${g.rarity}` : 'gear-name', g ? g.name : BARE[slot], lv > 0 && el('span', 'forged', ` ${lv >= forgeTop(run, slot) ? '끝까지 벼림' : `${lv}단`}`)), g && el('p', 'gear-sub', gearStats(g))));
 }
 
 /** 굴에서 단 노리개와 빈자리 */
@@ -68,7 +69,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         const names = next && ((last: [string, string]): string => `${josa(next[0].name, '이나', '나')} ${josa(next[1].name, ...last)}`);
         return [[el('div', 'window-foot', ...FIELD_ITEMS.map(feed))], [
           el('ul', 'stats', stat('hp', `${h.hp}/${s.maxHp}`), stat('mp', `${h.mp}/${s.maxMp}`), ...(['atk', 'def', 'spd', 'crit'] as const).map((k) => stat(k, statText(k, s[k]))), s.leech > 0 && stat('leech', statText('leech', s.leech)), s.power > 0 && stat('power', `+${statText('power', s.power)}`)),
-          gearLine(h, 'weapon'), gearLine(h, 'armor'),
+          gearLine(run, h, 'weapon'), gearLine(run, h, 'armor'),
           ...artsOf(h, run.flags).map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)),
           names && el('p', 'gear-sub', h.level >= RANK_LEVELS[h.rank as 0 | 1] ? `서당에서 ${names(['으로', '로'])} 승급할 수 있다` : `${RANK_LEVELS[h.rank as 0 | 1]}레벨이 되면 서당에서 ${names(['이', '가'])} 된다`),
         ].filter((x): x is HTMLElement => x instanceof HTMLElement)];

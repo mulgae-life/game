@@ -1,6 +1,8 @@
 import { AFFIX, ARMORS, DAYS, RARITY, WEAPONS, type AffixId, type GearStat } from '../data/gear';
+import type { Heirloom } from '../data/tales/def';
 import { CLASSES } from '../data/classes';
-import { REGION_IDS } from '../data/floors';
+import { REGIONS, REGION_IDS } from '../data/floors';
+import { LOOP_LEVELS } from '../data/mobs';
 import { int, next, shuffle, weighted, type Rng } from './rng';
 import { derive } from './party';
 import type { ClassId, Gear, Hero, Rarity } from './types';
@@ -29,6 +31,30 @@ export const priceOf = (step: number, rarity: Rarity): number => Math.round((12 
 /** 어느 사냥터에서 나온 장비인지 값으로 되짚는다 */
 export const stepOf = (g: Pick<Gear, 'price' | 'rarity'>): number => Math.round((g.price / (1 + g.rarity) - 12) / 14);
 
+/** 아무것도 붙지 않은 장비. 무기는 공격, 옷은 방어와 체력이 바탕이다 */
+function blank(id: number, cls: ClassId, slot: GearSlot, rarity: Rarity, scale: number): Gear {
+  const { caster } = CLASSES[cls];
+  const g: Gear = { id, slot, cls, rarity, name: '', atk: 0, def: 0, hp: 0, mp: 0, leech: 0, power: 0, crit: 0, price: 0 };
+  if (slot === 'weapon') {
+    g.atk = Math.round((caster ? 4 : 7) * scale);
+    if (caster) g.mp = Math.round(16 * scale);
+  } else {
+    g.def = Math.max(1, Math.round((caster ? 2 : 3) * scale));
+    g.hp = Math.round((caster ? 18 : 30) * scale);
+  }
+  return g;
+}
+
+/** 붙는 능력 하나를 더한다. pick은 폭 안에서 얼마로 할지 정한다 */
+function endow(g: Gear, a: AffixId, scale: number, pick: (lo: number, hi: number) => number): void {
+  if (a === 'atk') g.atk += Math.round(4 * scale);
+  if (a === 'hp') g.hp += Math.round(28 * scale);
+  if (a === 'mp') g.mp += Math.round(20 * scale);
+  if (a === 'power') g.power += pick(6, 10) + g.rarity * 2;
+  if (a === 'crit') g.crit += pick(4, 7) + g.rarity;
+  if (a === 'leech') g.leech += pick(3, 5) + g.rarity;
+}
+
 export function rollGear(r: Rng, o: RollOptions): Gear {
   const table = Object.fromEntries(o.classes.flatMap((c) => (['weapon', 'armor'] as const).map((s) => [`${c}:${s}`, SHARE[s] * (o.need?.(c, s) ?? 1)])));
   const [cls, slot] = weighted(r, table).split(':') as [ClassId, GearSlot];
@@ -37,27 +63,10 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
   const step = gearStep(o.tier, o.loop);
   const scale = (1 + 0.6 * step) * def.mult * (0.9 + 0.2 * next(r));
   const { caster } = CLASSES[cls];
-  const g: Gear = {
-    id: int(r, 1, 0x7fffffff), slot, cls, rarity, name: '',
-    atk: 0, def: 0, hp: 0, mp: 0, leech: 0, power: 0, crit: 0, price: 0,
-  };
-  if (slot === 'weapon') {
-    g.atk = Math.round((caster ? 4 : 7) * scale);
-    if (caster) g.mp = Math.round(16 * scale);
-  } else {
-    g.def = Math.max(1, Math.round((caster ? 2 : 3) * scale));
-    g.hp = Math.round((caster ? 18 : 30) * scale);
-  }
+  const g = blank(int(r, 1, 0x7fffffff), cls, slot, rarity, scale);
   const pool: AffixId[] = ['atk', 'hp', 'mp', 'power', 'crit', ...(caster ? [] : (['leech'] as const))];
   const chosen = shuffle(r, pool).slice(0, def.affixes);
-  for (const a of chosen) {
-    if (a === 'atk') g.atk += Math.round(4 * scale);
-    if (a === 'hp') g.hp += Math.round(28 * scale);
-    if (a === 'mp') g.mp += Math.round(20 * scale);
-    if (a === 'power') g.power += int(r, 6, 10) + rarity * 2;
-    if (a === 'crit') g.crit += int(r, 4, 7) + rarity;
-    if (a === 'leech') g.leech += int(r, 3, 5) + rarity;
-  }
+  for (const a of chosen) endow(g, a, scale, (lo, hi) => int(r, lo, hi));
   const base = (slot === 'weapon' ? WEAPONS : ARMORS)[cls][Math.floor(o.tier)];
   if (!base) throw new Error(`장비 이름이 없는 사냥터입니다: ${o.tier}`);
   const day = DAYS[o.loop] ?? `${o.loop + 1}일째의`;
@@ -65,6 +74,21 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
   g.price = priceOf(step, rarity);
   return g;
 }
+
+/** 이 레벨이면 사냥터를 몇 곳이나 지나온 셈인지 */
+export const stepAt = (level: number): number => Math.max(0, ((level - REGIONS.meadow.advise) * REGION_IDS.length) / LOOP_LEVELS);
+
+/** 곁 이야기에서 받는 장비. 받는 때의 레벨에 맞는 신령한 것이고, 폭은 가장 좋은 쪽으로 친다 */
+export function heirloom(d: Heirloom, level: number): Gear {
+  const step = stepAt(level);
+  const rarity: Rarity = 3;
+  const scale = (1 + 0.6 * step) * RARITY[rarity].mult * 1.1;
+  const g = blank(d.no, d.cls, d.slot, rarity, scale);
+  for (const a of d.affixes) endow(g, a, scale, (_, hi) => hi);
+  return Object.assign(g, { name: d.name, price: priceOf(step, rarity) });
+}
+/** 팔면 다시 얻지 못하는 장비인지 */
+export const isHeirloom = (g: Pick<Gear, 'id'>): boolean => g.id < 0;
 
 /** 착용했을 때 어떤 능력치가 얼마나 달라지는지 */
 export function compareGear(h: Hero, g: Gear): Record<GearStat, number> {

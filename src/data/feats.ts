@@ -1,3 +1,5 @@
+import { FORGE_MAX } from './gear';
+
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
   | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30' | 'cave40' | 'cave50'
@@ -44,7 +46,7 @@ export const FEATS: FeatDef[] = [
   { id: 'link6', name: '척하면 척', desc: '연계를 한 가지씩 모두 터뜨렸다', icon: 'cb_lifeline' },
   { id: 'mastery', name: '극의', desc: '기술 하나를 끝까지 갈고닦았다', icon: 'sk_double' },
   { id: 'counter', name: '때릴 줄 알았다', desc: '서른 번 되받아쳤다', icon: 'st_counter' },
-  { id: 'forge', name: '대장장이의 자랑', desc: '장비 자리를 끝까지 벼렸다', icon: 'it_sword' },
+  { id: 'forge', name: '대장장이의 자랑', desc: `장비 자리를 ${FORGE_MAX}단까지 벼렸다`, icon: 'it_sword' },
   { id: 'quests', name: '백 일 묵은 부탁', desc: '게시판의 부탁을 모두 들어주었다', icon: 'note' },
   { id: 'level', name: '만렙은 멀다', desc: '25레벨이 되었다', icon: 'sk_might' },
   { id: 'spicy', name: '매운맛', desc: '매운맛으로 불가살이의 껍질을 벗겼다', icon: 'sk_hell' },

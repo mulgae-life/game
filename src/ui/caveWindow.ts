@@ -1,6 +1,6 @@
 import { canFill, fillCharms, gatesOf, wornIn } from '../core/cave';
 import { compareGear, gearGain } from '../core/loot';
-import { count, wearer, type Run } from '../core/run';
+import { count, donned, wearer, type Run } from '../core/run';
 import type { Hero } from '../core/types';
 import { CAVE, caveLevel, charmsAt, hallOf } from '../data/cave';
 import { CHARMS, GEAR_STATS, STAT } from '../data/gear';
@@ -113,13 +113,13 @@ export function pickWindow(run: Run): Promise<number> {
           at = i;
           cards.forEach((c, n) => c.setAttribute('aria-pressed', String(n === i)));
           take.disabled = false;
-          take.textContent = gearGain(h, g) > 0 ? '갈아입는다' : '이것을 갖는다';
+          take.textContent = donned(run, g) ? '갈아입는다' : '이것을 갖는다';
         }, 'way treasure');
         b.dataset.sound = 'move';
         b.setAttribute('aria-pressed', 'false');
         return b;
       });
-      return [el('p', 'gear-sub', '하나만 갖는다. 지금 것보다 나으면 바로 갈아입고, 쓰던 것은 판다.'), el('div', 'treasures', ...cards), el('div', 'window-foot', take)];
+      return [el('p', 'gear-sub', `하나만 갖는다. 지금 것보다 나으면 바로 갈아입고, 쓰던 것은 판다.${three.some((g) => gearGain(wearer(run, g), g) > 0 && !donned(run, g)) ? ' 하나뿐인 것을 쓰고 있으면 바꿀지 다시 묻는다.' : ''}`), el('div', 'treasures', ...cards), el('div', 'window-foot', take)];
     },
   });
 }

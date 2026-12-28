@@ -1,6 +1,6 @@
-import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP } from '../../core/market';
+import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP, forgeTop } from '../../core/market';
 import { befriending, charmFrom, knownRegions, madeRegions } from '../../core/run';
-import type { Rarity, RegionId } from '../../core/types';
+import type { CharmId, Rarity, RegionId } from '../../core/types';
 import { FEED } from '../../data/buddies';
 import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
@@ -8,6 +8,7 @@ import { REGIONS, REGION_IDS, isDen } from '../../data/floors';
 import { AFFIX, ARMORS, CHARMS, FORGE_MAX, FORGE_STEP, RARITY, WEAPONS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
+import { TALES, TALE_CHARM_IDS } from '../../data/tales';
 import { jeon, josa } from '../words';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
@@ -44,11 +45,14 @@ const gear = ({ run }: Reader): Block[] => [
   },
 ];
 
-const forging = (): Block[] => [
+const forging = ({ run }: Reader): Block[] => {
+  const top = run ? Math.max(forgeTop(run, 'weapon'), forgeTop(run, 'armor')) : FORGE_MAX;
+  return [
   say(`대장간에서 돈을 주고 벼린다. 한 단마다 ${percent(FORGE_STEP)}씩 세지고, 장비를 바꿔도 벼린 단계는 그 자리에 남는다.`),
-  { kind: 'terms', of: [['무기', '공격과 마력이 는다.'], ['옷', '체력과 방어가 는다.'], ['단계가 풀리는 때', `사냥터가 하나 열릴 때마다 한 단씩 더 벼릴 수 있다. ${FORGE_MAX}단이 끝이다.`]] },
-  { kind: 'table', head: ['단계', '값', '늘어난 힘'], rows: FORGE_COST.map((cost, i) => [`${i + 1}단`, jeon(cost), `+${percent(FORGE_STEP * (i + 1))}`]) },
-];
+  { kind: 'terms', of: [['무기', '공격과 마력이 는다.'], ['옷', '체력과 방어가 는다.'], ['단계가 풀리는 때', `사냥터가 하나 열릴 때마다 한 단씩 더 벼릴 수 있다. ${FORGE_MAX}단이 끝이다.`], ...(run && top > FORGE_MAX ? [['새긴 이름', `이름을 새긴 ${forgeTop(run, 'weapon') > FORGE_MAX ? '무기' : '옷'} 쪽은 ${top}단까지 벼린다.`] as [string, string]] : [])] },
+  { kind: 'table', head: ['단계', '값', '늘어난 힘'], rows: FORGE_COST.slice(0, top).map((cost, i) => [`${i + 1}단`, jeon(cost), `+${percent(FORGE_STEP * (i + 1))}`]) },
+  ];
+};
 
 /** 얻은 노리개만 풀어 쓴다. 나머지는 누가 갖고 있는지만 적는다 */
 function charms({ run }: Reader): Block[] {
@@ -63,13 +67,18 @@ function charms({ run }: Reader): Block[] {
   const open = all.filter((id) => known.includes(id));
   const [dens, deep] = [open.filter((id) => !REGIONS[id].deep), open.filter((id) => REGIONS[id].deep)];
   const left = all.length - open.length;
+  const told = (run?.charms ?? []).filter((id) => (TALE_CHARM_IDS as CharmId[]).includes(id));
+  const most = TALES.filter((t) => t.gifts.some(({ gift }) => 'charm' in gift)).length;
   return [
-    say('사냥터의 주인과 왕을 이기면 하나씩 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
+    say('사냥터의 주인과 왕을 이기거나 곁 이야기를 마치면 얻는다. 한 사람이 하나를 달고, 인물 창에서 바꿔 단다.'),
     { kind: 'list', of: REGION_IDS.map(entry) },
     head('왕의 노리개', '둘레의 사냥터마다 하나씩'),
     ...(dens.length > 0 ? [{ kind: 'list', of: dens.map(entry) } satisfies Block] : []),
     ...(left > 0 ? [say(`아직 가 보지 못한 곳에 ${left}개${dens.length > 0 ? '가 더' : '가'} 있다.`)] : []),
     ...(deep.length > 0 ? [head(`${CAVE.name}의 노리개`, '깊은 층의 호랑이가 하나씩'), { kind: 'list', of: deep.map(entry) } satisfies Block] : []),
+    head('곁 이야기의 노리개', '고른 답에 따라 다른 것을 얻는다'),
+    ...(told.length > 0 ? [{ kind: 'list', of: told.map((id): Entry => ({ pic: { icon: CHARMS[id].icon }, name: CHARMS[id].name, notes: [{ text: CHARMS[id].desc }] })) } satisfies Block] : []),
+    ...(told.length < most ? [say(`곁 이야기를 마치면 ${told.length > 0 ? `${most - told.length}개를 더` : `${most}개를`} 얻는다. 어디에 이야기가 있는지는 일지에 적힌다.`)] : []),
   ];
 }
 

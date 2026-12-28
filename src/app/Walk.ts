@@ -7,12 +7,14 @@ import {
   PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
 import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf } from '../core/story';
+import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
 import type { BossId, Buddy, CharmId, MobId, Pt, RegionId } from '../core/types';
 import { bondStage } from '../data/buddies';
 import { PRIZES, TIGER_SAYS, charmsAt, hallOf, tigerAt } from '../data/cave';
 import { REGIONS } from '../data/floors';
+import { TALES, settlerOf } from '../data/tales';
 import { CHARMS } from '../data/gear';
 import { MOBS, isLord } from '../data/mobs';
 import { ITEMS, ITEM_IDS } from '../data/items';
@@ -35,6 +37,7 @@ import { schoolWindow } from '../ui/schoolWindow';
 import { innWindow, peddlerWindow, smithyWindow } from '../ui/shopWindows';
 import { learnedWindow, skillWindow } from '../ui/skillWindow';
 import { warmBust } from '../ui/sprite';
+import { taleWindow } from '../ui/taleWindow';
 import { cairnWindow, mateWindow, shrineWindow, steleWindow, wellWindow } from '../ui/spotWindows';
 import { confirmWindow } from '../ui/window';
 import { yardWindow, type Past } from '../ui/yardWindow';
@@ -82,7 +85,7 @@ export class Walk implements FieldHooks {
     this.near = null;
     shell.setMode(run.place);
     stage.show('field');
-    stage.field.show(run, this);
+    this.lay();
     // 굴의 방은 한눈에 들어야 하므로 지도마다 배율이 다르다
     stage.resize();
     sound.music(songOf(run));
@@ -91,6 +94,34 @@ export class Walk implements FieldHooks {
       warmBust(regionOf(run).boss);
     }
     this.h.refresh();
+  }
+
+  /** 곁 이야기의 표시를 지금 단계에 맞춘다. 사냥터에 새로 선 것은 알리고 돌려준다. 마을은 자주 드나드는 곳이라 되풀이해 알리지 않는다 */
+  private mark(): Lead[] {
+    const { run } = this.h;
+    const fresh = settleTales(run);
+    if (run.place === 'town') return [];
+    this.point(fresh);
+    return fresh;
+  }
+
+  /** 표시를 세우고 지도를 그린다 */
+  private lay(): void {
+    this.mark();
+    this.h.stage.field.show(this.h.run, this);
+  }
+
+  /** 지도를 그려 둔 채로 표시만 맞춘다. 이미 알린 것을 돌려준다 */
+  private settle(): Lead[] {
+    const said = this.mark();
+    this.h.stage.field.sync();
+    this.h.refresh();
+    return said;
+  }
+
+  /** 다음에 무엇을 할지 기록에 남긴다 */
+  private point(leads: Lead[]): void {
+    for (const { tale, stage } of leads) this.h.shell.log.add(`${tale.name}: ${stage.todo}`, 'gold');
   }
 
   /** 판을 막 펼친 뒤. 하다 만 일이 있으면 마저 하고, 들어서는 장면을 튼다 */
@@ -116,12 +147,22 @@ export class Walk implements FieldHooks {
   async arrive(): Promise<void> {
     const { story, run } = this.h;
     if (run.place === 'field') {
-      await story.play({ at: 'floor' });
+      if (await story.play({ at: 'floor' })) this.settle();
       return;
     }
+    const known = new Set(leadsOf(run).map((l) => l.tale.id));
     // 마을에서는 큰 장면 뒤에 돌아온 사람의 장면이 이어지기도 한다
     while (await story.play({ at: 'town' }));
-    this.h.refresh();
+    this.settle();
+    this.hear(leadsOf(run).filter((l) => !known.has(l.tale.id)));
+  }
+
+  /** 새로 들을 수 있게 된 곁 이야기를 알린다 */
+  private hear(fresh: Lead[]): void {
+    const [first] = fresh;
+    if (!first) return;
+    this.h.shell.toasts.add({ icon: 'ui_tale', title: '새 곁 이야기', text: `${first.tale.name}${fresh.length > 1 ? ` 말고도 ${fresh.length - 1}편이 더 있다. 일지에 적어 두었다.` : `. ${first.stage.todo}`}` });
+    this.h.sound.play('page');
   }
 
   /** along은 화면이 어두운 동안 할 일이다 */
@@ -302,9 +343,10 @@ export class Walk implements FieldHooks {
     await this.welcome(tamed, known);
     this.bonded(pal);
     if (!g.boss) await story.play({ at: 'won' });
-    this.h.refresh();
+    this.settle();
     this.remind();
-    if (boss && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : `${regionOf(run).name}의 왕을 잡았다.`, '돌아간다', '더 둘러본다'))) await this.home();
+    // 이긴 자리에 들을 이야기가 남았으면 돌아가자고 하지 않는다
+    if (boss && !run.field.spots.some((s) => s.kind === 'tale') && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : `${regionOf(run).name}의 왕을 잡았다.`, '돌아간다', '더 둘러본다'))) await this.home();
     return true;
   }
 
@@ -353,7 +395,7 @@ export class Walk implements FieldHooks {
   /** 굴의 길 하나를 뚫었다. 나머지 길이 무너지고 문이 열린다 */
   private async passed(spot: Pt): Promise<void> {
     const { run, stage, sound } = this.h;
-    stage.field.show(run, this);
+    this.lay();
     const fallen = run.field.props.filter((p) => p.kind === 'rubble0');
     if (fallen.length > 0) {
       sound.play('snowslide');
@@ -524,6 +566,7 @@ export class Walk implements FieldHooks {
       await mateWindow(run, mate);
       shell.log.add(`${josa(mate.name, '이', '가')} 함께 간다`, 'gold');
       if (run.party.length === 2) shell.log.add('작은 지도의 노란 점이 안쪽으로 가는 문이다. 왼쪽 위의 할 일을 눌러도 걸어간다.');
+      this.settle();
     });
   }
 
@@ -601,8 +644,10 @@ export class Walk implements FieldHooks {
       } else if (s.kind === 'peddler') {
         await peddlerWindow(run, i, this.trade);
         await this.loot();
-      }
-      else {
+      } else if (s.kind === 'tale') {
+        const lead = taleBy(run, s.tale!);
+        if (lead) await this.tale(lead);
+      } else {
         const id = pickNote(run, i);
         if (!id) return;
         stage.field.sync();
@@ -617,9 +662,31 @@ export class Walk implements FieldHooks {
     return { onChange: () => this.h.refresh(), jingle: (name) => this.h.sound.jingle(name) };
   }
 
+  /** 곁 이야기의 한 단계를 듣는다. 마지막이면 받은 것을 챙긴다 */
+  private async tale({ tale, stage: at }: Lead): Promise<void> {
+    const { run, story, shell, sound } = this.h;
+    await story.play({ at: 'tale', tale, stage: at });
+    if (finished(run, tale)) {
+      const gift = giftOf(run, tale)!;
+      sound.jingle('win');
+      shell.toasts.add({ icon: 'ui_tale', title: `${tale.name} 끝`, text: `마친 곁 이야기 ${TALES.filter((t) => finished(run, t)).length}/${TALES.length}` });
+      if ('forge' in gift) shell.log.add(`이제 모두 ${gift.forge === 'weapon' ? '무기를' : '옷을'} 한 단 더 벼린다`, 'good');
+      await this.loot();
+      await this.owed();
+    }
+    if (this.settle().some((l) => l.tale === tale)) return;
+    this.point(leadsOf(run).filter((l) => l.tale === tale));
+  }
+
   onPlace(p: Place): void {
     const { run } = this.h;
     this.h.during(async () => {
+      const leads = talesAt(run, p.id);
+      if (leads.length > 0) {
+        const pick = await taleWindow(p, leads);
+        if (pick === null) return;
+        if (pick !== 'usual') return this.tale(pick);
+      }
       switch (p.id) {
         case 'gate':
           return this.gate();
@@ -701,7 +768,7 @@ export class Walk implements FieldHooks {
     resettle(run);
     const here = folkOf(run);
     const came = here.filter((f) => !before.has(f.id));
-    stage.field.show(run, this);
+    this.lay();
     sound.music(songOf(run));
     this.h.refresh();
     /** 서기는 쪽지 번호가 아니라 제 이름으로 서 있다 */
@@ -721,6 +788,8 @@ export class Walk implements FieldHooks {
   onFolk(f: Folk): void {
     this.h.during(async () => {
       const { run, shell } = this.h;
+      const lead = taleWith(run, f.id);
+      if (lead) return this.tale(lead);
       const say = (lines: readonly string[], face: Faced | null, mood?: string): Promise<void> => {
         const n = count(run, `talk:${f.id}`);
         tally(run, `talk:${f.id}`);
@@ -737,6 +806,9 @@ export class Walk implements FieldHooks {
         return this.swapped(was);
       }
       if (f.kind === 'user') return say(guestOf(f.id)?.lines ?? noteOf(f.id).back, null);
+      if (f.kind === 'settler') return say(settlerOf(f.id).lines, null);
+      // 가게를 지키는 사람은 onPlace가 맡는다. 새로 생긴 사람을 빠뜨리면 타입 검사가 잡는다
+      f.kind satisfies 'npc';
     });
   }
 }

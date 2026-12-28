@@ -233,6 +233,19 @@
   padding-left: calc(3 * var(--u) + 0.5em);
   box-shadow: inset calc(3 * var(--u)) 0 0 var(--hanji-dark);
 }
+/* 곁 이야기는 이름 옆에 갈 곳을 적는다 */
+.todo.tale {
+  box-shadow: inset calc(3 * var(--u)) 0 0 var(--brass);
+}
+.todo.tale > p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.todo.tale small {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
 .feats {
   display: grid;
   gap: calc(8 * var(--u));
