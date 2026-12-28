@@ -17,7 +17,7 @@ last-updated: 2026-12-28
 | **프로젝트** | 금수강산 (레포 `game`). 첫 이야기의 제목은 섣달그믐 |
 | **목적** | 2000년 앞뒤 한국 온라인 게임의 정서와 옆 시점 턴제 전투를 휴대폰과 PC 브라우저에서 즐기게 한다 |
 | **기술 스택** | TypeScript, Phaser 4, Vite, Vitest, GitHub Pages |
-| **MVP 기능** | 네 직업과 동료, 턴제 전투와 합격기와 연계, 두 갈래 승급, 이야기의 사냥터 7곳과 둘레의 작은 사냥터, 결말 뒤에 끝없이 내려가는 호랑이굴, 장비, 연습장, 설명서, 이야기와 결말, 저장 (모두 구현) |
+| **MVP 기능** | 네 직업과 동료, 턴제 전투와 합격기와 연계, 두 갈래 승급, 이야기의 사냥터 7곳과 둘레의 작은 사냥터, 결말 뒤에 열리는 열두 띠와 끝없이 내려가는 호랑이굴, 장비, 연습장, 설명서, 이야기와 결말, 저장 (모두 구현) |
 | **공개 범위** | 정식 공개 전. 주소는 열려 있고 검색은 막아 두었다. 광고와 결제 없음. 붙이려면 게임물 등급분류 대상인지 먼저 확인 |
 | **작업 관리** | [SESSION.md](SESSION.md)의 "다음 작업" 표 |
 
@@ -77,8 +77,11 @@ game/
 - 기술, 상태, 연계, 물건, 갈래의 수치는 `data`의 표에 한 번만 적는다. 규칙, 예상 피해(`forecast`), 동료의 판단, 설명 글, 설명서가 모두 그 표를 읽는다. `tests/texts.test.ts`와 `tests/forecast.test.ts`가 어긋남을 잡는다
 - 곁 사냥터는 `data/dens/`에 땅마다 한 파일로 적는다. 몹과 그 기술, 왕, 노리개, 장면, 지형과 소품, 게시판의 부탁까지 한곳에 있고, 몹·층·장비·도감·부탁의 표가 거기서 읽어 간다
 - 나중에 생기는 곁 사냥터에는 처음 생기는 바퀴를 `since`로 적는다. 그 바퀴부터 늘 열려 있고, 몹의 레벨과 장비의 단계도 그 바퀴부터 셈한다. 지금 생겨 있는 사냥터는 `core/run.ts`의 `madeRegions`와 `densAt`으로 묻는다
+- 어느 땅에도 딸리지 않은 묶음(열두 띠)은 자료에 `ring`을 적고, 앞의 왕을 이겨야 열리는 곳에는 `after`를 적는다. 층은 `void` 땅에 두지만 `densIn`에는 들지 않고 `ringDens`와 `core/run.ts`의 `ringAt`으로 읽는다
 - 몹의 성질과 왕의 규칙은 종류마다 코드가 하나씩 있고, 수치는 `data/traits.ts`와 `data/kings.ts`의 표에서 읽는다
-- 턴 끝에 왕이 사람을 때리거나 붙드는 일은 `BossRule.dusk`에 적는다. 걸린 상태가 줄기 전이라 마비와 무적이 그대로 듣는다. 이번 턴에 누가 누구를 때렸는지는 `Battle.landed`에 차례대로 남는다
+- 턴 끝에 왕이 사람을 때리거나 붙드는 일은 `BossRule.dusk`에 적는다. 걸린 상태가 줄기 전이라 마비와 무적이 그대로 듣는다. 이번 턴에 누가 누구를 때렸는지는 `Battle.landed`에, 우리가 실제로 나선 차례와 한 일은 `Battle.went`에 차례대로 남는다
+- 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
+- 띠의 신이 주는 기운은 `run.flags`의 `spirit:<기운>`에 적는다. 싸움을 열 때 승급의 재주와 함께 `Unit.arts`에 들어가고, 수치는 `data/classes.ts`의 `SPIRITS`에 있다
 - 곁 사냥터의 그림은 들어설 때 받는다. `Game.prepare`가 다 받을 때까지 기다린다
 - 호랑이굴의 층은 `run.depth`가 아니라 `run.tally`의 `cave`에 적는다. `run.depth`는 그 층이 빌린 사냥터이고, 바닥과 배경과 음악과 소품이 거기서 나온다. 적의 레벨과 세기는 층이 정해 `Battle.deep`으로 넘긴다
 - 굴에만 있는 사냥터는 자료에 `deep`(나오기 시작하는 층)을 적는다. 지도와 게시판에는 나오지 않는다
@@ -101,7 +104,7 @@ game/
 | 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
 | 전투 규칙 | `src/core/battle/{state,turn,damage,skills,heroes,foes,combos,links}.ts` | 상태와 대상, 움직이는 차례, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기, 연계 | 영역 |
-| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`, `moon`, `robber`, `duel`, `shove`, `song`, `blaze`, `feast`, `hoard`, `tie`, `turncoat`, `queue`, `hex`, `loan`, `lure`, `lesson`, `climb`, `bout`, `wheel`, `lag`, `program`, `redlight`, `avalanche`, `thirst`, `stars`, `patch`, `boast`, `guises`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`, `moon`, `robber`, `duel`, `shove`, `song`, `blaze`, `feast`, `hoard`, `tie`, `turncoat`, `queue`, `hex`, `loan`, `lure`, `lesson`, `climb`, `bout`, `wheel`, `lag`, `program`, `redlight`, `avalanche`, `thirst`, `stars`, `patch`, `boast`, `guises`, `kite`, `riddle`, `yut`, `yarn`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
 | 전투 규칙 | `src/core/ai/{foresee,view,kings,ideas,index}.ts` | 동료와 자동 전투의 판단. 앞사람이 할 일을 그려 보기, 이번 턴의 전망, 왕의 규칙에 맞서기, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
 | 전투 규칙 | `src/core/yard.ts`, `src/data/yard.ts`, `src/ui/yardWindow.ts` | 연습장. 기술과 갈래를 잃는 것 없이 시험하기 | 영역 |
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
@@ -109,7 +112,7 @@ game/
 | 호랑이굴 | `src/core/{cave,room}.ts`, `src/data/cave.ts`, `src/data/story/cave.ts`, `src/ui/caveWindow.ts` | 내려가기와 다시 시작하는 층, 노리개 여러 개 달기, 길 셋이 갈라지는 방, 층마다의 세기와 길 끝의 것, 장면, 채비 창 | 영역 |
 | 길동무 | `src/core/battle/buddy.ts`, `src/data/{buddies,helps}.ts`, `src/ui/buddyWindow.ts` | 떡을 건네 사귀기와 따라올 확률, 뛰어들어 거드는 일, 몹마다의 버릇, 정의 단계, 고르는 창 | 영역 |
 | 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
-| 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 그믐이 며칠째인지, 옛 이야기로 하던 판에 앞일을 알려 주기, 대본. `road.ts`가 길의 장면, `mates.ts`가 동료, `summit.ts`가 하늘문과 결말, `village.ts`가 마을 | 영역 |
+| 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 그믐이 며칠째인지, 옛 이야기로 하던 판에 앞일을 알려 주기, 대본. `road.ts`가 길의 장면, `mates.ts`가 동료, `summit.ts`가 하늘문과 결말, `village.ts`가 마을, `zodiac.ts`가 열두 띠의 마을 장면 | 영역 |
 | 곁 이야기 | `src/core/tales.ts`, `src/data/tales/`, `src/ui/taleWindow.ts` | 여는 때와 단계, 표시를 세울 칸, 보상, 대본 열두 편, 노리개와 하나뿐인 장비, 새 이웃, 가게와 이야기 가운데 고르는 창 | 영역 |
 | 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |
 | 화면 바탕 | `src/view/{Stage,BootScene,Captions}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록, 지도 위의 이름과 말 | 영역 |
