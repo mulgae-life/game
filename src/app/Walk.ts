@@ -478,7 +478,7 @@ export class Walk implements FieldHooks {
     const { run } = this.h;
     if (caveOf(run) === 0 || !leftIn(run.field)) return false;
     this.h.during(async () => {
-      if (await confirmWindow('길 끝에 남은 것이 있다', '문이 열린 길에 아직 챙기지 않은 것이 있다. 내려가면 되돌아오지 못한다.', '그냥 내려간다', '챙기러 간다', true)) this.sink(nextFloor(run));
+      if (await confirmWindow('길 끝에 남은 것이 있다', '문이 열린 길에 아직 챙기지 않은 것이 있다. 내려가면 되돌아오지 못한다.', '그냥 내려간다', '챙기러 간다', true)) await this.sink(nextFloor(run));
     }, true);
     return true;
   }
