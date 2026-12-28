@@ -4,9 +4,9 @@ import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import { leftIn, prizeOf } from '../core/room';
 import {
-  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lordsDown, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
+  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
-import { errandOf, foeAhead, lordAhead, onlineOf, quarryOf, sceneFor, songOf } from '../core/story';
+import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
 import type { BossId, Buddy, CharmId, MobId, Pt, RegionId } from '../core/types';
@@ -16,13 +16,13 @@ import { REGIONS } from '../data/floors';
 import { CHARMS } from '../data/gear';
 import { MOBS, isLord } from '../data/mobs';
 import { ITEMS, ITEM_IDS } from '../data/items';
-import { STAY_CHATTER, TOWN_CHATTER } from '../data/lines';
+import { MATE_CHATTER, TOWN_CHATTER } from '../data/lines';
 import { questOf, type QuestId } from '../data/quests';
 import { SKILLS } from '../data/skills';
 import { guestOf } from '../data/story/guests';
 import { GM_NOTE, NOTES, noteOf } from '../data/story/notes';
-import type { Speaker } from '../data/story/step';
-import { GM_TALK, LORD_TALK, NPC_TALK, USER_TALK } from '../data/story/village';
+import type { Faced } from '../data/story/step';
+import { GM_TALK, LORD_TALK, NPC_TALK } from '../data/story/village';
 import { PLACES, type NpcId, type Place } from '../data/town';
 import { boardWindow } from '../ui/boardWindow';
 import { buddyWindow, growth, newBuddyWindow } from '../ui/buddyWindow';
@@ -99,6 +99,8 @@ export class Walk implements FieldHooks {
     this.told.clear();
     this.drills.clear();
     for (const q of underway(run)) if (fulfilled(run, q.id)) this.told.add(q.id);
+    // 옛 이야기로 하던 판에는 밀린 장면보다 먼저 바뀐 이야기를 알려 준다
+    if (!flagged(run, 'scene:home')) await this.h.story.play({ at: 'recall' });
     // 물러난 주인은 주인공이 바라보던 앞 칸에 있었다
     if (run.place === 'field' && caveOf(run) === 0 && floorOf(run).last && beaten(run, regionOf(run).id)) await this.aftermath(regionOf(run).boss, endOf(run.pos, [run.facing]));
     // 만든 사람들까지 보아야 바퀴가 넘어간다. 도중에 닫았으면 거기서부터 잇는다
@@ -249,12 +251,14 @@ export class Walk implements FieldHooks {
     const { run, stage, shell } = this.h;
     if (run.place !== 'town' || --this.hush > 0) return;
     this.hush = CHATTER[0] + Math.floor(Math.random() * (CHATTER[1] - CHATTER[0]));
-    const crowd = folkOf(run).filter((f) => (f.kind === 'user' && f.id !== GM_NOTE) || f.kind === 'stay');
+    const when = dawned(run) ? 'later' : apart(run) ? 'apart' : 'eve';
+    // 동료는 저마다 제 말투가 있다
+    const mates = run.party.slice(1).map((h) => ({ id: h.cls, name: h.name, lines: MATE_CHATTER[when][h.cls] }));
+    const users = folkOf(run).flatMap((f) => (f.kind === 'user' ? [{ id: f.id, name: f.name, lines: TOWN_CHATTER[when === 'later' ? when : 'eve'] }] : []));
+    const crowd = [...mates, ...users];
     if (crowd.length === 0) return;
     const who = anyOf(crowd);
-    // 남아 있는 이용자는 저마다 제 말투가 있다
-    const when = run.loop > 0 ? 'later' : 'eve';
-    const lines = who.kind === 'stay' ? STAY_CHATTER[when][who.id] : TOWN_CHATTER[when];
+    const { lines } = who;
     const left = this.unsaid.get(lines)?.length ? this.unsaid.get(lines)! : [...lines].sort(() => Math.random() - 0.5);
     this.unsaid.set(lines, left);
     const text = left.at(-1)!;
@@ -668,7 +672,7 @@ export class Walk implements FieldHooks {
     if (await steleWindow(this.h.run)) await this.h.ending.replay();
   }
 
-  /** 마지막 밤에는 마을 사람들이 26년 만에 다른 말을 한다 */
+  /** 하늘문이 열린 날에는 마을 사람들이 백 일 만에 다른 말을 한다 */
   private greeting(id: Exclude<NpcId, 'guard'>): string {
     const t = NPC_TALK[id];
     return anyOf(lastNight(this.h.run) ? t.last : t.usual);
@@ -691,6 +695,7 @@ export class Walk implements FieldHooks {
   private async willow(): Promise<void> {
     const { run, shell, sound, stage } = this.h;
     const before = new Set(folkOf(run).map((f) => f.id));
+    const had = headsOf(run);
     const sent = await willowWindow(run, { onChange: () => this.h.refresh() });
     if (sent.length === 0) return;
     resettle(run);
@@ -699,27 +704,29 @@ export class Walk implements FieldHooks {
     stage.field.show(run, this);
     sound.music(songOf(run));
     this.h.refresh();
+    /** 서기는 쪽지 번호가 아니라 제 이름으로 서 있다 */
+    const reader = (id: string): string => (id === GM_NOTE ? 'gm' : id);
     for (const [i, f] of came.entries()) {
       sound.play('login');
-      shell.log.add(`${f.name} 님이 접속했습니다. 현재 접속자 ${onlineOf(run) - (came.length - 1 - i)}명`, 'gold');
+      shell.log.add(`${josa(f.name, '이', '가')} 돌아왔다. 버들골에 모인 사람 ${Math.max(had, headsOf(run) - (came.length - 1 - i))}명`, 'gold');
       stage.field.fx('poof', f.x * 24 + 12, f.y * 24 + 6);
       await new Promise((ok) => setTimeout(ok, 350));
     }
     // 결말 뒤에는 답장을 받기 전부터 와 있던 사람도 있다
-    for (const id of sent) if (before.has(id)) shell.log.add(`${josa(noteOf(id).who, '이', '가')} 답장을 읽고 웃는다`, 'good');
-    if (sent.some((id) => !here.some((f) => f.id === id))) shell.log.add('답장을 매달았다. 아직 대답이 없다.');
+    for (const id of sent) if (before.has(reader(id))) shell.log.add(`${josa(noteOf(id).who, '이', '가')} 답장을 읽고 웃는다`, 'good');
+    if (sent.some((id) => !here.some((f) => f.id === reader(id)))) shell.log.add('답장을 매달았다. 아직 대답이 없다.');
     await this.arrive();
   }
 
   onFolk(f: Folk): void {
     this.h.during(async () => {
       const { run, shell } = this.h;
-      const say = (lines: readonly string[], face: Exclude<Speaker, 'me'> | null, mood?: string): Promise<void> => {
+      const say = (lines: readonly string[], face: Faced | null, mood?: string): Promise<void> => {
         const n = count(run, `talk:${f.id}`);
         tally(run, `talk:${f.id}`);
         return shell.talk.chat(f.name, [lines[n % lines.length]!], face, mood);
       };
-      if (f.kind === 'stay') return shell.talk.chat(f.name, [USER_TALK[f.id][run.loop > 0 ? 6 : Math.min(6, Math.max(0, lordsDown(run) - 1))]!], f.id, 'smile');
+      if (f.kind === 'clerk') return say(dawned(run) ? GM_TALK.later : GM_TALK.eve, f.id, 'smile');
       if (f.kind === 'lord') {
         const t = LORD_TALK[f.id]!;
         return say(t.lines, t.who, t.mood);
@@ -729,7 +736,7 @@ export class Walk implements FieldHooks {
         await buddyWindow(run, f.id);
         return this.swapped(was);
       }
-      if (f.kind === 'user') return f.id === GM_NOTE && (run.loop > 0 || cleared(run)) ? say(GM_TALK, 'gm', 'smile') : say(guestOf(f.id)?.lines ?? noteOf(f.id).back, null);
+      if (f.kind === 'user') return say(guestOf(f.id)?.lines ?? noteOf(f.id).back, null);
     });
   }
 }

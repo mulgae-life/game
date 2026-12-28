@@ -592,7 +592,7 @@ export interface Stars extends Rule {
   down: string;
 }
 
-/** 몇 턴마다 고친 내역을 읽고, 다음 내역까지 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 버그가 쌓인다 */
+/** 몇 턴마다 고친 내역을 읽고, 다음 내역까지 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 얼룩이 진다 */
 export interface Patch extends Rule {
   kind: 'patch';
   every: number;
@@ -601,7 +601,7 @@ export interface Patch extends Rule {
   hint: string;
   /** 무엇이 바뀌는지와, 오르고 내리는 배율 */
   notes: { id: NoteId; says: string; up?: number; down?: number }[];
-  /** 버그가 이만큼이면 긴급 점검에 들어간다 */
+  /** 얼룩이 이만큼이면 종이를 갈러 들어가 멎는다 */
   bugs: number;
   /** 점검하는 턴과, 그동안 머리 위에 띄우는 말 */
   maint: number;

@@ -420,7 +420,7 @@ export interface Battle {
   /** 일행이 함께 쌓는 기세. 0~100 */
   momentum: number;
   pending: Pending[];
-  /** 마지막 싸움에서 도와줄 돌아온 이용자 수와 그들의 쪽지 번호 */
+  /** 마지막 싸움에서 도와줄 돌아온 사람 수와 그들의 쪽지 번호 */
   helpers: number;
   friends: string[];
   /** 이무기가 용이 되었는지. 마지막 싸움에 비를 뿌리러 온다 */
@@ -516,7 +516,7 @@ export type BattleEvent =
   | { t: 'form'; uid: string; form: number; hit?: true }
   | { t: 'look'; uid: string; look: ClassId | null }
   | { t: 'named'; uid: string; count: number }
-  /** 마지막 싸움. 뒤에 선 사람의 외침, 운영자가 고친 만큼(0~1), 와 준 이들이 거드는 일 */
+  /** 마지막 싸움. 뒤에 선 사람의 외침, 서기가 갈라 놓은 쇠껍질만큼(0~1), 와 준 이들이 거드는 일 */
   | { t: 'cheer'; name: string; text: string }
   | { t: 'mend'; share: number }
   | { t: 'aid'; kind: 'arrows' | 'all' | 'rain' | 'rise' }
@@ -530,7 +530,7 @@ export type BattleEvent =
   | { t: 'quirk'; uid: string; trait: TraitId }
   /** 같은 것들이 체력을 고르게 나눴다 */
   | { t: 'even'; shares: { uid: string; hp: number }[] }
-  /** 최대 체력이 바뀌었다. 불가살이의 0 하나를 지울 때 쓴다 */
+  /** 최대 체력이 바뀌었다. 불가살이의 쇠껍질을 벗길 때 쓴다 */
   | { t: 'maxhp'; uid: string; hp: number; maxHp: number }
   | { t: 'join'; unit: Unit }
   | { t: 'item'; uid: string; item: ItemId; target: string }

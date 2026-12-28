@@ -26,7 +26,7 @@ export const npcFigure = (id: string): HTMLElement => figure('npcs', 144, 48, 48
 /** 오른쪽을 보고 선 사람 */
 export const walker = (cls: ClassId): HTMLElement => figure('heroes_field', 144, 48, 48, 0, HERO_ROW[cls] * 3 + 2);
 
-/** 돌아온 이용자. 따로 그린 모습이 없으면 직업의 옷을 입는다 */
+/** 돌아온 사람. 따로 그린 모습이 없으면 직업의 옷을 입는다 */
 export function userFigure(id: string): HTMLElement {
   const look = NOTE_LOOK[id] ?? guestOf(id)!.look;
   const row = ATLAS.users[look];

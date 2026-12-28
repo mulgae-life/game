@@ -184,19 +184,9 @@
   color: var(--ink-soft);
   text-align: center;
 }
-.talk[data-kind='whisper'] .talk-text {
-  color: #5c2c74;
-}
-.talk[data-kind='whisper'] .talk-name {
-  background: #2c1838;
-  color: #e0c0f0;
-}
-.talk[data-kind='notice'] .talk-text {
-  color: var(--warn);
-}
-.talk[data-kind='notice'] .talk-name {
-  background: #601818;
-  color: #fff0a0;
+/* 내 얼굴을 한 산군 */
+.talk-face .bust.mirror {
+  filter: saturate(0.45) hue-rotate(190deg) brightness(0.92);
 }
 .talk[data-kind='shout'] .talk-text {
   color: var(--letter);

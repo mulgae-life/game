@@ -59,7 +59,7 @@ const beehill: DenDef<'beehill'> = {
   },
   charm: 'honeypot',
   gift: { name: '꿀단지', resting: 0.08, desc: '달고 있는 사람이 쉬면 모두가 체력 {resting%}를 되찾는다' },
-  plea: { title: '꿀 한 숟갈만', who: '목감기사흘째', day: '2002.12.4', text: '감기에는 꿀이 좋대서요. 일벌 여덟 마리만 잡아 주세요. 저는 벌이 무서워서요.', mob: 'bee', n: 8, reward: { coins: 180, items: { meat: 2 } }, thanks: '목소리가 돌아왔습니다. 노래방 예약했습니다.' },
+  plea: { title: '꿀 한 숟갈만', who: '목감기사흘째', day: '그믐 34일째', text: '감기에는 꿀이 좋대서요. 일벌 여덟 마리만 잡아 주세요. 저는 벌이 무서워서요.', mob: 'bee', n: 8, reward: { coins: 180, items: { meat: 2 } }, thanks: '목소리가 돌아왔습니다. 동네에 다 들리게 불러 보았습니다.' },
 };
 
 const frogpond: DenDef<'frogpond'> = {
@@ -117,14 +117,14 @@ const frogpond: DenDef<'frogpond'> = {
   },
   charm: 'croaksac',
   gift: { name: '울음주머니', opens: { status: 'fear', turns: 1 }, desc: '전투가 시작될 때 크게 울어 적 모두가 {opens.turns}턴 동안 겁을 먹는다' },
-  plea: { title: '밤마다 합창입니다', who: '창문못닫음', day: '2004.7.19', text: '박자라도 맞으면 참겠습니다. 참개구리 여섯 마리만 조용히 시켜 주세요.', mob: 'frog', n: 6, reward: { coins: 180, items: { wine: 1 } }, thanks: '조용해지니 잠이 안 옵니다. 한 마리만 돌려주실 수 있나요?' },
+  plea: { title: '밤마다 합창입니다', who: '창문못닫음', day: '그믐 10일째', text: '박자라도 맞으면 참겠습니다. 참개구리 여섯 마리만 조용히 시켜 주세요.', mob: 'frog', n: 6, reward: { coins: 180, items: { wine: 1 } }, thanks: '조용해지니 잠이 안 옵니다. 한 마리만 돌려주실 수 있나요?' },
 };
 
 const anthill: DenDef<'anthill'> = {
   name: '개미 둑', land: 'meadow', advise: 8, shape: 'cave',
   enter: [
     tell('개미 둑. 모두가 줄을 서서 바쁘게 간다. 어디로 가는지 아는 이는 없다.'),
-    either(say('warrior', '줄이 이렇게 긴 건 26년 만에 처음 본다.', 'surprise'), say('taoist', '사냥터에 이렇게 긴 줄은 스물여섯 해 만입니다.', 'surprise')),
+    either(say('warrior', '줄이 이렇게 긴 건 태어나서 처음 본다.', 'surprise'), say('taoist', '사냥터에 이렇게 긴 줄은 처음 봅니다.', 'surprise')),
   ],
   props: { clay: { count: 1, shade: [0, 2] }, root: { count: 1, shade: [0, 1] }, grain: { count: 2, shade: [1, 1] }, lamp: { count: 2, moves: { order: [0, 1], fps: 2.4 }, light: { up: 20 } }, leafpile: { count: 2, shade: [1, 1] }, nursery: { count: 2 } },
   seat: { shade: [1, 3], back: 2 }, scatter: 14,
@@ -180,7 +180,7 @@ const anthill: DenDef<'anthill'> = {
   },
   charm: 'feeler',
   gift: { name: '더듬이', joins: 0.2, desc: '이번 턴에 다른 사람이 친 적을 {joins%} 더 아프게 때린다' },
-  plea: { title: '책상에 줄이 생겼어요', who: '설탕엎지름', day: '2003.4.18', text: '커피를 타다 설탕을 엎질렀습니다. 일개미 열 마리만 돌려보내 주세요.', mob: 'ant', n: 10, reward: { coins: 220 }, thanks: '다 갔습니다. 설탕도 다 갔습니다.' },
+  plea: { title: '책상에 줄이 생겼어요', who: '설탕엎지름', day: '그믐 59일째', text: '식혜를 담그다 설탕을 엎질렀습니다. 일개미 열 마리만 돌려보내 주세요.', mob: 'ant', n: 10, reward: { coins: 220 }, thanks: '다 갔습니다. 설탕도 다 갔습니다.' },
 };
 
 const cabbage: DenDef<'cabbage'> = {
@@ -225,7 +225,7 @@ const cabbage: DenDef<'cabbage'> = {
     after: [
       say('snailking', '금…… 갔네. 집값이…… 떨어졌소.', 'crack'),
       say('snailking', '이건…… 별채요. 그냥…… 드리리다. 세금이…… 무섭소.', 'crack'),
-      either(say('warrior', '나 집 생겼다!', 'laugh'), say('taoist', '스물여섯 해 만에 집이 생겼습니다.', 'laugh')),
+      either(say('warrior', '나 집 생겼다!', 'laugh'), say('taoist', '세 해 만에 집이 생겼습니다.', 'laugh')),
     ],
   },
   skills: {
@@ -239,7 +239,7 @@ const cabbage: DenDef<'cabbage'> = {
   },
   charm: 'snailhouse',
   gift: { name: '달팽이집', guards: true, desc: fill('수비 자세로 턴을 넘기면 껍데기가 생겨 다음에 맞는 공격 한 번은 {by%}만 다친다', TRAITS.shell) },
-  plea: { title: '김장 스무 포기', who: '아직세포기', day: '2005.11.26', text: '벌레가 먼저 먹으면 제 것이 없습니다. 배추벌레 여섯 마리만 잡아 주세요.', mob: 'caterpillar', n: 6, reward: { coins: 200, items: { meat: 4 } }, thanks: '겉절이는 버드나무 밑에 두었습니다. 밥은 알아서 가져오세요.' },
+  plea: { title: '김장 스무 포기', who: '아직세포기', day: '그믐 34일째', text: '벌레가 먼저 먹으면 제 것이 없습니다. 배추벌레 여섯 마리만 잡아 주세요.', mob: 'caterpillar', n: 6, reward: { coins: 200, items: { meat: 4 } }, thanks: '겉절이는 버드나무 밑에 두었습니다. 밥은 알아서 가져오세요.' },
 };
 
 const ricefield: DenDef<'ricefield'> = {
@@ -298,7 +298,7 @@ const ricefield: DenDef<'ricefield'> = {
   },
   charm: 'storkclog',
   gift: { name: '황새 다리 나막신', firsts: 0.25, desc: '선공 자세로 치면 {firsts%} 더 아프게 때린다' },
-  plea: { title: '하루만 앉고 싶습니다', who: '팔아픈허수아비', day: '2001.9.30', text: '스물네 시간 서 있습니다. 참새 열 마리만 대신 쫓아 주세요.', mob: 'sparrow', n: 10, reward: { coins: 240, items: { talisman: 1 } }, thanks: '앉아 봤습니다. 서 있는 게 편하네요.' },
+  plea: { title: '하루만 앉고 싶습니다', who: '팔아픈허수아비', day: '그믐 38일째', text: '서른여드레째 서 있습니다. 참새 열 마리만 대신 쫓아 주세요.', mob: 'sparrow', n: 10, reward: { coins: 240, items: { talisman: 1 } }, thanks: '앉아 봤습니다. 서 있는 게 편하네요.' },
 };
 
 const molehill: DenDef<'molehill'> = {
@@ -369,7 +369,7 @@ const molehill: DenDef<'molehill'> = {
   },
   charm: 'stonebuddha',
   gift: { name: '돌부처 조각', still: 0.5, desc: '쉬거나 물건을 쓰는 턴에는 {still%} 덜 다친다' },
-  plea: { title: '마당에 언덕이 자랍니다', who: '잔디깎는사람', day: '2006.5.5', text: '아침마다 하나씩 늘어요. 땅강아지 다섯 마리만 타일러 주세요.', mob: 'molecricket', n: 5, reward: { coins: 260, items: { wine: 3 } }, thanks: '마당이 평평해졌습니다. 공이 자꾸 대문까지 굴러갑니다.' },
+  plea: { title: '마당에 언덕이 자랍니다', who: '잔디깎는사람', day: '그믐 17일째', text: '아침마다 하나씩 늘어요. 땅강아지 다섯 마리만 타일러 주세요.', mob: 'molecricket', n: 5, reward: { coins: 260, items: { wine: 3 } }, thanks: '마당이 평평해졌습니다. 공이 자꾸 대문까지 굴러갑니다.' },
 };
 
 export const MEADOW = { beehill, frogpond, anthill, cabbage, ricefield, molehill };

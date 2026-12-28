@@ -5,10 +5,10 @@ import { REGIONS, REGION_IDS } from '../data/floors';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { BOSS_IDS } from '../data/mobs';
 import { QUESTS, QUEST_LIMIT, type QuestDef, type QuestId } from '../data/quests';
-import { POSTS, viewsOf, type PostDef } from '../data/story/board';
+import { POSTS, type PostDef } from '../data/story/board';
 import { about, button, el, keepFocus, tab, uiSound } from './dom';
 import { openWindow } from './window';
-import { digits, jeon } from './words';
+import { jeon } from './words';
 
 const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.flatMap((id) => (q.reward.items?.[id] ? `${ITEMS[id].name} ${q.reward.items[id]}개` : []))].join(', ');
 
@@ -18,7 +18,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
   const tier = run.loop > 0 ? REGION_IDS.length : Math.max(...openRegions(run).map((r) => REGIONS[r].tier));
   const fallen = run.loop > 0 ? BOSS_IDS.length : lordsDown(run);
   /** 마지막 날에 올라온 글은 다음 날부터 '그날 밤'의 글이다 */
-  const dayOf = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '그날 밤' : p.day);
+  const postedOn = (p: PostDef): string => (run.loop > 0 && p.day === '오늘' ? '지난 그믐' : p.day);
   return openWindow<void>({
     title: '버들골 게시판',
     cls: 'board-window paged broad',
@@ -77,7 +77,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
 
       const postRow = (p: PostDef): HTMLElement => {
         const replies = p.replies.filter((r) => r.from <= fallen).length;
-        const b = button([el('span', 'post-title', p.title, replies > 0 && el('i', 'post-count', ` [${replies}]`)), el('small', '', `${p.who}, ${dayOf(p)}, 조회 ${digits(viewsOf(p, fallen))}`)], () => {
+        const b = button([el('span', 'post-title', p.title, replies > 0 && el('i', 'post-count', ` [${replies}]`)), el('small', '', `${p.who}, ${postedOn(p)}`)], () => {
           reading = p;
           draw();
           body.querySelector('button')?.focus();
@@ -90,7 +90,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
         body.classList.toggle('posts', open === 'free' && !reading);
         body.classList.toggle('duo', !reading);
         tabs.replaceChildren(
-          ...([['quests', '부탁합니다'], ['free', '자유게시판']] as const).map(([id, name]) => tab(name, id === open, () => {
+          ...([['quests', '부탁합니다'], ['free', '방']] as const).map(([id, name]) => tab(name, id === open, () => {
             open = id;
             reading = null;
             keepFocus(draw);
@@ -106,7 +106,7 @@ export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string
           back.dataset.sound = 'cancel';
           body.replaceChildren(
             back,
-            el('article', 'post-body', el('b', '', p.title), el('small', '', `${p.who}, ${dayOf(p)}, 조회 ${digits(viewsOf(p, fallen))}`), ...p.text.map((x) => el('p', '', x)),
+            el('article', 'post-body', el('b', '', p.title), el('small', '', `${p.who}, ${postedOn(p)}`), ...p.text.map((x) => el('p', '', x)),
               el('ul', 'replies', ...p.replies.filter((r) => r.from <= fallen).map((r) => el('li', '', el('b', '', r.who), el('span', '', r.text))))),
           );
           return;

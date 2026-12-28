@@ -2,7 +2,7 @@
 
 - heroes_battle2/3.png: heroes_battle.png와 같은 규격. 1차·2차 승급 옷
 - heroes_field2/3.png: heroes_field.png와 같은 규격. 같은 옷의 지도용 그림
-- mob_lost*.png: 이름 없는 이용자, 64x64 다섯 프레임
+- mob_lost*.png: 이름이 지워진 사람, 64x64 다섯 프레임
 """
 from __future__ import annotations
 
@@ -1130,7 +1130,7 @@ def field(tier: int) -> list[list[Cv]]:
     return rows
 
 
-# ---------------------------------------------------------------- 이름 없는 이용자
+# ---------------------------------------------------------------- 이름이 지워진 사람
 
 ASH = [NIGHT[0], NIGHT[1], NIGHT[2], STEEL[0], STEEL[1], STEEL[2], STEEL[3]]
 ASH_CUT = [22, 40, 62, 88, 128, 184]

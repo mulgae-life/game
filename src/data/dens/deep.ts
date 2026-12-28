@@ -6,8 +6,8 @@ import type { DenDef } from './def';
 const foldroom: DenDef<'foldroom'> = {
   name: '접어 둔 방', land: 'void', deep: 31, sign: 'cranes', advise: 48, shape: 'cave',
   enter: [
-    tell('접어 둔 방. 게임을 접은 사람들의 캐릭터가 종이로 접혀 있다.'),
-    either(say('mage', '다 종이예요! 저 학들, 눈이 저희를 따라와요.', 'surprise'), say('rogue', '이름표 달린 학임. 누가 다 접어 놓은 거임.', 'sad')),
+    tell('접어 둔 방. 아이들이 크면서 접어 둔 장난감이 가득하다.'),
+    either(say('mage', '다 종이예요! 저 학들, 눈이 저희를 따라와요.', 'surprise'), say('rogue', '이름표가 달려 있음. 다 누가 갖고 놀던 거임.', 'sad')),
   ],
   props: { pinwheel: { count: 2, shade: [0, 1], moves: { order: [0, 1], fps: 4 } }, scissors: { count: 1, shade: [0, 1] }, glue: { count: 1, shade: [0, 1] }, crayons: { count: 1, shade: [0, 1] }, stack: { count: 1, shade: [1, 0] }, cranes: { count: 2, shade: [1, 1] }, lamp: { count: 2, shade: [0, 1], moves: { order: [0, 1], fps: 2 }, light: { up: 30 } } },
   seat: { shade: [2, 3], back: 1 }, scatter: 14,
@@ -26,8 +26,8 @@ const foldroom: DenDef<'foldroom'> = {
       lore: ['엉덩이를 누르면 튀어 오른다. 누가 눌렀는지는 꼭 기억한다.', '가까이서 치면 그대로 튕겨 올라 뒷줄의 가장 약해진 사람을 덮친다. 멀리서 치거나 한 번에 쓰러뜨린다.'],
     },
     cupphone: {
-      name: '실 전화기', level: 48, role: 'back', spd: 24, row: 1, gait: 'hop', strike: 'bash', stances: { normal: 5, guard: 2 }, skills: { cupcall: 0.45 }, trait: { id: 'wired' }, bane: [{ fire: 1.5 }], drop: { talisman: 0.12 },
-      lore: ['종이컵 둘을 실로 이었다. 저쪽 끝에서는 아직 아무도 받지 않았다.', '이것에게 건 나쁜 상태는 실을 타고 곁의 적 모두에게 옮는다. 독이나 마비를 여기에 건다.'],
+      name: '실 나팔', level: 48, role: 'back', spd: 24, row: 1, gait: 'hop', strike: 'bash', stances: { normal: 5, guard: 2 }, skills: { cupcall: 0.45 }, trait: { id: 'wired' }, bane: [{ fire: 1.5 }], drop: { talisman: 0.12 },
+      lore: ['종이 나팔 둘을 실로 이었다. 저쪽 끝에서는 아직 아무도 대답하지 않았다.', '이것에게 건 나쁜 상태는 실을 타고 곁의 적 모두에게 옮는다. 독이나 마비를 여기에 건다.'],
     },
   },
   king: 'papertiger',
@@ -48,7 +48,7 @@ const foldroom: DenDef<'foldroom'> = {
     after: [
       say('papertiger', '무서웠지? ……안 무서웠어?', 'pup'),
       either(say('warrior', '좀 무서웠어. 진짜야.', 'smile'), say('taoist', '무서웠습니다. 참말입니다.', 'smile')),
-      say('papertiger', '나 1레벨이야. 만든 지 하루 만에 접혔거든.', 'pup'),
+      say('papertiger', '나 하루밖에 못 놀았어. 접힌 지 하루 만에 잊혔거든.', 'pup'),
       say('papertiger', '산군님은 무서운 분 아니야. 버린 걸 못 버리는 분이야.', 'pup'),
       tell('강아지가 방울을 하나 떼어 준다. 꼬리가 바람개비처럼 돈다.'),
     ],
@@ -68,7 +68,7 @@ const foldroom: DenDef<'foldroom'> = {
 const tigeryard: DenDef<'tigeryard'> = {
   name: '산군의 뜰', land: 'void', deep: 41, sign: 'shoes', advise: 54, shape: 'cave',
   enter: [
-    tell('산군의 뜰. 짝 없는 신발과 지워진 이름표가 가지런히 쌓여 있다.'),
+    tell('산군의 뜰. 짝 없는 신발과 부르는 이 없는 이름표가 가지런히 쌓여 있다.'),
     either(say('rogue', '신발이 산더미임. 다 한 짝씩임.', 'surprise'), say('taoist', '아무도 찾으러 오지 않은 것들입니다.', 'sad')),
   ],
   props: { pine: { count: 2, shade: [1, 2] }, shoes: { count: 2, shade: [1, 0] }, bells: { count: 1, shade: [0, 1] }, tags: { count: 1, shade: [1, 0] }, kites: { count: 1, shade: [1, 0] }, persimmons: { count: 1, shade: [1, 1] }, lamp: { count: 2, shade: [0, 1], moves: { order: [0, 1], fps: 2 }, light: { up: 34 } } },
@@ -104,17 +104,19 @@ const tigeryard: DenDef<'tigeryard'> = {
         { id: 'papertiger', gauge: 3, says: '종이 그림자', skill: 'paperroar' },
       ],
     },
-    lore: ['스물여섯 해 동안 지워진 것을 주워 왔다. 신발은 짝을 찾아 줄 생각이다.', '굴에서 만난 호랑이 넷으로 차례차례 둔갑하고, 마지막에는 제 모습으로 그 그림자를 하나씩 두른다. 불은 얼음이나 쉬기로 끄고, 저주는 씻고, 태엽은 크게 쳐서 멈추고, 종이 앞에서는 수비하거나 쉬지 않는다. 넷을 다 벗기면 주저앉는다.'],
+    lore: ['아무도 부르지 않는 것을 주워 왔다. 신발은 짝을 찾아 줄 생각이다.', '굴에서 만난 호랑이 넷으로 차례차례 둔갑하고, 마지막에는 제 모습으로 그 그림자를 하나씩 두른다. 불은 얼음이나 쉬기로 끄고, 저주는 씻고, 태엽은 크게 쳐서 멈추고, 종이 앞에서는 수비하거나 쉬지 않는다. 넷을 다 벗기면 주저앉는다.'],
     before: [
       say('sangun', '왔느냐. 열 층마다 지켜보았다.'),
+      say('sangun', '해마다 부르겠다더니, 여기까지 부르러 왔구나.', undefined, { flag: 'vow:call' }),
+      say('sangun', '모르겠다더니, 그래도 왔구나.', undefined, { flag: 'vow:none' }),
       either(say('mage', '그 호랑이들, 다 할아버지였어요?', 'surprise'), say('warrior', '그 눈빛! 다 영감님이었구나!', 'surprise')),
       say('sangun', '그렇다. 종이 속의 어린것만 빼고.'),
       say('sangun', '너희도 버리러 왔느냐, 주우러 왔느냐. 싸워 보면 안다.'),
     ],
     after: [
-      say('sangun', '지워진 것은 없다. 다 여기 있다.', 'warm'),
-      either(say('taoist', '스물여섯 해를 혼자 모으셨군요.', 'sad'), say('rogue', '신발도 이름도 안 버린 거임?', 'sad')),
-      say('gm', '제가 지운 것들을…… 다 주워 주셨네요. 고맙습니다.', 'sad'),
+      say('sangun', '사라진 것은 없다. 다 여기 있다.', 'warm'),
+      either(say('taoist', '이 많은 것을 혼자 지키셨군요.', 'sad'), say('rogue', '신발도 이름도 안 버린 거임?', 'sad')),
+      say('gm', '제가 못 그리고 버린 것들까지…… 다 주워 주셨네요.', 'sad'),
       say('sangun', '문은 열어 두마. 찾아갈 사람이 있으면 데려오너라.', 'warm'),
       tell('산군이 발톱 하나를 내민다. 끈이 곱게 꿰여 있다.'),
     ],

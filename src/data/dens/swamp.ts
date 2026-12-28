@@ -42,7 +42,7 @@ const mosquito: DenDef<'mosquito'> = {
       say('bloodrich', '못 갚으면요? 호호, 빨대가 다 알아서 해요.'),
     ],
     after: [
-      say('bloodrich', '내 장부! 스물여섯 해 치 외상이 다 젖었네!', 'broke'),
+      say('bloodrich', '내 장부! 백 일 치 외상이 다 젖었네!', 'broke'),
       either(say('rogue', '누가 그렇게 많이 빌림?'), say('mage', '빌린 분들은 어디 계세요?')),
       say('bloodrich', '……다 떠났지. 갚으러 온다기에 이름을 못 지웠어.', 'broke'),
       tell('젖은 장부를 등불에 말린다. 글씨는 번졌는데 이름은 남았다.'),
@@ -60,7 +60,7 @@ const mosquito: DenDef<'mosquito'> = {
   },
   charm: 'strawtube',
   gift: { name: '빨대', pipes: 0.2, desc: '준 피해의 {pipes%}만큼 가장 다친 동료가 체력을 되찾는다' },
-  plea: { title: '헌혈한 적 없습니다', who: '밤낚시꾼', day: '2005.8.2', text: '자고 일어나니 영수증이 붙어 있습니다. 모기 여섯 마리만 잡아 주세요.', mob: 'gnat', n: 6, reward: { coins: 720, items: { wine: 3 } }, thanks: '영수증이 끊겼습니다. 가려운 건 그대로입니다.' },
+  plea: { title: '피를 꿔 준 적 없습니다', who: '밤낚시꾼', day: '그믐 52일째', text: '자고 일어나니 차용증이 붙어 있습니다. 모기 여섯 마리만 잡아 주세요.', mob: 'gnat', n: 6, reward: { coins: 720, items: { wine: 3 } }, thanks: '차용증이 끊겼습니다. 가려운 건 그대로입니다.' },
 };
 
 const crocriver: DenDef<'crocriver'> = {
@@ -94,7 +94,7 @@ const crocriver: DenDef<'crocriver'> = {
   lord: {
     name: '강 건너 악어', title: '건너오라고 우는', level: 25, hp: 7.7, atk: 2.5, def: 12, spd: 9, exp: 40, strike: 'bite', stances: { normal: 5, assault: 2 }, bane: [{ bolt: 1.2 }],
     rule: { kind: 'lure', every: 3, weep: 'weepaloud', hint: '울기 시작한다', drag: 'dragunder', press: 'pressdown', says: '물 밑에서 누르고 있다', turns: 2, squeeze: 0.12, spill: 0.1, gagged: 1, down: '헛물었다', moves: { bigsnap: 0.35, tailwave: 0.25 } },
-    lore: ['강 건너에서 스물여섯 해를 울었다. 눈물은 진짜인데 까닭은 자꾸 바뀐다.', '울어서 한 사람을 꾄다. 그 턴에 다른 사람이 쉬거나, 그 사람을 고치거나 북돋으면 붙잡는다. 붙잡으면 헛물고 나뒹군다.'],
+    lore: ['강 건너에서 백 일을 울었다. 눈물은 진짜인데 까닭은 자꾸 바뀐다.', '울어서 한 사람을 꾄다. 그 턴에 다른 사람이 쉬거나, 그 사람을 고치거나 북돋으면 붙잡는다. 붙잡으면 헛물고 나뒹군다.'],
     before: [
       say('weepcroc', '흐엉, 거기 누구 없어요? 강이 너무 깊어요…….'),
       either(say('warrior', '이봐, 괜찮아? 내가 건너갈게!', 'surprise'), say('taoist', '눈은 우시는데 입은 웃고 계십니다.')),
@@ -122,7 +122,7 @@ const crocriver: DenDef<'crocriver'> = {
   },
   charm: 'croctear',
   gift: { name: '악어 눈물', shies: 0.5, desc: '체력이 {shies%} 아래면 적이 다른 사람부터 노린다' },
-  plea: { title: '세신사가 하품만 합니다', who: '목욕탕단골', day: '2004.11.20', text: '하마 사장님이 하품을 하면 손님이 다 잠듭니다. 다섯 마리만 깨워 주세요.', mob: 'hippo', n: 5, reward: { coins: 740, items: { meat: 4 } }, thanks: '오늘은 탕에서 안 잤습니다. 때도 밀었습니다.' },
+  plea: { title: '때밀이가 하품만 합니다', who: '목욕탕단골', day: '그믐 48일째', text: '하마 사장님이 하품을 하면 손님이 다 잠듭니다. 다섯 마리만 깨워 주세요.', mob: 'hippo', n: 5, reward: { coins: 740, items: { meat: 4 } }, thanks: '오늘은 탕에서 안 잤습니다. 때도 밀었습니다.' },
 };
 
 const mudflat: DenDef<'mudflat'> = {
@@ -158,7 +158,7 @@ const mudflat: DenDef<'mudflat'> = {
     rule: { kind: 'lesson', bans: [{ id: 'craft', says: '기술을 쓰지 마라' }, { id: 'idle', says: '쉬지도 막지도 마라' }, { id: 'rash', says: '덤비지 마라' }, { id: 'alike', says: '남을 따라 하지 마라' }], cane: 'caneflick', stamp: 'goodstamp', marks: 3, rests: 2, down: '차를 마신다', moves: { bigbrush: 0.35, legslap: 0.3 } },
     lore: ['갯벌에 서당을 열었다. 물이 들면 방학, 물이 나면 개학이다.', '턴마다 하지 말라는 것이 하나 있다. 어긴 사람은 회초리를 맞는다. 모두 지키면 도장을 찍어 주고, 셋이면 흐뭇해서 차를 마신다.'],
     before: [
-      say('inkmaster', '늦었구나. 스물여섯 해나.'),
+      say('inkmaster', '늦었구나. 백 일이나.'),
       either(say('rogue', '등록한 적 없음.', 'surprise'), say('mage', '저, 저 지각이에요?', 'surprise')),
       say('inkmaster', '오늘은 하지 말라는 것만 하지 않으면 된다. 쉽지?'),
       say('inkmaster', '어긴 사람은 손바닥. 잘 지키면 도장 하나. 자, 시작한다.'),
@@ -166,7 +166,7 @@ const mudflat: DenDef<'mudflat'> = {
     after: [
       say('inkmaster', '허허. 다 큰 녀석들이 도장 셋에 이리 좋아하다니.', 'proud'),
       either(say('rogue', '나 도장 처음 받아 봄.', 'smile'), say('mage', '한 번도 다 모아 본 적이 없거든요.', 'smile')),
-      say('inkmaster', '나도 찍어 줄 손이 없어 먹만 갈았다. 스물여섯 해를.', 'proud'),
+      say('inkmaster', '나도 찍어 줄 손이 없어 먹만 갈았다. 백 일을.', 'proud'),
       tell('빈 책상에 저마다 앉는다. 물이 들기 전까지 글을 한 줄씩 읽는다.'),
       say('inkmaster', '벼루를 가져가거라. 숙제다. 다음에 올 때 가득 채워 오너라.'),
     ],
@@ -182,7 +182,7 @@ const mudflat: DenDef<'mudflat'> = {
   },
   charm: 'inkstone',
   gift: { name: '먹물 벼루', blots: true, desc: '전투마다 한 번, 처음 오는 적의 기술을 먹물로 지워 막는다' },
-  plea: { title: '머리가 짝짝이가 됐어요', who: '단발머리소녀', day: '2003.4.11', text: '다듬기만 해 달랬는데요. 농게 다섯 마리만 말려 주세요.', mob: 'fiddler', n: 5, reward: { coins: 760, items: { wine: 3 } }, thanks: '모자를 샀습니다. 봄이라 괜찮습니다.' },
+  plea: { title: '머리가 짝짝이가 됐어요', who: '단발머리소녀', day: '그믐 10일째', text: '다듬기만 해 달랬는데요. 농게 다섯 마리만 말려 주세요.', mob: 'fiddler', n: 5, reward: { coins: 760, items: { wine: 3 } }, thanks: '모자를 샀습니다. 설빔이라 치겠습니다.' },
 };
 
 const carpfalls: DenDef<'carpfalls'> = {
@@ -220,14 +220,14 @@ const carpfalls: DenDef<'carpfalls'> = {
     before: [
       say('carpking', '비켜 주게! 올해는, 올해는 느낌이 달라!'),
       either(say('warrior', '오, 열심이네! 몇 번째야?', 'smile'), say('taoist', '몇 번째이신지요.')),
-      say('carpking', '스물여섯 번째. 스물다섯 번은 연습이었지!'),
+      say('carpking', '백 번째. 아흔아홉 번은 연습이었지!'),
       say('carpking', '저 위에 문이 있다네. 지나가기만 하면 용이야. 말리지 말게!'),
     ],
     after: [
       say('carpking', '또 떨어졌군. ……그런데 왜 이리 후련하지.', 'relief'),
       either(say('warrior', '떨어지는 거 엄청 멋있었어!', 'laugh'), say('taoist', '내려오시는 모습도 장관이었습니다.', 'smile')),
       say('carpking', '꼭대기에서 봤네. 문 너머도 그냥 강이더군.', 'relief'),
-      tell('응원 깃발을 하나 더 건다. 스물여섯 장째다.'),
+      tell('응원 깃발을 하나 더 건다. 백 장째다.'),
       say('carpking', '이 비늘은 오르다 돋은 걸세. 떨어질 때 말고, 오를 때.'),
     ],
   },
@@ -243,7 +243,7 @@ const carpfalls: DenDef<'carpfalls'> = {
   },
   charm: 'dragonscale',
   gift: { name: '용 비늘', ramps: { by: 0.04, most: 8 }, desc: '전투가 길어질수록 턴마다 {ramps.by%}씩 더 아프게 때린다. {ramps.most}턴까지 쌓인다.' },
-  plea: { title: '전기가 나갔다 들어왔다 해요', who: '폭포아래민박', day: '2006.7.30', text: '전기뱀장어가 손님방 전구를 감고 갑니다. 다섯 마리만 돌려보내 주세요.', mob: 'eel', n: 5, reward: { coins: 780, items: { talisman: 2 } }, thanks: '방이 환해졌습니다. 대신 손님이 놀랐습니다.' },
+  plea: { title: '등불이 켜졌다 꺼졌다 해요', who: '폭포아래주막', day: '그믐 68일째', text: '전기뱀장어가 손님방 등잔을 감고 갑니다. 다섯 마리만 돌려보내 주세요.', mob: 'eel', n: 5, reward: { coins: 780, items: { talisman: 2 } }, thanks: '방이 환해졌습니다. 대신 손님이 놀랐습니다.' },
 };
 
 const reedbed: DenDef<'reedbed'> = {
@@ -312,7 +312,7 @@ const reedbed: DenDef<'reedbed'> = {
   },
   charm: 'cranesleeve',
   gift: { name: '학 소매', echoes: 0.6, desc: '반격 자세로 되받아칠 때 {echoes%} 힘으로 한 번 더 친다' },
-  plea: { title: '맡긴 적 없는데요', who: '둥지주인', day: '2005.6.14', text: '저희 집 알이 하나 늘었습니다. 뻐꾸기 네 마리만 찾아 주세요.', mob: 'cuckoo', n: 4, reward: { coins: 800, items: { meat: 4 } }, thanks: '알은 제가 키우기로 했습니다. 벌써 저보다 큽니다.' },
+  plea: { title: '맡긴 적 없는데요', who: '둥지주인', day: '그믐 74일째', text: '저희 집 알이 하나 늘었습니다. 뻐꾸기 네 마리만 찾아 주세요.', mob: 'cuckoo', n: 4, reward: { coins: 800, items: { meat: 4 } }, thanks: '알은 제가 키우기로 했습니다. 벌써 저보다 큽니다.' },
 };
 
 const watermill: DenDef<'watermill'> = {
@@ -335,7 +335,7 @@ const watermill: DenDef<'watermill'> = {
     },
     donkey: {
       name: '방앗간 나귀', level: 27, role: 'heavy', def: 8, spd: 9, row: 0, strike: 'bash', stances: { normal: 5, guard: 2 }, skills: { backkick: 0.4 }, trait: { id: 'stubborn' }, bane: [{ fire: 1.2 }], drop: { meat: 0.25 },
-      lore: ['스무 해째 같은 당근을 쫓는다. 당근도 이제 정이 들었다.', '같은 사람이 잇달아 때리면 절반만 듣는다. 번갈아 때린다.'],
+      lore: ['백 일째 같은 당근을 쫓는다. 당근도 이제 정이 들었다.', '같은 사람이 잇달아 때리면 절반만 듣는다. 번갈아 때린다.'],
     },
     longhopper: {
       name: '방아깨비', level: 26, role: 'plain', spd: 14, row: 0, gait: 'hop', strike: 'bash', stances: { normal: 5, first: 2 }, windup: { skill: 'poledrop', chance: 0.5, hint: '장대를 짚는다' }, trait: { id: 'vault' }, bane: [{ fire: 1.4 }], drop: { meat: 0.15 },
@@ -375,7 +375,7 @@ const watermill: DenDef<'watermill'> = {
   },
   charm: 'millwheel',
   gift: { name: '물레', alters: 0.2, desc: '기술 다음에 기본 공격을, 기본 공격 다음에 기술을 쓰면 {alters%} 더 아프게 때린다' },
-  plea: { title: '당근이 줄지 않아요', who: '방앗간집셋째', day: '2004.9.28', text: '나귀가 파업 중입니다. 뒷발질만 합니다. 다섯 마리만 달래 주세요.', mob: 'donkey', n: 5, reward: { coins: 820, items: { meat: 4 } }, thanks: '당근을 줬더니 묶어서 모으기 시작했습니다.' },
+  plea: { title: '당근이 줄지 않아요', who: '방앗간집셋째', day: '그믐 42일째', text: '나귀가 일을 안 합니다. 뒷발질만 합니다. 다섯 마리만 달래 주세요.', mob: 'donkey', n: 5, reward: { coins: 820, items: { meat: 4 } }, thanks: '당근을 줬더니 묶어서 모으기 시작했습니다.' },
 };
 
 export const SWAMP = { mosquito, crocriver, mudflat, carpfalls, reedbed, watermill };

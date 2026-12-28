@@ -3,15 +3,15 @@ import { denOf, denWith } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
 import { MOBS, isLord } from '../data/mobs';
-import { FIRST, SECOND, STAY, THIRD } from '../data/story/mates';
+import { FIRST, SECOND, THIRD } from '../data/story/mates';
 import { noteOf, NOTES } from '../data/story/notes';
 import * as road from '../data/story/road';
-import type { Say, Speaker, Step, When } from '../data/story/step';
+import { tell, type Say, type Speaker, type Step, type Wave, type When } from '../data/story/step';
 import { BUDDY_FOUND } from '../data/story/buddy';
 import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
-import { CLASS_IDS, CLASSES } from '../data/classes';
+import { CLASS_IDS } from '../data/classes';
 import type { PlaceId } from '../data/town';
 import { fulfilled, underway } from './deeds';
 import { caveOpen } from './cave';
@@ -38,9 +38,12 @@ export type Moment =
   /** 싸움 도중. 이름은 전투 규칙이 알려 준다 */
   | { at: 'battle'; id: string }
   | { at: 'note' }
-  | { at: 'ending' }
-  | { at: 'silence' }
-  | { at: 'morning' };
+  /** 옛 이야기로 하던 판을 이어 열었을 때 */
+  | { at: 'recall' }
+  /** 결말. 자정을 함께 세고, 불이 꺼지고, 해가 뜬다 */
+  | { at: 'eve' }
+  | { at: 'hush' }
+  | { at: 'dawn' };
 
 export interface Scene {
   id: string;
@@ -60,7 +63,9 @@ const FLOOR: Partial<Record<string, Step[]>> = {
 const BATTLE: Record<string, Step[]> = {
   'void-confess': summit.CONFESS, 'void-names': summit.NAMES, 'void-lords': summit.LORDS, 'void-fixed': summit.FIXED, 'void-go': summit.GO, 'void-last': summit.LAST, 'void-won': summit.WON,
 };
-const TOWN: Step[][] = [village.LOGIN, village.TOWN1, village.TOWN2, village.TOWN3, village.TOWN4, village.TOWN5, village.TOWN6];
+const TOWN: Step[][] = [village.HOME, village.TOWN1, village.TOWN2, village.TOWN3, village.TOWN4, village.TOWN5, village.TOWN6];
+/** 새로 시작한 판의 첫 장면. 옛 판에는 이 자리에 지금까지의 일이 나온다 */
+const HOME = 'home';
 
 /** 길동무를 알게 되는 장면 */
 const BUDDY = 'buddy';
@@ -85,8 +90,8 @@ function find(run: Run, m: Moment): Scene | null {
       if (!first && run.loop === 1 && !flagged(run, 'scene:day2')) return { id: 'day2', steps: village.DAY2 };
       if (!first) return flagged(run, 'scene:update') && caveOpen(run) ? { id: 'cave', steps: CAVE_FOUND } : { id: 'update', steps: village.UPDATE };
       const n = lordsDown(run);
-      const main = `town${n}`;
-      if (!flagged(run, `scene:${main}`) && TOWN[n]) return { id: main, steps: n === 1 ? [...TOWN[1]!, ...STAY[leader(run).cls], ...village.TOWN1_END] : TOWN[n] };
+      const main = n === 0 ? HOME : `town${n}`;
+      if (!flagged(run, `scene:${main}`) && TOWN[n]) return { id: main, steps: TOWN[n] };
       return returned(run).length > 0 ? { id: 'back', steps: village.FIRST_BACK } : null;
     }
     case 'passed': {
@@ -121,13 +126,32 @@ function find(run: Run, m: Moment): Scene | null {
     }
     case 'note':
       return { id: 'note', steps: village.FIRST_NOTE };
-    case 'ending':
-      return first ? { id: 'ending', steps: village.ENDING } : null;
-    case 'silence':
-      return first ? { id: 'silence', steps: village.SILENCE } : null;
-    case 'morning':
-      return first ? { id: 'morning', steps: village.MORNING } : null;
+    case 'recall':
+      return started(run) ? { id: HOME, steps: recap(run) } : null;
+    case 'eve':
+      return first ? { id: 'eve', steps: village.EVE } : null;
+    case 'hush':
+      return first ? { id: 'hush', steps: village.HUSH } : null;
+    case 'dawn':
+      return first ? { id: 'dawn', steps: village.DAWN } : null;
   }
+}
+
+/** 한 걸음이라도 나아간 판인지. 막 만든 판과 가린다 */
+export const started = (run: Run): boolean => run.place === 'field' || run.loop > 0 || run.reached > 0 || run.party.length > 1 || lordsDown(run) > 0 || flagged(run, 'scene:town0');
+
+/** 앞이야기를 끝까지 듣지 못한 채 아직 첫 장면에도 이르지 않은 판인지 */
+export const unheard = (run: Run): boolean => !started(run) && !flagged(run, 'scene:prologue') && !flagged(run, `scene:${HOME}`);
+
+/** 자정에 불이 꺼진 뒤부터 해가 뜨기 전까지. 이때 닫은 판은 검은 화면에서 이어진다 */
+export const blackout = (run: Run): boolean => run.loop === 0 && flagged(run, 'scene:eve') && !flagged(run, 'scene:dawn');
+
+/** 옛 이야기로 여기까지 온 사람에게 알려 줄 것. 아직 보지 않은 장면의 일은 그 장면이 말한다 */
+function recap(run: Run): Step[] {
+  const over = run.loop > 0;
+  const seen = (m: { scene: string; lords: number } | undefined): boolean => m !== undefined && (over || flagged(run, m.scene.startsWith('void-') ? m.scene : `scene:${m.scene}`) || lordsDown(run) > m.lords);
+  const lines = village.RECAP.filter((l) => (!l.past || seen(l.past)) && !seen(l.until)).map((l) => l.text);
+  return [...lines, ...(over ? village.RECAP_END : [])].map((x) => tell(x));
 }
 
 /** 몇 번째로 합류하는지에 따라 만나는 장면이 다르다. 합류하기 전에 부른다 */
@@ -141,15 +165,8 @@ function meeting(run: Run, cls: ClassId): Step[] {
 
 // ───────── 대본 추리기 ─────────
 
-/** 주인공과 같은 직업이라 마을에 남은 사람이 와 있는지. 하늘문에는 다 함께 간다 */
-const stays = (run: Run): boolean => lordsDown(run) > 0 && (run.place === 'town' || regionOf(run).id === 'void');
-
-/** 그 자리에서 말할 수 있는지. 네 이용자 말고는 대본에 적힌 대로 나온다 */
-export function present(run: Run, who: Speaker): boolean {
-  if (!(CLASS_IDS as Speaker[]).includes(who)) return true;
-  if (who === leader(run).cls) return stays(run);
-  return run.party.some((h) => h.cls === who);
-}
+/** 그 자리에서 말할 수 있는지. 네 이웃은 일행일 때만 말한다. 그 가운데 하나인 주인공은 me로 말한다 */
+export const present = (run: Run, who: Speaker): boolean => !(CLASS_IDS as Speaker[]).includes(who) || run.party.slice(1).some((h) => h.cls === who);
 
 function holds(run: Run, w: When | undefined): boolean {
   if (!w) return true;
@@ -171,7 +188,7 @@ function adapt(run: Run, steps: Step[], newcomer: ClassId | null): Step[] {
       if (here(s.who)) out.push(s);
     } else if (s.t === 'ask') {
       out.push({ ...s, options: s.options.map((o) => ({ ...o, ...(o.then ? { then: adapt(run, o.then, newcomer) } : {}) })) });
-    } else if (s.t === 'tell' || s.t === 'notice') out.push({ ...s, text: fill(run, s.text) });
+    } else if (s.t === 'tell') out.push({ ...s, text: fill(run, s.text) });
     else if (s.t === 'shout') out.push({ ...s, name: fill(run, s.name), text: fill(run, s.text) });
     else if (s.t === 'cheer') out.push({ ...s, lines: s.lines.filter((l) => holds(run, l.when)).map((l) => ({ ...l, text: fill(run, l.text) })) });
     else out.push(s);
@@ -179,12 +196,11 @@ function adapt(run: Run, steps: Step[], newcomer: ClassId | null): Step[] {
   return out;
 }
 
-const WEAPON_WORD: Record<ClassId, string> = { warrior: '칼', rogue: '비수', mage: '지팡이', taoist: '불진' };
-
 function fill(run: Run, text: string): string {
   if (!text.includes('{')) return text;
+  // 이름은 함수로 넘긴다. 글자로 넘기면 $&가 든 이름이 바꿀 자리를 뜻하는 기호로 읽힌다
   const first = returned(run)[0];
-  return text.replaceAll('{나}', leader(run).name).replaceAll('{무기}', WEAPON_WORD[leader(run).cls]).replaceAll('{동물}', CLASSES[leader(run).cls].animal).replaceAll('{온이}', first ? noteOf(first).who : '').replaceAll('{남은일}', leftover(run));
+  return text.replaceAll('{나}', () => leader(run).name).replaceAll('{온이}', first ? noteOf(first).who : '').replaceAll('{남은일}', leftover(run));
 }
 
 /** 결말을 본 뒤에도 남아 있는 일 */
@@ -196,47 +212,41 @@ function leftover(run: Run): string {
   return `아직 답장을 기다리는 사람이 ${letters}명 있다.${blanks > 0 ? ` 비석에도 빈자리가 ${blanks}개 남았다.` : ''}`;
 }
 
-// ───────── 이야기 속의 시각과 접속자, 할 일 ─────────
+// ───────── 이야기 속의 날과 모인 사람, 할 일 ─────────
 
-/** 잡은 주인 수에 따른 마을의 시각과 접속자 수 */
-const TIMELINE: { clock: string; online: number }[] = [
-  { clock: '18:05', online: 5 }, { clock: '19:10', online: 9 }, { clock: '20:05', online: 17 }, { clock: '21:00', online: 31 },
-  { clock: '21:50', online: 64 }, { clock: '22:40', online: 118 }, { clock: '23:25', online: 207 }, { clock: '23:59', online: 1204 },
-];
-const now = (run: Run): (typeof TIMELINE)[number] => TIMELINE[Math.min(lordsDown(run), TIMELINE.length - 1)]!;
+/** 새해가 밝았는지 */
+export const dawned = (run: Run): boolean => run.loop > 0 || flagged(run, 'scene:dawn');
 
-/** 자정이 지나 다시 접속한 뒤인지 */
-const morning = (run: Run): boolean => run.loop === 0 && flagged(run, 'scene:silence');
+/** 넷이 등을 돌리고 지내는 동안인지 */
+export const apart = (run: Run): boolean => run.loop === 0 && flagged(run, 'scene:town4') && !flagged(run, 'scene:town5');
 
-export function onlineOf(run: Run): number {
-  if (morning(run)) return 1812;
-  return run.loop === 0 ? now(run).online + run.replied.length : 1204 + 211 * run.loop + 37 * run.replied.length;
+/** 이긴 주인 수에 따라 버들골에 모인 사람 수. 마지막은 한 해의 날수다 */
+const HEADS = [12, 15, 21, 30, 44, 63, 90, 365];
+/** 마지막 싸움에 사람이 몰려올 때마다 세는 수 */
+export const WAVES: Record<Wave, number> = { 1: 120, 2: 240, 3: HEADS.at(-1)! };
+export function headsOf(run: Run): number {
+  if (run.loop > 0) return HEADS.at(-1)! + run.replied.length + 12 * run.loop;
+  // 마지막 싸움에 모두 모인 뒤에는 져서 다시 붙어도 아무도 돌아가지 않는다
+  return cleared(run) || flagged(run, 'void-fixed') ? HEADS.at(-1)! : HEADS[lordsDown(run)]! + run.replied.length;
 }
 
-/** 첫 바퀴에만 시각이 흐른다. 서버가 닫히지 않은 뒤로는 날짜를 센다 */
-export function clockOf(run: Run): string {
-  if (run.loop > 0) return `${run.loop + 1}일째`;
-  if (morning(run)) return '08:30';
-  return (run.place === 'field' && regionOf(run).clock) || now(run).clock;
+/** 이야기가 시작하는 날이 끝나지 않는 섣달그믐의 며칠째인지 */
+const EVES = 100;
+export const FIRST_DAY = '새해 첫날';
+/** 지도 옆에 적는 날. 땅 하나를 지나면 하루가 간다. 새해가 온 뒤로는 새해의 날을 센다 */
+export function dayOf(run: Run): string {
+  if (run.loop > 0) return `새해 ${run.loop + 1}일째`;
+  return dawned(run) ? FIRST_DAY : `그믐 ${EVES + Math.min(lordsDown(run), REGION_IDS.length - 1)}일째`;
 }
 
-/** 지도 옆에 적는 때. 지금 시각으로 읽히지 않게, 이야기 속 자정까지 남은 시간으로 적는다 */
-export function hourOf(run: Run): string {
-  if (run.loop > 0) return clockOf(run);
-  if (morning(run)) return '이튿날 아침';
-  const [h, m] = clockOf(run).split(':').map(Number) as [number, number];
-  const left = 24 * 60 - (h * 60 + m);
-  return `자정까지 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-}
+/** 어두운 정도. 묵은해가 날마다 흐려져 0은 해 질 녘, 1은 한밤이다. 새해가 뜨면 낮이다 */
+export const nightOf = (run: Run): number => (dawned(run) ? -1 : Math.min(1, lordsDown(run) / 4));
 
-/** 밤이 깊은 정도. 0은 해 질 녘, 1은 한밤. 다음 날부터는 낮이다 */
-export const nightOf = (run: Run): number => (run.loop > 0 || morning(run) ? -1 : Math.min(1, lordsDown(run) / 4));
-
-/** 지금 깔아 둘 배경 음악. 곁 사냥터에는 딸린 큰 사냥터의 곡이 흐른다. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 자정까지 한 곡이 이어진다 */
+/** 지금 깔아 둘 배경 음악. 곁 사냥터에는 딸린 큰 사냥터의 곡이 흐른다. 마을은 사람이 모일수록 흥겨워지고, 마지막 싸움에서 이긴 뒤로는 해가 뜰 때까지 한 곡이 이어진다 */
 export function songOf(run: Run): string {
-  if (cleared(run) && run.loop === 0 && !morning(run)) return 'ending';
+  if (cleared(run) && !dawned(run)) return 'ending';
   if (run.place === 'field') return landOf(regionOf(run).id);
-  return run.loop > 0 || morning(run) || returned(run).length >= 6 || lordsDown(run) >= 5 ? 'town_full' : 'town';
+  return dawned(run) || returned(run).length >= 6 || lordsDown(run) >= 5 ? 'town_full' : 'town';
 }
 
 /** 이야기가 기다리는 큰 사냥터 */
@@ -310,6 +320,3 @@ export function goalOf(run: Run): string {
   if (lordAhead(run)) return `${boss}에게 덤빈다`;
   return floorOf(run).last ? `${josa(boss, '을', '를')} 찾는다` : '안쪽으로 가는 문을 찾는다';
 }
-
-/** 마을에 남은 이용자. 첫 주인을 잡고 돌아오면 버드나무 아래에 와 있다 */
-export const stayer = (run: Run): ClassId | null => (lordsDown(run) > 0 || run.loop > 0 ? leader(run).cls : null);

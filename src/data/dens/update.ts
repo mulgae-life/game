@@ -1,12 +1,12 @@
 import { either, say, tell } from '../story/step';
 import type { DenDef } from './def';
 
-// 하늘문에 딸린 곁 사냥터 일곱 곳. 이틀째부터 있다. 26년 전 기획서 맨 뒷장에만 있던 것들이라 어딘가 덜 됐거나 고장 났다
+// 하늘문에 딸린 곁 사냥터 일곱 곳. 새해 이튿날부터 있다. 하늘문 서기의 서랍에 밑그림으로만 남아 있던 곳들이라 어딘가 덜 그려졌거나 어긋나 있다
 
 const blankfield: DenDef<'blankfield'> = {
-  name: '지워진 들판', land: 'void', since: 1, advise: 28, shape: 'open',
+  name: '덜 그린 들판', land: 'void', since: 1, advise: 28, shape: 'open',
   enter: [
-    tell('지워진 들판. 풀밭 한 귀퉁이가 모눈종이다. 나무는 반만 칠해졌다.'),
+    tell('덜 그린 들판. 풀밭 한 귀퉁이가 모눈종이다. 나무는 반만 칠해졌다.'),
     either(say('warrior', '어, 여기 맨 처음 그 풀밭 아냐? 반쪽만!', 'surprise'), say('taoist', '첫날의 그 풀밭이 맞습니다. 반쪽만요.', 'surprise')),
   ],
   props: { halftree: { count: 2, shade: [1, 2] }, blanksign: { count: 1, shade: [0, 1] }, tiles: { count: 1, shade: [1, 0] }, paints: { count: 1, shade: [1, 1] }, lamp: { count: 2, shade: [0, 1], moves: { order: [0, 1], fps: 2 }, light: { up: 36 } }, floatrock: { count: 2, shade: [1, 1] } },
@@ -19,7 +19,7 @@ const blankfield: DenDef<'blankfield'> = {
     },
     xpheasant: {
       name: '깨진 장끼', level: 28, role: 'back', spd: 18, evade: 0.06, row: 1, strike: 'bash', stances: { normal: 5, first: 2 }, skills: { filmwhip: 0.45 }, erased: true, trait: { id: 'undo' }, bane: [{ fire: 1.4 }], drop: { wine: 0.15 },
-      lore: ['필름을 되감아 좋았던 때만 다시 본다. 앞부분은 외웠다.', '절반 아래로 다치면 그 턴이 시작될 때로 한 번 되돌아간다. 한 턴에 끝내거나, 살짝 건드려 먼저 쓰게 한다.'],
+      lore: ['두루마리를 되감아 좋았던 때만 다시 본다. 앞부분은 외웠다.', '절반 아래로 다치면 그 턴이 시작될 때로 한 번 되돌아간다. 한 턴에 끝내거나, 살짝 건드려 먼저 쓰게 한다.'],
     },
     xfrog: {
       name: '깨진 청개구리', level: 28, role: 'stout', def: 6, spd: 9, row: 0, gait: 'hop', strike: 'bash', stances: { normal: 5, guard: 2 }, skills: { boxspill: 0.35 }, erased: true, trait: { id: 'overflow' }, bane: [{ ice: 1.3 }], drop: { wine: 0.12 },
@@ -35,26 +35,26 @@ const blankfield: DenDef<'blankfield'> = {
     name: '깨진 외엄니', title: '한 박자 늦게 도착하는', level: 29, hp: 7.4, atk: 2, def: 8, spd: 10, exp: 46, strike: 'bash', erased: true, stances: { normal: 1 }, bane: [{ bolt: 1.2 }],
     rule: {
       kind: 'lag', acts: [{ says: '에게 돌진', skill: 'lagrush', aims: true, weight: 4 }, { says: '되풀이 구르기', skill: 'lagroll', weight: 3 }, { says: '벽에 낀다', form: 1, takes: 0.25, weight: 2 }, { says: '멈칫한다', form: 2, takes: 1.4, weight: 2 }],
-      hint: '접속하는 중', late: 0.5, errors: 3, hangs: { turns: 2, form: 2 }, down: '응답이 없다', moves: {},
+      hint: '아직 오는 중', late: 0.5, errors: 3, hangs: { turns: 2, form: 2 }, down: '대답이 없다', moves: {},
     },
-    lore: ['외엄니를 베껴 붙이다 만 것이다. 인사를 하면 다음 날 대답이 온다.', '머리 위의 말은 다음 턴의 일이다. 지난 턴에 뜬 것을 기억해 두었다가, 돌진은 수비로 받는다. 세 번 받아 내면 응답이 없어져 빈틈투성이가 된다. 절반 아래로 다치면 두 턴씩 늦는다.'],
+    lore: ['외엄니를 베껴 그리다 만 것이다. 인사를 하면 다음 날 대답이 온다.', '머리 위의 말은 다음 턴의 일이다. 지난 턴에 뜬 것을 기억해 두었다가, 돌진은 수비로 받는다. 세 번 받아 내면 대답이 없어져 빈틈투성이가 된다. 절반 아래로 다치면 두 턴씩 늦는다.'],
     before: [
       say('xtusk', '어서 와. 조심해, 내가…….'),
       either(say('taoist', '말씀이 입보다 늦게 들립니다.', 'surprise'), say('warrior', '너 외엄니 아냐? 엄니가 반대쪽인데!', 'surprise')),
       say('xtusk', '……들이받을 거야. 어? 벌써 지나갔네.'),
-      say('xtusk', '스물여섯 해 치 인사가 밀렸어. 하나씩 받아 줘!'),
+      say('xtusk', '열두 해 치 인사가 밀렸어. 하나씩 받아 줘!'),
     ],
     after: [
       say('xtusk', '……아야.', 'late'),
       either(say('taoist', '조금 전 것이 이제 도착했군요.', 'smile'), say('warrior', '그거 한참 전에 맞은 거지?', 'laugh')),
-      say('xtusk', '나는 베껴 붙이다 만 거래. 그래서 다 늦게 와.', 'late'),
+      say('xtusk', '나는 베껴 그리다 만 거래. 그래서 다 늦게 와.', 'late'),
       tell('한참 뒤에 바람이 분다. 조금 전에 지나간 바람이다.'),
       say('xtusk', '……고마워. 이건 제때 왔지?', 'late'),
     ],
   },
   skills: {
     glitchkick: { name: '세 토막 발차기', fx: 'glitchcut', reach: 'near', power: 1.3 },
-    filmwhip: { name: '필름 채찍', fx: 'rewind', reach: 'any', power: 1.15 },
+    filmwhip: { name: '두루마리 채찍', fx: 'rewind', reach: 'any', power: 1.15 },
     boxspill: { name: '네모 쏟기', fx: 'overflow', reach: 'front', power: 0.85 },
     brushclaw: { name: '붓으로 할퀴기', fx: 'claw', reach: 'near', power: 1.45 },
     lagrush: { name: '뒤늦은 돌진', fx: 'glitchcut', reach: 'any', power: 2.1, brace: true },
@@ -62,7 +62,7 @@ const blankfield: DenDef<'blankfield'> = {
   },
   charm: 'lagtusk',
   gift: { name: '늦은 엄니', lags: 0.2, desc: '준 피해의 {lags%}가 다음 턴이 끝날 때 한 번 더 들어간다' },
-  plea: { title: '발밑이 모눈종이입니다', who: '길눈어두움', day: '이틀째', text: '어제까지 풀밭이었습니다. 깨진 메뚜기 여섯 마리만 치워 주세요.', mob: 'xhopper', n: 6, reward: { coins: 900, items: { meat: 4 } }, thanks: '길이 이어졌습니다. 나머지 반쪽은 제가 상상합니다.' },
+  plea: { title: '발밑이 모눈종이입니다', who: '길눈어두움', day: '새해 2일째', text: '어제까지 풀밭이었습니다. 깨진 메뚜기 여섯 마리만 치워 주세요.', mob: 'xhopper', n: 6, reward: { coins: 900, items: { meat: 4 } }, thanks: '길이 이어졌습니다. 나머지 반쪽은 제가 상상합니다.' },
 };
 
 const scrapyard: DenDef<'scrapyard'> = {
@@ -77,11 +77,11 @@ const scrapyard: DenDef<'scrapyard'> = {
   mobs: {
     windchick: {
       name: '태엽 병아리', level: 28, role: 'swift', spd: 21, evade: 0.05, row: 0, gait: 'hop', strike: 'bash', stances: { normal: 5, first: 2 }, skills: { alarmpeck: 0.4 }, numb: true, trait: { id: 'unwind', hint: '태엽을 감는다' }, bane: [{ bolt: 1.4 }], drop: { talisman: 0.12 },
-      lore: ['아침마다 남보다 먼저 운다. 그 아침이 스물여섯 해 만에 왔다.', '막 감았을 때 가장 아프고 턴마다 약해진다. 태엽이 다 풀리면 한 턴 멎으니 그때 몰아친다.'],
+      lore: ['아침마다 남보다 먼저 운다. 그 아침이 백 일 만에 왔다.', '막 감았을 때 가장 아프고 턴마다 약해진다. 태엽이 다 풀리면 한 턴 멎으니 그때 몰아친다.'],
     },
     tindog: {
       name: '깡통 강아지', level: 28, role: 'plain', def: 8, spd: 15, row: 0, strike: 'bite', stances: { normal: 5, assault: 2 }, skills: { springbite: 0.4 }, numb: true, trait: { id: 'scrapon' }, bane: [{ bolt: 1.3 }], drop: { meat: 0.3 },
-      lore: ['통조림 깡통으로 만든 충견이다. 뚜껑을 따면 꼬리를 흔든다.', '쓰러지면 곁의 기계에 붙어 껍데기가 되어 준다. 맨 나중에 잡는다.'],
+      lore: ['찌그러진 깡통으로 만든 충견이다. 뚜껑을 열면 꼬리를 흔든다.', '쓰러지면 곁의 기계에 붙어 껍데기가 되어 준다. 맨 나중에 잡는다.'],
     },
     magnetcow: {
       name: '자석 소', level: 28, role: 'heavy', def: 10, spd: 7, row: 0, strike: 'bash', stances: { normal: 5, guard: 2 }, skills: { hornpull: 0.35 }, numb: true, trait: { id: 'magnet' }, bane: [{ bolt: 1.2 }], drop: { meat: 0.25 },
@@ -89,7 +89,7 @@ const scrapyard: DenDef<'scrapyard'> = {
     },
     bulbfly: {
       name: '전구 반딧불', level: 28, role: 'back', spd: 17, evade: 0.08, row: 1, gait: 'fly', strike: 'bash', stances: { normal: 5, first: 2 }, skills: { bulbbump: 0.35 }, numb: true, trait: { id: 'charger', skill: 'chargeup' }, bane: [{ bolt: 1.2 }], drop: { talisman: 0.15 },
-      lore: ['안전모를 쓴 전기 기사다. 제 전구만은 제가 못 간다.', '턴마다 곁의 기계 하나를 돋운다. 번개를 맞으면 두 턴 동안 꺼져 돋우지 못한다.'],
+      lore: ['남의 등은 다 켜 주고 다닌다. 제 등만은 제가 못 켠다.', '턴마다 곁의 기계 하나를 돋운다. 번개를 맞으면 두 턴 동안 꺼져 돋우지 못한다.'],
     },
   },
   king: 'clocktiger',
@@ -99,10 +99,10 @@ const scrapyard: DenDef<'scrapyard'> = {
       kind: 'program', parts: [{ mark: '톱', name: '톱니', skill: 'geargrind' }, { mark: '앞', name: '앞발', skill: 'ironpaw' }, { mark: '김', name: '김 뿜기', skill: 'steamjet' }, { mark: '기', name: '기름칠', skill: 'tighten' }, { mark: '불', name: '불화살', skill: 'rocketfire' }],
       worst: 'rocketfire', slots: 4, pops: 0.09, empty: '헛돈다', winds: 1, down: '태엽을 감는다', moves: {},
     },
-    lore: ['26년 전 기획서의 주인공이다. 부품이 모자라 태엽만 감고 있었다.', '앞으로 할 네 가지를 차례표로 보여 주고 그대로 움직인다. 넷을 마치면 태엽이 풀려 멎는다. 한 턴에 크게 때리면 다음 칸이 빠지고, 번개를 맞으면 이번 칸을 건너뛴다.'],
+    lore: ['서랍 맨 밑에 있던 밑그림의 주인공이다. 부품이 모자라 태엽만 감고 있었다.', '앞으로 할 네 가지를 차례표로 보여 주고 그대로 움직인다. 넷을 마치면 태엽이 풀려 멎는다. 한 턴에 크게 때리면 다음 칸이 빠지고, 번개를 맞으면 이번 칸을 건너뛴다.'],
     before: [
-      say('clocktiger', '끼릭. 손님이다. 스물여섯 해 만의 첫 손님.'),
-      either(say('mage', '우와, 호랑이 로봇이에요! 진짜 움직여요!', 'smile'), say('rogue', '고철이 말을 함. 비싸게 팔릴 듯.', 'surprise')),
+      say('clocktiger', '끼릭. 손님이다. 열두 해 만의 첫 손님.'),
+      either(say('mage', '우와, 무쇠 호랑이예요! 진짜 움직여요!', 'smile'), say('rogue', '고철이 말을 함. 비싸게 팔릴 듯.', 'surprise')),
       say('clocktiger', '차례표를 보여 준다. 그대로 한다. 나는 정직하다.'),
       say('clocktiger', '넷째가 끝나면 잠깐 멎는다. 그때는 봐 달라.'),
     ],
@@ -128,7 +128,7 @@ const scrapyard: DenDef<'scrapyard'> = {
   },
   charm: 'mainspring',
   gift: { name: '태엽', winds: { by: 0.4, ebbs: 0.08 }, desc: '첫 턴에 {winds.by%} 더 아프게 때리고, 턴마다 {winds.ebbs%}씩 줄어든다' },
-  plea: { title: '새벽 네 시에 울립니다', who: '늦잠이취미', day: '이틀째', text: '태엽 병아리가 새벽마다 웁니다. 여섯 마리만 재워 주세요.', mob: 'windchick', n: 6, reward: { coins: 920, items: { talisman: 2 } }, thanks: '푹 잤습니다. 대신 지각했습니다.' },
+  plea: { title: '새벽 네 시에 울립니다', who: '늦잠이취미', day: '새해 2일째', text: '태엽 병아리가 새벽마다 웁니다. 여섯 마리만 재워 주세요.', mob: 'windchick', n: 6, reward: { coins: 920, items: { talisman: 2 } }, thanks: '푹 잤습니다. 대신 지각했습니다.' },
 };
 
 const dinovale: DenDef<'dinovale'> = {
@@ -162,7 +162,7 @@ const dinovale: DenDef<'dinovale'> = {
   lord: {
     name: '폭군 도마뱀', title: '혼자 술래를 한', level: 30, hp: 7.4, atk: 2, def: 12, spd: 14, exp: 47, strike: 'bash', stances: { normal: 5, assault: 2 }, bane: [{ ice: 1.2 }],
     rule: { kind: 'redlight', counts: ['하나까지 센다', '둘까지 센다', '셋까지 센다'], open: 1.35, bite: 'gotcha', streak: 3, falls: 2, down: '벌렁 넘어졌다', moves: { tailsweep: 0.35, countstomp: 0.3 } },
-    lore: ['세상에서 가장 무서운 도마뱀이다. 스물여섯 해 동안 혼자 술래를 했다.', '턴마다 몇 사람이 움직일 때까지 등을 보일지 말해 준다. 그 뒤에 움직인 사람은 들켜서 물린다. 쉬면 들키지 않는다. 들키지 않고 때린 턴이 셋 쌓이면 술래가 잡혀 넘어진다. 들키면 처음부터다.'],
+    lore: ['세상에서 가장 무서운 도마뱀이다. 열두 해 동안 혼자 술래를 했다.', '턴마다 몇 사람이 움직일 때까지 등을 보일지 말해 준다. 그 뒤에 움직인 사람은 들켜서 물린다. 쉬면 들키지 않는다. 들키지 않고 때린 턴이 셋 쌓이면 술래가 잡혀 넘어진다. 들키면 처음부터다.'],
     before: [
       say('tyrant', '무궁화 꽃이…… 어? 누구야? 진짜 누가 있어?'),
       either(say('warrior', '팔이 짧아서 부채로 가렸어!', 'laugh'), say('taoist', '팔이 짧으셔서 부채로 눈을 가리셨군요.', 'smile')),
@@ -170,7 +170,7 @@ const dinovale: DenDef<'dinovale'> = {
       say('tyrant', '몇까지 셀지는 말해 줄게. 나는 반칙 안 해!'),
     ],
     after: [
-      say('tyrant', '잡혔다! 내가 잡혔어! 스물여섯 해 만에!', 'joy'),
+      say('tyrant', '잡혔다! 내가 잡혔어! 열두 해 만에!', 'joy'),
       either(say('warrior', '한 판 더! 이번에는 내가 술래!', 'laugh'), say('taoist', '아무도 없는데 세고 계셨군요.', 'sad')),
       say('tyrant', '세다 보면 누가 숨어 줄 줄 알았지. 진짜로 왔네!', 'joy'),
       tell('술래의 나무에 금을 하나 더 긋는다. 이번에는 다 같이 그었다.'),
@@ -188,7 +188,7 @@ const dinovale: DenDef<'dinovale'> = {
   },
   charm: 'tagflag',
   gift: { name: '술래 깃발', trails: 0.2, desc: '우리 가운데 맨 나중에 움직이면 {trails%} 더 아프게 때린다' },
-  plea: { title: '자세를 지적받았습니다', who: '구부정한사람', day: '이틀째', text: '지나가는데 허리를 펴라고 합니다. 갈퀴발톱 여섯 마리만 말려 주세요.', mob: 'clawdino', n: 6, reward: { coins: 950, items: { meat: 4 } }, thanks: '허리는 폈습니다. 그건 고맙습니다.' },
+  plea: { title: '자세를 지적받았습니다', who: '구부정한사람', day: '새해 2일째', text: '지나가는데 허리를 펴라고 합니다. 갈퀴발톱 여섯 마리만 말려 주세요.', mob: 'clawdino', n: 6, reward: { coins: 950, items: { meat: 4 } }, thanks: '허리는 폈습니다. 그건 고맙습니다.' },
 };
 
 const snowfield: DenDef<'snowfield'> = {
@@ -222,7 +222,7 @@ const snowfield: DenDef<'snowfield'> = {
   lord: {
     name: '매머드', title: '겨울을 기다리다 잠든', level: 30, hp: 7.8, atk: 1.9, def: 14, spd: 7, exp: 47, strike: 'bash', stances: { normal: 5, guard: 2 }, bane: [{ fire: 1.25 }],
     rule: { kind: 'avalanche', packs: 1, melts: 2, stomp: 'snowstomp', heaps: 1, top: 9, slide: 'avalanche', crash: 0.09, buried: 2, down: '눈에 파묻혔다', moves: { snowstomp: 0.35, tuskscoop: 0.3, trunkblow: 0.2 } },
-    lore: ['26년 전 겨울에 나오기로 했다. 그 겨울이 오지 않아 여태 잤다.', '왕을 때릴 때마다 산에 눈이 쌓이고, 불로 때리면 더 쌓인다. 넘치면 턴 끝에 무너져 우리도 왕도 덮친다. 왕은 파묻혀 빈틈투성이가 된다. 모두 수비하며 때리는 턴에 무너뜨린다.'],
+    lore: ['열두 해 전 겨울에 나오기로 했다. 눈을 그릴 물감이 모자라 여태 잤다.', '왕을 때릴 때마다 산에 눈이 쌓이고, 불로 때리면 더 쌓인다. 넘치면 턴 끝에 무너져 우리도 왕도 덮친다. 왕은 파묻혀 빈틈투성이가 된다. 모두 수비하며 때리는 턴에 무너뜨린다.'],
     before: [
       say('mammoth', '하암……. 벌써 겨울인가? 누가 깨웠지?'),
       either(say('rogue', '겨울은 맞음. 근데 이거 눈 아님. 색이 모자란 거임.'), say('mage', '근데 이 눈, 만지면 물감 냄새가 나요.', 'surprise')),
@@ -231,7 +231,7 @@ const snowfield: DenDef<'snowfield'> = {
     ],
     after: [
       say('mammoth', '어이쿠, 시원하다. 잠이 확 달아났어.', 'warm'),
-      either(say('rogue', '눈사람은 무사함. 그게 제일 중요함.'), say('mage', '스물여섯 해나 주무신 거예요?', 'surprise')),
+      either(say('rogue', '눈사람은 무사함. 그게 제일 중요함.'), say('mage', '열두 해나 주무신 거예요?', 'surprise')),
       say('mammoth', '눈이 오면 깨워 준다고 했지. 안 와도 깼으니 됐어.', 'warm'),
       tell('흰 들판에 발자국이 잔뜩 찍혔다. 이제 정말 눈밭 같다.'),
       say('mammoth', '목도리를 가져가게. 한 대 참고 나면 따뜻해진다네.'),
@@ -250,14 +250,14 @@ const snowfield: DenDef<'snowfield'> = {
   },
   charm: 'snowscarf',
   gift: { name: '눈 목도리', bides: 0.3, desc: '수비 자세로 맞은 다음 턴에 {bides%} 더 아프게 때린다' },
-  plea: { title: '목도리가 줄줄이 옵니다', who: '여름옷만있음', day: '이틀째', text: '펭귄이 셋씩 붙어 다녀서 길을 못 지나갑니다. 아홉 마리만 떼어 주세요.', mob: 'penguin', n: 9, reward: { coins: 950, items: { wine: 3 } }, thanks: '하나가 저한테 붙었습니다. 따뜻합니다.' },
+  plea: { title: '목도리가 줄줄이 옵니다', who: '여름옷만있음', day: '새해 2일째', text: '펭귄이 셋씩 붙어 다녀서 길을 못 지나갑니다. 아홉 마리만 떼어 주세요.', mob: 'penguin', n: 9, reward: { coins: 950, items: { wine: 3 } }, thanks: '하나가 저한테 붙었습니다. 따뜻합니다.' },
 };
 
 const dunes: DenDef<'dunes'> = {
   name: '모래 언덕', land: 'void', since: 1, advise: 30, shape: 'open',
   enter: [
-    tell('모래 언덕. 파라솔과 튜브가 줄지어 있다. 바다만 없다.'),
-    either(say('mage', '튜브 가져왔는데요! 바다는 어느 쪽이에요?', 'smile'), say('rogue', '바다 없음. 튜브 도로 넣으셈.')),
+    tell('모래 언덕. 차양과 물놀이 채비가 줄지어 있다. 바다만 없다.'),
+    either(say('mage', '물놀이하러 왔는데요! 바다는 어느 쪽이에요?', 'smile'), say('rogue', '바다 없음. 신발 도로 신으셈.')),
   ],
   props: { parasol: { count: 2, shade: [1, 1] }, float: { count: 1 }, tower: { count: 1, shade: [0, 1] }, boat: { count: 1, shade: [1, 0] }, cactus: { count: 2, shade: [0, 1] }, lamp: { count: 2, shade: [0, 1], moves: { order: [0, 1], fps: 2 }, light: { up: 46 } }, castle: { count: 1, shade: [1, 1] } },
   seat: { shade: [2, 3], back: 1 }, scatter: 26,
@@ -265,7 +265,7 @@ const dunes: DenDef<'dunes'> = {
   mobs: {
     fennec: {
       name: '사막여우', level: 30, role: 'swift', spd: 20, evade: 0.06, row: 0, gait: 'hop', strike: 'claw', stances: { normal: 5, first: 1 }, skills: { mirrorflash: 0.35 }, trait: { id: 'mirage', hint: '아지랑이가 인다' }, bane: [{ ice: 1.3 }], drop: { wine: 0.12 },
-      lore: ['신기루를 판다. 환불은 신기루에게 말하라고 한다.', '저보다 먼저 움직인 사람의 공격은 신기루만 벤다. 수비나 반격 자세로 늦게 움직여 친다.'],
+      lore: ['신기루를 판다. 물러 달라면 신기루에게 말하라고 한다.', '저보다 먼저 움직인 사람의 공격은 신기루만 벤다. 수비나 반격 자세로 늦게 움직여 친다.'],
     },
     camel: {
       name: '낙타', level: 30, role: 'stout', def: 8, spd: 8, row: 0, strike: 'water', stances: { normal: 5, guard: 2 }, skills: { waterspit: 0.4 }, trait: { id: 'waterskin' }, bane: [{ ice: 1.3 }], drop: { wine: 0.3 },
@@ -294,7 +294,7 @@ const dunes: DenDef<'dunes'> = {
     after: [
       say('sandwhale', '들려. 쏴아 하는 소리. 저거 파도지?', 'sea'),
       either(say('rogue', '바람 소리임. ……아니, 파도 맞음.'), say('mage', '네! 파도 소리 맞아요!', 'smile')),
-      say('sandwhale', '스물여섯 해 기다렸어. 소리라도 왔으니 됐어.', 'sea'),
+      say('sandwhale', '열두 해 기다렸어. 소리라도 왔으니 됐어.', 'sea'),
       tell('모래를 파서 물통의 물을 붓는다. 고래가 꼬리를 담근다.'),
       say('sandwhale', '이 물통은 비었어. 그래도 목마를 때 기대면 버텨져.'),
     ],
@@ -310,7 +310,7 @@ const dunes: DenDef<'dunes'> = {
   },
   charm: 'drycanteen',
   gift: { name: '마른 물통', dries: 2, desc: '마력이 모자라면 모자란 만큼의 {dries}배를 체력으로 낸다. 마력을 모두 태우는 기술에는 듣지 않는다.' },
-  plea: { title: '분명히 물이 있었습니다', who: '수영복입고옴', day: '이틀째', text: '사막여우가 바다를 판다기에 샀습니다. 여섯 마리만 혼내 주세요.', mob: 'fennec', n: 6, reward: { coins: 1000, items: { wine: 4 } }, thanks: '돈은 못 받았습니다. 신기루에게 말하라고 합니다.' },
+  plea: { title: '분명히 물이 있었습니다', who: '헤엄칠생각', day: '새해 2일째', text: '사막여우가 바다를 판다기에 샀습니다. 여섯 마리만 혼내 주세요.', mob: 'fennec', n: 6, reward: { coins: 1000, items: { wine: 4 } }, thanks: '돈은 못 받았습니다. 신기루에게 말하라고 합니다.' },
 };
 
 const cloudsea: DenDef<'cloudsea'> = {
@@ -344,7 +344,7 @@ const cloudsea: DenDef<'cloudsea'> = {
   lord: {
     name: '별 세는 기린', title: '별을 다 세지 못한', level: 31, hp: 7, atk: 1.7, def: 8, spd: 13, exp: 48, strike: 'bash', stances: { normal: 5, guard: 1 }, bane: [{ bolt: 1.2 }],
     rule: { kind: 'stars', top: 7, veils: 2, fattens: 0.05, rain: 'starfall', crash: 0.12, dazed: 2, down: '별에 맞아 주저앉았다', moves: { necksweep: 0.35, cloudpuff: 0.2, starpick: 0.25 } },
-    lore: ['하늘에 별을 찍는 일을 맡았다. 스물여섯 해째 세고 있다.', '아직 쓰지 않은 수로 때리면 별이 하나 켜진다. 일곱이 다 켜지면 별이 쏟아져 주저앉는다. 새 별이 없는 턴에는 구름이 둘을 가린다. 켜진 별이 많을수록 왕이 세진다.'],
+    lore: ['하늘에 별을 찍는 일을 맡았다. 열두 해째 세고 있다.', '아직 쓰지 않은 수로 때리면 별이 하나 켜진다. 일곱이 다 켜지면 별이 쏟아져 주저앉는다. 새 별이 없는 턴에는 구름이 둘을 가린다. 켜진 별이 많을수록 왕이 세진다.'],
     before: [
       say('stargazer', '쉿. 이만 구천이백…… 아, 잊었다. 처음부터네.'),
       either(say('taoist', '방해가 되었군요. 저희도 함께 세겠습니다.', 'smile'), say('warrior', '별을 세고 있어? 저걸 다?', 'surprise')),
@@ -372,30 +372,30 @@ const cloudsea: DenDef<'cloudsea'> = {
   },
   charm: 'starchart',
   gift: { name: '별자리 지도', novel: 0.3, desc: '한 싸움에서 처음 쓰는 기술은 {novel%} 더 아프게 때린다' },
-  plea: { title: '양을 세다가 졌습니다', who: '구백구십구마리', day: '이틀째', text: '한 마리만 더 세면 천 마리인데 자꾸 잠듭니다. 구름 양 다섯 마리만 멈춰 주세요.', mob: 'cloudsheep', n: 5, reward: { coins: 1000, items: { talisman: 3 } }, thanks: '드디어 천 마리입니다. 이제 잠이 안 옵니다.' },
+  plea: { title: '양을 세다가 졌습니다', who: '구백구십구마리', day: '새해 2일째', text: '한 마리만 더 세면 천 마리인데 자꾸 잠듭니다. 구름 양 다섯 마리만 멈춰 주세요.', mob: 'cloudsheep', n: 5, reward: { coins: 1000, items: { talisman: 3 } }, thanks: '드디어 천 마리입니다. 이제 잠이 안 옵니다.' },
 };
 
 const testroom: DenDef<'testroom'> = {
-  name: '운영자의 시험장', land: 'void', since: 1, advise: 31, shape: 'cave',
+  name: '서기의 그림방', land: 'void', since: 1, advise: 31, shape: 'cave',
   enter: [
-    tell('운영자의 시험장. 모눈 바닥 위에 커피 잔이 넷이다. 모두 식었다.'),
-    either(say('rogue', '여기 들어와도 됨? 문이 열려 있긴 했음.', 'surprise'), say('mage', '벽에 쪽지가 가득해요. 다 저희 이야기예요.', 'surprise')),
+    tell('서기의 그림방. 모눈 바닥 위에 찻잔이 넷이다. 모두 식었다.'),
+    either(say('rogue', '여기 들어와도 됨? 문이 열려 있긴 했음.', 'surprise'), say('mage', '벽에 그림이 가득해요. 다 저희 이야기예요.', 'surprise')),
   ],
   props: { target: { count: 2, shade: [0, 1] }, boxes: { count: 2, shade: [0, 1] }, desk: { count: 1, shade: [1, 0], moves: { order: [0, 1], fps: 2 }, light: { up: 24 } }, beacon: { count: 2, shade: [0, 1], moves: { order: [0, 1], fps: 2 }, light: { up: 30 } }, cables: { count: 1 }, ladder: { count: 1, shade: [0, 1] }, cot: { count: 1, shade: [1, 0] } },
   seat: { shade: [2, 4], back: 1 }, scatter: 14,
   floor: { w: 30, h: 28, count: 5, chests: 2, groups: [['dummy', 'dummy'], ['noname', 'dummy'], ['copypaste', 'dummy'], ['todo', 'noname'], ['copypaste', 'noname'], ['todo', 'dummy', 'copypaste'], ['todo', 'noname', 'copypaste']] },
   mobs: {
     dummy: {
-      name: '시험용 다람쥐', level: 31, role: 'throng', spd: 14, row: 0, strike: 'bash', stances: { normal: 1 }, skills: { spinarm: 0.3 }, trait: { id: 'testrun' }, bane: [{ fire: 1.4 }], drop: { acorn: 1 },
-      lore: ['맞는 시험을 하려고 만든 인형이다. 아프다고 한 적이 한 번도 없다.', '턴이 끝나면 체력이 도로 가득 찬다. 세 번까지다. 한 턴 안에 몰아쳐 쓰러뜨린다.'],
+      name: '붓 푸는 다람쥐', level: 31, role: 'throng', spd: 14, row: 0, strike: 'bash', stances: { normal: 1 }, skills: { spinarm: 0.3 }, trait: { id: 'testrun' }, bane: [{ fire: 1.4 }], drop: { acorn: 1 },
+      lore: ['붓이 잘 나오는지 볼 때마다 그린 다람쥐다. 아프다고 한 적이 한 번도 없다.', '턴이 끝나면 체력이 도로 가득 찬다. 세 번까지다. 한 턴 안에 몰아쳐 쓰러뜨린다.'],
     },
     noname: {
       name: '이름 없음', level: 31, role: 'stout', def: 6, spd: 12, row: 0, strike: 'claw', stances: { normal: 4, assault: 2, guard: 2 }, skills: { mismatch: 0.35 }, trait: { id: 'adapt' }, drop: { wine: 0.15 },
       lore: ['아무도 이름을 붙여 주지 않았다. 그래도 이름표는 늘 달고 있다.', '한 번 맞은 수에는 곧 익숙해진다. 아직 쓰지 않은 기술로 친다.'],
     },
     copypaste: {
-      name: '붙여넣기', level: 31, role: 'back', spd: 17, row: 1, gait: 'hop', strike: 'bash', stances: { normal: 5, first: 2 }, skills: { gluebrush: 0.35 }, trait: { id: 'paste', skill: 'pastebox' }, bane: [{ fire: 1.4 }], drop: { wine: 0.12 },
-      lore: ['풀칠이 하고 싶어 못 견디는 풀벌레다. 무엇을 붙였는지는 저도 모른다.', '두 턴마다 곁의 적 하나를 베껴 붙인다. 이것부터 잡는다.'],
+      name: '풀칠벌레', level: 31, role: 'back', spd: 17, row: 1, gait: 'hop', strike: 'bash', stances: { normal: 5, first: 2 }, skills: { gluebrush: 0.35 }, trait: { id: 'paste', skill: 'pastebox' }, bane: [{ fire: 1.4 }], drop: { wine: 0.12 },
+      lore: ['무엇이든 베껴 붙이고 싶어 못 견딘다. 무엇을 붙였는지는 저도 모른다.', '두 턴마다 곁의 적 하나를 베껴 붙인다. 이것부터 잡는다.'],
     },
     todo: {
       name: '나중에 그릴 몹', level: 31, role: 'plain', spd: 18, row: 0, strike: 'claw', stances: { normal: 5, first: 1, assault: 1 }, skills: { pencilstab: 0.35 }, trait: { id: 'todo', draws: [{ id: 'thorns' }, { id: 'flurry' }, { id: 'skate' }, { id: 'leap' }, { id: 'nimble' }, { id: 'pierce' }] }, drop: { talisman: 0.12 },
@@ -404,17 +404,17 @@ const testroom: DenDef<'testroom'> = {
   },
   king: 'finalking',
   lord: {
-    name: '보스_최종_진짜최종', title: '아직 덜 됐다는', level: 32, hp: 8, atk: 2, def: 10, spd: 14, exp: 50, strike: 'claw', stances: { normal: 5, assault: 2, guard: 1 },
+    name: '진짜마지막그림', title: '아직 덜 됐다는', level: 32, hp: 8, atk: 2, def: 10, spd: 14, exp: 50, strike: 'claw', stances: { normal: 5, assault: 2, guard: 1 },
     rule: {
       kind: 'patch', every: 3, reads: 'patchnotes', hint: '고친 내역을 읽으려 한다',
       notes: [{ id: 'slow', says: '느린 사람이 먼저 움직입니다' }, { id: 'swap', says: '맹공과 수비를 맞바꿨습니다' }, { id: 'basic', says: '기본 공격 상향, 기술 하향', up: 1.7, down: 0.6 }, { id: 'job', says: '직업 조정', up: 1.5, down: 0.6 }],
-      bugs: 5, maint: 2, down: '긴급 점검 중', moves: { bearpalm: 0.35, partsrain: 0.3 },
+      bugs: 5, maint: 2, down: '종이를 가는 중', moves: { bearpalm: 0.35, partsrain: 0.3 },
     },
-    lore: ['고치고 또 고치다 끝을 못 냈다. 이름만 보아도 사연이 길다.', '셋째 턴마다 고친 내역을 읽고, 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 버그가 쌓이고, 다섯이면 긴급 점검에 들어가 멎는다.'],
+    lore: ['고치고 또 고치다 끝을 못 냈다. 이름만 보아도 사연이 길다.', '셋째 턴마다 고친 내역을 읽고, 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 얼룩이 지고, 다섯이면 종이를 갈러 들어가 멎는다.'],
     before: [
       say('finalking', '잠깐만요, 아직 덜 됐어요. 하나만 더 고치고요.'),
-      either(say('mage', '보스 최종 진짜최종……. 진짜가 또 있어요?', 'surprise'), say('rogue', '이름이 뭐 이럼?', 'surprise')),
-      say('finalking', '지난번 것도 최종이었는데요, 이번이 진짜예요.'),
+      either(say('mage', '진짜마지막그림……. 가짜 마지막도 있어요?', 'surprise'), say('rogue', '이름이 뭐 이럼?', 'surprise')),
+      say('finalking', '지난번 것도 마지막이었는데요, 이번이 진짜예요.'),
       say('finalking', '싸우는 도중에도 고칠게요. 잘 읽어 주세요!'),
     ],
     after: [
@@ -428,7 +428,7 @@ const testroom: DenDef<'testroom'> = {
     spinarm: { name: '빙글 돌며 치기', fx: 'bash', reach: 'near', power: 1.3 },
     mismatch: { name: '짝짝이 손으로 치기', fx: 'slam', reach: 'near', power: 1.4 },
     gluebrush: { name: '풀칠', fx: 'gluebrush', reach: 'any', power: 1, gives: { status: 'frost', turns: 1, chance: 0.5 } },
-    pastebox: { name: '복사해 붙이기', fx: 'pastebox', reach: 'self', power: 0 },
+    pastebox: { name: '베껴 붙이기', fx: 'pastebox', reach: 'self', power: 0 },
     pencilstab: { name: '선 늘여 찌르기', fx: 'pencilstab', reach: 'any', power: 1.2 },
     patchnotes: { name: '고친 내역 읽기', fx: 'patchscroll', reach: 'self', power: 0 },
     bearpalm: { name: '곰 팔로 내리치기', fx: 'slam', reach: 'near', power: 1.6 },
@@ -436,7 +436,7 @@ const testroom: DenDef<'testroom'> = {
   },
   charm: 'patchnote',
   gift: { name: '고친 내역', renews: 4, desc: '{renews}턴마다 기다리던 기술이 모두 돌아온다' },
-  plea: { title: '똑같은 것이 자꾸 생깁니다', who: '제보함지킴이', day: '이틀째', text: '붙여넣기 다섯 마리만 지워 주세요. 이 글도 두 번 붙을까 겁납니다.', mob: 'copypaste', n: 5, reward: { coins: 1100, items: { talisman: 3 } }, thanks: '한 번만 붙었습니다. 한 번만 붙었습니다.' },
+  plea: { title: '똑같은 것이 자꾸 생깁니다', who: '벽보지킴이', day: '새해 2일째', text: '풀칠벌레 다섯 마리만 떼어 주세요. 이 글도 두 번 붙을까 겁납니다.', mob: 'copypaste', n: 5, reward: { coins: 1100, items: { talisman: 3 } }, thanks: '한 번만 붙었습니다. 한 번만 붙었습니다.' },
 };
 
 export const UPDATE = { blankfield, scrapyard, dinovale, snowfield, dunes, cloudsea, testroom };

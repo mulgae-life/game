@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { ATLAS, assetUrl, BACKDROP, denSheets, type Piece } from '../assets';
-import type { DenId } from '../core/types';
 import { ALL_DENS } from '../data/dens';
 import { PROP_LOOKS } from './props';
 
@@ -8,6 +7,8 @@ const sheetsOf = (kind: 'tiles' | 'props' | 'icons' | 'fx'): string[] => [...new
 
 /** 받지 못한 그림을 다시 부탁하기까지 쉬는 시간(ms). 연결이 돌아오면 바로 부탁한다 */
 const RETRY_MS = 3000;
+/** 없어도 되는 그림은 대답을 이만큼(ms) 기다리고, 한 번만 더 부탁해 보고 그만둔다 */
+const SPARE = { timeout: 4000, retries: 1 };
 
 /** 그림을 받아 프레임과 애니메이션을 등록한다. 다 받은 뒤에도 남아 있다가 곁 사냥터의 그림을 받아 온다 */
 export class BootScene extends Phaser.Scene {
@@ -30,15 +31,10 @@ export class BootScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.tell(false));
     this.list();
     const later = new Set(ALL_DENS.flatMap(denSheets));
-    this.fetch([...this.asks.keys()].filter((n) => !later.has(n))).then(() => {
+    this.bring([...this.asks.keys()].filter((n) => !later.has(n))).then(() => {
       this.glow();
       this.ready();
     }).catch(this.fail);
-  }
-
-  /** 곁 사냥터의 그림을 받는다. 이미 받았으면 곧바로 끝난다 */
-  bring(id: DenId): Promise<void> {
-    return this.fetch(denSheets(id));
   }
 
   /** 받을 수 있는 그림을 모두 적어 둔다 */
@@ -57,8 +53,9 @@ export class BootScene extends Phaser.Scene {
     for (const b of Object.values(ATLAS.bosses)) sheet(b.sheet, b.fw, b.fh);
   }
 
-  private fetch(names: string[]): Promise<void> {
-    const job = this.last.then(() => this.fill(names));
+  /** 이 그림들을 받는다. 이미 받았으면 곧바로 끝난다. spare는 없어도 이어 갈 수 있는 그림이라 오지 않으면 그만둔다 */
+  bring(names: string[], spare = false): Promise<void> {
+    const job = this.last.then(() => this.fill(names, spare));
     this.last = job.catch(() => undefined);
     return job;
   }
@@ -72,9 +69,14 @@ export class BootScene extends Phaser.Scene {
   }
 
   /** 지하철처럼 잠깐 끊긴 회선에서 멈추지 않게, 빠진 그림이 없을 때까지 다시 받는다 */
-  private async fill(names: string[]): Promise<void> {
+  private async fill(names: string[], spare: boolean): Promise<void> {
     this.batch = names.filter((n) => !this.textures.exists(n));
     if (this.batch.length === 0) return;
+    const { maxRetries } = this.load;
+    if (spare) {
+      this.load.xhr.timeout = SPARE.timeout;
+      this.load.maxRetries = SPARE.retries;
+    }
     for (let left = this.batch; left.length > 0; ) {
       this.tell(false);
       await new Promise<void>((ok) => {
@@ -83,7 +85,7 @@ export class BootScene extends Phaser.Scene {
         this.load.start();
       });
       left = this.missing();
-      if (left.length === 0) break;
+      if (left.length === 0 || spare) break;
       this.tell(true);
       await new Promise<void>((ok) => {
         const timer = setTimeout(ok, RETRY_MS);
@@ -93,7 +95,9 @@ export class BootScene extends Phaser.Scene {
         }, { once: true });
       });
     }
-    this.register(new Set(this.batch));
+    this.load.xhr.timeout = 0;
+    this.load.maxRetries = maxRetries;
+    this.register(new Set(this.batch.filter((n) => this.textures.exists(n))));
   }
 
   /** 새로 받은 그림에서 오려 쓸 자리와 움직임을 적어 둔다 */

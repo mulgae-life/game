@@ -73,7 +73,7 @@ export function wellWindow(run: Run, onChange: () => void): Promise<void> {
         b.dataset.sound = 'none';
         b.disabled = run.coins <= 0;
         body.replaceChildren(
-          drawn ? el('div', 'fortune', el('p', '', drawn[0]), el('p', 'gear-sub', drawn[1])) : el('p', '', '들여다보니 내 얼굴이 흔들린다. 바닥에 누가 던진 엽전이 반짝인다. 이십몇 년 동안 쌓인 소원이다.'),
+          drawn ? el('div', 'fortune', el('p', '', drawn[0]), el('p', 'gear-sub', drawn[1])) : el('p', '', '들여다보니 내 얼굴이 흔들린다. 바닥에 누가 던진 엽전이 반짝인다. 백 일 동안 쌓인 소원이다.'),
           b,
         );
       };
@@ -147,12 +147,8 @@ export interface Fall {
   cave: number;
 }
 
-/** 백 번을 지고 돌아온 사람들이라 이번이 몇 번째인지 센다 */
-const TRIES = ['백두', '백세', '백네', '백다섯', '백여섯'];
-
 /** 모두가 와 준 마지막 싸움에서 졌을 때. 그 자리에서 일어나 바로 다시 붙을 수 있다 */
 export function onceMoreWindow(run: Run, times: number): Promise<'again' | 'ease' | 'later'> {
-  const nth = run.loop === 0 && TRIES[times - 1];
   const worn = run.difficulty !== 'spicy';
   return openWindow({
     title: run.loop === 0 ? '아직 자정 전이다' : '아직 끝나지 않았다',
@@ -161,7 +157,7 @@ export function onceMoreWindow(run: Run, times: number): Promise<'again' | 'ease
     fill: (close) => [
       el('div', 'stack',
         el('p', '', '누가 손을 잡아 일으킨다. 뒤에 선 사람들은 아무도 가지 않았다.'),
-        el('p', '', el('b', '', '돌주먹'), `: 야, 일어나. ${nth ? `${nth} 번째 가자.` : '한 번 더 가자.'}`)),
+        el('p', '', el('b', '', '돌주먹'), ': 야, 일어나. 한 판 더 하자.')),
       worn && el('div', 'stack', el('div', 'gear-sub tip', el('p', '', '불가살이도 조금 지쳤다. 다음에는 체력이 줄어 있다.'))),
       el('div', 'window-foot',
         button('채비를 하고 온다', () => close('later')),

@@ -62,7 +62,7 @@ const snakepit: DenDef<'snakepit'> = {
   },
   charm: 'moltskin',
   gift: { name: '업구렁이 허물', molts: true, desc: '전투마다 한 번, 처음 걸리는 나쁜 상태를 벗어 버린다' },
-  plea: { title: '마루 밑에서 방울 소리가 나요', who: '이사온지사흘', day: '2003.5.3', text: '새벽마다 딸랑거립니다. 유혈목이 다섯 마리만 공연을 쉬게 해 주세요.', mob: 'keelback', n: 5, reward: { coins: 320, items: { wine: 2 } }, thanks: '조용해졌습니다. 박수를 한 번도 안 쳐 준 게 마음에 걸립니다.' },
+  plea: { title: '마루 밑에서 방울 소리가 나요', who: '이사온지사흘', day: '그믐 3일째', text: '새벽마다 딸랑거립니다. 유혈목이 다섯 마리만 공연을 쉬게 해 주세요.', mob: 'keelback', n: 5, reward: { coins: 320, items: { wine: 2 } }, thanks: '조용해졌습니다. 박수를 한 번도 안 쳐 준 게 마음에 걸립니다.' },
 };
 
 const centden: DenDef<'centden'> = {
@@ -120,7 +120,7 @@ const centden: DenDef<'centden'> = {
   },
   charm: 'strawshoes',
   gift: { name: '짚신 마흔 켤레', extra: 0.3, desc: '기본 공격을 {extra%} 확률로 한 번 더 한다' },
-  plea: { title: '주문한 짚신이 안 와요', who: '왼발만시림', day: '2004.11.2', text: '새끼지네가 배달을 하는데 신을 신느라 못 나온대요. 여섯 마리만 재촉해 주세요.', mob: 'centling', n: 6, reward: { coins: 340, items: { meat: 3 } }, thanks: '왔습니다! 왼짝만 마흔 개 왔습니다.' },
+  plea: { title: '주문한 짚신이 안 와요', who: '왼발만시림', day: '그믐 15일째', text: '새끼지네가 배달을 하는데 신을 신느라 못 나온대요. 여섯 마리만 재촉해 주세요.', mob: 'centling', n: 6, reward: { coins: 340, items: { meat: 3 } }, thanks: '왔습니다! 왼짝만 마흔 개 왔습니다.' },
 };
 
 const mushroom: DenDef<'mushroom'> = {
@@ -181,7 +181,7 @@ const mushroom: DenDef<'mushroom'> = {
   },
   charm: 'sporebag',
   gift: { name: '포자 주머니', spores: { turns: 2, blow: { spell: 1.2 } }, desc: '적을 쓰러뜨리면 남은 적이 모두 {ticks}턴 동안 중독된다' },
-  plea: { title: '벽지에 꽃이 피었습니다', who: '반지하오년', day: '2004.8.2', text: '꽃이 아니라 곰팡이래요. 장마가 또 오기 전에 여섯 마리만 지워 주세요.', mob: 'mold', n: 6, reward: { coins: 340, items: { talisman: 1 } }, thanks: '벽이 하얘졌습니다. 조금 심심해져서 진짜 꽃을 그렸습니다.' },
+  plea: { title: '벽지에 꽃이 피었습니다', who: '낮은방오년', day: '그믐 15일째', text: '꽃이 아니라 곰팡이래요. 장마가 또 오기 전에 여섯 마리만 지워 주세요.', mob: 'mold', n: 6, reward: { coins: 340, items: { talisman: 1 } }, thanks: '벽이 하얘졌습니다. 조금 심심해져서 진짜 꽃을 그렸습니다.' },
 };
 
 const oldwell: DenDef<'oldwell'> = {
@@ -246,7 +246,7 @@ const oldwell: DenDef<'oldwell'> = {
   },
   charm: 'wellpail',
   gift: { name: '두레박', draws: 0.08, desc: '수비 자세로 턴을 넘기면 마력 {draws%}를 길어 올린다' },
-  plea: { title: '소원을 물러 주세요', who: '동전던진사람', day: '2002.8.15', text: '우물에 빌었더니 정말 키가 컸습니다. 너무 컸습니다. 도롱뇽 다섯 마리만 달래 주세요.', mob: 'newt', n: 5, reward: { coins: 360, items: { meat: 4 } }, thanks: '이제 문틀에 머리를 안 부딪칩니다. 대신 선반에 손이 안 닿습니다.' },
+  plea: { title: '소원을 물러 주세요', who: '동전던진사람', day: '그믐 32일째', text: '우물에 빌었더니 정말 키가 컸습니다. 너무 컸습니다. 도롱뇽 다섯 마리만 달래 주세요.', mob: 'newt', n: 5, reward: { coins: 360, items: { meat: 4 } }, thanks: '이제 문틀에 머리를 안 부딪칩니다. 대신 선반에 손이 안 닿습니다.' },
 };
 
 const granary: DenDef<'granary'> = {
@@ -310,7 +310,7 @@ const granary: DenDef<'granary'> = {
   },
   charm: 'roachhorn',
   gift: { name: '바퀴 더듬이', grudge: { by: 0.04, most: 5 }, desc: '맞을 때마다 주는 피해가 {grudge.by%} 늘어난다. {grudge.most}번까지 쌓인다.' },
-  plea: { title: '쌀이 걸어 다닙니다', who: '자취이년차', day: '2005.10.4', text: '쌀통을 열었더니 쌀이 줄을 서서 나갑니다. 쌀바구미 열 마리만 내보내 주세요.', mob: 'weevil', n: 10, reward: { coins: 360, items: { meat: 2, wine: 1 } }, thanks: '쌀이 이제 가만히 있습니다. 밥은 제가 해야 하더군요.' },
+  plea: { title: '쌀이 걸어 다닙니다', who: '혼자사는사람', day: '그믐 35일째', text: '쌀통을 열었더니 쌀이 줄을 서서 나갑니다. 쌀바구미 열 마리만 내보내 주세요.', mob: 'weevil', n: 10, reward: { coins: 360, items: { meat: 2, wine: 1 } }, thanks: '쌀이 이제 가만히 있습니다. 밥은 제가 해야 하더군요.' },
 };
 
 export const BARN = { snakepit, centden, mushroom, oldwell, granary };

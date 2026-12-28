@@ -304,7 +304,7 @@ function stars(v: View, boss: Unit, d: Stars, { stance, cmd }: Order, dealt: num
   return step * (1 + (fresh === v.b.round ? 0 : Math.min(gauge, d.veils)));
 }
 
-/** 세상을 고치는 왕. 바뀐 것을 써먹어 때리면 버그가 쌓이고, 다 쌓이면 점검에 들어가 멎는다 */
+/** 세상을 고치는 왕. 바뀐 것을 써먹어 때리면 얼룩이 지고, 다 지면 종이를 갈러 들어가 멎는다 */
 function patch(v: View, boss: Unit, d: Patch, { stance, cmd }: Order, dealt: number): number {
   const { law } = v.b;
   if (boss.mem.down || !law || dealt <= 0) return 0;

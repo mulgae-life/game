@@ -4,26 +4,27 @@ import { at, DIRS, flood, walkable, type Field } from '../src/core/field';
 import { enter, folkOf, goTown, newRun, nextLoop, pickNote, replyNote, resettle, type Run } from '../src/core/run';
 import { NOBODY, placeAt, townField, townFolk, type Crowd, type Folk } from '../src/core/town';
 import type { Pt } from '../src/core/types';
-import { CLASSES } from '../src/data/classes';
-import { FLOORS } from '../src/data/floors';
+import { FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { BOSS_IDS, MOBS } from '../src/data/mobs';
-import { NOTES } from '../src/data/story/notes';
-import { BENCH, NPCS, PLACES, TOWN_START, TOWN_STALLS } from '../src/data/town';
+import { GM_NOTE, NOTES } from '../src/data/story/notes';
+import { BENCH, CLERK, NPCS, PLACES, TOWN_START, TOWN_STALLS } from '../src/data/town';
 import { squad, win } from './play';
 
+/** 이야기에서 주인을 이기는 차례 */
+const LORD_ROAD = REGION_IDS.map((r) => REGIONS[r].boss);
 const LORDS: Crowd['lords'] = BOSS_IDS.map((id) => ({ id, name: MOBS[id].name }));
 const PALS: Crowd['buddies'] = (['squirrel', 'fox', 'grub', 'weasel', 'magpie', 'rat'] as const).map((id) => ({ id, name: MOBS[id].name }));
-const crowd = (users: number, stay: boolean, lords: boolean): Crowd => ({
-  stay: stay ? { cls: 'mage', name: CLASSES.mage.nick } : null,
+const crowd = (users: number, clerk: boolean, lords: boolean): Crowd => ({
+  clerk,
   users: NOTES.slice(0, users).map((n) => ({ id: n.id, name: n.who })),
   lords: lords ? LORDS : [],
   // 길동무도 결말 뒤에만 나온다
   buddies: lords ? PALS : [],
 });
 
-/** 실제로 나올 수 있는 모임. 주인들은 결말 뒤에만 오고 그때는 남은 사람도 있다 */
+/** 실제로 나올 수 있는 모임. 하늘문이 열린 날에만 서기가 없고, 주인들은 결말 뒤에만 온다 */
 const CROWDS = Array.from({ length: NOTES.length + 1 }, (_, n) => [
-  { label: `${n}명`, c: crowd(n, false, false) }, { label: `${n}명과 남은 사람`, c: crowd(n, true, false) }, { label: `${n}명과 주인들`, c: crowd(n, true, true) },
+  { label: `${n}명`, c: crowd(n, false, false) }, { label: `${n}명과 서기`, c: crowd(n, true, false) }, { label: `${n}명과 주인들`, c: crowd(n, true, true) },
 ]).flat();
 
 const beside = (reach: number[], f: Field, p: Pt): boolean => Object.values(DIRS).some((k) => (reach[at(f, p.x + k.x, p.y + k.y)] ?? -1) >= 0);
@@ -128,14 +129,27 @@ describe('저장한 마을을 다시 펼 때', () => {
 describe('마을에 있는 사람', () => {
   const kinds = (run: Run, kind: Folk['kind']): string[] => folkOf(run).filter((p) => p.kind === kind).map((p) => p.name);
 
-  it('처음에는 엔피시뿐이다', () => {
-    expect(new Set(folkOf(newRun('mage', 1)).map((p) => p.kind))).toEqual(new Set(['npc']));
+  it('처음에는 엔피시와 하늘문 서기뿐이다', () => {
+    expect(new Set(folkOf(newRun('mage', 1)).map((p) => p.kind))).toEqual(new Set(['npc', 'clerk']));
   });
 
-  it('첫 주인을 잡으면 직업이 같은 이용자가 와 있다', () => {
-    const run = enter(squad('mage', 9), 1);
-    win(run, run.field.groups.find((g) => g.boss)!);
-    expect(kinds(run, 'stay')).toEqual(['불장난금지']);
+  it('서기는 하늘문이 열린 날에만 일터로 가고, 서생원은 그 앞날부터 와 있다', () => {
+    const run = newRun('mage', 1);
+    const seen = LORD_ROAD.map((id) => {
+      run.beaten.push(id);
+      return [kinds(run, 'clerk').length, kinds(run, 'lord').length];
+    });
+    expect(seen).toEqual([[1, 0], [1, 0], [1, 0], [1, 0], [1, 1], [0, 1], [1, BOSS_IDS.length - 1]]);
+    nextLoop(run);
+    expect([kinds(run, 'clerk').length, kinds(run, 'lord').length]).toEqual([1, BOSS_IDS.length]);
+  });
+
+  it('서기가 쓴 쪽지에 답장해도 서기가 둘이 되지 않는다', () => {
+    const run = newRun('mage', 1);
+    run.replied.push(GM_NOTE);
+    expect(folkOf(run).filter((p) => p.name === CLERK)).toHaveLength(1);
+    nextLoop(run);
+    expect(folkOf(run).filter((p) => p.name === CLERK)).toHaveLength(1);
   });
 
   it('답장한 사람만 돌아온다', () => {
@@ -159,7 +173,8 @@ describe('마을에 있는 사람', () => {
     const run = enter(squad('mage', 25), FLOORS.length - 1);
     expect(kinds(run, 'lord')).toEqual([]);
     win(run, run.field.groups.find((g) => g.boss)!);
-    expect(kinds(goTown(run), 'lord')).toEqual(BOSS_IDS.map((id) => MOBS[id].name));
+    // 결말의 밤에는 콩이가 주인공 곁에 붙어 있다
+    expect(kinds(goTown(run), 'lord')).toEqual(BOSS_IDS.filter((id) => id !== 'bulgasari').map((id) => MOBS[id].name));
     nextLoop(run);
     expect(kinds(run, 'lord')).toHaveLength(BOSS_IDS.length);
   });

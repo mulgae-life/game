@@ -4,7 +4,7 @@ import { CLASSES, CLASS_IDS } from '../data/classes';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../data/difficulty';
 import { NICKS, NICK_MAX, nickProblem } from '../data/nicks';
 import { SKILLS } from '../data/skills';
-import { about, button, el, icon, keepFocus, uiSound } from './dom';
+import { about, button, el, icon, keepFocus, keyOf, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { saveLine } from './transferWindows';
 import { josa } from './words';
@@ -16,10 +16,10 @@ export interface NewHero {
   difficulty: Difficulty;
 }
 
-/** 스무 해 만에 여는 캐릭터 목록. 직업을 고른다. 돌아가면 null */
+/** 헛간에서 콩이를 키우던 네 이웃 가운데 하나를 고른다. 돌아가면 null */
 export function characterWindow(first: ClassId): Promise<ClassId | null> {
   return openWindow<ClassId | null>({
-    title: '내 캐릭터',
+    title: '누구로 떠날까',
     cls: 'characters sides',
     escape: { value: null },
     fill: (close) => {
@@ -35,7 +35,7 @@ export function characterWindow(first: ClassId): Promise<ClassId | null> {
         return b;
       });
       row.append(...picks);
-      // 접속 단추에 초점이 있을 때도 직업을 바꾼다. 그대로 Enter를 누르면 접속한다
+      // 시작 단추에 초점이 있을 때도 직업을 바꾼다. 그대로 Enter를 누르면 넘어간다
       const turn = (e: KeyboardEvent): void => {
         const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!step) return;
@@ -71,37 +71,37 @@ export function characterWindow(first: ClassId): Promise<ClassId | null> {
           play,
           el('div', { class: 'about-skills', attrs: { role: 'group', 'aria-label': '처음 배우는 기술' } }, ...peeks),
         );
-        go.textContent = `${josa(c.name, '으로', '로')} 접속한다`;
+        go.textContent = `${josa(c.name, '으로', '로')} 떠난다`;
       };
       choose(cls);
       const back = button('돌아간다', () => close(null));
       back.dataset.sound = 'cancel';
-      return [el('p', 'gear-sub center', '마지막 접속 7,903일 전'), el('div', 'character-stage', row), info, el('div', 'window-foot', back, go)];
+      return [el('p', 'gear-sub center', '세 해 전, 헛간에서 콩이를 키우던 넷 가운데 하나'), el('div', 'character-stage', row), info, el('div', 'window-foot', back, go)];
     },
   });
 }
 
-/** 권하는 별명 가운데 가장 긴 것의 글자 수 */
+/** 권하는 이름 가운데 가장 긴 것의 글자 수 */
 const LONGEST = Math.max(...NICKS.map((n) => [...n].length));
 
-/** 별명과 난이도. 돌아가면 null */
+/** 이름과 난이도. 돌아가면 null */
 export function nameWindow(cls: ClassId): Promise<Pick<NewHero, 'name' | 'difficulty'> | null> {
   return openWindow<Pick<NewHero, 'name' | 'difficulty'> | null>({
-    title: '접속 정보',
+    title: '이름과 난이도',
     cls: 'naming sides',
     escape: { value: null },
     fill: (close) => {
       let difficulty: Difficulty = 'normal';
       let at = Math.floor(Math.random() * NICKS.length);
-      const input = el('input', { attrs: { type: 'text', maxlength: String(NICK_MAX * 2), 'aria-label': '별명', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' }, style: { '--n': String(LONGEST) } });
+      const input = el('input', { attrs: { type: 'text', maxlength: String(NICK_MAX * 2), 'aria-label': '이름', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' }, style: { '--n': String(LONGEST) } });
       input.value = NICKS[at]!;
       const why = el('p', { class: 'gear-sub why', attrs: { 'aria-live': 'polite' } });
-      const go = button('접속한다', () => submit(), 'btn main');
+      const go = button('시작한다', () => submit(), 'btn main');
       go.dataset.sound = 'none';
       go.autofocus = true;
       const check = (): string | null => {
         const p = nickProblem(input.value);
-        why.textContent = p ?? '동료들이 이 별명으로 부른다';
+        why.textContent = p ?? '이웃들이 이 이름으로 부른다';
         why.classList.toggle('bad', p !== null);
         return p;
       };
@@ -122,7 +122,7 @@ export function nameWindow(cls: ClassId): Promise<Pick<NewHero, 'name' | 'diffic
         e.preventDefault();
         submit();
       });
-      const dice = button('다른 별명', () => {
+      const dice = button('다른 이름', () => {
         at = (at + 1 + Math.floor(Math.random() * (NICKS.length - 1))) % NICKS.length;
         input.value = NICKS[at]!;
         check();
@@ -148,7 +148,7 @@ export function nameWindow(cls: ClassId): Promise<Pick<NewHero, 'name' | 'diffic
       const back = button('돌아간다', () => close(null));
       back.dataset.sound = 'cancel';
       return [
-        el('div', 'name-row', heroSprite(cls, 'idle'), el('div', 'stack', el('label', '', '별명'), el('div', 'name-input', input, dice), why)),
+        el('div', 'name-row', heroSprite(cls, 'idle'), el('div', 'stack', el('label', '', '이름'), el('div', 'name-input', input, dice), why)),
         el('div', 'stack', el('p', '', '난이도'), levels, el('p', 'gear-sub', '난이도는 설정에서 언제든 바꾼다.')),
         el('div', 'window-foot', back, go),
       ];
@@ -231,35 +231,53 @@ export async function fetching(parent: HTMLElement, ready: Promise<void>, progre
   }
 }
 
-/** 검은 화면에 뜨는 접속 글. ready가 끝날 때까지 기다렸다가 걷힌다 */
-export async function connecting(parent: HTMLElement, o: { name: string; long: boolean; ready: Promise<void>; progress(): Loading; sfx(name: string, rate?: number): void }): Promise<() => Promise<void>> {
-  const lines = el('div', 'connect-lines');
+/** 앞이야기의 글자 하나가 나오는 시간과 한 줄을 읽을 시간, 마지막 줄을 읽을 시간(ms) */
+const SPELL = 42;
+const READ = 1100;
+const LAST = 1900;
+
+/** 검은 화면에 한 줄씩 적히는 앞이야기. 한 번 누르면 그 줄을 마저 적고, 또 누르면 다음 줄로 간다. ready가 끝날 때까지 기다렸다가 걷힌다 */
+export async function opening(parent: HTMLElement, o: { lines: readonly string[]; long: boolean; ready: Promise<void>; progress(): Loading; sfx(name: string, rate?: number): void }): Promise<() => Promise<void>> {
+  const box = el('div', { class: 'connect-lines', attrs: { 'aria-hidden': 'true' } });
   const { parts, until } = gauge(o.ready, o.progress);
-  const root = el('section', { class: 'connect', attrs: { 'aria-label': '접속 중' } }, lines, ...parts);
+  const root = el('section', { class: 'connect', attrs: { 'aria-label': '이야기를 여는 중' } }, el('p', 'aloud', o.lines.join(' ')), box, ...parts);
   parent.append(root);
+  // 새 줄이 적히거나 단추가 나와 자리가 좁아져도 지금 적는 줄이 보이게 한다
+  const follow = (): void => {
+    box.scrollTop = box.scrollHeight;
+  };
+  new ResizeObserver(follow).observe(box);
   let hurry = false;
-  root.addEventListener('pointerdown', () => (hurry = true));
-  const type = async (label: string, text: string, pace: number): Promise<void> => {
+  let wake: () => void = () => undefined;
+  const nudge = (): void => {
+    hurry = true;
+    wake();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (!e.repeat && ['enter', ' ', 'z', 'escape'].includes(keyOf(e))) nudge();
+  };
+  root.addEventListener('pointerdown', nudge);
+  window.addEventListener('keydown', onKey);
+  const rest = (ms: number): Promise<void> => new Promise((ok) => {
+    wake = ok;
+    setTimeout(ok, ms);
+  });
+  for (const [i, text] of o.lines.entries()) {
+    hurry = false;
     const out = el('span');
-    const row = el('p', '', label, out, el('i', 'caret'));
-    lines.append(row);
+    const caret = el('i', 'caret');
+    box.append(el('p', '', out, caret));
     for (const c of text) {
       out.textContent += c;
+      follow();
+      if (hurry) continue;
       if (c.trim()) o.sfx('type_me', 0.94 + Math.random() * 0.12);
-      if (!hurry) await sleep(pace);
+      await sleep(o.long ? SPELL : SPELL / 2);
     }
-    row.querySelector('.caret')?.remove();
-  };
-  if (o.long) {
-    await type('', '버들 서버에 접속합니다.', 34);
-    await sleep(hurry ? 60 : 320);
-    await type('별명: ', o.name, 90);
-    await type('비밀번호: ', '********', 120);
-    await sleep(hurry ? 60 : 420);
-    await type('', '……손가락이 기억하고 있었다.', 46);
-    await sleep(hurry ? 200 : 900);
-  } else await type('', '버들 서버에 접속합니다.', 16);
-
+    caret.remove();
+    if (o.long) await rest(i < o.lines.length - 1 ? READ : LAST);
+  }
+  window.removeEventListener('keydown', onKey);
   await until();
   o.sfx('login');
   return async () => {

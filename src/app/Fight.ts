@@ -171,7 +171,6 @@ export class Fight {
     // 주인의 체력은 이름을 알린 뒤에 떠오른다
     shell.root.classList.toggle('entering', boss !== null);
     await stage.battle.open(b, () => {
-      if (boss?.mob === 'bulgasari') this.h.story.follow();
       if (joined) this.h.story.muster();
     });
     if (joined) {
@@ -341,7 +340,7 @@ export class Fight {
     return `돈 ${jeon(spoils.coins)}${this.gained > 0 ? `, 경험 ${this.gained}` : ''}`;
   }
 
-  /** 스물여섯 해 만에 이긴 순간. 곧바로 떠들썩해지지 않고 한참 조용하다 */
+  /** 마지막 껍질을 벗긴 순간. 곧바로 떠들썩해지지 않고 한참 조용하다 */
   private async triumph(spoils: Spoils): Promise<void> {
     const { shell, stage, sound, story } = this.h;
     sound.music(null, 0.3);
@@ -483,7 +482,7 @@ export class Fight {
         return;
       case 'mend':
         bar.mend(e.share);
-        log.add(`운영자가 고치는 중 ${Math.round(e.share * 100)}%`, 'server');
+        log.add(`쇠껍질이 깨지는 중 ${Math.round(e.share * 100)}%`, 'server');
         return;
       case 'skill':
         this.linked.clear();

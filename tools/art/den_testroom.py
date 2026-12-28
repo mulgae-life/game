@@ -1,4 +1,4 @@
-"""운영자의 시험장의 몹 넷(시험용 다람쥐, 이름 없음, 붙여넣기, 나중에 그릴 몹)과 왕 보스_최종_진짜최종, 왕의 노리개.
+"""서기의 그림방의 몹 넷(붓 푸는 다람쥐, 이름 없음, 풀칠벌레, 나중에 그릴 몹)과 왕 진짜마지막그림, 왕의 노리개.
 
 실행: python3 tools/art/den_testroom.py [--preview 폴더]
 결과: public/assets/mobs_testroom.png/json(48x48, 다섯 칸씩 네 줄), public/assets/boss_finalking.png/json(176x160, 한 줄 일곱 칸)
@@ -94,7 +94,7 @@ def sketch(a: Big, strokes: Sequence[Sequence[Pt]], fills: Sequence[np.ndarray] 
     paint(a, core, STEEL[1])
 
 
-# ================================================================ 시험용 다람쥐
+# ================================================================ 붓 푸는 다람쥐
 CLOTH = [FOX[0], FOX[1], FOX[2], FOX[3]]
 CREAM = [PAPER[1], PAPER[3], GLOW]
 PLUSH = [DIRT[0], DIRT[1], DIRT[2], DIRT[3]]
@@ -440,7 +440,7 @@ def noname(f: int) -> Big:
     return a
 
 
-# ================================================================ 붙여넣기
+# ================================================================ 풀칠벌레
 GRUB = [LEAF[2], LEAF[3], LEAF[4], LEAF[4], HEAL[3]]
 GRUB_FAR = [LEAF[2], LEAF[3], LEAF[4]]
 LIMB = [LEAF[3], LEAF[4], LEAF[4]]
@@ -719,7 +719,7 @@ def todo(f: int) -> Big:
     return a
 
 
-# ================================================================ 보스_최종_진짜최종: 재료
+# ================================================================ 진짜마지막그림: 재료
 SCROLL = [IV[1], IV[2], IV[3], WHITE]
 CARD = [DIRT[1], DIRT[3], DIRT[4], DIRT[5]]
 CARD_SIDE = [DIRT[0], DIRT[1], DIRT[2], DIRT[3]]
@@ -1057,7 +1057,7 @@ def king_legs(a: Big, legs: Sequence[tuple[Pt, Pt, float]]) -> None:
     sketch(a, lines, fills, 1.0, soft)
 
 
-# ================================================================ 보스_최종_진짜최종: 칸
+# ================================================================ 진짜마지막그림: 칸
 KING_COLS = ("idle", "breathe", "ready", "strike", "cast", "hurt", "fix")
 STAND = (((68, 138), (65, 145), 0.0), ((94, 138), (95, 145), 0.0))
 

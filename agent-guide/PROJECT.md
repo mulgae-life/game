@@ -6,7 +6,7 @@ last-updated: 2026-12-28
 
 # 프로젝트 개요
 
-> 브라우저에서 바로 하는 도트 턴제 RPG. 누구나 동물이 되는 온라인 게임이 문을 닫는 마지막 밤, 남은 네 사람이 26년 동안 아무도 못 잡은 보스를 잡으러 간다.
+> 브라우저에서 바로 하는 도트 턴제 RPG. 섣달그믐이 백 일째 끝나지 않는 동물들의 나라에서, 해를 삼킨 괴물에게 이름을 지어 준 네 이웃이 그 이름을 부르러 간다.
 
 ---
 
@@ -14,7 +14,7 @@ last-updated: 2026-12-28
 
 | 항목 | 내용 |
 |------|------|
-| **프로젝트** | 금수강산 (레포 `game`). 첫 이야기의 제목은 섭종전야 |
+| **프로젝트** | 금수강산 (레포 `game`). 첫 이야기의 제목은 섣달그믐 |
 | **목적** | 2000년 앞뒤 한국 온라인 게임의 정서와 옆 시점 턴제 전투를 휴대폰과 PC 브라우저에서 즐기게 한다 |
 | **기술 스택** | TypeScript, Phaser 4, Vite, Vitest, GitHub Pages |
 | **MVP 기능** | 네 직업과 동료, 턴제 전투와 합격기와 연계, 두 갈래 승급, 이야기의 사냥터 7곳과 둘레의 작은 사냥터, 결말 뒤에 끝없이 내려가는 호랑이굴, 장비, 연습장, 설명서, 이야기와 결말, 저장 (모두 구현) |
@@ -107,7 +107,7 @@ game/
 | 호랑이굴 | `src/core/{cave,room}.ts`, `src/data/cave.ts`, `src/data/story/cave.ts`, `src/ui/caveWindow.ts` | 내려가기와 다시 시작하는 층, 노리개 여러 개 달기, 길 셋이 갈라지는 방, 층마다의 세기와 길 끝의 것, 장면, 채비 창 | 영역 |
 | 길동무 | `src/core/battle/buddy.ts`, `src/data/{buddies,helps}.ts`, `src/ui/buddyWindow.ts` | 떡을 건네 사귀기와 따라올 확률, 뛰어들어 거드는 일, 몹마다의 버릇, 정의 단계, 고르는 창 | 영역 |
 | 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
-| 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 대본 | 영역 |
+| 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 그믐이 며칠째인지, 옛 이야기로 하던 판에 앞일을 알려 주기, 대본. `road.ts`가 길의 장면, `mates.ts`가 동료, `summit.ts`가 하늘문과 결말, `village.ts`가 마을 | 영역 |
 | 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |
 | 화면 바탕 | `src/view/{Stage,BootScene,Captions}.ts` | 캔버스 하나와 장면 바꾸기, 그림 불러오기와 등록, 지도 위의 이름과 말 | 영역 |
 | 화면 바탕 | `src/ui/{dress,Stick,fingers}.ts` | 화면과 설정에 맞춰 도트와 글자 크기를 CSS 변수로 넣기, 방향 스틱, 스틱을 잡은 채 다른 손가락으로 단추 누르기 | 영역 |

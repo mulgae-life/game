@@ -247,8 +247,8 @@ describe('아직 모르는 것', () => {
 
   it('바퀴 이야기는 결말을 본 사람에게만 나온다', () => {
     const falling = (r: Reader): string => said(CHAPTERS[0]!.leaves.find((l) => l.id === 'falling')!.fill(r)!).join('\n');
-    expect(falling(reader(newRun('mage', 3)))).not.toContain('결말');
-    expect(falling(reader(veteran()))).toContain('결말');
+    expect(falling(reader(newRun('mage', 3)))).not.toContain('새해');
+    expect(falling(reader(veteran()))).toContain('새해가 온 뒤');
   });
 });
 

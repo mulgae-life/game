@@ -71,7 +71,7 @@ export class Shell {
   private readonly crew = el('div', 'crew');
   /** 싸울 때의 맨 윗줄. 주인의 체력이나 턴 수, 켜고 끄는 단추가 놓인다 */
   private readonly roof = el('div', 'roof', this.boss.root);
-  /** 걸을 때 어디이고 몇 시인지 놓이는 오른쪽 위 */
+  /** 걸을 때 어디이고 며칠째인지 놓이는 오른쪽 위 */
   private readonly where = el('div', 'where');
   /** 싸울 때 일행이 놓이는 명령판 */
   private readonly board: HTMLElement;
@@ -199,9 +199,9 @@ export class Shell {
     return this.place.textContent ?? '';
   }
 
-  /** 이야기 속 시각과 접속자 수 */
-  setClock(clock: string, online: number): void {
-    this.clock.replaceChildren(clock, el('span', 'folks', icon('ui_user'), `${digits(online)}명`));
+  /** 이야기 속 날과 모인 사람 수 */
+  setDay(day: string, heads: number): void {
+    this.clock.replaceChildren(day, el('span', 'folks', icon('ui_user'), `${digits(heads)}명`));
   }
 
   setGoal(text: string): void {
@@ -321,16 +321,16 @@ export class Shell {
     this.root.classList.remove('called', 'acclaim');
   }
 
-  /** 마지막 밤에는 할 일과 주머니를 치우고 시각만 남긴다 */
+  /** 마지막 밤에는 할 일과 주머니를 치우고 날만 남긴다 */
   setLast(on: boolean): void {
     this.root.classList.toggle('last', on);
     if (on) this.toasts.clear();
   }
 
   /** 이야기 속 어둠. 지도와 명령판을 함께 덮는다 */
-  setDark(on: boolean): void {
+  setDark(on: boolean, ms = on ? 1200 : 900): void {
     this.root.classList.toggle('dark', on);
-    void this.cover(on, on ? 1200 : 900);
+    void this.cover(on, ms);
   }
 
   /** 지도를 검게 덮거나 걷는다 */

@@ -1,10 +1,9 @@
 import { carve } from '../core/deeds';
-import { cleared, flagged, goTown, landsHere, leader, nextLoop, raiseFlag, type Run } from '../core/run';
+import { cleared, flagged, goTown, landsHere, nextLoop, type Run } from '../core/run';
 import { songOf } from '../core/story';
 import { TOWN_START } from '../data/town';
 import { isCalm } from '../settings';
 import { creditsScreen } from '../ui/creditsScreen';
-import { againWindow, cutOffWindow, queueWindow } from '../ui/oldWindows';
 import type { Host } from './host';
 
 interface Desk extends Host {
@@ -13,7 +12,7 @@ interface Desk extends Host {
 }
 
 /**
- * 마지막 주인을 잡은 뒤. 첫 바퀴에는 자정을 함께 세고, 끊긴 연결을 다시 잇고, 아침을 맞는다.
+ * 마지막 주인을 이긴 뒤. 첫 바퀴에는 자정을 함께 세고, 캄캄한 가운데 기다리다, 해가 뜨는 것을 본다.
  * 본 장면은 깃발로 남으므로 도중에 창을 닫아도 그다음부터 이어진다.
  */
 export class Ending {
@@ -36,8 +35,8 @@ export class Ending {
     await this.h.prepare(landsHere(run));
     this.h.show();
     await shell.cover(false, 600);
-    shell.log.add(`${leader(run).name}의 ${run.loop + 1}일째가 시작됐다`, 'gold');
-    // 다음 날 아침의 이야기에 새로 생긴 곳의 소식이 이어진다
+    shell.log.add(`새해 ${run.loop + 1}일째가 밝았다`, 'gold');
+    // 이튿날 아침의 이야기에 새로 생긴 곳의 소식이 이어진다
     while (await this.h.story.play({ at: 'town' }));
   }
 
@@ -56,41 +55,25 @@ export class Ending {
   private async midnight(run: Run): Promise<void> {
     const { shell, sound, story } = this.h;
     shell.setLast(true);
-    if (!flagged(run, 'scene:ending')) {
+    if (flagged(run, 'scene:dawn')) return;
+    if (!flagged(run, 'scene:eve')) {
       await shell.cover(true, 600);
       goTown(run);
       run.pos = { ...TOWN_START };
       // 이긴 순간부터 흐르던 곡이 자정까지 이어진다
       this.h.show();
       this.h.save();
+      this.h.stage.field.seat();
       await shell.cover(false, 900);
-      await story.play({ at: 'ending' });
+      await story.play({ at: 'eve' });
     } else {
       sound.music(null);
       shell.setDark(true);
+      this.h.stage.field.seat();
     }
-    if (!flagged(run, 'scene:silence')) {
-      await wait(1400);
-      sound.jingle('notice');
-      await cutOffWindow();
-      await story.play({ at: 'silence' });
-    }
-    if (!flagged(run, 'reconnected')) {
-      await againWindow();
-      sound.play('login');
-      await queueWindow(isCalm(this.h.settings), (n) => sound.play(n));
-      raiseFlag(run, 'reconnected');
-      this.h.save();
-    }
-    if (!flagged(run, 'scene:morning')) {
-      goTown(run);
-      this.h.show();
-      // 새로 그린 지도도 장면이 밝힐 때까지는 어둡게 둔다
-      await shell.cover(true, 0);
-      sound.play('login');
-      await story.play({ at: 'morning' });
-      await wait(400);
-    }
+    await story.play({ at: 'hush' });
+    await story.play({ at: 'dawn' });
+    await wait(400);
   }
 }
 

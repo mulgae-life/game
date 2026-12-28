@@ -71,7 +71,7 @@ export const lag = (d: Lag): BossRule => ({
   },
 
   end(_b, ev, u) {
-    if (!u.mem.down || !getsUp(ev, u, `${josa(u.name, '이', '가')} 다시 접속했다`)) return;
+    if (!u.mem.down || !getsUp(ev, u, `${josa(u.name, '이', '가')} 정신을 차렸다`)) return;
     gauge(ev, u, 0);
     for (const when of ['now', 'next', 'far'] as const) jot(u, when, NONE);
   },

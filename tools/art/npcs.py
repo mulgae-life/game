@@ -340,7 +340,7 @@ def npc_teacher(f: int) -> Cv:
     return stack(*toes("q", "Q"), body, *arms, p(head, 17, 15 + d, GOAT), p(T_HAT, 14, 4 + d, GOAT))
 
 
-# ---------------------------------------------------------------- 운영자 부엉이
+# ---------------------------------------------------------------- 하늘문 서기 부엉이
 
 O_HEAD = [
     "..C...C...c...T..",
@@ -374,17 +374,18 @@ O_TUFT_L = ["C......", "CCC....", "C4CC...", ".C4CCc.", ".CCCCcc", ".CCCccc", ".
 O_TUFT_R = [".....T.", "..cTT..", ".ccTTt.", "cccTTtt", "ccTTtt.", "ccTTt.."]
 O_TAG = [
     "nnnnnnnnnnnnnn",
-    "nnWWWnnnWnnnWn",
-    "nWnnnWnWnWnWWn",
-    "nnWWWnnWnWnnWn",
-    "nnnnnnnnWnnWWn",
-    "nWWWWWnnnnnnWn",
-    "nnnWnnnnnWWnnn",
-    "nWnnnnnnWnnWnn",
-    "nWWWWWnnnWWnnn",
+    "nnnnnnnnnnnnnn",
+    "nnWnnnWnWWWnWn",
+    "nnWnWWWnnnWnWn",
+    "nnWnnnWnnnWnWn",
+    "nWnWnnWnnWnnWn",
+    "nWnWnnWnWnnnWn",
+    "nnnnnnWnnnnnWn",
+    "nnnnnnnnnnnnnn",
     "nnnnnnnnnnnnnn",
 ]
-O_CUP = ["mmn", "mBnb", "mnnb", "mnbb", ".bb."]
+# 귀깃 뒤에 꽂은 붓
+O_BRUSH = ["....KK", "...KKK", "...KK.", "..WW..", ".$$...", ".$....", "$$....", "$....."]
 O_SLEEVE_L = ["..887", ".8887", ".8877", ".8877", ".8876", "88876", "88776", "87766", ".344.", ".2.3."]
 O_SLEEVE_R = ["776..", "7776.", "6776.", "6776.", "6776.", "67766", "67766", "66665", ".344.", ".2.3."]
 # 깃 끝이 벌어진 날개
@@ -398,9 +399,7 @@ def npc_gm(f: int) -> Cv:
     right = p(O_HELLO, 29, 14, OWL) if f == WAVE else p(O_SLEEVE_R, 30, 25 + d, OWL)
     head = O_HEAD[:7] + O_GLAD + O_HEAD[14:] if f == WAVE else O_HEAD
     return stack(*toes("q", "Q", (19, 24)), p(body, 15, 24, OWL), right, p(O_SLEEVE_L, 13, 25 + d, OWL),
-                 p(O_CUP, 16, 22 + d, OWL), p(turn(O_CUP), 28, 22 + d, OWL),
-                 Cv(N, N).line([(20, 25 + d), (24, 29 + d), (28, 25 + d)], LEG["n"]),
-                 p(O_TAG, 17, 28 + d, OWL, line=None), p(O_TUFT_L, 14, 5 + d, OWL), p(O_TUFT_R, 27, 5 + d, OWL), p(head, 16, 8 + d, OWL))
+                 p(O_TAG, 17, 28 + d, OWL, line=None), p(O_BRUSH, 29, 4 + d, OWL), p(O_TUFT_L, 14, 5 + d, OWL), p(O_TUFT_R, 27, 5 + d, OWL), p(head, 16, 8 + d, OWL))
 
 
 # ---------------------------------------------------------------- 떠돌이 장수 거북

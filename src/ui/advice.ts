@@ -287,7 +287,7 @@ export function dueFoe(b: Battle, u: Unit, skill: SkillId, links: ReturnType<typ
 }
 
 /** 불가살이를 고치기 전 세 턴 동안의 말. 상처가 아무는 것은 보고 나서야 안다 */
-const HOPELESS = ['26년 동안 아무도 이기지 못했다. 있는 힘껏 친다', '상처가 모두 아물었다. 뭔가 이상하다', '상처가 턴마다 아문다. 지금은 버틴다'];
+const HOPELESS = ['아무도 뚫지 못한 쇠껍질이다. 있는 힘껏 친다', '상처가 모두 아물었다. 뭔가 이상하다', '상처가 턴마다 아문다. 지금은 버틴다'];
 
 /** 체력이 이만큼 남은 동료부터 살린다 */
 const FAINT = 0.45;
@@ -547,7 +547,7 @@ export const stunSays = (b: Battle, to: Unit): string => `${josa(to.name, '은',
 export const belated = (b: Battle, id: SkillId): string | null => (SKILLS[id].swift && b.law?.id === 'slow' ? '차례가 거꾸로라 맨 나중에 걸린다. 이번 턴에는 덕을 보지 못한다' : null);
 /** 고친 내역마다 달라진 것과 써먹는 법 */
 function patched({ id, up, down, gains, loses }: Law): string {
-  const bug = (how: string): string => `${how} 때리면 버그가 쌓인다`;
+  const bug = (how: string): string => `${how} 때리면 얼룩이 진다`;
   switch (id) {
     case 'slow':
       return `느린 사람이 먼저 움직인다. ${bug('수비나 반격 자세로')}`;
@@ -796,7 +796,7 @@ function court(b: Battle, u: Unit, f: Unit, given: Orders, turn: Battle): string
     case 'patch':
       if (b.law) return patched(b.law);
       if (casts(f, rule.reads)) return canAct(f) ? '고친 내역을 읽는다. 다음 턴부터 세상이 바뀐다. 이번 턴은 마음 놓고 때린다' : '굳어 있어 고친 내역을 읽지 못한다. 이번 턴은 마음 놓고 때린다';
-      return `${rule.every}턴마다 고친 내역을 읽는다. 바뀐 것을 써먹어 때리면 버그가 쌓인다`;
+      return `${rule.every}턴마다 고친 내역을 읽는다. 바뀐 것을 써먹어 때리면 얼룩이 진다`;
     case 'boast': {
       // 척하는 턴인지는 여기서도 알려 주지 않는다. 머리 위의 말과 몸짓으로 가려낸다
       if (b.round - (f.mem.turned ?? 0) <= EARLY) return '척만 하는 턴이 있다. 머리 위의 말과 꼬리로 가린다. 그때 수비하거나 쉬지 않아야 풀이 죽는다';
@@ -844,7 +844,7 @@ export function boon(b: Battle, u: Unit, stance: StanceId, cmd: Command): string
   const { law } = b;
   // 함께 나서는 짝도 바뀐 것을 써먹는다
   const crew = cmd.kind === 'combo' ? [{ ...u, stance }, unitOf(b, cmd.mate)] : [{ ...u, stance }];
-  return rule?.kind === 'patch' && law && crew.some((x) => exploits(law, x, x.stance, cmd)) ? '버그' : undefined;
+  return rule?.kind === 'patch' && law && crew.some((x) => exploits(law, x, x.stance, cmd)) ? '얼룩' : undefined;
 }
 
 /** 부고의 날이 이만큼 남으면 알린다 */

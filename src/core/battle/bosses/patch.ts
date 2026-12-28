@@ -27,7 +27,7 @@ const lawText = (d: Patch, law: Law): string => {
   return law.id === 'job' ? `${says}: ${[...job(law.gains, '상향'), ...job(law.loses, '하향')].join(', ')}` : says;
 };
 
-/** 몇 턴마다 고친 내역을 읽는 왕. 다음 턴부터 다음 내역까지 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 버그가 쌓이고, 다 쌓이면 긴급 점검에 들어가 멎는다 */
+/** 몇 턴마다 고친 내역을 읽는 왕. 다음 턴부터 다음 내역까지 세상이 정말 그렇게 바뀐다. 바뀐 것을 써먹어 때리면 얼룩이 지고, 다 지면 종이를 갈러 들어가 멎는다 */
 export const patch = (d: Patch): BossRule => {
   /** 다음에 바꿀 것. 지금의 것이나 방금 되돌린 것과 다른 것을 고른다 */
   const draft = (b: Battle, u: Unit): Law => {
@@ -80,7 +80,7 @@ export const patch = (d: Patch): BossRule => {
         if (u.mem.gauge! < d.bugs) continue;
         b.law = null;
         Object.assign(u.mem, { left: 0, read: 0, undid: 1 + d.notes.findIndex((n) => n.id === law.id) });
-        slump(ev, u, 0, d.maint, `버그가 너무 많다! ${josa(u.name, '이', '가')} 긴급 점검에 들어가 고친 것이 모두 되돌아간다`, true);
+        slump(ev, u, 0, d.maint, `얼룩투성이다! ${josa(u.name, '이', '가')} 종이를 갈러 들어가 고친 것이 모두 되돌아간다`, true);
         return;
       }
     },

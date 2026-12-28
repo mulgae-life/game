@@ -53,7 +53,7 @@ export interface Atlas {
   /** 얼굴마다 표정의 차례 */
   faces: Record<string, string[]>;
   npcs: Record<string, number>;
-  /** 돌아온 이용자의 생김새. 줄 번호 */
+  /** 돌아온 사람의 생김새. 줄 번호 */
   users: Record<string, number>;
   worldmap: Record<string, [number, number]>;
   /** 제목 글씨의 크기 */

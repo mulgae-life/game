@@ -1,4 +1,4 @@
-import { ATLAS, bossSheet, costume, fieldFrame, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet } from '../assets';
+import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, MOB_POSES, mobSheet } from '../assets';
 import type { BossId, ClassId, Dir, MobId, Rank } from '../core/types';
 import type { Folk } from '../core/town';
 import { FIRST } from '../data/buddies';
@@ -20,7 +20,7 @@ const TALL = 44;
 
 /** 사냥터용 영웅 그림. 숨 쉬거나 말하는 칸이 없다 */
 export const heroLook = (cls: ClassId, dir: Dir = 'down', rank: Rank = 0): Look => ({ sheet: costume('heroes_field', rank), frame: fieldFrame(cls, dir, 0), oy: FOOT });
-/** 마을 사람과 이용자. 선 자세, 숨 쉬는 자세, 말하는 자세가 잇달아 있다 */
+/** 마을 사람과 돌아온 이웃. 선 자세, 숨 쉬는 자세, 말하는 자세가 잇달아 있다 */
 const personLook = (sheet: 'npcs' | 'users', row: number): Look => ({ sheet, frame: row * 3, oy: FOOT, breath: 1, talk: 2 });
 export const miniLook = (shadow?: number): Look => ({ sheet: 'mini', frame: 0, oy: FOOT, breath: 1, stride: [2, 3], shadow });
 
@@ -43,11 +43,10 @@ export function beatenLook(id: BossId | 'dragon'): { look: Look; tall: number } 
   return { look: beastLook(id, undefined, row), tall: talls?.[row] ?? tall };
 }
 
-/** 돌아온 이용자. id는 쪽지 번호나 손님 이름, 마을에 남은 사람이면 직업 */
+/** 돌아온 이웃. id는 쪽지 번호나 손님 이름 */
 export function userLook(id: string): Guise {
-  const look = id in HERO_ROW ? id : (NOTE_LOOK[id] ?? guestOf(id)?.look);
+  const look = NOTE_LOOK[id] ?? guestOf(id)?.look;
   if (!look) throw new Error(`생김새가 정해지지 않은 사람입니다: ${id}`);
-  if (look === 'gm') return [personLook('npcs', ATLAS.npcs.gm!), TALL, NAME_COLOR.npc];
   const row = ATLAS.users[look];
   return [row === undefined ? heroLook(look as ClassId) : personLook('users', row), TALL, NAME_COLOR.user];
 }
@@ -59,7 +58,7 @@ export const lordLook = (id: BossId | 'dragon'): Guise => (id === 'bulgasari' ? 
 export const buddyLook = (mob: MobId): { look: Look; tall: number } => (mob === FIRST.mob ? { look: miniLook(14), tall: 34 } : mobLook(mob));
 
 export function folkLook(f: Folk): Guise {
-  if (f.kind === 'npc') return [personLook('npcs', ATLAS.npcs[f.id]!), TALL, NAME_COLOR.npc];
+  if (f.kind === 'npc' || f.kind === 'clerk') return [personLook('npcs', ATLAS.npcs[f.id]!), TALL, NAME_COLOR.npc];
   if (f.kind === 'buddy') {
     const { look, tall } = buddyLook(f.id);
     return [look, tall, NAME_COLOR.user];

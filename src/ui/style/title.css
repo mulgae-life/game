@@ -1,4 +1,4 @@
-/* 게임 바깥: 첫 화면, 접속, 옛 PC의 회색 창, 만든 이야기 */
+/* 게임 바깥: 첫 화면, 앞이야기, 만든 이야기 */
 .title,
 .connect,
 .credits {
@@ -32,9 +32,6 @@
   font-size: var(--fs-s);
   text-align: center;
   text-shadow: 0 var(--u) 0 #0c1020;
-}
-.title-note b {
-  color: var(--brass-light);
 }
 .title-warn {
   width: fit-content;
@@ -298,110 +295,17 @@ input[type='text'] {
   -webkit-user-select: text;
 }
 
-/* ───────── 옛 PC의 회색 창 ───────── */
-
-.window.oldpc {
-  --grey: #c0c0c0;
-  --sheet: var(--grey);
-  --lacquer: #000;
-  width: min(max(calc(230 * var(--u) + 24px), 304px), calc(var(--safe-w) - 24px));
-  padding: calc(3 * var(--u));
-  border: 0;
-  background: var(--grey);
-  box-shadow: inset calc(-1 * var(--u)) calc(-1 * var(--u)) #000, inset var(--u) var(--u) #dfdfdf, inset calc(-2 * var(--u)) calc(-2 * var(--u)) #808080, inset calc(2 * var(--u)) calc(2 * var(--u)) #fff;
-  color: #000;
-}
-.window.oldpc[open] {
-  display: flex;
-  flex-direction: column;
-}
-.oldpc .window-title {
-  position: static;
-  justify-content: flex-start;
-  padding: calc(4 * var(--u)) calc(6 * var(--u));
-  background: linear-gradient(90deg, #000080 0 30%, #0c2c98 30% 55%, #1858b8 55% 80%, #2484d4 80%);
-  color: #fff;
-  font-size: var(--fs-s);
-  font-family: var(--ff-s);
-}
-.oldpc .plate {
-  border: 0;
-  border-image: none;
-  background: none;
-  color: inherit;
-}
-.oldpc .window-body {
-  --gap: calc(10 * var(--u));
-  max-height: none;
-  padding: calc(14 * var(--u)) calc(10 * var(--u)) calc(8 * var(--u));
-}
-.oldpc .window-shut {
-  --cross: calc(50% - 0.7 * var(--u)), #000 0 calc(50% + 0.7 * var(--u)), transparent 0;
-  top: calc(7 * var(--u));
-  right: calc(7 * var(--u));
-  width: calc(1.3 * var(--fs-s));
-  height: calc(1.3 * var(--fs-s));
-  background:
-    linear-gradient(45deg, transparent var(--cross)) center / 56% 56% no-repeat,
-    linear-gradient(-45deg, transparent var(--cross)) center / 56% 56% no-repeat,
-    var(--grey);
-  box-shadow: inset calc(-1 * var(--u)) calc(-1 * var(--u)) #000, inset var(--u) var(--u) #fff;
-}
-/* 글이 긴 단추에 폭을 더 준다 */
-.oldpc .window-foot {
-  grid-auto-columns: auto;
-}
-.oldpc .btn {
-  color: #000;
-}
-.oldpc .btn::before {
-  border: 0;
-  border-image: none;
-  background: var(--grey);
-  box-shadow: inset calc(-1 * var(--u)) calc(-1 * var(--u)) #000, inset var(--u) var(--u) #fff, inset calc(-2 * var(--u)) calc(-2 * var(--u)) #808080;
-}
-.oldpc .btn.main::before {
-  outline: var(--u) solid #000;
-}
-.oldpc .btn:active::before {
-  box-shadow: inset var(--u) var(--u) #000, inset calc(2 * var(--u)) calc(2 * var(--u)) #808080;
-}
-.oldpc .btn:focus-visible {
-  outline: var(--u) dotted #000;
-  outline-offset: calc(-5 * var(--u));
-}
-.oldpc-online {
-  padding: calc(8 * var(--u)) calc(10 * var(--u));
-  background: #fff;
-  box-shadow: inset var(--u) var(--u) #808080, inset calc(-1 * var(--u)) calc(-1 * var(--u)) #dfdfdf;
-}
-.oldpc .gear-sub {
-  color: #303030;
-}
-.queue-line b {
-  font-family: var(--ff-l);
-  font-size: var(--fs-l);
-}
-.bar-queue {
-  height: calc(14 * var(--u));
-  border: 0;
-  background: #fff;
-  box-shadow: inset var(--u) var(--u) #808080, inset calc(-1 * var(--u)) calc(-1 * var(--u)) #dfdfdf;
-  padding: calc(2 * var(--u));
-}
-.bar-queue .fill {
-  background: repeating-linear-gradient(90deg, #000080 0 calc(8 * var(--u)), transparent calc(8 * var(--u)) calc(10 * var(--u)));
-  transition: none;
-}
-
-/* ───────── 접속 중 ───────── */
+/* ───────── 앞이야기와 그림을 받는 동안 ───────── */
 
 .connect {
   z-index: 6;
   display: grid;
+  /* 낮은 화면에서는 글이 줄어들어 굴러가고, 진행률과 단추는 늘 보인다 */
+  grid-template-rows: minmax(0, max-content);
   align-content: center;
   justify-content: center;
   gap: calc(20 * var(--u));
+  padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom));
   background: #000;
   color: #b8c8b0;
 }
@@ -412,8 +316,10 @@ input[type='text'] {
   display: grid;
   gap: calc(8 * var(--u));
   align-content: start;
-  width: min(calc(200 * var(--u)), calc(100vw - 48px));
-  min-height: 9em;
+  width: min(calc(380 * var(--u)), calc(100vw - 48px));
+  min-height: min(9em, 40vh);
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 .connect-wait {
   min-height: 1.4em;
@@ -528,8 +434,7 @@ input[type='text'] {
 .cast.four {
   grid-template-columns: repeat(2, minmax(0, calc(150 * var(--u))));
 }
-.cast.four li:last-child {
-  grid-column: 1 / -1;
+.cast.four li:first-child {
   color: var(--brass-light);
 }
 /* 줄이 다 차지 않아도 가운데로 모이게 한다 */

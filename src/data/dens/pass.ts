@@ -60,7 +60,7 @@ const owlwood: DenDef<'owlwood'> = {
   },
   charm: 'owleye',
   gift: { name: '부엉이 눈', trues: true, desc: '공격이 빗나가지 않고, 가려진 예고까지 보인다' },
-  plea: { title: '창밖에서 누가 저를 세요', who: '양세는중', day: '2004.12.2', text: '잠이 안 와 양을 세는데 밖에서 누가 저를 세고 있어요. 올빼미 다섯 마리만 재워 주세요.', mob: 'owl', n: 5, reward: { coins: 500, items: { wine: 3 } }, thanks: '푹 잤습니다. 그런데 양이 한 마리 모자랍니다.' },
+  plea: { title: '창밖에서 누가 저를 세요', who: '양세는중', day: '그믐 46일째', text: '잠이 안 와 양을 세는데 밖에서 누가 저를 세고 있어요. 올빼미 다섯 마리만 재워 주세요.', mob: 'owl', n: 5, reward: { coins: 500, items: { wine: 3 } }, thanks: '푹 잤습니다. 그런데 양이 한 마리 모자랍니다.' },
 };
 
 const badgerden: DenDef<'badgerden'> = {
@@ -121,7 +121,7 @@ const badgerden: DenDef<'badgerden'> = {
   },
   charm: 'debtpaper',
   gift: { name: '빚 문서', owes: { fee: 12, times: 2 }, desc: '쓰러질 공격을 돈으로 막는다. 레벨의 {owes.fee}배를 치르고, 한 싸움에 {owes.times}번까지다.' },
-  plea: { title: '숟가락이 없어졌어요', who: '국에밥말아', day: '2003.8.21', text: '젓가락으로 국을 먹은 지 사흘째입니다. 족제비 다섯 마리만 털어 주세요.', mob: 'weasel', n: 5, reward: { coins: 520, items: { meat: 4 } }, thanks: '숟가락이 스물두 개 돌아왔습니다. 잔치를 해야겠습니다.' },
+  plea: { title: '숟가락이 없어졌어요', who: '국에밥말아', day: '그믐 18일째', text: '젓가락으로 국을 먹은 지 사흘째입니다. 족제비 다섯 마리만 털어 주세요.', mob: 'weasel', n: 5, reward: { coins: 520, items: { meat: 4 } }, thanks: '숟가락이 스물두 개 돌아왔습니다. 잔치를 해야겠습니다.' },
 };
 
 const bamboo: DenDef<'bamboo'> = {
@@ -184,7 +184,7 @@ const bamboo: DenDef<'bamboo'> = {
   },
   charm: 'mantisscythe',
   gift: { name: '사마귀 낫', shifts: 0.15, desc: '지난 턴과 다른 자세를 잡으면 {shifts%} 더 아프게 때린다' },
-  plea: { title: '죽순이 저를 캐려고 해요', who: '대나무밥집', day: '2005.4.23', text: '밥에 넣을 죽순을 캐러 갔다가 쫓겨 왔습니다. 여섯 뿌리만 부탁드려요.', mob: 'shoot', n: 6, reward: { coins: 520, items: { wine: 2, meat: 2 } }, thanks: '잘 받았습니다. 하나는 그새 자라서 문을 못 들어옵니다.' },
+  plea: { title: '죽순이 저를 캐려고 해요', who: '대나무밥집', day: '그믐 75일째', text: '밥에 넣을 죽순을 캐러 갔다가 쫓겨 왔습니다. 여섯 뿌리만 부탁드려요.', mob: 'shoot', n: 6, reward: { coins: 520, items: { wine: 2, meat: 2 } }, thanks: '잘 받았습니다. 하나는 그새 자라서 문을 못 들어옵니다.' },
 };
 
 const pinepass: DenDef<'pinepass'> = {
@@ -211,7 +211,7 @@ const pinepass: DenDef<'pinepass'> = {
     },
     woodpecker: {
       name: '딱따구리', level: 19, role: 'plain', spd: 15, row: 0, strike: 'slash', stances: { normal: 5, first: 2 }, skills: { drumpeck: 0.35 }, trait: { id: 'peck' }, bane: [{ bolt: 1.3 }], drop: { meat: 0.12 },
-      lore: ['바위에 이름을 새겨 준다. 세 글자가 넘으면 별명으로 새긴다.', '때릴 때마다 갑옷에 금이 가서 점점 아프다. 먼저 잡거나 정화로 메운다.'],
+      lore: ['바위에 이름을 새겨 준다. 세 글자가 넘으면 줄여서 새긴다.', '때릴 때마다 갑옷에 금이 가서 점점 아프다. 먼저 잡거나 정화로 메운다.'],
     },
   },
   king: 'hornking',
@@ -243,7 +243,7 @@ const pinepass: DenDef<'pinepass'> = {
   },
   charm: 'beetlehorn',
   gift: { name: '투구뿔', bores: 0.5, desc: '수비 자세와 껍데기가 막아 내는 몫을 {bores%} 뚫는다' },
-  plea: { title: '모닥불이 화를 내요', who: '야영은처음', day: '2004.10.9', text: '솔방울을 넣었더니 펑펑 튑니다. 여섯 개만 잡아 주세요. 이제 안 넣을게요.', mob: 'pinecone', n: 6, reward: { coins: 540, items: { talisman: 1 } }, thanks: '이제 장작만 땝니다. 장작은 말이 없어서 좋습니다.' },
+  plea: { title: '모닥불이 화를 내요', who: '야영은처음', day: '그믐 33일째', text: '솔방울을 넣었더니 펑펑 튑니다. 여섯 개만 잡아 주세요. 이제 안 넣을게요.', mob: 'pinecone', n: 6, reward: { coins: 540, items: { talisman: 1 } }, thanks: '이제 장작만 땝니다. 장작은 말이 없어서 좋습니다.' },
 };
 
 const cicadavale: DenDef<'cicadavale'> = {
@@ -301,7 +301,7 @@ const cicadavale: DenDef<'cicadavale'> = {
   },
   charm: 'drumstick',
   gift: { name: '북채', keeps: 30, desc: '합격기를 쓰고도 기세가 {keeps} 남는다' },
-  plea: { title: '내일이 시험입니다', who: '수험번호칠번', day: '2003.7.30', text: '매미가 안 그칩니다. 다섯 마리만 조용히 시켜 주세요. 제발요.', mob: 'cicada', n: 5, reward: { coins: 560, items: { wine: 3 } }, thanks: '조용해서 잠들어 버렸습니다. 시험은 내년에 봅니다.' },
+  plea: { title: '내일이 시험입니다', who: '일곱번째과거', day: '그믐 50일째', text: '매미가 안 그칩니다. 다섯 마리만 조용히 시켜 주세요. 제발요.', mob: 'cicada', n: 5, reward: { coins: 560, items: { wine: 3 } }, thanks: '조용해서 잠들어 버렸습니다. 시험은 내년에 봅니다.' },
 };
 
 const burntpass: DenDef<'burntpass'> = {
@@ -361,7 +361,7 @@ const burntpass: DenDef<'burntpass'> = {
   },
   charm: 'tigerember',
   gift: { name: '호랑이 불씨', fires: { by: 0.15, turns: 1 }, desc: '불이 {fires.by%} 더 아프고, 화상이 {fires.turns}턴 더 간다' },
-  plea: { title: '김장 마늘이 다 탔어요', who: '이번엔서른포기', day: '2006.11.18', text: '불도마뱀이 마늘 광 위에서 고구마를 굽고 있습니다. 다섯 마리만 쫓아 주세요.', mob: 'firelizard', n: 5, reward: { coins: 560, items: { meat: 4 } }, thanks: '고구마는 맛있었습니다. 마늘은 내년에 다시 심겠습니다.' },
+  plea: { title: '김장 마늘이 다 탔어요', who: '이번엔서른포기', day: '그믐 15일째', text: '불도마뱀이 마늘 광 위에서 고구마를 굽고 있습니다. 다섯 마리만 쫓아 주세요.', mob: 'firelizard', n: 5, reward: { coins: 560, items: { meat: 4 } }, thanks: '고구마는 맛있었습니다. 마늘은 내년에 다시 심겠습니다.' },
 };
 
 export const PASS = { owlwood, badgerden, bamboo, pinepass, cicadavale, burntpass };

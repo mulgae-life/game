@@ -59,7 +59,7 @@ const wolfden: DenDef<'wolfden'> = {
   },
   charm: 'wolfcollar',
   gift: { name: '늑대 목걸이', packs: 0.18, desc: '모두가 같은 자세를 잡은 턴에는 {packs%} 더 아프게 때린다' },
-  plea: { title: '밥그릇을 찾습니다', who: '빈밥그릇', day: '2003.11.6', text: '들개들이 온 동네 밥그릇을 모자로 쓰고 다녀요. 다섯 마리만 잡아서 벗겨 주세요.', mob: 'wilddog', n: 5, reward: { coins: 420, items: { meat: 3 } }, thanks: '밥그릇 다섯 개가 돌아왔습니다. 저희 집에는 개가 없는데요.' },
+  plea: { title: '밥그릇을 찾습니다', who: '빈밥그릇', day: '그믐 6일째', text: '들개들이 온 동네 밥그릇을 모자로 쓰고 다녀요. 다섯 마리만 잡아서 벗겨 주세요.', mob: 'wilddog', n: 5, reward: { coins: 420, items: { meat: 3 } }, thanks: '밥그릇 다섯 개가 돌아왔습니다. 저희 집에는 개가 없는데요.' },
 };
 
 const deerwood: DenDef<'deerwood'> = {
@@ -134,7 +134,7 @@ const deerwood: DenDef<'deerwood'> = {
   },
   charm: 'blossom',
   gift: { name: '꽃가지', spills: 0.3, desc: '한 사람을 고치면 곁의 사람도 그 {spills%}만큼 함께 낫는다' },
-  plea: { title: '밤마다 누가 비명을 질러요', who: '잠못드는밤', day: '2004.5.19', text: '무서워서 신고했더니 고라니래요. 여섯 마리만 목을 쉬게 해 주세요.', mob: 'waterdeer', n: 6, reward: { coins: 420, items: { wine: 3 } }, thanks: '조용합니다. 너무 조용해서 제가 한번 질러 봤습니다.' },
+  plea: { title: '밤마다 누가 비명을 질러요', who: '잠못드는밤', day: '그믐 41일째', text: '무서워서 관아에 알렸더니 고라니래요. 여섯 마리만 목을 쉬게 해 주세요.', mob: 'waterdeer', n: 6, reward: { coins: 420, items: { wine: 3 } }, thanks: '조용합니다. 너무 조용해서 제가 한번 질러 봤습니다.' },
 };
 
 const spiderwood: DenDef<'spiderwood'> = {
@@ -196,7 +196,7 @@ const spiderwood: DenDef<'spiderwood'> = {
   },
   charm: 'spool',
   gift: { name: '실타래', snares: 0.25, desc: '느려진 적을 {snares%} 더 아프게 때린다' },
-  plea: { title: '옷이 자꾸 생겨요', who: '옷장이꽉찼음', day: '2005.2.27', text: '자고 나면 누가 제 옷을 지어 놓고 갑니다. 소매가 여덟 개예요. 깡충거미 여섯 마리만 말려 주세요.', mob: 'jumper', n: 6, reward: { coins: 440, items: { talisman: 1 } }, thanks: '이제 소매가 두 개입니다. 장갑은 아직 네 켤레씩 옵니다.' },
+  plea: { title: '옷이 자꾸 생겨요', who: '옷장이꽉찼음', day: '그믐 41일째', text: '자고 나면 누가 제 옷을 지어 놓고 갑니다. 소매가 여덟 개예요. 깡충거미 여섯 마리만 말려 주세요.', mob: 'jumper', n: 6, reward: { coins: 440, items: { talisman: 1 } }, thanks: '이제 소매가 두 개입니다. 장갑은 아직 네 켤레씩 옵니다.' },
 };
 
 const chestnut: DenDef<'chestnut'> = {
@@ -265,7 +265,7 @@ const chestnut: DenDef<'chestnut'> = {
   },
   charm: 'burrthorn',
   gift: { name: '밤 가시', pricks: 0.3, desc: '가까이서 맞으면 받은 피해의 {pricks%}를 되돌려 준다' },
-  plea: { title: '굽던 밤이 걸어갔어요', who: '군밤장수아들', day: '2003.10.25', text: '아버지가 굽던 밤이 일어나서 나갔습니다. 밤송이 여섯만 도로 담아 주세요.', mob: 'burr', n: 6, reward: { coins: 440, items: { meat: 2, wine: 1 } }, thanks: '다섯이 돌아왔습니다. 하나는 아버지랑 장기를 두고 있습니다.' },
+  plea: { title: '굽던 밤이 걸어갔어요', who: '군밤장수아들', day: '그믐 15일째', text: '아버지가 굽던 밤이 일어나서 나갔습니다. 밤송이 여섯만 도로 담아 주세요.', mob: 'burr', n: 6, reward: { coins: 440, items: { meat: 2, wine: 1 } }, thanks: '다섯이 돌아왔습니다. 하나는 아버지랑 장기를 두고 있습니다.' },
 };
 
 const flowerbed: DenDef<'flowerbed'> = {
@@ -326,7 +326,7 @@ const flowerbed: DenDef<'flowerbed'> = {
   },
   charm: 'pollen',
   gift: { name: '꽃가루', dazes: { status: 'charm', turns: 1 }, desc: '치명타를 맞은 적이 {dazes.turns}턴 동안 홀린다. 주인과 왕, 제자리에 붙박인 것은 홀리지 않는다.' },
-  plea: { title: '해바라기가 저만 봐요', who: '햇님반장', day: '2002.7.14', text: '제 별명에 해가 들어가서 그런가 봐요. 부담스럽습니다. 다섯 송이만 고개를 돌려 주세요.', mob: 'sunflower', n: 5, reward: { coins: 460, items: { wine: 3 } }, thanks: '이제 아무도 저를 안 봅니다. 조금 서운합니다.' },
+  plea: { title: '해바라기가 저만 봐요', who: '햇님반장', day: '그믐 87일째', text: '제 이름에 해가 들어가서 그런가 봐요. 부담스럽습니다. 다섯 송이만 고개를 돌려 주세요.', mob: 'sunflower', n: 5, reward: { coins: 460, items: { wine: 3 } }, thanks: '이제 아무도 저를 안 봅니다. 조금 서운합니다.' },
 };
 
 const cliffnest: DenDef<'cliffnest'> = {
@@ -386,7 +386,7 @@ const cliffnest: DenDef<'cliffnest'> = {
   },
   charm: 'eaglefeather',
   gift: { name: '수리 깃', afar: 0.12, desc: '멀리서 치는 기술로 {afar%} 더 아프게 때린다' },
-  plea: { title: '연이 안 내려와요', who: '방패연', day: '2004.1.22', text: '벼랑에 걸린 연에 제비가 세를 들었습니다. 여섯 마리만 이사를 부탁드려요.', mob: 'martin', n: 6, reward: { coins: 460, items: { meat: 4 } }, thanks: '연이 돌아왔습니다. 안에 짐이 조금 남아 있습니다.' },
+  plea: { title: '연이 안 내려와요', who: '방패연', day: '그믐 31일째', text: '벼랑에 걸린 연에 제비가 세를 들었습니다. 여섯 마리만 이사를 부탁드려요.', mob: 'martin', n: 6, reward: { coins: 460, items: { meat: 4 } }, thanks: '연이 돌아왔습니다. 안에 짐이 조금 남아 있습니다.' },
 };
 
 const ginsengvale: DenDef<'ginsengvale'> = {
@@ -449,7 +449,7 @@ const ginsengvale: DenDef<'ginsengvale'> = {
   },
   charm: 'oldroot',
   gift: { name: '산삼 뿌리', broth: 0.35, desc: '산삼을 쓰면 곁의 사람도 모두 체력 {broth%}를 되찾는다' },
-  plea: { title: '더덕인 줄 알았는데', who: '심못봤다', day: '2005.9.9', text: '더덕을 캐 왔더니 까치살모사가 따라왔어요. 문 앞에서 제 걸음을 셉니다. 다섯 마리만 부탁합니다.', mob: 'pitviper', n: 5, reward: { coins: 480, items: { talisman: 2 } }, thanks: '갔습니다. 제가 여덟 걸음째 걷는 것을 보고 실망하면서요.' },
+  plea: { title: '더덕인 줄 알았는데', who: '심못봤다', day: '그믐 39일째', text: '더덕을 캐 왔더니 까치살모사가 따라왔어요. 문 앞에서 제 걸음을 셉니다. 다섯 마리만 부탁합니다.', mob: 'pitviper', n: 5, reward: { coins: 480, items: { talisman: 2 } }, thanks: '갔습니다. 제가 여덟 걸음째 걷는 것을 보고 실망하면서요.' },
 };
 
 export const VALE = { wolfden, deerwood, spiderwood, chestnut, flowerbed, cliffnest, ginsengvale };

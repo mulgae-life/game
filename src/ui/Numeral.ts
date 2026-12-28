@@ -1,9 +1,9 @@
 import { el } from './dom';
 import { digits } from './words';
 
-/** 크게 띄우는 숫자. 오르는 접속자 수와 자정까지 남은 초 */
+/** 크게 띄우는 숫자. 마지막 싸움에 모인 사람 수와 자정까지 남은 초 */
 export class Numeral {
-  /** 화면 한가운데에서 오르는 접속자 수 */
+  /** 화면 한가운데에서 오르는 사람 수 */
   readonly root = el('div', { class: 'numeral', attrs: { hidden: '', 'aria-hidden': 'true' } });
   /** 자정까지 남은 초를 한지에 먹으로 찍은 것. 외치는 사람들을 가리지 않게 비어 있는 대화 상자에 나온다 */
   readonly paper = el('div', { class: 'talk-stamp', attrs: { hidden: '', 'aria-hidden': 'true' } });
@@ -29,7 +29,7 @@ export class Numeral {
     const act = ++this.act;
     const ms = this.calm ? 0 : 900;
     this.root.hidden = false;
-    this.note.textContent = '명 접속 중';
+    this.note.textContent = '명이 모였다';
     const start = performance.now();
     for (let t = 0; t < 1; ) {
       t = ms === 0 ? 1 : Math.min(1, (performance.now() - start) / ms);

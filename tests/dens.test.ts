@@ -3,7 +3,7 @@ import { isRun } from '../src/app/storage';
 import { summon } from '../src/core/battle';
 import { gearStep } from '../src/core/loot';
 import { CHARM_OF, charmFrom, cleared, closeBattle, count, enter, flagged, floorOf, goTown, knownRegions, lordsDown, madeRegions, met, newRun, nextLoop, openBattle, openChest, openDens, openRegions, placeOf, regionOf, type Run } from '../src/core/run';
-import { clockOf, goalOf, markSeen, sceneFor, songOf } from '../src/core/story';
+import { dayOf, goalOf, markSeen, sceneFor, songOf } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, DEN_MOBS, denOf } from '../src/data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor } from '../src/data/floors';
@@ -41,14 +41,14 @@ describe('열리는 때', () => {
 
   it('곁 사냥터를 돌아도 이야기의 길은 그대로다', () => {
     const run = past();
-    const before = [run.reached, lordsDown(run), openRegions(run), clockOf(run)];
+    const before = [run.reached, lordsDown(run), openRegions(run), dayOf(run)];
     for (const id of densIn('meadow')) {
       enter(run, firstFloor(id));
       expect([floorOf(run).region, placeOf(run), run.field.mate, songOf(run)]).toEqual([id, REGIONS[id].name, null, 'meadow']);
       win(run, lord(run));
       goTown(run);
     }
-    expect([run.reached, lordsDown(run), openRegions(run), clockOf(run)]).toEqual(before);
+    expect([run.reached, lordsDown(run), openRegions(run), dayOf(run)]).toEqual(before);
     expect(cleared(run)).toBe(false);
     expect(run.beaten).toEqual(['tusk', ...densIn('meadow').map((id) => REGIONS[id].boss)]);
   });

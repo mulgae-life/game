@@ -10,6 +10,7 @@ import type { Plate } from '../scale';
 import { flairOf, MOB_ACTS } from './battle/acts';
 import { Effects, SWAY } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
+import { Rival } from './battle/Rival';
 import { bodyOf, Fighter, type Body, type Pose, type Spot } from './battle/Fighter';
 import { Replay, type PlayHooks } from './battle/Replay';
 import { FRONT, beside, lead, stand, throne, yardOf, type Ground } from './battle/stand';
@@ -76,6 +77,24 @@ export class BattleScene extends Phaser.Scene {
     back: () => Math.min(...[...this.views.values()].filter((v) => v.side === 'ally').map((v) => v.home.x)),
     strip: (name, x, y, depth) => void this.fx.strip(name, x, y, { depth }),
     shake: (ms, strength) => this.fx.shake(ms, strength),
+  });
+  readonly rival = new Rival(this, {
+    gap: (head) => {
+      const [mine, foes] = (['ally', 'enemy'] as const).map((side) => [...this.views.values()].filter((v) => v.side === side));
+      const [left, right] = [Math.max(...mine!.map((v) => v.home.x)), Math.min(...foes!.map((v) => v.home.x - v.body.wide[0]))];
+      // 위쪽 판에 머리가 가려지지 않게 내려서되, 불가살이보다 앞으로 나오지는 않는다
+      const lid = Math.max(0, ...this.plates().map((p) => p.bottom)) / this.scale.zoom;
+      const ground = this.bg[0]!.y - this.bg[0]!.height + HORIZON + 30;
+      return { x: Math.round((left + right) / 2), y: Math.round(Math.max(ground, Math.min(lid + head, ...foes!.map((v) => v.home.y)))) };
+    },
+    me: () => {
+      const { cls } = [...this.views.values()].find((v) => v.uid === 'me')!;
+      return { cls: cls!, rank: this.ranks[cls!] ?? 0 };
+    },
+    strip: (name, x, y, depth) => void this.fx.strip(name, x, y, { depth }),
+    shake: (ms, strength) => this.fx.shake(ms, strength),
+    lend: () => this.crowd.leave('dokkaebi'),
+    calm: () => this.fx.calm,
   });
   /** 와 준 사람들을 보는 중이면 대화 상자가 덮는 높이(도트). 싸움판을 보고 있으면 null */
   private watching: number | null = null;
@@ -177,6 +196,7 @@ export class BattleScene extends Phaser.Scene {
     this.replay.reset();
     this.fx.rush = false;
     this.crowd.reset();
+    this.rival.reset();
     this.watching = null;
     this.skyward = false;
     this.cameras.main.setScroll(0, 0);
@@ -252,6 +272,7 @@ export class BattleScene extends Phaser.Scene {
     this.fx.fit();
     for (const v of this.views.values()) this.rehome(v);
     this.crowd.place();
+    this.rival.place();
     if (this.watching !== null) {
       const at = this.crowd.lookout(this.watching, this.skyward);
       this.cameras.main.setScroll(at.x, at.y);
@@ -524,7 +545,8 @@ export class BattleScene extends Phaser.Scene {
 
   hop(who: Speaker | null): void {
     const v = who ? this.find(who) : null;
-    if (who && !v) this.crowd.bob(who);
+    if (who === 'mirror' || who === 'sangun') this.rival.bob();
+    else if (who && !v) this.crowd.bob(who);
     if (!v || v.busy || v.down) return;
     this.tweens.add({ targets: v.sprite, y: v.home.y - 5, duration: 90, yoyo: true, onComplete: () => !v.busy && v.settle() });
   }

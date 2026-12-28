@@ -613,7 +613,7 @@ describe('세상을 고치는 왕의 글', () => {
     expect(near(sum(damage(still(swapped.b, { warrior: hit(swapped.f, 'guard') }), swapped.f)), assault, 0.02)).toBe(true);
   });
 
-  it.each(LAWS)('$id: 버그라고 표시된 수로 때리면 버그가 쌓이고, 표시가 없는 수로는 쌓이지 않는다', (law) => {
+  it.each(LAWS)('$id: 얼룩이라고 표시된 수로 때리면 얼룩이 쌓이고, 표시가 없는 수로는 쌓이지 않는다', (law) => {
     const wrong: string[] = [];
     let marked = 0;
     for (const stance of ['normal', 'assault', 'guard', 'first'] as const) for (const [cls, skill] of [['warrior', null], ['mage', null], ['warrior', 'quake'], ['mage', 'fire'], ['mage', 'meteor'], ['taoist', 'heal']] as const) {
@@ -621,10 +621,10 @@ describe('세상을 고치는 왕의 글', () => {
       const u = hero(b, cls);
       const order = skill ? cast(u, skill, skill === 'heal' ? u : f, 1, stance) : hit(f, stance);
       const label = boon(b, u, stance, order.cmd.kind === 'skill' ? { ...order.cmd, target: f.uid } : order.cmd);
-      if (label !== undefined) expect(label).toBe('버그');
+      if (label !== undefined) expect(label).toBe('얼룩');
       still(b, { [cls]: order });
       const up = dialOf(f)!.now;
-      if (up !== Number(label !== undefined)) wrong.push(`${stance} ${cls} ${skill ?? '공격'}: 표시 ${label ?? '없음'}, 버그 ${up}`);
+      if (up !== Number(label !== undefined)) wrong.push(`${stance} ${cls} ${skill ?? '공격'}: 표시 ${label ?? '없음'}, 얼룩 ${up}`);
       marked += Number(label !== undefined);
     }
     expect(marked).toBeGreaterThan(1);
@@ -644,13 +644,13 @@ describe('세상을 고치는 왕의 글', () => {
     }
   });
 
-  it('함께 나설 짝이 바뀐 것을 써먹어도 버그가 쌓이므로, 그 합격기에도 버그를 표시한다', () => {
+  it('함께 나설 짝이 바뀐 것을 써먹어도 얼룩이 쌓이므로, 그 합격기에도 얼룩을 표시한다', () => {
     const { b, f } = under(note('job', { gains: 'rogue', loses: 'taoist' }));
     const cmd: Command = { kind: 'combo', combo: 'cross', mate: 'rogue', target: f.uid };
     const label = boon(b, hero(b, 'warrior'), 'normal', cmd);
     still(b, { warrior: does(cmd) });
     expect(dialOf(f)!.now).toBe(1);
-    expect(label).toBe('버그');
+    expect(label).toBe('얼룩');
   });
 
   it('앞사람이 왕을 굳히기로 했으면, 고친 내역을 읽는다고 하지 않는다', () => {
@@ -674,7 +674,7 @@ describe('세상을 고치는 왕의 글', () => {
   it('천벌로 무너져도 세상은 바뀐 그대로라, 고친 내역부터 말한다', () => {
     const { b, f } = under(note('basic'));
     f.status.broken = 2;
-    expect(read(b)).toContain('기본 공격으로 때리면 버그가 쌓인다');
+    expect(read(b)).toContain('기본 공격으로 때리면 얼룩이 진다');
   });
 });
 

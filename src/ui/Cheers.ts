@@ -4,11 +4,11 @@ import { el } from './dom';
 const LINES = 6;
 const STAY = 5200;
 
-/** 모두에게 외치는 말과 접속 알림. 옛 게임의 대화 줄처럼 화면 아래쪽에 쌓였다가 사라진다 */
+/** 모두에게 외치는 말. 화면 아래쪽에 쌓였다가 사라진다 */
 export class Cheers {
   readonly root = el('div', { class: 'cheers', attrs: { 'aria-live': 'polite' } });
 
-  /** name이 없으면 서버가 알리는 말이다 */
+  /** name이 없으면 누가 한 말이 아니라 알리는 말이다 */
   add(text: string, name = ''): void {
     const line = el('p', name ? '' : 'server', name && el('b', '', name), text);
     this.root.append(line);

@@ -7,8 +7,8 @@ import { glide } from '../glide';
 import { lordLook, userLook, type Guise } from '../looks';
 import type { Spot } from './Fighter';
 
-/** 마을에서 따라나선 사람과 이름이 불려 온 네 사람. 맨 앞줄에 띄엄띄엄 선다 */
-const FRONT = 5;
+/** 이름이 불려 온 네 사람. 맨 앞줄에 띄엄띄엄 선다 */
+const FRONT = 4;
 /** 뒤에 설 수 있는 사람 수와 그 사이(도트) */
 const MOST = 26;
 const GAP = 15;
@@ -59,7 +59,7 @@ const lordly = (id: string): id is BossId => isBoss(id as BossId);
 /** 마지막 싸움에 와 준 사람들. 우리 편 뒤, 땅이 시작하는 줄을 따라 늘어선다 */
 export class Crowd {
   private list: Stander[] = [];
-  /** 얼굴이 보이지 않게 멀리 선 사람들. 접속자가 늘 때마다 한 줄씩 는다 */
+  /** 얼굴이 보이지 않게 멀리 선 사람들. 사람이 몰려올 때마다 한 줄씩 는다 */
   private far: Phaser.GameObjects.Sprite[][] = [];
   private dragon: Phaser.GameObjects.Sprite | null = null;
   private beat: Phaser.Time.TimerEvent | null = null;
@@ -187,6 +187,12 @@ export class Crowd {
     const left = scrollX + t.width / 2 + 2;
     t.setPosition(Math.round(Math.min(scrollX + this.scene.scale.width - t.width / 2 - 2, Math.max(left, x))), Math.round(Math.max(scrollY + t.height + 4, y - 2)));
     this.scene.tweens.add({ targets: t, alpha: 0, delay: 1900, duration: 300, onComplete: () => t.destroy() });
+  }
+
+  /** 응원하던 사람이 싸움판으로 나간다. 다시 부르면(add) 돌아와 선다 */
+  leave(id: string): void {
+    this.list.find((s) => s.id === id)?.sprite.destroy();
+    this.list = this.list.filter((s) => s.id !== id);
   }
 
   /** 멀리 선 사람들이 rows줄이 될 때까지 오른쪽부터 차례로 늘어선다 */

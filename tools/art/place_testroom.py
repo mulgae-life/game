@@ -1,4 +1,4 @@
-"""운영자의 시험장(끝을 못 낸 왕이 서 있는 무대 뒤 창고)의 타일, 소품, 전투 배경을 그린다.
+"""하늘문 서기의 그림방(끝을 못 낸 왕이 서 있는 무대 뒤 창고)의 타일, 소품, 전투 배경을 그린다.
 
 실행: python3 tools/art/place_testroom.py [미리보기 폴더]
 - 출력: public/assets/의 tiles_testroom·props_testroom(png)와 bg_testroom.png, tools/art/sheets/의 json
@@ -420,27 +420,32 @@ def boxes() -> Cv:
     return ink(cv)
 
 
-def cup(cv: Cv, x: int, y: int, c: tuple[str, str], sticks: bool = False) -> None:
-    """컵라면 하나. (x, y)는 아가리의 왼쪽 위"""
+def bowls(cv: Cv, x: int, y: int, n: int, spoon: bool = False) -> None:
+    """포개 둔 떡국 그릇. (x, y)는 맨 위 그릇의 왼쪽 위"""
     one = Cv(cv.w, cv.h)
-    if sticks:
-        one.line([(x + 1, y), (x + 6, y - 6)], PINE[4]).line([(x + 3, y), (x + 8, y - 5)], PINE[2])
-    one.poly([(x, y), (x + 6, y), (x + 5, y + 6), (x + 1, y + 6)], IVORY[3]).rect(x, y, 7, 1, WHITE).rect(x + 1, y + 2, 5, 2, c[0]).px(x + 5, y + 2, c[1]).px(x + 5, y + 3, c[1]).line([(x + 5, y + 1), (x + 5, y + 6)], IVORY[1])
+    for k in range(n - 1, -1, -1):
+        t = y + k * 3
+        one.poly([(x, t), (x + 9, t), (x + 7, t + 5), (x + 2, t + 5)], IVORY[2]).rect(x, t, 10, 1, WHITE).rect(x + 1, t + 2, 7, 1, BLUE[2]).line([(x + 9, t + 1), (x + 7, t + 5)], IVORY[0])
+    one.rect(x + 1, y, 8, 1, IVORY[0]).rect(x + 2, y, 3, 1, WHITE)
+    if spoon:
+        one.line([(x + 6, y), (x + 11, y - 6)], BRASS[1]).line([(x + 6, y - 1), (x + 10, y - 6)], BRASS[3])
     over(cv, one)
 
 
 def desk(k: int) -> Cv:
-    """운영자의 책상. 배불뚝이 화면에 남빛 창이 떠 있고 장마다 줄이 바뀐다"""
+    """서기의 책상. 세워 둔 화판에 산을 그리는 중이고 장마다 한 봉우리씩 칠해진다"""
     w, h = 54, 44
     cv = Cv(w, h)
     # 다리와 서랍
     cv.rect(5, 29, 3, 13, PINE[1]).rect(5, 29, 1, 13, PINE[3]).rect(8, 29, 24, 9, HAIR[0]).rect(8, 36, 24, 2, PINE[1])
     cv.rect(32, 28, 17, 14, INK).rect(33, 29, 15, 12, PINE[2]).rect(33, 29, 1, 12, PINE[4])
     for b in (30, 36):
-        cv.rect(34, b, 13, 5, PINE[3]).rect(34, b, 13, 1, PINE[5]).rect(34, b + 4, 13, 1, PINE[1]).rect(39, b + 2, 3, 1, STEEL[1])
-    # 책상 밑의 휴지통과 구긴 종이
+        cv.rect(34, b, 13, 5, PINE[3]).rect(34, b, 13, 1, PINE[5]).rect(34, b + 4, 13, 1, PINE[1]).rect(39, b + 2, 3, 1, BRASS[2])
+    # 책상 밑의 종이 바구니와 구긴 종이
     one = Cv(w, h)
-    one.poly([(13, 34), (22, 34), (21, 42), (14, 42)], STEEL[2]).rect(13, 34, 10, 1, STEEL[4]).rect(20, 35, 2, 7, STEEL[1]).rect(16, 36, 1, 5, STEEL[3])
+    one.poly([(13, 34), (22, 34), (21, 42), (14, 42)], CARD[3]).rect(13, 34, 10, 1, CARD[5]).rect(20, 35, 2, 7, CARD[1])
+    for j in range(36, 42, 2):
+        one.rect(14, j, 6, 1, CARD[2])
     over(cv, one)
     one = Cv(w, h)
     ball(one, 17, 32, 3, 2.6, CLOTH, 0.1)
@@ -448,40 +453,42 @@ def desk(k: int) -> Cv:
     over(cv, one)
     # 상판
     cv.rect(2, 26, 50, 3, PINE[3]).rect(2, 25, 50, 1, PINE[5]).rect(2, 28, 50, 1, PINE[0])
-    # 화면
+    # 화판과 그리다 만 그림
     one = Cv(w, h)
-    one.poly([(35, 5), (40, 8), (40, 20), (35, 23)], IVORY[1]).line([(40, 8), (40, 20)], IVORY[0])
-    one.rect(14, 3, 22, 20, IVORY[2]).rect(14, 3, 22, 1, IVORY[3]).rect(14, 3, 1, 20, IVORY[3]).rect(14, 22, 22, 1, IVORY[0]).rect(35, 4, 1, 19, IVORY[1])
-    one.rect(19, 23, 12, 2, IVORY[1]).rect(17, 24, 16, 1, IVORY[0])
+    one.line([(16, 24), (19, 2)], PINE[1]).line([(35, 24), (32, 2)], PINE[1])
+    one.rect(13, 3, 25, 19, PINE[2]).rect(13, 3, 25, 1, PINE[4]).rect(13, 3, 1, 19, PINE[4]).rect(13, 21, 25, 1, PINE[0]).rect(13, 22, 25, 2, PINE[3])
     over(cv, one)
-    scr = [BLUE[1], BLUE[2]][k]
-    cv.rect(16, 5, 18, 14, INK).rect(17, 6, 16, 12, scr).rect(17, 6, 16, 2, [BLUE[4], FOXF[3]][k]).px(31, 6, RED[2])
-    lines = (((18, 9, 7, 0), (20, 11, 9, 1), (20, 13, 5, 2), (18, 15, 10, 0)), ((18, 9, 10, 0), (18, 11, 6, 2), (20, 13, 9, 1), (20, 15, 3, 0)))[k]
-    for a, b, ln, c in lines:
-        cv.rect(a, b, ln, 1, (FOXF[3], HEAL[2], FIRE[3])[c])
-    cv.rect((29, 24)[k], 15, 2, 2, WHITE)
-    cv.rect(32, 20, 2, 1, HEAL[2] if k == 0 else FIRE[3]).rect(17, 20, 6, 1, IVORY[1])
-    # 화면 빛이 상판에 어린다
-    cv.rect(17 + k, 25, 15 - k, 1, FOXF[3]).rect(18, 26, 10, 1, BLUE[4] if k else PINE[4])
-    # 화면 옆에 붙은 쪽지
+    cv.rect(15, 5, 21, 15, IVORY[3]).rect(15, 19, 21, 1, IVORY[1])
+    cv.rect(15, 5, 21, 5, BLUE[4]).rect(15, 9, 21, 1, FOXF[3]).oval(29, 6, 4, 4, RED[3])
+    far, near = clipped_hill(15, 36, ((20, 9), (28, 12))), clipped_hill(15, 36, ((25, 12), (34, 10)))
+    for x, y in far:
+        cv.rect(x, y, 1, 20 - y, TEAL[2]).px(x, y, TEAL[3])
+    if k:
+        for x, y in near:
+            cv.rect(x, y + 2, 1, 18 - y, GRASS[2]).px(x, y + 2, GRASS[3])
+    else:
+        for x, y in near[::2]:
+            cv.px(x, y + 2, STEEL[2])
+    # 화판에 기댄 붓이 칠하는 자리로 옮겨 간다
+    bx = (22, 31)[k]
     one = Cv(w, h)
-    note(one, 33, 2, 0, 6, 6, 1)
+    one.line([(bx + 2, 13), (bx + 8, 5)], PINE[4]).line([(bx + 3, 13), (bx + 9, 5)], PINE[2]).rect(bx, 13, 3, 3, GRASS[1]).px(bx, 16, GRASS[2])
     over(cv, one)
-    # 자판과 식은 커피
+    # 화판 귀에 붙은 쪽지
     one = Cv(w, h)
-    one.poly([(17, 25), (31, 25), (33, 28), (16, 28)], IVORY[2]).rect(17, 25, 14, 1, IVORY[3])
+    note(one, 35, 1, 0, 6, 6, 1)
     over(cv, one)
-    for a in range(18, 31, 2):
-        cv.px(a, 26, STEEL[2]).px(a + 1, 27, STEEL[2])
-    # 줄지어 선 컵라면
-    cup(cv, 42, 12, (RED[2], RED[1]), True)
-    cup(cv, 39, 19, (RED[2], RED[1]))
-    cup(cv, 46, 19, (FOX[2], FOX[1]))
+    # 벼루와 먹
     one = Cv(w, h)
-    one.rect(5, 19, 6, 6, BLUE[3]).rect(5, 19, 1, 6, BLUE[4]).rect(10, 19, 1, 6, BLUE[2]).rect(5, 19, 6, 1, IVORY[3]).rect(6, 19, 4, 1, ROCK[0]).rect(3, 20, 2, 1, BLUE[3]).rect(2, 21, 1, 2, BLUE[3]).rect(3, 23, 2, 1, BLUE[2])
+    one.poly([(17, 25), (31, 25), (33, 28), (16, 28)], ROCK[1]).rect(17, 25, 14, 1, ROCK[3]).rect(20, 26, 9, 1, INK).px(21, 26, STEEL[3])
     over(cv, one)
+    # 밤새 비운 떡국 그릇
+    bowls(cv, 41, 16, 3, True)
+    # 붓꽂이
     one = Cv(w, h)
-    one.rect(9, 21, 4, 5, IVORY[3]).rect(12, 21, 1, 5, IVORY[1]).rect(9, 21, 4, 1, ROCK[1])
+    for a, t, c in ((4, 12, RED[1]), (6, 10, GRASS[1]), (9, 13, BLUE[1])):
+        one.line([(a, 19), (a, t + 3)], PINE[4]).rect(a - 1, t, 2, 3, c)
+    one.rect(3, 18, 8, 8, BLUE[3]).rect(3, 18, 1, 8, BLUE[4]).rect(10, 18, 1, 8, BLUE[1]).rect(3, 18, 8, 1, IVORY[3]).rect(4, 22, 6, 1, IVORY[2])
     over(cv, one)
     # 상판에서 늘어진 할 일 띠
     one = Cv(w, h)
@@ -490,67 +497,55 @@ def desk(k: int) -> Cv:
     return ink(cv)
 
 
+def clipped_hill(x0: int, x1: int, peaks: tuple[tuple[int, int], ...]) -> list[tuple[int, int]]:
+    """작은 그림 속의 능선. 칸마다의 높이"""
+    return [(x, round(min(p[1] + abs(x - p[0]) * 0.62 for p in peaks))) for x in range(x0, x1)]
+
+
 def beacon(k: int) -> Cv:
-    """붉은 경광등. 장마다 도는 불빛이 앞과 옆을 번갈아 비춘다"""
+    """늦게까지 켜 두는 붉은 등롱. 장마다 불꽃이 일렁인다"""
     w, h = 18, 38
     cv = Cv(w, h)
-    # 세 발과 줄무늬 기둥
+    # 세 발과 새끼줄을 감은 기둥
     one = Cv(w, h)
-    one.poly([(3, 36), (6, 32), (11, 32), (14, 36)], RUBBER[3]).rect(3, 35, 12, 1, RUBBER[4]).rect(3, 36, 12, 1, RUBBER[1]).line([(6, 32), (11, 32)], STEEL[2])
+    one.poly([(3, 36), (6, 32), (11, 32), (14, 36)], PINE[2]).rect(3, 35, 12, 1, PINE[4]).rect(3, 36, 12, 1, PINE[0]).line([(6, 32), (11, 32)], PINE[4])
     over(cv, one)
     one = Cv(w, h)
-    for j in range(15, 33):
+    one.rect(7, 16, 4, 17, PINE[2]).rect(7, 16, 1, 17, PINE[4]).rect(10, 16, 1, 17, PINE[1])
+    for j in range(20, 28):
         for i in range(6, 12):
-            c = (i + j) // 3 % 2
-            one.px(i, j, (BRASS[3] if i < 9 else BRASS[2]) if c else (HAIR[1] if i == 6 else INK))
+            one.px(i, j, CARD[5] if (i + j) % 3 else CARD[3])
     over(cv, one)
-    # 등받이와 유리 갓
+    # 등롱
     one = Cv(w, h)
-    one.rect(4, 13, 10, 3, STEEL[1]).rect(4, 13, 10, 1, STEEL[3]).rect(12, 14, 2, 2, STEEL[0])
+    turned(one, 8.5, [(3, 2.6), (5, 5.2), (9, 6), (13, 5.2), (15, 2.6)], [RED[1], RED[2], RED[2], RED[3], FIRE[3]], 9560, 0.0, 0)
+    one.rect(5, 2, 8, 1, BRASS[2]).rect(5, 16, 8, 1, BRASS[1]).rect(8, 0, 2, 2, BRASS[1])
     over(cv, one)
-    one = Cv(w, h)
-    turned(one, 8.5, [(5, 2.2), (6, 3.4), (8, 4), (12, 4)], [RED[1], RED[2], RED[2], RED[3], FIRE[3]], 9560, 0.35 if k == 0 else -0.35, 0)
-    over(cv, one)
-    if k == 0:
-        cv.rect(7, 7, 4, 5, FIRE[3]).rect(8, 8, 2, 4, WHITE)
-        for a, b in (((8, 1), (8, 3)), ((9, 1), (9, 3)), ((2, 2), (4, 4)), ((15, 2), (13, 4)), ((1, 9), (2, 9)), ((15, 9), (16, 9))):
-            cv.line([a, b], RED[3])
-    else:
-        cv.rect(5, 7, 2, 5, RED[3]).rect(5, 8, 1, 3, FIRE[3]).rect(10, 7, 1, 4, RED[2])
-        cv.line([(1, 6), (3, 7)], RED[2]).line([(1, 10), (2, 10)], RED[2])
-    # 불빛 줄에는 외곽선을 두르지 않는다
-    body = cut(cv, ~(np.add.outer(np.arange(h), np.zeros(w)) >= 4) | (np.abs(np.add.outer(np.zeros(h), np.arange(w)) - 8.5) > 6) & (np.add.outer(np.arange(h), np.zeros(w)) < 13))
-    out = ink(body)
-    base = out.copy()
-    out = Cv(w, h)
-    out.paste(cv, 0, 0).paste(base, 0, 0)
-    return out
+    # 불꽃과 종이로 비치는 빛
+    cv.oval(5, 6, 8, 7, FIRE[2]).oval(6, 7, 6, 5, FIRE[3])
+    cv.rect(8 - k, 7 + k, 2, 4, WHITE).px(8 + k, 6 + k, FIRE[4])
+    for x in (5, 12):
+        cv.line([(x, 4), (x, 14)], RED[1])
+    return ink(cv)
 
 
 def cables() -> Cv:
-    """뒤엉킨 전선 뭉치와 구멍이 모자란 콘센트"""
+    """뒤엉킨 색실과 실패. 하늘과 땅을 꿰매는 데 쓴다"""
     w, h = 46, 28
     cv = Cv(w, h)
-    dark, amber, mint, pink = (INK, STEEL[0], STEEL[2]), (FOX[1], FOX[2], FOX[3]), (TEAL[1], TEAL[2], TEAL[3]), (RED[1], RED[2], RED[3])
+    dark, amber, mint, pink = (BLUE[0], BLUE[1], BLUE[3]), (FOX[1], FOX[2], FOX[3]), (TEAL[1], TEAL[2], TEAL[3]), (RED[1], RED[2], RED[3])
     cable(cv, [(3, 22), (6, 12), (15, 6), (24, 10), (20, 19), (9, 19), (8, 11), (18, 9), (29, 15)], dark)
     cable(cv, [(2, 16), (10, 23), (22, 18), (24, 8), (15, 3), (6, 8), (12, 16), (27, 20)], amber)
     cable(cv, [(12, 24), (4, 14), (12, 11), (20, 14), (28, 6), (36, 4), (42, 9)], mint)
     cable(cv, [(16, 23), (22, 12), (12, 7), (18, 2), (27, 4), (30, 13), (33, 16)], pink)
-    # 콘센트. 구멍 넷에 다섯을 꽂으려 했다
-    one = Cv(w, h)
-    one.poly([(18, 17), (41, 17), (44, 25), (16, 25)], IVORY[3]).rect(18, 17, 24, 1, WHITE).poly([(16, 24), (44, 24), (44, 26), (16, 26)], IVORY[1])
-    over(cv, one)
-    for k, a in enumerate((20, 26, 32)):
-        cv.oval(a, 19, 5, 4, IVORY[1]).px(a + 1, 21, INK).px(a + 3, 21, INK)
-    for a, b, c in ((25, 14, amber), (31, 12, pink)):
+    # 나무 실패 셋
+    for x, y, c in ((25, 13, pink), (35, 11, mint), (30, 18, amber)):
         one = Cv(w, h)
-        one.rect(a, b, 5, 7, c[1]).rect(a, b, 1, 7, c[2]).rect(a + 4, b, 1, 7, c[0]).rect(a + 1, b + 7, 1, 1, STEEL[4]).rect(a + 3, b + 7, 1, 1, STEEL[4])
+        one.rect(x, y, 9, 2, PINE[4]).rect(x, y + 7, 9, 2, PINE[3]).rect(x, y, 9, 1, PINE[5]).rect(x, y + 8, 9, 1, PINE[1])
+        one.rect(x + 1, y + 2, 7, 5, c[1]).rect(x + 1, y + 2, 7, 1, c[2]).rect(x + 1, y + 4, 7, 1, c[0]).rect(x + 1, y + 6, 7, 1, c[0])
         over(cv, one)
-    cv.rect(38, 19, 4, 4, INK).rect(38, 19, 3, 3, RED[2]).px(38, 19, FIRE[3])
-    # 갈 곳을 잃은 플러그
-    one = Cv(w, h)
-    one.rect(38, 9, 6, 4, mint[1]).rect(38, 9, 6, 1, mint[2]).rect(38, 12, 6, 1, mint[0]).rect(39, 13, 1, 3, STEEL[4]).rect(42, 13, 1, 3, STEEL[4])
-    over(cv, one)
+    # 실 끝에 꿴 바늘
+    cv.line([(38, 3), (45, 10)], STEEL[4]).px(39, 3, WHITE)
     return ink(cv)
 
 

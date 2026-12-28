@@ -1,7 +1,7 @@
 import { CLASSES } from '../data/classes';
 import { MOBS } from '../data/mobs';
-import { NPCS } from '../data/town';
-import type { Choice, Emote, Show, Speaker, Step } from '../data/story/step';
+import { CLERK, NPCS } from '../data/town';
+import type { Choice, Emote, Faced, Show, Speaker, Step, Wave } from '../data/story/step';
 import type { ClassId, Rank } from '../core/types';
 import { button, el, keycap, keyOf } from './dom';
 import { bust } from './sprite';
@@ -14,8 +14,8 @@ export interface TalkStage {
   emote(who: Speaker, kind: Emote): void;
   shake(): void;
   flash(): void;
-  /** 접속자 수가 여기까지 오른다. quick이면 숫자만 바꾼다 */
-  online(n: number, quick: boolean): Promise<void>;
+  /** 마지막 싸움에 사람이 몰려온다. quick이면 세워만 둔다 */
+  gather(wave: Wave, quick: boolean): Promise<void>;
   dark(on: boolean): void;
   show(what: Show, quick: boolean): Promise<void>;
   /** 싸움터 뒤쪽에 누가 와서 선다 */
@@ -46,15 +46,15 @@ const GUARD = 600;
 const PAUSE: Record<string, number> = { '.': 5, ',': 4, '…': 5, '!': 6, '?': 6, '\n': 6 };
 /** 말하는 이마다 글자 소리의 높이가 다르다 */
 const VOICE: Partial<Record<Speaker, [string, number]>> = {
-  warrior: ['type_low', 1], rogue: ['type_mid', 0.94], mage: ['type_high', 1.08], taoist: ['type_mid', 1.06], gm: ['type_mid', 1.15],
+  warrior: ['type_low', 1], rogue: ['type_mid', 0.94], mage: ['type_high', 1.08], taoist: ['type_mid', 1.06], gm: ['type_mid', 1.15], mirror: ['type_low', 1.1],
   guard: ['type_low', 0.95], jumo: ['type_high', 0.95], smith: ['type_low', 0.88], teacher: ['type_low', 1.05],
-  tusk: ['type_low', 0.75], ratlord: ['type_high', 1.25], gumiho: ['type_high', 0.92], dokkaebi: ['type_low', 0.85], reaper: ['type_low', 0.8], imugi: ['type_low', 0.72], dragon: ['type_low', 0.68], bulgasari: ['type_low', 0.62],
+  tusk: ['type_low', 0.75], ratlord: ['type_high', 1.25], gumiho: ['type_high', 0.92], dokkaebi: ['type_low', 0.85], reaper: ['type_low', 0.8], sangun: ['type_low', 0.66], imugi: ['type_low', 0.72], dragon: ['type_low', 0.68], bulgasari: ['type_low', 0.62],
   beequeen: ['type_high', 1.02], bullfrog: ['type_low', 0.7], antqueen: ['type_mid', 0.9], snailking: ['type_low', 0.82], stork: ['type_mid', 0.8], moleking: ['type_low', 0.98],
 };
 
 export function speakerName(who: Speaker, me: Hero): string {
-  if (who === 'me') return me.name;
-  if (who === 'gm') return '운영자';
+  if (who === 'me' || who === 'mirror') return me.name;
+  if (who === 'gm') return CLERK;
   if (who === 'dragon') return '용';
   if (who in CLASSES) return CLASSES[who as ClassId].nick;
   if (who in NPCS) return NPCS[who as keyof typeof NPCS].name;
@@ -104,8 +104,12 @@ export class Talk {
     }
   }
 
-  private bust(who: Exclude<Speaker, 'me'>, mood?: string): HTMLElement {
-    return bust(who, mood, this.stage.rankOf(who));
+  private bust(who: Speaker, me: Hero, mood?: string): HTMLElement {
+    if (who !== 'me' && who !== 'mirror') return bust(who, mood, this.stage.rankOf(who));
+    const mine = bust(me.cls, mood, this.stage.rankOf('me'));
+    // 내 얼굴을 한 산군은 빛깔이 어딘가 다르다
+    mine.classList.toggle('mirror', who === 'mirror');
+    return mine;
   }
 
   /** 상자는 할 말이 있을 때 나타난다. 기다림으로 시작하는 장면에서 앞 장면의 글이 보이지 않게 한다 */
@@ -131,10 +135,10 @@ export class Talk {
   }
 
   /** 마을 사람이 건네는 짧은 말. 얼굴 그림이 없는 사람은 이름만 나온다 */
-  async chat(name: string, lines: readonly string[], face: Exclude<Speaker, 'me'> | null, mood?: string): Promise<void> {
+  async chat(name: string, lines: readonly string[], face: Faced | null, mood?: string): Promise<void> {
     this.skipping = false;
     this.skip.hidden = lines.length < 2;
-    for (const [i, text] of lines.entries()) await this.line('say', name, text, face ? this.bust(face, mood) : null, (face && VOICE[face]) ?? ['type_mid', 1], i === 0 ? face : null);
+    for (const [i, text] of lines.entries()) await this.line('say', name, text, face ? bust(face, mood, this.stage.rankOf(face)) : null, (face && VOICE[face]) ?? ['type_mid', 1], i === 0 ? face : null);
     this.show(false);
   }
 
@@ -176,18 +180,14 @@ export class Talk {
     for (const s of steps) {
       switch (s.t) {
         case 'say':
-          await this.line(s.whisper ? 'whisper' : 'say', s.whisper ? `${speakerName(s.who, me)}의 귓속말` : speakerName(s.who, me), s.text, this.bust(s.who === 'me' ? me.cls : s.who, s.mood), VOICE[s.who], s.who);
+          await this.line('say', speakerName(s.who, me), s.text, this.bust(s.who, me, s.mood), VOICE[s.who], s.who);
           break;
         case 'tell':
           await this.line('tell', '', s.text, null);
           break;
-        case 'notice':
-          if (!this.skipping) this.stage.sfx('chat');
-          await this.line('notice', '서버 공지', s.text, null, ['type_mid', 1.3]);
-          break;
         case 'shout':
           if (!this.skipping) this.stage.sfx('chat');
-          await this.line('shout', `${s.name}의 외치기`, s.text, null, ['type_mid', 1]);
+          await this.line('shout', s.name, s.text, null, ['type_mid', 1]);
           break;
         case 'ask': {
           const was = this.skipping;
@@ -223,8 +223,8 @@ export class Talk {
         case 'jingle':
           if (!this.skipping) this.stage.jingle(s.name);
           break;
-        case 'online':
-          await this.clear(() => this.stage.online(s.n, this.skipping));
+        case 'gather':
+          await this.clear(() => this.stage.gather(s.wave, this.skipping));
           break;
         case 'arrive':
           await this.stage.arrive(s.who, this.skipping);

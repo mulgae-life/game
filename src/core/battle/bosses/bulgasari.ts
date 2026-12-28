@@ -1,6 +1,7 @@
 import { CHEERS, HELP_LINES } from '../../../data/lines';
 import { guestOf } from '../../../data/story/guests';
 import { AID_FROM, NOTES, noteOf } from '../../../data/story/notes';
+import { CLERK } from '../../../data/town';
 import { int, pick, weighted } from '../../rng';
 import type { Battle, BattleEvent, MobSkillId, Unit } from '../../types';
 import { lose, mend, raise, refill, rouse } from '../damage';
@@ -8,17 +9,17 @@ import { again, foeAct, foeTarget, takeStance, windUp } from '../foes';
 import { cleanse, fallen, has, living, ratio, spend } from '../state';
 import { brew, intend, tick, type BossRule } from './rule';
 
-/** 고치기 전에는 체력에 0이 하나 더 붙어 있다 */
-const EXTRA_ZERO = 10;
-/** 운영자가 말을 거는 턴, 몸을 달구는 턴, 고치는 턴 */
+/** 쇠껍질이 떨어져 나가기 전의 체력은 이만큼 곱절이다 */
+const LAYERS = 10;
+/** 귀를 덮은 쇠에 금이 가는 턴, 몸을 달구는 턴, 껍질이 떨어져 나가는 턴 */
 const CONFESS = 2;
 const HEAT = 4;
 const FIXED = 5;
 /** 턴이 끝날 때마다 끼어드는 장면. 고백, 이름 부르기, 주인들의 도착 */
 const TALK: Partial<Record<number, string>> = { [CONFESS]: 'void-confess', 3: 'void-names', 4: 'void-lords' };
-/** 버티는 턴이 끝날 때 운영자가 고친 만큼과, 제대로 받아 냈을 때 하는 말 */
+/** 버티는 턴이 끝날 때 쇠껍질이 깨진 만큼과, 제대로 받아 냈을 때 서기가 하는 말 */
 const MENDED: Partial<Record<number, number>> = { [CONFESS]: 0.05, 3: 0.33, 4: 0.67, [FIXED]: 0.99 };
-const PRAISE: Record<number, string> = { 3: '방금 그거 좋았어요! 그사이에 로그 하나 읽었어요!', 4: '끊었다! 덕분에 시간 벌었어요!', 5: '다 받아 냈어요……! 저장 누릅니다!' };
+const PRAISE: Record<number, string> = { 3: '방금 그거 좋았어요! 금이 더 갔어요!', 4: '끊었다! 껍질이 식으면서 갈라져요!', 5: '다 받아 냈어요……! 이제 떨어져요!' };
 /** 제대로 받아 내면 오르는 기세 */
 const NERVE = 15;
 
@@ -27,7 +28,7 @@ const CALLED = ['f1', 'r2', 'son', 'dad'];
 /** 답장한 사람들이 거드는 크기. 화살비와 모두의 한 방은 불가살이의 체력, 축원은 일어나는 사람의 체력에 견준 몫 */
 const SHARE = { arrows: 0.02, rise: 0.6, together: 0.08 };
 
-/** 운영자가 고친 뒤의 진짜 싸움인지 */
+/** 쇠껍질이 떨어져 나간 뒤의 진짜 싸움인지 */
 const mended = (u: Unit): boolean => u.mem.fixed === 1;
 /** 식었을 때의 모습 */
 const cool = (u: Unit): number => (mended(u) ? 1 : 0);
@@ -55,7 +56,7 @@ function voices(b: Battle, ev: BattleEvent[], u: Unit, n: number): void {
   }
 }
 
-/** 돌아온 이용자들이 뒤에서 거든다. 많이 모았을수록 든든하다 */
+/** 돌아온 이웃들이 뒤에서 거든다. 많이 모았을수록 든든하다 */
 function help(b: Battle, ev: BattleEvent[], u: Unit, heal: number, momentum: number): void {
   const more = 1 + Math.min(1, b.helpers / NOTES.length);
   voices(b, ev, u, 2);
@@ -93,8 +94,8 @@ function answered(b: Battle, u: Unit): boolean {
 
 /**
  * 불가살이. 두 판으로 싸운다.
- * 첫 판은 상처가 턴마다 아물어 이길 수 없고, 운영자가 고친 뒤에 진짜 싸움이 시작된다.
- * 고치는 동안에는 짓밟기, 달구기, 숨을 차례로 예고해 둘째 판에서 할 대답을 미리 익히게 한다.
+ * 첫 판은 상처가 턴마다 아물어 이길 수 없고, 쇠껍질이 떨어져 나간 뒤에 진짜 싸움이 시작된다.
+ * 그때까지는 짓밟기, 달구기, 숨을 차례로 예고해 둘째 판에서 할 대답을 미리 익히게 한다.
  */
 export const bulgasari: BossRule = {
   begin(_b, u) {
@@ -102,7 +103,7 @@ export const bulgasari: BossRule = {
       Object.assign(u.mem, { fixed: 1, since: 0 });
       return;
     }
-    u.maxHp *= EXTRA_ZERO;
+    u.maxHp *= LAYERS;
     u.hp = u.maxHp;
   },
 
@@ -186,14 +187,14 @@ export const bulgasari: BossRule = {
     if (u.hp < u.maxHp) {
       const amount = u.maxHp - u.hp;
       u.hp = u.maxHp;
-      ev.push({ t: 'log', text: '불가살이가 부러진 칼을 삼킨다. 상처가 모두 아물었다.', tone: 'bad' }, { t: 'heal', uid: u.uid, amount, hp: u.hp });
+      ev.push({ t: 'log', text: '불가살이가 부러진 칼을 삼킨다. 껍질이 도로 붙었다.', tone: 'bad' }, { t: 'heal', uid: u.uid, amount, hp: u.hp });
     }
     // 움직이지 못하게 막았거나 달구던 것을 끊었어도 받아 낸 것이다
     const good = b.round === HEAT ? u.charging === null : u.mem.moved !== 1;
     if (b.round > CONFESS && good) {
       u.mem.good = (u.mem.good ?? 0) + 1;
       rouse(b, NERVE);
-      ev.push({ t: 'cheer', name: '운영자', text: PRAISE[b.round]! });
+      ev.push({ t: 'cheer', name: CLERK, text: PRAISE[b.round]! });
     }
     const scene = TALK[b.round];
     if (scene) ev.push({ t: 'scene', id: scene });
@@ -202,7 +203,7 @@ export const bulgasari: BossRule = {
     if (share) ev.push({ t: 'mend', share });
     if (b.round < FIXED) return;
     ev.push({ t: 'scene', id: 'void-fixed' });
-    u.maxHp /= EXTRA_ZERO;
+    u.maxHp /= LAYERS;
     u.hp = u.maxHp;
     u.form = 1;
     Object.assign(u.mem, { fixed: 1, since: b.round });
@@ -210,7 +211,7 @@ export const bulgasari: BossRule = {
     // 예고를 둘 넘게 받아 냈으면 곧바로 합격기를 쓸 수 있다
     if ((u.mem.good ?? 0) >= 2) rouse(b, 100);
     ev.push({ t: 'maxhp', uid: u.uid, hp: u.hp, maxHp: u.maxHp }, { t: 'form', uid: u.uid, form: 1 });
-    ev.push({ t: 'log', text: '불가살이의 체력에서 0 하나가 지워졌다', tone: 'server' }, { t: 'scene', id: 'void-go' });
+    ev.push({ t: 'log', text: '쇠껍질 열 겹 가운데 아홉 겹이 떨어져 나갔다', tone: 'server' }, { t: 'scene', id: 'void-go' });
     // 여기서부터가 진짜 첫 판이다. 모두 온전한 몸으로 시작한다
     ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '뒤에 선 사람들이 한꺼번에 축원을 외운다', tone: 'good' });
     for (const x of fallen(b, 'ally')) raise(ev, x, 1);
@@ -224,7 +225,7 @@ export const bulgasari: BossRule = {
   save(b, ev, u) {
     // 진짜 싸움에서는 많이 모았을 때만, 그것도 한 번만 일으켜 준다
     if (mended(u) && (b.helpers < AID_FROM.rise || !spend(u, 'rise'))) return false;
-    ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '돌아온 도사들이 한꺼번에 축원을 외운다', tone: 'chat' });
+    ev.push({ t: 'aid', kind: 'rise' }, { t: 'log', text: '돌아온 사람들이 한꺼번에 축원을 외운다', tone: 'chat' });
     for (const x of fallen(b, 'ally')) raise(ev, x, SHARE.rise);
     return true;
   },

@@ -510,7 +510,7 @@ describe('동료의 판단', () => {
     return { id, up: note.up ?? 1, down: note.down ?? 1, ...(id === 'job' ? { gains: 'mage', loses: 'warrior' } : {}) };
   };
 
-  it('버그가 쌓이는 수에만 값을 친다', () => {
+  it('얼룩이 지는 수에만 값을 친다', () => {
     for (const id of ['slow', 'swap', 'basic', 'job'] as const) {
       const b = facing('finalking');
       b.law = lawOf(id);
@@ -799,7 +799,7 @@ describe('앞일을 그린 것', () => {
     expect(foe(drawn).hp).toBeLessThan(9_000 * (1 - d.crash));
   });
 
-  it('버그가 다 쌓여 고친 것이 되돌아가는 것까지 그린다', () => {
+  it('얼룩이 다 져서 고친 것이 되돌아가는 것까지 그린다', () => {
     const d = rule('finalking', 'patch');
     const b = scene(['finalking'], 'finalking');
     const note = d.notes.find((n) => n.id === 'basic')!;

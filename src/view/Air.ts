@@ -79,7 +79,7 @@ const DENS: Partial<Record<DenId, Kind>> = {
   carpfalls: { count: 26, colors: [0xa8dcd4, 0xf0e8d8], size: [1, 2], vx: [-6, 6], vy: [-14, 8], sway: 8, blink: 0.9, alpha: 0.85 },
   reedbed: { count: 22, colors: [0xf0e8d8, 0xccc4b4], size: [1, 2], vx: [10, 22], vy: [-4, 3], sway: 10, blink: 0, alpha: 0.85 },
   watermill: { ...DUST, count: 20, colors: [0xf0e8d8, 0xccc4b4], vy: [4, 11], sway: 8 },
-  // 불똥과 녹가루, 고사리 홀씨, 눈송이, 모래바람, 별가루, 종이 조각. 지워진 들판에는 하늘문의 깨진 조각이 그대로 떠다닌다
+  // 불똥과 녹가루, 고사리 홀씨, 눈송이, 모래바람, 별가루, 종이 조각. 덜 그린 들판에는 하늘문의 깨진 조각이 그대로 떠다닌다
   scrapyard: { count: 18, colors: [0xfcc038, 0xe87848, 0x9c5030], size: [1, 1], vx: [-3, 3], vy: [4, 14], sway: 4, blink: 1.2, alpha: 0.9 },
   dinovale: { ...POLLEN, count: 20, colors: [0xb8d860, 0xf0d870], vy: [-7, 2], blink: 0.8 },
   snowfield: { count: 30, colors: [0xf8f8ff, 0xa8c0e0, 0x7c9cc8], size: [1, 3], vx: [-9, 3], vy: [14, 28], sway: 14, blink: 0, alpha: 0.9 },

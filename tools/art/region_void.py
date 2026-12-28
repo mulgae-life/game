@@ -367,16 +367,15 @@ def lostsign() -> Cv:
 
 
 def cursor(i: int) -> Cv:
+    """강산을 그리다 두고 간 붓. 붓끝에 남은 물감이 밝아졌다 어두워진다"""
     cv = Cv(12, 20)
-    if i < 2:
-        a, b, c = [(FOXF[2], FOXF[3], VOID[3]), (FOXF[1], VOID[3], FOXF[1])][i]
-        cv.rect(2, 2, 8, 16, a).rect(2, 2, 8, 1, b).rect(2, 2, 1, 16, b).rect(9, 3, 1, 15, c).rect(3, 17, 7, 1, c)
-        if i == 0:
-            cv.rect(4, 4, 3, 7, FOXF[3])
-    else:
-        # 꺼진 순간에도 자리는 보인다
-        cv.rect(2, 2, 8, 16, VOID[1]).rect(2, 2, 8, 1, FOXF[0]).rect(2, 17, 8, 1, FOXF[0]).rect(2, 2, 1, 16, FOXF[0]).rect(9, 2, 1, 16, FOXF[0])
-        cv.dots([(2, 2), (9, 2), (2, 17), (9, 17)], FOXF[1])
+    cv.rect(5, 1, 3, 9, BRASS[1]).rect(5, 1, 1, 9, BRASS[2]).rect(7, 1, 1, 9, BRASS[0]).px(6, 1, INK).rect(5, 4, 3, 1, BRASS[0])
+    cv.rect(4, 10, 5, 2, ROCK[2]).rect(4, 10, 3, 1, ROCK[4])
+    lit, mid, low = ((FOXF[4] if len(FOXF) > 4 else IVORY[3], FOXF[3], FOXF[2]), (FOXF[3], FOXF[2], FOXF[1]), (FOXF[1], FOXF[0], VOID[1]))[i]
+    cv.rect(3, 12, 7, 3, mid).rect(4, 15, 5, 2, mid).rect(5, 17, 3, 1, low).px(6, 18, low)
+    cv.rect(4, 12, 2, 4, lit).rect(9, 13, 1, 2, low).px(8, 16, low)
+    if i == 0:
+        cv.px(1, 15, FOXF[2]).px(10, 17, FOXF[2])
     return ink(cv)
 
 
@@ -396,7 +395,7 @@ NAMES = {
 
 
 def savestone() -> Cv:
-    """떠난 이용자들의 이름을 새긴 비석. 몇몇 이름에는 아직 불이 들어온다"""
+    """떠난 사람들의 이름을 새긴 비석. 몇몇 이름에는 아직 불이 들어온다"""
     cv = Cv(36, 54)
     masonry(cv, 3, 46, 30, 7, 420)
     masonry(cv, 6, 42, 24, 4, 421, lift=0.4)

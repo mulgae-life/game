@@ -1,18 +1,21 @@
 import { flagged, folkOf, leader, raiseFlag, returned } from '../core/run';
-import { hourOf, markSeen, onlineOf, sceneFor, stayer, type Moment } from '../core/story';
+import { dayOf, FIRST_DAY, headsOf, markSeen, sceneFor, WAVES, type Moment } from '../core/story';
 import type { Rank } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
-import { noteOf, NOTE_LOOK } from '../data/story/notes';
-import type { Choice, Emote, Show, Speaker } from '../data/story/step';
+import { GM_NOTE, noteOf, NOTE_LOOK } from '../data/story/notes';
+import { STARS, type Choice, type Emote, type Show, type Speaker, type Wave } from '../data/story/step';
 import { isCalm } from '../settings';
+import { warmBust } from '../ui/sprite';
 import type { TalkStage } from '../ui/Talk';
 import { digits } from '../ui/words';
 import { countdown } from './countdown';
 import type { Host } from './host';
 
-/** 서버의 역대 최고 접속자 수 */
-const RECORD = 1204;
+/** 마지막으로 몰려오는 차례 */
+const FULL: Wave = 3;
+/** 답장을 받은 사람들이 달려오며 외치는 말 */
+const HERE = ['왔다!', '나도 왔다!', '여기 있어요!', '늦어서 미안!', '아직 안 끝났지?'];
 /** 마지막 싸움에 이름이 불려 오는 사람들과 주인들. 답장하지 않았어도 온다 */
 const CALLED = ['reaper', 'f1', 'r2', 'son', 'dad', 'tusk', 'ratlord', 'gumiho', 'dokkaebi'];
 
@@ -21,7 +24,7 @@ const nameOf = (who: string): string => guestOf(who)?.name ?? (who in NOTE_LOOK 
 
 /** 이야기 장면을 튼다. 대화 상자가 부탁하는 연출을 지금 보이는 화면(지도나 전투)에 전한다 */
 export class Story implements TalkStage {
-  /** 마지막으로 보여 준 접속자 수 */
+  /** 마지막으로 보여 준 모인 사람 수 */
   private heads = 0;
 
   constructor(private readonly h: Host) {}
@@ -33,6 +36,8 @@ export class Story implements TalkStage {
     if (!scene) return false;
     // 보다가 닫으면 처음부터 다시 묻는다. 먼저 고른 답이 남지 않게 끝까지 본 뒤에 적는다
     const picked: string[] = [];
+    for (const s of scene.steps) if (s.t === 'say' && s.who !== 'me' && s.who !== 'mirror') warmBust(s.who);
+    await this.h.prepare([], scene.steps.flatMap((s) => (s.t === 'show' ? (STARS[s.what] ?? []) : [])));
     if (scene.steps.length > 0) await shell.talk.play(scene.steps, leader(run), (f) => picked.push(f));
     picked.forEach((f) => raiseFlag(run, f));
     // 다 이긴 뒤에는 돌아갈 싸움판이 없다
@@ -82,23 +87,26 @@ export class Story implements TalkStage {
     await stage.battle.watch(on, shell.talkRoom(), ms);
   }
 
-  async online(n: number, quick: boolean): Promise<void> {
+  async gather(wave: Wave, quick: boolean): Promise<void> {
     const { run, shell, sound, stage } = this.h;
-    const from = this.heads < n ? Math.max(this.heads, onlineOf(run)) : onlineOf(run);
+    const n = WAVES[wave];
+    const full = wave === FULL;
+    // 마지막에는 이미 모두 모인 것으로 적혀 있으므로 앞 차례의 수에서 오르게 한다
+    const from = full ? WAVES[2] : Math.max(this.heads < n ? this.heads : 0, headsOf(run));
     this.heads = n;
-    shell.setClock(hourOf(run), n);
-    shell.log.add(`현재 접속자 ${digits(n)}명`, 'gold');
-    // 싸우는 동안에는 시계 줄이 숨어 있어 한가운데에 크게 세어 올린다
+    shell.setDay(dayOf(run), n);
+    shell.log.add(`하늘문에 ${digits(n)}명이 모였다`, 'gold');
     if (!this.fighting) return;
     // 부르는 장면을 지난 싸움에서 이미 보았으면 이번에는 아무도 서 있지 않다
-    if (n >= RECORD) this.enlist();
-    stage.battle.gather(n >= RECORD ? 3 : n >= 980 ? 2 : 1, quick);
+    if (full) this.enlist();
+    stage.battle.gather(wave, quick);
     if (quick) return;
+    // 싸우는 동안에는 날을 적는 줄이 숨어 있어 한가운데에 크게 세어 올린다
     await this.watch(true);
     shell.cheers.clear();
     sound.play('login', { volume: 0.7 });
-    if (n >= RECORD) stage.battle.cheer();
-    await shell.numeral.climb(Math.min(from, n), n, n >= RECORD ? '버들 서버 역대 최고 기록' : '', n >= RECORD ? 1700 : 800);
+    if (full) stage.battle.cheer();
+    await shell.numeral.climb(Math.min(from, n), n, full ? '한 해의 날수만큼 모였다' : '', full ? 1700 : 800);
   }
 
   async arrive(who: string, quick: boolean): Promise<void> {
@@ -110,35 +118,29 @@ export class Story implements TalkStage {
     await this.h.stage.battle.arrive(who, who === 'dragon' ? '' : nameOf(who), quick);
   }
 
-  /** 답장을 받은 사람들이 한꺼번에 접속한다 */
+  /** 답장을 받은 사람들이 한꺼번에 달려온다 */
   private async flock(quick: boolean): Promise<void> {
     const { run, shell, sound, stage } = this.h;
-    for (const id of returned(run).filter((x) => !CALLED.includes(x) && NOTE_LOOK[x] !== 'gm')) {
+    for (const [i, id] of returned(run).filter((x) => !CALLED.includes(x) && x !== GM_NOTE).entries()) {
       await stage.battle.arrive(id, '', true);
       if (quick) continue;
-      shell.cheers.add(`${nameOf(id)} 님이 접속했습니다.`);
+      shell.cheers.add(HERE[i % HERE.length]!, nameOf(id));
       sound.play('login', { volume: 0.5, rate: 1.1 });
       await wait(150);
     }
   }
 
-  /** 마을에서 따라나선 사람은 마지막 싸움이 열릴 때부터 뒤에 서 있다 */
-  follow(): void {
-    const id = stayer(this.h.run);
-    if (id) void this.h.stage.battle.arrive(id, '', true);
-  }
-
   /** 이미 다 모인 뒤에 다시 싸울 때. 처음부터 뒤에 서 있고, 그 모습을 먼저 비춘다 */
   muster(): void {
     this.enlist();
-    this.h.stage.battle.gather(3, true);
+    this.h.stage.battle.gather(FULL, true);
     void this.watch(true, 0);
   }
 
   /** 와 줄 사람을 빠짐없이 세운다. 이미 선 사람은 그대로 둔다 */
   private enlist(): void {
     const { run, stage } = this.h;
-    const here = run.loop > 0 ? folkOf(run).flatMap((f) => (f.kind === 'user' && NOTE_LOOK[f.id] !== 'gm' ? [f.id] : [])) : returned(run).filter((id) => NOTE_LOOK[id] !== 'gm');
+    const here = run.loop > 0 ? folkOf(run).flatMap((f) => (f.kind === 'user' ? [f.id] : [])) : returned(run).filter((id) => id !== GM_NOTE);
     for (const id of [...CALLED, flagged(run, 'dragon') ? 'dragon' : 'imugi', ...here]) void stage.battle.arrive(id, '', true);
   }
 
@@ -161,6 +163,24 @@ export class Story implements TalkStage {
   async show(what: Show, quick: boolean): Promise<void> {
     const { shell, stage, sound, settings } = this.h;
     switch (what) {
+      case 'double':
+        if (!this.fighting) return stage.field.double(quick);
+        await this.watch(false);
+        return stage.battle.rival.come(quick);
+      case 'turn':
+        return stage.field.turn();
+      case 'unmask':
+        if (!this.fighting) return stage.field.unmask();
+        await this.watch(false);
+        return stage.battle.rival.bare(quick);
+      case 'gone':
+        if (!this.fighting) return stage.field.gone(quick);
+        await this.watch(false);
+        return stage.battle.rival.leave(quick);
+      case 'perch':
+        return stage.field.perch(quick);
+      case 'back':
+        return stage.field.hop(null);
       case 'dragon':
         return stage.field.rise();
       case 'fly':
@@ -182,6 +202,11 @@ export class Story implements TalkStage {
         return stage.field.tear();
       case 'count':
         return countdown(this.h, quick);
+      case 'dawn':
+        this.dark(false);
+        // 장면을 다 보아야 새해로 적히지만, 해가 뜨는 순간부터 새해다
+        shell.setDay(FIRST_DAY, headsOf(this.h.run));
+        return stage.field.sunrise(quick);
       case 'zero':
         await this.watch(false);
         return shell.boss.dropZero(isCalm(settings), stage.battle.headOf('bulgasari'), (beat) => {
@@ -235,7 +260,8 @@ export class Story implements TalkStage {
   }
 
   rankOf(who: Speaker): Rank {
-    return this.h.run.party.find((x) => x.cls === who)?.rank ?? 0;
+    const { party } = this.h.run;
+    return (who === 'me' ? party[0] : party.find((x) => x.cls === who))?.rank ?? 0;
   }
 
   speaker(who: Speaker | null): void {

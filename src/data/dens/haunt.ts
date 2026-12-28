@@ -38,7 +38,7 @@ const graveyard: DenDef<'graveyard'> = {
     before: [
       say('laughing', '히히, 어서 와! 여기 떡이 아직 따뜻해!'),
       either(say('rogue', '남의 제사상에서 뭐 하는 거임.', 'angry'), say('mage', '그거 드셔도 되는 거예요?', 'surprise')),
-      say('laughing', '주인은 잔다니까! 스물여섯 해째 안 일어나! 히히히!'),
+      say('laughing', '주인은 잔다니까! 백 일 넘게 안 일어나! 히히히!'),
       say('laughing', '너희도 누우면 상은 내가 봐 줄게. 남김없이!'),
     ],
     after: [
@@ -62,7 +62,7 @@ const graveyard: DenDef<'graveyard'> = {
   },
   charm: 'hyenafang',
   gift: { name: '하이에나 이빨', scares: { status: 'fear', turns: 1 }, desc: '적을 쓰러뜨리면 남은 적이 모두 {scares.turns}턴 동안 겁먹는다' },
-  plea: { title: '제사상이 자꾸 비어요', who: '종갓집며느리3', day: '2005.9.17', text: '차려 놓으면 젓가락 자국만 남습니다. 독수리 다섯 마리만 쫓아 주세요.', mob: 'vulture', n: 5, reward: { coins: 600, items: { meat: 4 } }, thanks: '이번 제사는 잘 지냈습니다. 조상님도 배부르시답니다.' },
+  plea: { title: '제사상이 자꾸 비어요', who: '종갓집며느리3', day: '그믐 95일째', text: '차려 놓으면 젓가락 자국만 남습니다. 독수리 다섯 마리만 쫓아 주세요.', mob: 'vulture', n: 5, reward: { coins: 600, items: { meat: 4 } }, thanks: '이번 제사는 잘 지냈습니다. 조상님도 배부르시답니다.' },
 };
 
 const oldhouse: DenDef<'oldhouse'> = {
@@ -94,13 +94,13 @@ const oldhouse: DenDef<'oldhouse'> = {
   },
   king: 'beamtoad',
   lord: {
-    name: '대들보 두꺼비', title: '스물여섯 해째 지붕을 이고 있는', level: 22, hp: 7.2, atk: 1.6, def: 12, spd: 7, exp: 34, strike: 'bash', stances: { normal: 5, guard: 2 }, bane: [{ ice: 1.2 }],
+    name: '대들보 두꺼비', title: '백 년째 지붕을 이고 있는', level: 22, hp: 7.2, atk: 1.6, def: 12, spd: 7, exp: 34, strike: 'bash', stances: { normal: 5, guard: 2 }, bane: [{ ice: 1.2 }],
     rule: { kind: 'hoard', every: 3, holds: 0.24, belch: 'belchout', hint: '게워 내려 한다', full: 1.8, cells: 5, bursts: 2, down: '배가 터졌다', moves: { palmpress: 0.4 } },
     lore: ['무너지는 집을 어깨로 받치고 있다. 주인이 올 때까지만이라고 한다.', '맞은 것을 배에 담았다가 세 턴마다 게워 낸다. 배가 터지도록 몰아치거나, 손을 멈추고 고친다. 어중간한 것이 가장 나쁘다.'],
     before: [
       say('beamtoad', '……쉿. 크게 말하지 마라. 지붕이 듣는다.'),
       either(say('mage', '저기, 무겁지 않으세요?', 'sad'), say('rogue', '그거 내려놓으면 안 됨?', 'surprise')),
-      say('beamtoad', '……무겁다. 스물여섯 해 동안 아무 말도 안 하고 참았다.'),
+      say('beamtoad', '……무겁다. 백 년 동안 아무 말도 안 하고 참았다.'),
       say('beamtoad', '때려라. 참으마. 다만 세 번째에는 장담을 못 하겠구나.'),
     ],
     after: [
@@ -121,7 +121,7 @@ const oldhouse: DenDef<'oldhouse'> = {
   },
   charm: 'toadbelly',
   gift: { name: '두꺼비 배', defers: 0.35, desc: '받은 피해의 {defers%}를 다음 턴이 끝날 때로 미룬다' },
-  plea: { title: '이불을 말아 두었는데요', who: '이사온지이틀', day: '2004.3.6', text: '밤마다 누가 제 이불에서 잡니다. 빈대 여섯 마리만 내보내 주세요.', mob: 'bedbug', n: 6, reward: { coins: 620, items: { talisman: 2 } }, thanks: '잘 잤습니다. 베개는 돌려받지 못했습니다.' },
+  plea: { title: '이불을 말아 두었는데요', who: '이사온지이틀', day: '그믐 2일째', text: '밤마다 누가 제 이불에서 잡니다. 빈대 여섯 마리만 내보내 주세요.', mob: 'bedbug', n: 6, reward: { coins: 620, items: { talisman: 2 } }, thanks: '잘 잤습니다. 베개는 돌려받지 못했습니다.' },
 };
 
 const silkhouse: DenDef<'silkhouse'> = {
@@ -163,7 +163,7 @@ const silkhouse: DenDef<'silkhouse'> = {
       say('silklady', '기쁨도 아픔도 함께. 자, 새끼손가락 내미셔요.'),
     ],
     after: [
-      say('silklady', '……제 실에 제가 걸렸네요. 스물여섯 해 만에 처음이에요.', 'sad'),
+      say('silklady', '……제 실에 제가 걸렸네요. 태어나서 처음이에요.', 'sad'),
       either(say('rogue', '혼자 묶이면 그냥 매듭임.', 'smile'), say('mage', '혼자 하시면 인연이 아니라 매듭이에요.', 'smile')),
       say('silklady', '남의 실만 맺어 주다 제 것은 남기지 못했답니다.', 'sad'),
       tell('모두의 새끼손가락에 실을 하나씩 건다. 부인의 것도 잊지 않는다.'),
@@ -183,7 +183,7 @@ const silkhouse: DenDef<'silkhouse'> = {
   },
   charm: 'redstring',
   gift: { name: '붉은 실', binds: 1, desc: '내가 기술로 얻는 좋은 상태를 가장 약해진 동료도 {binds}턴 얻는다' },
-  plea: { title: '스웨터에 구멍이 났어요', who: '손뜨개초보', day: '2003.12.6', text: '옷장에 넣은 실이 전부 나방이 되었습니다. 불나방 여섯 마리만 부탁드려요.', mob: 'firemoth', n: 6, reward: { coins: 640, items: { wine: 3 } }, thanks: '다시 떴습니다. 이번에는 소매가 두 개입니다.' },
+  plea: { title: '목도리에 구멍이 났어요', who: '손뜨개초보', day: '그믐 37일째', text: '옷장에 넣은 실이 전부 나방이 되었습니다. 불나방 여섯 마리만 부탁드려요.', mob: 'firemoth', n: 6, reward: { coins: 640, items: { wine: 3 } }, thanks: '다시 떴습니다. 이번에는 끝이 있습니다.' },
 };
 
 const belltower: DenDef<'belltower'> = {
@@ -206,7 +206,7 @@ const belltower: DenDef<'belltower'> = {
     },
     woodfish: {
       name: '목어', level: 23, role: 'stout', def: 10, spd: 10, row: 0, gait: 'fly', strike: 'bash', stances: { normal: 5, assault: 2 }, skills: { bodyknock: 0.4 }, trait: { id: 'chime' }, bane: [{ fire: 1.4 }], drop: { wine: 0.15 },
-      lore: ['스물여섯 해 동안 눈을 감지 못했다. 졸지 말라고 만든 것이라 그렇다.', '두드릴 때마다 때린 사람의 마력이 찬다. 마력이 모자랄 때까지 남겨 두어도 좋다.'],
+      lore: ['백 일 동안 눈을 감지 못했다. 졸지 말라고 만든 것이라 그렇다.', '두드릴 때마다 때린 사람의 마력이 찬다. 마력이 모자랄 때까지 남겨 두어도 좋다.'],
     },
     windfish: {
       name: '풍경붕어', level: 22, role: 'plain', def: 6, spd: 15, evade: 0.05, row: 0, gait: 'fly', strike: 'bash', stances: { normal: 5, first: 2 }, skills: { chimewind: 0.4 }, trait: { id: 'glide' }, bane: [{ bolt: 1.4 }], drop: { wine: 0.12 },
@@ -244,7 +244,7 @@ const belltower: DenDef<'belltower'> = {
   },
   charm: 'twofacefan',
   gift: { name: '두 얼굴 부채', spans: 0.1, desc: '가까이서 치는 공격이 뒷줄까지 닿는다. 대신 뒷줄에는 {spans%} 약하다.' },
-  plea: { title: '아침이 아홉 번입니다', who: '새벽예불', day: '2006.5.5', text: '누가 아무 때나 종을 칩니다. 종지기 쥐 다섯 마리만 재워 주세요.', mob: 'bellrat', n: 5, reward: { coins: 660, items: { wine: 3 } }, thanks: '이제 아침은 한 번입니다. 그래도 졸립니다.' },
+  plea: { title: '아침이 아홉 번입니다', who: '새벽예불', day: '그믐 17일째', text: '누가 아무 때나 종을 칩니다. 종지기 쥐 다섯 마리만 재워 주세요.', mob: 'bellrat', n: 5, reward: { coins: 660, items: { wine: 3 } }, thanks: '이제 아침은 한 번입니다. 그래도 졸립니다.' },
 };
 
 const lanternyard: DenDef<'lanternyard'> = {
@@ -288,7 +288,7 @@ const lanternyard: DenDef<'lanternyard'> = {
     after: [
       say('haetae', '뿔이, 뿔이 빠졌다! 줄은, 줄은 그대로인가!'),
       either(say('rogue', '우리 지금 줄 맞춰 서 있음.', 'smile'), say('mage', '보세요, 저희 나란히 섰어요!', 'smile')),
-      say('haetae', '……반듯하다. 스물여섯 해 만에 본다. 이렇게 반듯한 줄은.', 'proud'),
+      say('haetae', '……반듯하다. 백 일 만에 본다. 이렇게 반듯한 줄은.', 'proud'),
       tell('탑을 돌던 발자국 위를 다 같이 한 바퀴 돈다. 아무도 앞지르지 않는다.'),
       say('haetae', '염주를 주마. 하나씩 세면 차례가 온다. 반드시 온다.', 'proud'),
     ],
@@ -303,7 +303,7 @@ const lanternyard: DenDef<'lanternyard'> = {
   },
   charm: 'beads',
   gift: { name: '염주', hastes: 1, desc: '두 턴 이상 기다려야 하는 기술이 {hastes}턴 일찍 돌아온다' },
-  plea: { title: '소원을 따라 불러요', who: '소원세개째', day: '2007.5.24', text: '맹꽁이가 연등에 적은 소원을 외치고 다닙니다. 다섯 마리만 조용히 시켜 주세요.', mob: 'kaloula', n: 5, reward: { coins: 680, items: { meat: 4 } }, thanks: '제 소원이 조용한 밤이었습니다. 이루어졌네요.' },
+  plea: { title: '소원을 따라 불러요', who: '소원세개째', day: '그믐 94일째', text: '맹꽁이가 연등에 적은 소원을 외치고 다닙니다. 다섯 마리만 조용히 시켜 주세요.', mob: 'kaloula', n: 5, reward: { coins: 680, items: { meat: 4 } }, thanks: '제 소원이 조용한 밤이었습니다. 이루어졌네요.' },
 };
 
 const shrine: DenDef<'shrine'> = {
@@ -330,7 +330,7 @@ const shrine: DenDef<'shrine'> = {
     },
     driedfish: {
       name: '액막이 북어', level: 23, role: 'stout', def: 14, spd: 8, row: 0, gait: 'hop', strike: 'bash', stances: { normal: 5, guard: 3 }, skills: { bodyslap: 0.4 }, trait: { id: 'scapegoat' }, bane: [{ fire: 1.3 }], drop: { meat: 0.3 },
-      lore: ['문 위에 스물여섯 해를 매달려 있었다. 나쁜 것은 다 봤다고 한다.', '서 있는 동안 곁의 적에게 나쁜 상태가 걸리지 않는다. 걸 것이 있으면 먼저 잡는다.'],
+      lore: ['문 위에 백 일을 매달려 있었다. 나쁜 것은 다 봤다고 한다.', '서 있는 동안 곁의 적에게 나쁜 상태가 걸리지 않는다. 걸 것이 있으면 먼저 잡는다.'],
     },
   },
   king: 'cursetiger',
@@ -363,7 +363,7 @@ const shrine: DenDef<'shrine'> = {
   },
   charm: 'torntalisman',
   gift: { name: '떼어 낸 부적', mirrors: true, desc: '적의 기술로 나쁜 상태에 걸리면 그 적도 함께 걸린다. 빈손, 부고, 빈대, 봉인, 졸음, 어지럼, 물림, 끌려 나옴은 되돌리지 못한다.' },
-  plea: { title: '문 위가 허전합니다', who: '새집장만', day: '2005.2.4', text: '북어를 걸어 두면 다음 날 걸어 나갑니다. 다섯 마리만 붙잡아 주세요.', mob: 'driedfish', n: 5, reward: { coins: 700, items: { talisman: 2 } }, thanks: '이번에는 두 번 묶었습니다. 국은 안 끓이겠습니다.' },
+  plea: { title: '문 위가 허전합니다', who: '새집장만', day: '그믐 66일째', text: '북어를 걸어 두면 다음 날 걸어 나갑니다. 다섯 마리만 붙잡아 주세요.', mob: 'driedfish', n: 5, reward: { coins: 700, items: { talisman: 2 } }, thanks: '이번에는 두 번 묶었습니다. 국은 안 끓이겠습니다.' },
 };
 
 export const HAUNT = { graveyard, oldhouse, silkhouse, belltower, lanternyard, shrine };

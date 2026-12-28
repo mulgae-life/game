@@ -2196,8 +2196,8 @@ describe('고친 내역을 읽는 왕', () => {
     });
   });
 
-  describe('버그', () => {
-    /** 고친 내역마다, 왕을 때린 뒤에 쌓여야 하는 버그의 수 */
+  describe('얼룩', () => {
+    /** 고친 내역마다, 왕을 때린 뒤에 쌓여야 하는 얼룩의 수 */
     type Case = [name: string, n: number, act: (b: Battle) => BattleEvent[]];
     const swing = (who: ClassId, stance: StanceId): Case[2] => (b) => still(b, { [who]: hit(foe(b), stance) });
     const parry: Case[2] = (b) => {
@@ -2264,7 +2264,7 @@ describe('고친 내역을 읽는 왕', () => {
       check(jobs('mage'), [['오른 직업이 없는 합격기', 0, cross('normal', 'normal')]]);
     });
 
-    /** 전사가 이렇게 치려 할 때 명령판에 붙는 표시와, 치고 나서 쌓인 버그 */
+    /** 전사가 이렇게 치려 할 때 명령판에 붙는 표시와, 치고 나서 쌓인 얼룩 */
     const shown = (l: Law, make: (b: Battle) => Order): [string | undefined, number] => {
       const b = under(l);
       const order = make(b);
@@ -2276,16 +2276,16 @@ describe('고친 내역을 읽는 왕', () => {
     const pair = (b: Battle): Order => combo(b, 'cross', 'rogue');
 
     it('명령판의 표시는 실제로 쌓이는 수에 붙는다', () => {
-      expect(shown(law('basic'), (b) => hit(foe(b)))).toEqual(['버그', 1]);
-      expect(shown(law('swap'), (b) => hit(foe(b), 'guard'))).toEqual(['버그', 1]);
+      expect(shown(law('basic'), (b) => hit(foe(b)))).toEqual(['얼룩', 1]);
+      expect(shown(law('swap'), (b) => hit(foe(b), 'guard'))).toEqual(['얼룩', 1]);
       expect(shown(law('swap'), (b) => hit(foe(b), 'assault'))).toEqual([undefined, 0]);
       expect(shown(law('slow'), (b) => hit(foe(b), 'first'))).toEqual([undefined, 0]);
       expect(shown(jobs('mage'), pair)).toEqual([undefined, 0]);
-      expect(shown(jobs('warrior'), pair)).toEqual(['버그', 1]);
+      expect(shown(jobs('warrior'), pair)).toEqual(['얼룩', 1]);
     });
 
     it('따라나설 사람이 써먹는 합격기에도 표시가 붙는다', () => {
-      expect(shown(jobs('rogue'), pair)).toEqual(['버그', 1]);
+      expect(shown(jobs('rogue'), pair)).toEqual(['얼룩', 1]);
     });
 
     it('한 사람이 한 턴에 여러 번 때려도 하나다', () => {
@@ -2340,7 +2340,7 @@ describe('고친 내역을 읽는 왕', () => {
       }
     });
 
-    it('내역이 바뀌어도 쌓인 버그는 남는다', () => {
+    it('내역이 바뀌어도 쌓인 얼룩은 남는다', () => {
       const b = open(7);
       b.law = law('swap');
       turn(b, { warrior: hit(foe(b), 'guard') });
@@ -2348,7 +2348,7 @@ describe('고친 내역을 읽는 왕', () => {
     });
   });
 
-  describe('긴급 점검', () => {
+  describe('종이를 가는 동안', () => {
     /** 하나만 더 쌓이면 점검에 들어가는 싸움 */
     const brink = (l: Law, heroes: ClassId[] = PARTY): Battle => {
       const b = under(l, heroes);

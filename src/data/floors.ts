@@ -34,8 +34,6 @@ export interface RegionDef {
   bossTitle: string;
   /** 이야기가 끝난 뒤 다시 만날 때 적는 말. 없으면 처음과 같다 */
   bossAgain?: string;
-  /** 이야기 속 시각. 곁 사냥터에는 없다. 언제든 들르므로 마을의 시각을 따른다 */
-  clock?: string;
   shape: ShapeId;
   /** 가까이 가면 쫓아오는지 */
   hostile: boolean;
@@ -66,13 +64,13 @@ function den(id: DenId): RegionDef {
 }
 
 const STORY: Record<StoryRegion, RegionDef> = {
-  meadow: { id: 'meadow', tier: 0, name: '성 밖 풀밭', advise: 5, boss: 'tusk', bossTitle: '풀밭의 터줏대감', clock: '18:40', shape: 'open', hostile: false, props: ['tree0', 'tree1', 'tree0', 'bush0', 'rock0', 'rock1', 'stump0'], scatter: 30 },
-  ratden: { id: 'ratden', tier: 1, name: '쥐굴', advise: 8, boss: 'ratlord', bossTitle: '손톱 먹은 쥐', bossAgain: '스스로 말하길 진짜사람1', clock: '19:30', shape: 'cave', hostile: true, props: ['stalag0', 'rock0', 'bones0', 'web0', 'torch'], scatter: 14 },
-  foxden: { id: 'foxden', tier: 2, name: '여우굴', advise: 11, boss: 'gumiho', bossTitle: '구백구십구 일을 기다린 여우', bossAgain: '천 일을 채운 여우', clock: '20:20', shape: 'cave', hostile: true, props: ['stalag0', 'rock0', 'bones0', 'wisp'], scatter: 14 },
-  goblin: { id: 'goblin', tier: 3, name: '반달 고개', advise: 14, boss: 'dokkaebi', bossTitle: '심심해서 못 견디는', clock: '21:10', shape: 'open', hostile: true, props: ['pinenight0', 'pinenight1', 'reed0', 'reed1', 'reed0', 'jangseung0', 'jangseung1', 'dokfire', 'mooncart0'], scatter: 32, mimic: { odds: 0.35, mobs: ['broom', 'dokbul'] } },
-  haunt: { id: 'haunt', tier: 4, name: '달 없는 절', advise: 17, boss: 'reaper', bossTitle: '마지막 야근', bossAgain: '오늘은 출석만', clock: '22:00', shape: 'cave', hostile: true, props: ['statue0', 'bell0', 'talisman0', 'lantern', 'coffin0', 'drum0', 'web1', 'talisman0'], scatter: 15 },
-  lake: { id: 'lake', tier: 5, name: '이무기 늪', advise: 20, boss: 'imugi', bossTitle: '천 년째 용이 되지 못한', bossAgain: '오늘은 몸만 푸는', clock: '22:50', shape: 'cave', hostile: true, props: ['lotus0', 'lotus1', 'coral0', 'shell0', 'wreck0', 'pillar0', 'bubble'], scatter: 16, pools: 5 },
-  void: { id: 'void', tier: 6, name: '하늘문', advise: 23, boss: 'bulgasari', bossTitle: '아무도 이기지 못한 것', bossAgain: '못을 다 주워 먹고 온 것', clock: '23:30', shape: 'cave', hostile: true, props: ['gatepiece0', 'floating0', 'floating1', 'lostsign0', 'cursor', 'savestone0'], scatter: 14, altar: 'gatepiece0' },
+  meadow: { id: 'meadow', tier: 0, name: '성 밖 풀밭', advise: 5, boss: 'tusk', bossTitle: '풀밭의 터줏대감', shape: 'open', hostile: false, props: ['tree0', 'tree1', 'tree0', 'bush0', 'rock0', 'rock1', 'stump0'], scatter: 30 },
+  ratden: { id: 'ratden', tier: 1, name: '쥐굴', advise: 8, boss: 'ratlord', bossTitle: '손톱 먹은 쥐', bossAgain: '스스로 말하길 서 선비', shape: 'cave', hostile: true, props: ['stalag0', 'rock0', 'bones0', 'web0', 'torch'], scatter: 14 },
+  foxden: { id: 'foxden', tier: 2, name: '여우굴', advise: 11, boss: 'gumiho', bossTitle: '구백구십구 일을 기다린 여우', bossAgain: '천 일을 채운 여우', shape: 'cave', hostile: true, props: ['stalag0', 'rock0', 'bones0', 'wisp'], scatter: 14 },
+  goblin: { id: 'goblin', tier: 3, name: '반달 고개', advise: 14, boss: 'dokkaebi', bossTitle: '심심해서 못 견디는', shape: 'open', hostile: true, props: ['pinenight0', 'pinenight1', 'reed0', 'reed1', 'reed0', 'jangseung0', 'jangseung1', 'dokfire', 'mooncart0'], scatter: 32, mimic: { odds: 0.35, mobs: ['broom', 'dokbul'] } },
+  haunt: { id: 'haunt', tier: 4, name: '달 없는 절', advise: 17, boss: 'reaper', bossTitle: '마감이 끝나지 않는', bossAgain: '오늘은 출석만', shape: 'cave', hostile: true, props: ['statue0', 'bell0', 'talisman0', 'lantern', 'coffin0', 'drum0', 'web1', 'talisman0'], scatter: 15 },
+  lake: { id: 'lake', tier: 5, name: '이무기 늪', advise: 20, boss: 'imugi', bossTitle: '천 년째 용이 되지 못한', bossAgain: '오늘은 몸만 푸는', shape: 'cave', hostile: true, props: ['lotus0', 'lotus1', 'coral0', 'shell0', 'wreck0', 'pillar0', 'bubble'], scatter: 16, pools: 5 },
+  void: { id: 'void', tier: 6, name: '하늘문', advise: 23, boss: 'bulgasari', bossTitle: '새해를 삼킨 것', bossAgain: '못을 다 주워 먹고 온 것', shape: 'cave', hostile: true, props: ['gatepiece0', 'floating0', 'floating1', 'lostsign0', 'cursor', 'savestone0'], scatter: 14, altar: 'gatepiece0' },
 };
 export const REGIONS: Record<RegionId, RegionDef> = { ...STORY, ...(Object.fromEntries(ALL_DENS.map((id) => [id, den(id)])) as Record<DenId, RegionDef>) };
 

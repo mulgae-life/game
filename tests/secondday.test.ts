@@ -11,6 +11,7 @@ import { CLASS_IDS } from '../src/data/classes';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { densIn, dwellers, firstFloor, FLOORS, REGION_IDS, REGIONS } from '../src/data/floors';
 import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
+import { GM_NOTE } from '../src/data/story/notes';
 import { DAY2, UPDATE } from '../src/data/story/village';
 import { CHAPTERS } from '../src/ui/guide';
 import { foe, foes, stage } from './kit';
@@ -155,6 +156,8 @@ describe('이틀째부터 생기는 곳', () => {
     it('누가 주인공이든 대본이 빠지지 않고, 그 자리에 있는 사람만 말한다', () => {
       for (const hero of CLASS_IDS) {
         const run = day(1, squad(hero, 25));
+        // 서기의 쪽지에 답장해야 나오는 줄까지 센다
+        run.replied.push(GM_NOTE);
         const steps = [DAY2, UPDATE].map((want) => {
           const s = sceneFor(run, { at: 'town' })!;
           markSeen(run, s);

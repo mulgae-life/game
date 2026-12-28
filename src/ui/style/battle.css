@@ -268,7 +268,7 @@
   background: var(--hanji-light);
   transition: width 700ms 260ms ease-out;
 }
-/* 운영자가 0을 고치는 동안 얼마나 버텨야 하는지 보인다 */
+/* 귀를 덮은 쇠껍질이 벗겨질 때까지 얼마나 버텨야 하는지 보인다 */
 .boss-mend {
   display: flex;
   align-items: center;
@@ -293,7 +293,7 @@
   color: var(--hanji-light);
   text-align: right;
 }
-/* 체력 끝의 0 하나가 떨어지는 동안 한가운데에 크게 띄운다 */
+/* 쇠껍질이 벗겨져 체력이 줄어드는 동안 한가운데에 크게 띄운다 */
 .zero-veil {
   position: absolute;
   inset: 0;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LEANS, ORB_FULL, brimming, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
 import { CLASS_IDS } from '../src/data/classes';
 import { MOBS } from '../src/data/mobs';
+import { CLERK } from '../src/data/town';
 import type { Battle, BattleEvent, BossId, ClassId, Order, StanceId, Unit } from '../src/core/types';
 import { REST, all, at, cast, chooseOrder, damage, does, foe, foes, hero, hit, near, stage, sum, turn } from './kit';
 
@@ -550,7 +551,7 @@ describe('불가살이', () => {
     expect(turn(b).at(-1)).toEqual({ t: 'over', result: 'lose' });
   });
 
-  it('돌아온 이용자가 많을수록 더 많이 고쳐 준다', () => {
+  it('돌아온 사람이 많을수록 더 많이 고쳐 준다', () => {
     const healed = (helpers: number): number => {
       const b = meet('bulgasari', ['warrior'], 7, { helpers });
       turn(b);
@@ -591,7 +592,7 @@ describe('불가살이', () => {
   });
 
   describe('버티는 세 턴', () => {
-    const praised = (ev: BattleEvent[]): boolean => all(ev, 'cheer').some((e) => e.name === '운영자');
+    const praised = (ev: BattleEvent[]): boolean => all(ev, 'cheer').some((e) => e.name === CLERK);
     const party: ClassId[] = ['warrior', 'mage'];
     const until = (round: number, heroes: ClassId[] = party): Battle => {
       const b = meet('bulgasari', heroes);
@@ -608,7 +609,7 @@ describe('불가살이', () => {
       expect(foe(b).tell).toMatchObject({ text: '달궈진 숨' });
     });
 
-    it('밟히는 사람이 수비로 받으면 운영자가 답하고 기세가 더 오른다', () => {
+    it('밟히는 사람이 수비로 받으면 서기가 답하고 기세가 더 오른다', () => {
       const [good, bad] = [until(3), until(3)];
       const [yes, no] = [turn(good, { warrior: guard }), turn(bad, { warrior: does({ kind: 'rest' }) })];
       expect([praised(yes), praised(no)]).toEqual([true, false]);

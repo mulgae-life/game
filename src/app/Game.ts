@@ -1,10 +1,11 @@
 import { Sound } from '../audio/Sound';
 import { realign } from '../core/cave';
 import { carve } from '../core/deeds';
-import { buddyOf, caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, resettle, type Run } from '../core/run';
-import { goalOf, hourOf, onlineOf } from '../core/story';
-import type { Dir, RegionId } from '../core/types';
+import { buddyOf, caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, raiseFlag, resettle, type Run } from '../core/run';
+import { blackout, dayOf, goalOf, headsOf, unheard } from '../core/story';
+import type { BossId, Dir, RegionId } from '../core/types';
 import { FEATS } from '../data/feats';
+import { PROLOGUE } from '../data/story/village';
 import { fontsFor } from '../fonts';
 import { isCalm, loadSettings, onStill, saveSettings } from '../settings';
 import { fleeting, inApp } from '../store';
@@ -13,9 +14,8 @@ import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { guideWindow } from '../ui/guideWindow';
 import { heroWindow } from '../ui/heroWindow';
 import { journalWindow } from '../ui/journalWindow';
-import { characterWindow, connecting, fetching, nameWindow, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
+import { characterWindow, fetching, nameWindow, opening, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
 import { menuWindow, tuneWindow, type Desk } from '../ui/menuWindow';
-import { noticeWindow } from '../ui/oldWindows';
 import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
 import { TitleScreen, type TitlePick } from '../ui/titleScreen';
@@ -174,9 +174,8 @@ export class Game implements Host {
     this.open();
   }
 
-  /** 안내 창에서 직업, 별명까지. 도중에 돌아가면 앞 창으로 간다 */
+  /** 직업과 이름을 고른다. 도중에 돌아가면 앞 창으로 간다 */
   private async create(slot: number): Promise<void> {
-    if (loadRuns().every((r) => r === null) && !(await noticeWindow())) return;
     let cls: NewHero['cls'] | null = 'warrior';
     for (;;) {
       cls = await characterWindow(cls);
@@ -187,7 +186,7 @@ export class Game implements Host {
   }
 
   private async enter(slot: number, hero: NewHero | null): Promise<void> {
-    // 접속 글이 뜬 동안 첫 화면의 단추가 또 눌리면 판이 겹쳐 펼쳐진다
+    // 앞이야기가 뜬 동안 첫 화면의 단추가 또 눌리면 판이 겹쳐 펼쳐진다
     if (!this.title || this.title.root.inert) return;
     this.title.root.inert = true;
     const saved = hero ? null : (loadRuns()[slot] ?? null);
@@ -195,14 +194,19 @@ export class Game implements Host {
     const run = saved ?? newRun(hero!.cls, (Math.random() * 0xffffffff) >>> 0, hero!.name, hero!.difficulty);
     // 저장한 뒤에 굴의 차례가 바뀌었을 수 있다. 그림을 받기 전에 맞춘다
     realign(run);
-    // 그림을 받다가 다시 열어도 별명부터 다시 짓지 않게 한다
+    // 그림을 받다가 다시 열어도 이름부터 다시 짓지 않게 한다
     if (hero) saveRun(slot, run);
     claim(slot, this.tab);
     markRecent(slot);
     this.sound.music(null);
     const { name } = leader(run);
     const ready = Promise.all([this.stage.prepare(landsHere(run)), fontsFor(name)]).then(() => undefined);
-    const lift = await connecting(this.shell.root, { name, long: hero !== null, ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
+    // 자정의 검은 화면에서 닫은 판은 마을이 비치지 않게 먼저 덮는다
+    if (blackout(run)) this.shell.setDark(true, 0);
+    // 앞이야기를 듣다가 닫은 판에는 처음부터 다시 들려준다
+    const tale = unheard(run);
+    const lift = await opening(this.shell.root, { lines: tale ? PROLOGUE : [`${placeOf(run)}. ${dayOf(run)}.`], long: tale, ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
+    if (tale) raiseFlag(run, 'scene:prologue');
     this.title.close();
     this.title = null;
     this.slot = slot;
@@ -222,7 +226,7 @@ export class Game implements Host {
       this.sound.preload('battle');
       await lift();
       await this.walk.resume();
-      if (hero) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다.' : '지도를 누르거나, 누른 채 끌어서 걷는다', 'good');
+      if (tale) this.shell.log.add(hasMouse() ? '방향키나 WASD로 걷거나, 가고 싶은 곳을 누른다. 말은 Enter로 넘긴다.' : '지도를 누르거나, 누른 채 끌어서 걷는다', 'good');
     });
   }
 
@@ -237,8 +241,8 @@ export class Game implements Host {
     this.walk.show();
   }
 
-  prepare(regions: readonly RegionId[]): Promise<void> {
-    return fetching(this.shell.root, this.stage.prepare(regions), () => this.loaded);
+  prepare(regions: readonly RegionId[], cast?: readonly BossId[]): Promise<void> {
+    return fetching(this.shell.root, this.stage.prepare(regions, cast), () => this.loaded);
   }
 
   /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */
@@ -265,7 +269,7 @@ export class Game implements Host {
     const { run, shell } = this;
     shell.party.set(run.party.map((h) => heroVital(h, run.flags)));
     shell.setPlace(placeOf(run));
-    shell.setClock(hourOf(run), onlineOf(run));
+    shell.setDay(dayOf(run), headsOf(run));
     shell.setGoal(goalOf(run));
     shell.setPurse(run.coins, run.bag.acorn, run.wish);
     shell.setNews(flagged(run, 'skill-later'));

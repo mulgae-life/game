@@ -63,7 +63,7 @@ const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 
 
 const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
-function heroBody(cls: keyof typeof HERO_ROW, rank: Rank, mimic: boolean): Body {
+export function heroBody(cls: keyof typeof HERO_ROW, rank: Rank, mimic: boolean): Body {
   const base = HERO_ROW[cls] * 8;
   return {
     sheet: costume('heroes_battle', rank), ox: 0.5, oy: 61 / 64, flip: mimic, tall: 52, wide: [14, 14], shadow: 26, tint: mimic ? 0xd8b8e8 : null, hover: 0, lift: 0,

@@ -17,7 +17,7 @@ export interface ClassDef {
   pitch: string;
   /** 이 직업으로 하면 매 턴 무엇을 고민하는지 */
   play: string;
-  /** 이 직업으로 접속한 이용자의 별명 */
+  /** 이 직업인 이웃의 별명 */
   nick: string;
   row: 0 | 1;
   /** 주문으로 싸운다. 무기에 마력이 붙고, 함께 치는 힘을 공격 대신 주문으로 셈한다 */

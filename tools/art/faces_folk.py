@@ -1,7 +1,7 @@
-"""운영자와 마을 사람의 대화창 얼굴.
+"""하늘문 서기와 마을 사람의 대화창 얼굴.
 
 - face_gm / face_jumo / face_smith / face_teacher / face_guard: 72x72, 가로로 표정
-- 오른쪽을 보는 좌표로 짜고 운영자만 좌우를 뒤집는다. 빛은 뒤집은 뒤에 계산하므로 늘 왼쪽 위다
+- 오른쪽을 보는 좌표로 짜고 서기만 좌우를 뒤집는다. 빛은 뒤집은 뒤에 계산하므로 늘 왼쪽 위다
 - 지도용 그림은 npcs.py가 맡는다
 """
 from __future__ import annotations
@@ -191,19 +191,19 @@ def toned(fur: Sequence[str]) -> dict[str, str]:
     return {**EYE, **{str(i): c for i, c in enumerate(fur)}}
 
 
-# ---------------------------------------------------------------- 운영자
+# ---------------------------------------------------------------- 하늘문 서기
 
 TAG = [
     "ggggggggggggggggggg",
     "gxxxxxxxxxxxxxxxxvg",
-    "gxxxkkkxxxxkkxxxkvg",
-    "gxxkxxxkxxkxxkxkkvg",
-    "gxxxkkkxxxkxxkxxkvg",
-    "gxkkkkkkkxxkkxxkkvg",
-    "gxxxxkxxxxxxxxxxkvg",
-    "gxxkxxxxxxxxkkkxxvg",
-    "gxxkxxxxxxxkxxxkxvg",
-    "gxxkkkkkxxxxkkkxxvg",
+    "gxxxkxxxkxkkkkxkxvg",
+    "gxxxkxxxkxxxxkxkxvg",
+    "gxxxkxkkkxxxxkxkxvg",
+    "gxxkxkxxkxxxkxxkxvg",
+    "gxxkxkxxkxxxkxxkxvg",
+    "gxkxxxkxkxxkxxxkxvg",
+    "gxxxxxxxkxkxxxxkxvg",
+    "gxxxxxxxkxxxxxxkxvg",
     "gvvvvvvvvvvvvvvvvvg",
     "ggggggggggggggggggg",
 ]
@@ -244,8 +244,6 @@ def face_gm(mood: str) -> Cv:
     b = Bust(flip=True)
     tone = toned(OWL)
     shock = 1 if mood == "panic" else 0
-    # 목 뒤로 도는 헤드셋 머리띠
-    b.lock([(12, 60), (13, 51), (24, 46), (46, 46), (57, 52), (58, 60)], (1.7,) * 6, NIGHT[1:5], INK)
     # 목깃
     b.form(area([(22, 42), (50, 42), (52, 62), (20, 62)], False), (36, 56, 20, 20), OWL, (-0.3, 0.2, 0.7, 0.95))
     # 도포
@@ -264,6 +262,9 @@ def face_gm(mood: str) -> Cv:
         ([(33, 11), (31, 5 - shock), (35, 1)], (3, 2, 0.4)), ([(38, 11), (40, 6 - shock), (45, 4 - 3 * shock)], (3, 2, 0.4)),
     ):
         b.lock(pts, hw, OWL[:4], INK, (0.2, 0.5), base=1)
+    # 귀깃에 꽂은 붓
+    b.lock([(52, 25), (58, 17), (63, 10)], (1.6, 1.6, 1.5), BRASS, INK)
+    b.lock([(63, 10), (65.6, 6), (68, 1.6)], (2.4, 2.8, 0.7), HAIR[:3], INK)
     # 머리
     head = area([(12, 32), (14, 19), (22, 11), (36, 8), (49, 12), (57, 21), (58, 33), (54, 44), (46, 51), (36, 53), (25, 51), (16, 44)])
     b.form(head, (36, 30, 25, 25), OWL, (-0.35, 0.1, 0.5, 0.86))
@@ -308,12 +309,7 @@ def face_gm(mood: str) -> Cv:
         b.fill(b.m(area([(37, 40), (42.4, 40), (41, low - 2.4), (38, low - 2.4)])), RED[0])
         b.fill(b.m(disc(39.6, low - 2.4, 1.6, 1.2)), ROSE[2])
     b.form(area([(39.6, 32), (42.6, 36), (43, 40), (40.4, 43.4 - (mood in ("panic", "smile"))), (36.6, 40), (36.8, 36)]), (39, 37, 5, 7), beak, (-0.4, 0.2, 0.75))
-    # 헤드셋
-    for cx, cy, rx in ((13, 60, 5.4), (57, 60, 5)):
-        b.form(disc(cx, cy, rx, 7), (cx, cy, 7, 8), NIGHT, (-0.4, 0.2, 0.7, 0.95))
-        b.form(disc(cx, cy, 2.6, 3.6), (cx, cy, 4, 5), STEEL[:4], (-0.2, 0.5, 0.9), edge=NIGHT[0])
-    b.line([(55, 66), (49, 69), (43, 67)], INK)
-    b.grid(26, 65, [".kk.", "kNnk", "knnk", ".kk."], {"k": INK, "N": NIGHT[4], "n": NIGHT[2]})
+    # 소매에 단 이름표
     b.grid(43, 60, TAG, {"g": INK, "x": BLUE[1], "v": BLUE[0], "k": WHITE})
     if mood == "smile":
         b.grid(14, 37, ["OOOO.", ".OOOO"], tone).grid(46, 38, ["OOOOO.", ".OOOOO"], tone)

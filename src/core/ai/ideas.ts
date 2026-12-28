@@ -195,7 +195,7 @@ const doom = (v: View, f: Unit, turns: number): number => (v.b.boss && f.mob !==
 
 /** 실로 이어져, 이것에게 건 나쁜 상태가 옮아 갈 다른 적들 */
 const wiredTo = (v: View, to: Unit): Unit[] => (traitOf(to)?.id === 'wired' ? v.foes.filter((x) => x.uid !== to.uid && !has(x, 'under')) : []);
-/** 상태 하나가 하는 일의 값어치. 실 전화에 건 것은 곁의 적에게 건 값까지 더한다 */
+/** 상태 하나가 하는 일의 값어치. 실 나팔에 건 것은 곁의 적에게 건 값까지 더한다 */
 function addStatus(v: View, i: Idea, who: Unit, s: StatusId, turns: number, echoed = false): void {
   // 견줄 피해(rates)가 모두 끝낸 싸움의 것이라, 제 몸에 걸 때도 그 싸움의 나로 셈한다. 액막이가 서 있으면 적에게 거는 것은 그것이 받는다
   const to = bearer(v.b, unitOf(v.b, who.uid));

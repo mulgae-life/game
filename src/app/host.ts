@@ -1,6 +1,6 @@
 import type { Sound } from '../audio/Sound';
 import type { Run } from '../core/run';
-import type { RegionId } from '../core/types';
+import type { BossId, RegionId } from '../core/types';
 import type { Settings } from '../settings';
 import type { Shell } from '../ui/Shell';
 import type { Stage } from '../view/Stage';
@@ -19,8 +19,8 @@ export interface Host {
   refresh(): void;
   /** 저장했는지를 돌려준다 */
   save(): boolean;
-  /** 이 사냥터들을 그릴 그림이 올 때까지 기다린다 */
-  prepare(regions: readonly RegionId[]): Promise<void>;
+  /** 이 사냥터들과 따로 불러온 왕(cast)을 그릴 그림이 올 때까지 기다린다 */
+  prepare(regions: readonly RegionId[], cast?: readonly BossId[]): Promise<void>;
   /** 지금 자리를 화면에 펼친다 */
   show(): void;
   /** 설명서를 편다. at은 곧장 펼 쪽이다 */

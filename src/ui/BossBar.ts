@@ -60,7 +60,7 @@ export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
     case 'stars':
       return { name: '별', now, most: rule.top };
     case 'patch':
-      return { name: '버그', now, most: rule.bugs };
+      return { name: '얼룩', now, most: rule.bugs };
     case 'boast':
       return { name: '빳빳함', now, most: rule.most, hot: true };
     case 'guises':
@@ -71,7 +71,7 @@ export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
   }
 }
 
-/** 주인의 체력. 숫자까지 보여 주어 마지막 싸움에서 0 하나가 지워지는 것을 볼 수 있다 */
+/** 주인의 체력. 숫자까지 보여 주어 마지막 싸움에서 쇠껍질이 열에 아홉 떨어져 나가는 것을 볼 수 있다 */
 export class BossBar {
   readonly root = el('div', { class: 'boss-bar', attrs: { hidden: '', role: 'status' } });
   private readonly name = el('b');
@@ -93,11 +93,11 @@ export class BossBar {
   private brink = 0;
 
   constructor() {
-    this.job.append('운영자가 고치는 중', el('span', 'bar', this.jobFill), this.jobShare);
+    this.job.append('쇠껍질이 깨지는 중', el('span', 'bar', this.jobFill), this.jobShare);
     this.root.append(el('p', 'boss-top', this.name, this.plates, this.scale, el('span', 'boss-room', this.marks, this.call), this.digits), el('span', 'bar bar-hp', this.ghost, this.fill), this.job);
   }
 
-  /** 운영자가 0을 고친 만큼. 다 고쳤거나 고칠 일이 없으면 null */
+  /** 쇠껍질이 깨진 만큼. 다 깨졌거나 깰 것이 없으면 null */
   mend(share: number | null): void {
     this.job.hidden = share === null;
     const text = `${Math.round((share ?? 0) * 100)}%`;
@@ -182,11 +182,12 @@ export class BossBar {
   }
 
   /**
-   * 체력 끝의 0 하나가 떨어져 나간다. 숫자를 화면 가운데로 크게 옮겨 보이고, 떨어진 0은 to에 부딪혀 깨진다.
+   * 쇠껍질이 벗겨지며 체력 끝의 0 하나가 떨어져 나간다. 숫자를 화면 가운데로 크게 옮겨 보이고, 떨어진 0은 to에 부딪혀 깨진다.
    * to는 화면 왼쪽 위에서 잰 CSS 픽셀, beat는 소리와 흔들림을 맡는다
    */
   async dropZero(calm: boolean, to: { x: number; y: number }, beat: (what: 'loose' | 'hit') => void): Promise<void> {
-    const over = this.root.parentElement!;
+    // 막대가 든 윗줄이 아니라 싸움판 전체를 어둡게 덮는다
+    const over = this.root.closest<HTMLElement>('.over')!;
     const text = String(this.hp);
     const rest = el('b', '', text.slice(0, -1));
     const zero = el('b', 'zero', text.slice(-1));

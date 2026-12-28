@@ -1,10 +1,10 @@
 import { assetUrl } from '../assets';
-import type { Run } from '../core/run';
-import { onlineOf } from '../core/story';
+import { placeOf, type Run } from '../core/run';
+import { dayOf } from '../core/story';
 import { titleOf } from '../core/party';
 import { button, el, roam } from './dom';
 import { TitleArt } from './TitleArt';
-import { digits, TITLE } from './words';
+import { TITLE } from './words';
 
 export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { kind: 'slots' } | { kind: 'settings' } | { kind: 'help' };
 
@@ -17,13 +17,10 @@ export class TitleScreen {
   private readonly warn = el('p', 'title-warn');
   private readonly menu = el('nav', { class: 'title-menu', attrs: { 'aria-label': '시작' } });
   private readonly sizer: ResizeObserver;
-  private timer = 0;
-  /** 이야기 속 종료까지 남은 시간(초) */
-  private left = 6 * 3600 - 1;
 
   constructor(calm: boolean, private readonly pick: (p: TitlePick) => void) {
     this.art = new TitleArt(calm);
-    // 그림만으로는 무슨 게임인지 알 수 없는 낭독기 이용자와 검색 로봇에게 페이지의 소개를 읽어 준다
+    // 그림만으로는 무슨 게임인지 알 수 없는 낭독기를 쓰는 사람과 검색 로봇에게 페이지의 소개를 읽어 준다
     const about = el('p', 'aloud', document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content);
     this.root = el('section', { class: 'title', attrs: { 'aria-label': '첫 화면' } }, this.art.root, el('div', 'title-head', el('h1', '', this.logo), about, this.note, this.warn), this.menu);
     roam(this.root);
@@ -37,28 +34,14 @@ export class TitleScreen {
     const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'new'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
     const go = run
       ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at! }), 'btn main go')
-      : button('접속한다', () => this.pick({ kind: 'new' }), 'btn main go');
+      : button('시작한다', () => this.pick({ kind: 'new' }), 'btn main go');
     this.menu.replaceChildren(go, small(run ? '캐릭터' : '설명서', run ? 'slots' : 'help'), small('설정', 'settings'));
     parent.append(this.root);
     this.sizer.observe(this.root);
     this.fit();
     this.art.start();
-    this.tick(saves);
-    clearInterval(this.timer);
-    this.timer = window.setInterval(() => this.tick(saves), 1000);
+    this.note.textContent = run ? `${placeOf(run)}, ${dayOf(run)}` : '섣달그믐이 백 일째 끝나지 않는다';
     go.focus({ preventScroll: true });
-  }
-
-  /** 결말을 본 적이 있으면 서버는 더 닫히지 않는다 */
-  private tick(saves: (Run | null)[]): void {
-    const free = saves.filter((s): s is Run => s !== null && s.loop > 0);
-    if (free.length > 0) {
-      this.note.textContent = `버들 서버 접속자 ${digits(Math.max(...free.map(onlineOf)))}명`;
-      return;
-    }
-    this.left = Math.max(1, this.left - 1);
-    const two = (n: number): string => String(Math.floor(n)).padStart(2, '0');
-    this.note.replaceChildren('이야기 속 버들 서버 종료까지 ', el('b', '', `${two(this.left / 3600)}:${two((this.left / 60) % 60)}:${two(this.left % 60)}`));
   }
 
   fit(): void {
@@ -77,7 +60,6 @@ export class TitleScreen {
 
   close(): void {
     this.sizer.disconnect();
-    clearInterval(this.timer);
     this.art.stop();
     this.root.remove();
   }

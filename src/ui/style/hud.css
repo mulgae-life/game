@@ -36,8 +36,8 @@
   gap: var(--gap);
 }
 .shell[data-mode='battle'] .hud,
-/* 자정을 기다리는 동안에는 시각만 남긴다 */
-.shell.last :is(.crew, .purse-top, .map-look, .menu) {
+/* 자정을 기다리는 동안에는 날만 남긴다 */
+.shell.last :is(.crew, .purse-top, .map-look, .menu, .stick) {
   display: none;
 }
 /* 대화 상자가 아래를 덮는다 */
@@ -53,7 +53,7 @@
 
 /* ───────── 일행과 할 일 ───────── */
 
-/* 폭이 모자라면 할 일의 글부터 줄을 바꾼다. 그래도 모자라면 접속자 수가 아랫줄로 내려간다 */
+/* 폭이 모자라면 할 일의 글부터 줄을 바꾼다. 그래도 모자라면 모인 사람 수가 아랫줄로 내려간다 */
 .crew {
   display: grid;
   flex: 0 100000 auto;
@@ -219,7 +219,7 @@
   padding: calc(2 * var(--u)) calc(4 * var(--u));
   background: var(--glass-deep);
 }
-/* 좁은 화면에서는 접속자를 아랫줄로 내려 왼쪽의 일행과 할 일에 자리를 준다 */
+/* 좁은 화면에서는 모인 사람을 아랫줄로 내려 왼쪽의 일행과 할 일에 자리를 준다 */
 @media (max-width: 400px) {
   .clock {
     flex-direction: column;
@@ -360,7 +360,7 @@
     column-gap: calc(4 * var(--gap));
   }
 }
-/* 마우스를 쓰는 화면. 기록을 옛 온라인 게임의 대화 창처럼 길게 두고, 스틱은 손가락으로 끌 때만 나온다 */
+/* 마우스를 쓰는 화면. 기록을 길게 두고, 스틱은 손가락으로 끌 때만 나온다 */
 @media (hover: hover) and (pointer: fine) {
   .hud {
     --lines: 7;

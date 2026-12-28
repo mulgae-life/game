@@ -1,4 +1,4 @@
-import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, regionOf, type Run } from '../src/core/run';
+import { enter, goTown, joinMate, newRun, nextLoop, raiseFlag, type Run } from '../src/core/run';
 import { goalOf, markSeen, sceneFor, type Moment, type Scene } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
@@ -12,7 +12,7 @@ export interface Beat {
   /** 장면을 청한 자리. 장면이 비어도 어디인지 알 수 있다 */
   label: string;
   scene: Scene | null;
-  /** 그 자리에 있는 이용자. 이야기 엔진의 판단과 따로 셈한다 */
+  /** 그 자리에 있는 이웃. 이야기 엔진의 판단과 따로 셈한다 */
   here: ClassId[];
 }
 
@@ -24,7 +24,7 @@ export interface Choice {
 }
 
 /** 전투가 알려 오는 차례 */
-const VOID_TALK = ['void-confess', 'void-names', 'void-lords', 'void-fixed', 'void-go', 'void-last'];
+const VOID_TALK = ['void-confess', 'void-names', 'void-lords', 'void-fixed', 'void-go', 'void-last', 'void-won'];
 
 export interface Play {
   beats: Beat[];
@@ -78,21 +78,19 @@ export function playthrough(cls: ClassId, choice: Choice): Play {
     if (choice.reply && run.beaten.length === 1) see({ at: 'town' }, '첫 귀환자');
     goal();
   });
-  see({ at: 'ending' }, '결말');
-  see({ at: 'silence' }, '정적');
-  see({ at: 'morning' }, '아침');
+  see({ at: 'eve' }, '마지막 밤');
+  see({ at: 'hush' }, '자정');
+  see({ at: 'dawn' }, '새해 아침');
   nextLoop(run);
   see({ at: 'town' }, '다음 날');
   goal();
   return { beats, goals };
 }
 
-/** 일행과 막 만난 사람, 그리고 마을에 서 있거나 하늘문까지 따라온 같은 직업의 이용자 */
+/** 일행과 막 만난 사람. 주인공은 네 이웃 가운데 하나라 같은 직업의 다른 사람은 없다 */
 function around(run: Run, m: Moment): ClassId[] {
   const out = run.party.slice(1).map((h) => h.cls);
   if (m.at === 'mate') out.push(m.cls);
-  const twin = run.place === 'town' ? folkOf(run).some((f) => f.kind === 'stay') : regionOf(run).id === 'void';
-  if (twin) out.push(leader(run).cls);
   return out;
 }
 
@@ -101,10 +99,11 @@ export const flat = (steps: Step[]): Step[] => steps.flatMap((s) => (s.t === 'as
 
 /** 한 줄에서 화면에 글자로 나오는 것 */
 export function wordsOf(s: Step): string[] {
-  if (s.t === 'say' || s.t === 'tell' || s.t === 'notice') return [s.text];
+  if (s.t === 'say' || s.t === 'tell') return [s.text];
   if (s.t === 'shout') return [s.name, s.text];
   if (s.t === 'ask') return s.options.map((o) => o.text);
   if (s.t === 'either') return s.lines.map((l) => l.text);
+  if (s.t === 'cheer') return s.lines.flatMap((l) => [l.name, l.text]);
   return [];
 }
 

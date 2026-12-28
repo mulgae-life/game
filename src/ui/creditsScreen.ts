@@ -1,10 +1,9 @@
 import { count, returned, type Run } from '../core/run';
-import { CLASSES, CLASS_IDS } from '../data/classes';
 import { FEATS } from '../data/feats';
 import { MOBS } from '../data/mobs';
 import { GUESTS } from '../data/story/guests';
-import { NOTES, NOTE_LOOK, noteOf } from '../data/story/notes';
-import { NPCS } from '../data/town';
+import { GM_NOTE, NOTES, noteOf } from '../data/story/notes';
+import { CLERK, NPCS } from '../data/town';
 import { assetUrl, ATLAS } from '../assets';
 import { button, el, icon, keyOf } from './dom';
 import { inviteButton } from './invite';
@@ -33,22 +32,18 @@ const cast = (who: HTMLElement, name: string): HTMLElement => el('li', '', who, 
 
 /** 함께한 사람과 주인의 모습 */
 function people(run: Run): HTMLElement[] {
-  const me = run.party[0]!;
   const block = (head: string, cls: string, list: HTMLElement[]): HTMLElement => el('section', '', el('h3', '', head), el('ul', `cast ${cls}`, ...list));
   const nameOf = (id: string): string => GUESTS.find((g) => g.id === id)?.name ?? noteOf(id).who;
-  const late = [...CALLED, ...returned(run).filter((id) => !CALLED.includes(id) && NOTE_LOOK[id] !== 'gm'), ...GUESTS.map((g) => g.id).filter((id) => !CALLED.includes(id))];
+  const late = [...CALLED, ...returned(run).filter((id) => !CALLED.includes(id) && id !== GM_NOTE), ...GUESTS.map((g) => g.id).filter((id) => !CALLED.includes(id))];
   const dragon = run.flags.includes('dragon');
   return [
-    block('마지막까지 함께한 사람들', 'four', [
-      ...CLASS_IDS.map((c) => cast(heroSprite(c, 'win', run.party.find((h) => h.cls === c && h !== me)?.rank ?? 0), CLASSES[c].nick)),
-      cast(heroSprite(me.cls, 'win', me.rank), `그리고 ${me.name}`),
-    ]),
-    block('늦게 온 사람들', 'many', late.map((id) => cast(userFigure(id), nameOf(id)))),
-    block('자리를 지킨 이들', 'many', [...(['guard', 'jumo', 'smith', 'teacher'] as const).map((id) => cast(npcFigure(id), NPCS[id].name)), cast(npcFigure('gm'), '운영자')]),
+    block('콩이를 데리러 간 네 이웃', 'four', run.party.map((h) => cast(heroSprite(h.cls, 'win', h.rank), h.name))),
+    block('부르자 달려온 사람들', 'many', late.map((id) => cast(userFigure(id), nameOf(id)))),
+    block('자리를 지킨 이들', 'many', [...(['guard', 'jumo', 'smith', 'teacher'] as const).map((id) => cast(npcFigure(id), NPCS[id].name)), cast(npcFigure('gm'), CLERK)]),
     block('사냥터의 주인들', 'lords', [
       ...(['tusk', 'ratlord', 'gumiho', 'dokkaebi', 'reaper'] as const).map((id) => cast(lordFigure(id), MOBS[id].name)),
       cast(lordFigure(dragon ? 'dragon' : 'imugi'), dragon ? '이무기였던 용' : '이무기'),
-      cast(lordFigure('bulgasari'), '작은 불가살이'),
+      cast(lordFigure('bulgasari'), '콩이'),
     ]),
   ];
 }
@@ -64,14 +59,14 @@ export async function creditsScreen(parent: HTMLElement, run: Run, o: CreditsOpt
   const roll = el('div', 'credits-roll',
     el('img', { class: 'credits-logo', attrs: { src: assetUrl('title_logo.png'), alt: TITLE, width: `${w}`, height: `${h}`, style: `--w:${w}` } }),
     ...(long ? people(run) : []),
-    el('section', 'credits-stats', el('h3', '', long ? `${me.name}의 밤` : `${me.name}의 ${run.loop + 1}일째`),
+    el('section', 'credits-stats', el('h3', '', long ? `${me.name}의 섣달그믐` : `${me.name}의 새해 ${run.loop + 1}일째`),
       el('ul', 'stats', stat('플레이 시간', playTime(run.seconds)), stat('이긴 싸움', `${count(run, 'win')}번`), stat('쓰러짐', `${count(run, 'fall')}번`), stat('합격기', `${count(run, 'combo')}번`), stat('답장한 쪽지', `${run.replied.length}/${NOTES.length}`), stat('비석의 기록', `${run.feats.length}/${FEATS.length}`))),
-    long && carved.length > 0 && el('section', '', el('h3', '', o.again ? '비석에 새겨진 기록' : '오늘 밤 새겨진 기록'), el('ul', 'credits-feats', ...carved.map((f) => el('li', '', icon(f.icon), el('span', '', el('b', '', f.name), f.desc))))),
-    long && el('section', 'credits-last', el('p', '', '옛날에 어느 사냥터에서 만났던'), el('p', '', '이름도 얼굴도 모르는 그 사람들에게')),
+    long && carved.length > 0 && el('section', '', el('h3', '', o.again ? '비석에 새겨진 기록' : '섣달그믐에 새겨진 기록'), el('ul', 'credits-feats', ...carved.map((f) => el('li', '', icon(f.icon), el('span', '', el('b', '', f.name), f.desc))))),
+    long && el('section', 'credits-last', el('p', '', '오래 부르지 못한 이름이 하나쯤 있다면'), el('p', '', '오늘 불러 보아도 좋겠다')),
   );
   let done!: () => void;
   const finished = new Promise<void>((ok) => (done = ok));
-  const away = o.again ? '닫는다' : long ? '다음 날 아침으로' : '다음 날로';
+  const away = o.again ? '닫는다' : long ? '새해 이튿날로' : '다음 날로';
   const next = button(away, () => (below() ? view.scrollBy({ top: view.clientHeight * 0.8 }) : done()), 'btn main');
   const invite = inviteButton('친구를 부른다', 'credits-invite');
   invite.hidden = true;

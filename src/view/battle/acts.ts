@@ -353,7 +353,7 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   // 0이 모래에 잠긴 모습, 1이 떠오른 모습이다
   sandwhale: { aura: 0x90d8f0, growl: 'whale', dials: { up: { sfx: 'snort', word: '두리번두리번!' } }, broken: { word: '떠올랐다!', pose: 'idle' }, last: 'sandgulp', stays: () => true, change: (form, from) => (form === from ? { wait: 60 } : { fx: 'broomdust', sfx: form === 1 ? 'wave' : 'quake', shake: [360, 0.01], wait: 280 }) },
   stargazer: { aura: 0xf8f0a0, dials: { up: { fx: 'onestar', sfx: 'glint', climbs: 0.06 }, down: { fx: 'smoke', sfx: 'wind', word: '구름이 가렸다!' } }, broken: { word: '별에 맞았다!', pose: 'drop' }, last: 'starfall', change: () => ({ wait: 60 }) },
-  finalking: { aura: 0x98c8f0, dials: { up: { sfx: 'glitch', word: '버그!' } }, broken: { word: '긴급 점검!', pose: 'fix', fx: 'workfence' }, last: 'patchscroll', change: () => ({ wait: 60 }) },
+  finalking: { aura: 0x98c8f0, dials: { up: { sfx: 'glitch', word: '얼룩!' } }, broken: { word: '종이가 없다!', pose: 'fix', fx: 'workfence' }, last: 'patchscroll', change: () => ({ wait: 60 }) },
   // 1이 무서운 척만 하는 모습, 2가 구겨져 속의 강아지가 얼굴을 내민 모습이다
   papertiger: { aura: 0xffb870, growl: 'roar', dials: { up: { sfx: 'page', word: '빳빳해졌다!' }, down: { sfx: 'crumple', word: '흐늘흐늘!' } }, broken: { word: '멍멍!', pose: 'idle' }, last: 'crumple', change: (form, from) => (form === 2 ? { fx: 'crumple', sfx: 'bark', shake: [320, 0.01], wait: 420 } : from === 2 ? { fx: 'poof', sfx: 'page', wait: 260 } : form === 1 ? { sfx: 'bark', wait: 120 } : { wait: 60 }) },
   // 1이 엎드려 눈을 감은 모습, 2부터는 그림자를 두른 모습이다. 그림은 앉은 것과 엎드린 것 둘뿐이고, 그림자는 몸의 빛깔로 보인다

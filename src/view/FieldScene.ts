@@ -12,10 +12,11 @@ import { MOBS, type Gait } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
 import { NPCS, PLACES, type Place } from '../data/town';
 import type { Plate } from '../scale';
-import { Actor } from './Actor';
+import { Actor, type Look } from './Actor';
 import { Air } from './Air';
 import { Captions, type Caption } from './Captions';
-import { beatenLook, buddyLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
+import { glide } from './glide';
+import { beastLook, beatenLook, buddyLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
 import { thump } from './thump';
@@ -68,6 +69,10 @@ interface Tall {
   foot: number;
 }
 type Guest = BossId | 'dragon' | 'small';
+/** 새해 아침에 산군이 엎드리는 성벽 위와, 그 성벽이 선 줄 */
+const PERCH = { x: 20, y: 3, wall: 5 };
+/** 내 얼굴을 한 산군이 일행에게서 옆으로 떨어져 서는 거리(칸) */
+const ASIDE = 3.5;
 
 const STEP_MS = 165;
 /** 굴의 문이 방의 위쪽 끝보다 솟은 만큼(도트) */
@@ -87,6 +92,18 @@ const huddle = (g: MobGroup, i: number): Pt => (g.mobs.length === 2 && !g.boss ?
 /** 걸음새마다 한 칸 옮길 때 뛰는 높이와 그동안 보일 칸. 걷거나 기는 몹의 move는 덤비기 전에 힘을 모으는 자세라 쓰지 않는다 */
 const GAITS: Record<Gait, { lift: number; pose: keyof typeof MOB_POSE }> = {
   walk: { lift: 3, pose: 'breathe' }, hop: { lift: 7, pose: 'move' }, fly: { lift: 0, pose: 'move' }, slide: { lift: 0, pose: 'breathe' },
+};
+
+/** 작은 콩이의 배가 있는 높이와, 거기서 나온 해가 떠오르는 거리(도트) */
+const BELLY = 13;
+const RISE = { x: 56, y: 190 };
+/** 밤이 새벽을 지나 아침이 되는 빛깔 */
+const MORNING = [[74, 78, 128], [232, 132, 116], [255, 214, 168], [255, 255, 255]] as const;
+const blend = (steps: typeof MORNING, t: number): number => {
+  const at = Math.min(steps.length - 1.001, t * (steps.length - 1));
+  const [a, b] = [steps[Math.floor(at)]!, steps[Math.floor(at) + 1]!];
+  const [r, g, bl] = [0, 1, 2].map((i) => Math.round(a[i]! + (b[i]! - a[i]!) * (at % 1)));
+  return Phaser.Display.Color.GetColor(r!, g!, bl!);
 };
 
 const cx = (x: number): number => x * TILE + TILE / 2;
@@ -114,6 +131,10 @@ export class FieldScene extends Phaser.Scene {
   private mate: Actor | null = null;
   /** 이야기 장면 동안 잠깐 서 있는 것 */
   private guest: { id: Guest; actor: Actor } | null = null;
+  /** 이야기에 끼어드는 산군. 처음에는 주인공의 얼굴(mirror)을 하고 있다 */
+  private rival: { id: 'mirror' | 'sangun'; actor: Actor } | null = null;
+  /** 해를 삼킨 콩이의 배에서 새는 빛 */
+  private belly: Phaser.GameObjects.Image | null = null;
   private talls: Tall[] = [];
   /** 칸보다 큰 그림 가운데 눌러서 찾아가는 것과 그때 닿을 칸 */
   private doors: { sprite: Phaser.GameObjects.Sprite; to: Pt }[] = [];
@@ -136,6 +157,9 @@ export class FieldScene extends Phaser.Scene {
   private lastAim = 0;
   /** 말하는 사람을 비추느라 화면이 주인공을 떠나 있는지 */
   private strayed = false;
+  /** 비추는 곳을 셈하는 법. 비추는 동안 화면이 바뀌었으면(turned) 대화 상자가 자리를 잡을 때까지 다시 맞춘다 */
+  private gazing: ((raised: number) => Pt) | null = null;
+  private turned = false;
   /** 대화 상자가 덮은 높이만큼 지도를 올린 정도와 올리려는 정도 */
   private raised = 0;
   private liftTo = 0;
@@ -177,8 +201,8 @@ export class FieldScene extends Phaser.Scene {
     });
     this.input.on(Phaser.Input.Events.POINTER_UP, () => (this.pressing = false));
     this.input.on(Phaser.Input.Events.GAME_OUT, () => (this.pressing = false));
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.frame, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.frame, this));
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.reframe, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.reframe, this));
   }
 
   // ───────── 밖에서 부르는 것 ─────────
@@ -259,11 +283,12 @@ export class FieldScene extends Phaser.Scene {
   /** 그 사람이 지금 지도에 서 있는 그림 */
   private find(who: Speaker): Actor | null {
     if (who === 'me') return this.heroes[0] ?? null;
-    if (this.guest?.id === who) return this.guest.actor;
+    if (this.rival?.id === who) return this.rival.actor;
+    if (this.guest?.id === (who === 'bulgasari' ? 'small' : who)) return this.guest.actor;
     const i = this.run.party.findIndex((h, n) => n > 0 && h.cls === who);
     if (i > 0) return this.heroes[i] ?? null;
     if (this.mate && this.run.field.mate?.cls === who) return this.mate;
-    const f = this.folk.find((x) => x.who.id === who || (who === 'gm' && x.who.id === 'v3'));
+    const f = this.folk.find((x) => x.who.id === who);
     if (f) return f.actor;
     return this.packs.find((p) => p.group.boss && p.group.mobs[0] === who)?.members[0] ?? null;
   }
@@ -278,9 +303,12 @@ export class FieldScene extends Phaser.Scene {
       const head = Math.round(this.headCover() / this.scale.zoom);
       if (a.x > v.x + 24 && a.x < v.right - 24 && a.y - a.tall > v.y + head && a.y < v.bottom - 12 - this.liftTo) return;
       // 위쪽 판과 대화 상자 사이의 가운데에 온몸을 놓는다. 다 들어가지 않으면 머리부터 보인다
-      const over = Math.max(4, Math.round((cam.height - head - this.liftTo - a.tall) / 2));
-      cam.stopFollow().pan(a.x, a.y - a.tall - over - head + cam.height / 2, 320, 'Sine.easeInOut', true);
-      this.strayed = true;
+      const { x, y, tall } = a;
+      const { x: toX, y: toY } = this.gaze((raised) => {
+        const lid = Math.round(this.headCover() / this.scale.zoom);
+        return { x, y: y - tall - Math.max(4, Math.round((cam.height - lid - raised - tall) / 2)) - lid + cam.height / 2 };
+      }, this.liftTo);
+      cam.stopFollow().pan(toX, toY, 320, 'Sine.easeInOut', true);
     } else if (!who && this.strayed) {
       this.strayed = false;
       const me = this.heroes[0]!;
@@ -299,10 +327,38 @@ export class FieldScene extends Phaser.Scene {
     return new Phaser.Geom.Rectangle(Phaser.Math.Clamp(at.x - cam.width / 2, b.x, b.right - cam.width), Phaser.Math.Clamp(at.y - cam.height / 2, b.y, b.bottom - cam.height), cam.width, cam.height);
   }
 
-  /** 크게 보여 줄 것을 화면 한가운데에 놓는다. 장면이 끝나면 주인공에게 돌아온다 */
-  private async lookAt(x: number, y: number, ms: number): Promise<void> {
+  /** 주인공이 아닌 곳을 비추기 시작한다. raised는 대화 상자에 가리는 높이다. 비출 자리를 셈하는 법을 남겨 두어 화면을 돌려도 다시 비춘다 */
+  private gaze(at: (raised: number) => Pt, raised = this.raised): Pt {
     this.strayed = true;
-    this.cameras.main.stopFollow().pan(x, y + Math.floor(this.raised / 2), ms, 'Sine.easeInOut', true);
+    this.turned = false;
+    this.gazing = at;
+    return at(raised);
+  }
+
+  /** 화면의 크기가 바뀌면 지도를 다시 채우고, 비추던 것을 새 화면에서도 보이게 한다 */
+  private reframe(): void {
+    this.frame();
+    this.turned = this.strayed && this.gazing !== null;
+    this.regaze();
+  }
+
+  private regaze(): void {
+    if (!this.turned || !this.strayed || !this.gazing) return;
+    const { x, y } = this.gazing(this.raised);
+    const cam = this.cameras.main;
+    cam.panEffect.reset();
+    cam.centerOn(x, y);
+  }
+
+  /** 크게 보여 줄 것을 화면 한가운데에 놓는다. 장면이 끝나면 주인공에게 돌아온다. party면 좁은 화면에서도 일행이 잘리지 않을 만큼 비켜 비춘다 */
+  private async lookAt(x: number, y: number, ms: number, party = false): Promise<void> {
+    const xs = this.heroes.map((h) => h.x);
+    const fit = (): number => {
+      const reach = this.cameras.main.width / 2 - TILE;
+      return party ? Phaser.Math.Clamp(x, Math.max(...xs) - reach, Math.min(...xs) + reach) : x;
+    };
+    const to = this.gaze((raised) => ({ x: fit(), y: y + Math.floor(raised / 2) }));
+    this.cameras.main.stopFollow().pan(to.x, to.y, ms, 'Sine.easeInOut', true);
     await this.wait(ms + 30);
   }
 
@@ -328,6 +384,7 @@ export class FieldScene extends Phaser.Scene {
         this.raised = Math.round(t.getValue() ?? to);
         this.frame();
         this.cameras.main.setFollowOffset(0, this.sink);
+        this.regaze();
       },
     });
   }
@@ -339,13 +396,13 @@ export class FieldScene extends Phaser.Scene {
     this.fx(kind, a.x, a.y - a.top - 8);
   }
 
-  /** 머리 위에 떠오르는 말. 마을에서 이용자들이 떠든다 */
+  /** 머리 위에 떠오르는 말. 마을에서 동료와 돌아온 이웃이 떠든다 */
   chatter(id: string, text: string): boolean {
-    const f = this.folk.find((x) => x.who.id === id);
-    if (!f || !this.cameras.main.worldView.contains(f.actor.x, f.actor.y - 20)) return false;
+    const a = this.folk.find((x) => x.who.id === id)?.actor ?? this.find(id as Speaker);
+    if (!a || !this.cameras.main.worldView.contains(a.x, a.y - 20)) return false;
     this.bubble?.destroy();
-    f.actor.speak();
-    this.bubble = this.speech(f.actor, text, 2600);
+    a.speak();
+    this.bubble = this.speech(a, text, 2600);
     return true;
   }
 
@@ -377,8 +434,12 @@ export class FieldScene extends Phaser.Scene {
   /** 이야기에 나오는 주인을 잠깐 세운다 */
   invite(id: Guest, p: Pt): void {
     this.dismiss();
-    if (id === 'small') this.guest = { id, actor: new Actor(this, miniLook()) };
-    else {
+    if (id === 'small') {
+      this.guest = { id, actor: new Actor(this, miniLook()) };
+      // 삼킨 해가 아직 뱃속에서 빛난다
+      this.belly = this.add.image(cx(p.x), feet(p.y) - BELLY, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(8150).setTint(0xffb050);
+      if (!this.calm) this.tweens.add({ targets: this.belly, alpha: 0.7, duration: 900, yoyo: true, repeat: -1 });
+    } else {
       const { look, tall } = beatenLook(id);
       this.guest = { id, actor: new Actor(this, look) };
       this.guest.actor.tall = tall;
@@ -391,6 +452,111 @@ export class FieldScene extends Phaser.Scene {
     if (poof) this.fx('poof', this.guest.actor.x, this.guest.actor.y - 16);
     this.guest.actor.destroy();
     this.guest = null;
+    this.belly?.destroy();
+    this.belly = null;
+  }
+
+  // ───────── 산군 ─────────
+
+  private cast(id: 'mirror' | 'sangun', look: Look, tall: number, x: number, y: number): Actor {
+    this.rival?.actor.destroy();
+    const actor = new Actor(this, look);
+    actor.tall = tall;
+    actor.put(x, y);
+    this.rival = { id, actor };
+    return actor;
+  }
+
+  /** 내 얼굴을 한 산군이 몇 걸음 떨어져 등을 보이고 선다. 둘이 한 화면에 들어오는 자리를 고른다 */
+  async double(quick: boolean): Promise<void> {
+    const { field, party } = this.run;
+    const near = (d: (h: Actor) => number): number => Math.min(...this.heroes.map((h) => Math.abs(d(h)))) / TILE;
+    // 벗겨진 산군의 큰 몸이 일행을 가리지 않게 위아래가 아니라 옆으로 떨어진 자리일수록 좋다
+    const off = (p: Pt): number => Math.abs(near((h) => h.x - cx(p.x)) - ASIDE) + near((h) => h.y - feet(p.y));
+    const taken = [...field.groups, ...field.chests, ...field.spots];
+    const spots = Array.from({ length: field.w * field.h }, (_, i) => ({ x: i % field.w, y: Math.floor(i / field.w) })).filter((p) => walkable(field, p.x, p.y) && taken.every((o) => dist(o, p) > 1));
+    const at = spots.reduce((a, b) => (off(b) < off(a) ? b : a));
+    const { cls, rank } = party[0]!;
+    const { sprite } = this.cast('mirror', heroLook(cls, 'up', rank), 42, cx(at.x), feet(at.y));
+    sprite.setTint(0xb8a8d0);
+    // 벗겨진 뒤의 큰 몸과 일행이 함께 들어오게 비춘다
+    const half = bossSheet('sangun').fw / 2;
+    const xs = [sprite.x - half, sprite.x + half, ...this.heroes.map((h) => h.x)];
+    if (!quick) await this.lookAt((Math.min(...xs) + Math.max(...xs)) / 2, (sprite.y + this.heroes[0]!.y) / 2 - 16, this.calm ? 0 : 500, true);
+  }
+
+  turn(): void {
+    this.rival?.actor.sprite.setFrame(heroLook(this.run.party[0]!.cls, 'down').frame);
+  }
+
+  /** 얼굴이 벗겨져 흰 호랑이가 된다. 호랑이의 그림을 받지 못했으면 연기만 남는다 */
+  unmask(): void {
+    if (!this.rival) return;
+    const { x, y } = this.rival.actor;
+    this.flash(300);
+    this.shake(420, 0.008);
+    if (this.drawn('sangun')) this.cast('sangun', beastLook('sangun'), bossSheet('sangun').tall, x, y);
+    else void this.gone(true);
+    this.fx('poof', x, y - 20);
+  }
+
+  async gone(quick: boolean): Promise<void> {
+    if (!this.rival) return;
+    const { actor } = this.rival;
+    if (!quick) await glide(this, { targets: actor.sprite, alpha: 0, duration: this.calm ? 200 : 700 });
+    actor.destroy();
+    this.rival = null;
+  }
+
+  private readonly drawn = (id: BossId): boolean => this.textures.exists(bossSheet(id).sheet);
+
+  /** 성문 옆 성벽 위에 엎드려 마을을 내려다본다 */
+  async perch(quick: boolean): Promise<void> {
+    if (!this.drawn('sangun')) return;
+    const { look, tall } = beatenLook('sangun');
+    const { sprite } = this.cast('sangun', look, tall, cx(PERCH.x), feet(PERCH.y));
+    sprite.setDepth(feet(PERCH.wall) + 1);
+    if (!quick) await this.lookAt(sprite.x, sprite.y - tall / 2, this.calm ? 0 : 900);
+  }
+
+  /** 해를 삼킨 콩이를 주인공 곁에 세운다 */
+  seat(): void {
+    const { x, y } = this.run.pos;
+    const beside = [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }];
+    this.invite('small', beside.find((p) => walkable(this.run.field, p.x, p.y)) ?? beside[0]!);
+  }
+
+  /** 콩이의 입에서 해가 튀어나와 밤이 아침이 된다. quick이면 빛만 바꾼다 */
+  async sunrise(quick: boolean): Promise<void> {
+    this.dim(1);
+    const from = this.guest?.actor ?? this.heroes[0]!;
+    const { x } = from;
+    const y = from.y - BELLY;
+    this.belly?.destroy();
+    this.belly = null;
+    if (!quick) {
+      const halo = this.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(8190).setTint(0xffc060);
+      const disc = this.add.graphics().setDepth(8200);
+      for (const [r, color] of [[9, 0xe87830], [7, 0xffd060], [4, 0xfff4c8]] as const) disc.fillStyle(color).fillCircle(0, 0, r);
+      if (!this.calm) void this.lookAt(x + RISE.x / 2, y - RISE.y / 2, 1500);
+      await new Promise<void>((ok) => this.tweens.addCounter({
+        from: 0, to: 1, duration: this.calm ? 500 : 2800, ease: 'Sine.easeInOut',
+        onUpdate: (c) => {
+          const t = c.getValue() ?? 1;
+          const at = { x: Math.round(x + RISE.x * t), y: Math.round(y - RISE.y * t - Math.sin(Math.min(1, t * 4) * Math.PI) * 14) };
+          disc.setPosition(at.x, at.y);
+          halo.setPosition(at.x, at.y).setScale(1.5 + 4 * t);
+          this.tint.setFillStyle(blend(MORNING, t));
+        },
+        onComplete: () => ok(),
+      }));
+      this.flash(420);
+      this.tweens.add({ targets: [disc, halo], alpha: 0, duration: 700, onComplete: () => [disc, halo].forEach((o) => o.destroy()) });
+    }
+    this.hue = 0xffffff;
+    this.tint.setVisible(false);
+    this.air.set('day', this.calm);
+    if (!quick) await this.wait(700);
   }
 
   /** 이무기가 용의 모습을 드러낸다 */
@@ -416,6 +582,7 @@ export class FieldScene extends Phaser.Scene {
     this.shake(600, 0.01);
     this.cameras.main.stopFollow().pan(sprite.x - 20, sprite.y - this.scale.height * 0.7, this.calm ? 0 : 1300, 'Quad.easeIn', true);
     this.strayed = true;
+    this.gazing = null;
     await new Promise<void>((ok) => this.tweens.add({ targets: sprite, y: sprite.y - this.scale.height * 1.5 - 80, x: sprite.x - 70, duration: this.calm ? 600 : 1900, ease: 'Quad.easeIn', onComplete: () => ok() }));
     this.dismiss();
     this.flash(260);
@@ -521,6 +688,8 @@ export class FieldScene extends Phaser.Scene {
     this.stuff.forEach((o) => o.destroy());
     for (const a of [...this.heroes, ...this.packs.flatMap((p) => p.members), ...this.folk.map((f) => f.actor), this.mate, this.pet]) a?.destroy();
     this.dismiss();
+    this.rival?.actor.destroy();
+    this.rival = null;
     this.captions.clear();
     this.stuff = [];
     this.lamps = [];
@@ -743,10 +912,10 @@ export class FieldScene extends Phaser.Scene {
     this.time.addEvent({ delay: 480 + Math.floor(hash(who.x, who.y) * 320), loop: true, callback: () => actor.breathe() });
   }
 
-  /** 데리고 다니는 길동무를 일행 뒤에 세운다. 길동무를 알기 전에는 작은 불가살이가 따라온다. 마을에서는 작은 불가살이가 제자리에 가서 논다 */
+  /** 데리고 다니는 길동무를 일행 뒤에 세운다. 길동무를 알기 전에는 새해 이튿날부터 콩이가 따라온다. 결말의 밤에는 장면이 콩이를 따로 세운다. 마을에서는 콩이가 제자리에 가서 논다 */
   private leash(): void {
     const { run } = this;
-    const mob = befriending(run) ? buddyOf(run) : run.loop > 0 || cleared(run) ? FIRST.mob : null;
+    const mob = befriending(run) ? buddyOf(run) : run.loop > 0 ? FIRST.mob : null;
     const now = this.town && mob === FIRST.mob ? null : mob;
     if (now === this.petOf && (now === null || this.pet)) return;
     this.pet?.destroy();

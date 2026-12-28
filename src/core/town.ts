@@ -1,15 +1,15 @@
-import { BENCH, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, TOWN_YARD, type NpcId, type Place } from '../data/town';
+import { BENCH, CLERK, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, TOWN_YARD, type NpcId, type Place } from '../data/town';
 import type { Field } from './field';
-import type { ClassId, LordId, MobId, Pt } from './types';
+import type { LordId, MobId, Pt } from './types';
 
 export { TOWN_START };
 
 /** 마을에 서 있는 사람. 부딪히거나 누르면 말을 한다 */
 export type Folk = Pt & { name: string } & (
   | { kind: 'npc'; id: NpcId }
-  /** 주인공과 직업이 같아 남은 이용자 */
-  | { kind: 'stay'; id: ClassId }
-  /** 쪽지에 답장을 받고 돌아온 이용자. id는 쪽지 번호 */
+  /** 일터에 못 가고 버드나무 옆에 선 하늘문 서기 */
+  | { kind: 'clerk'; id: 'gm' }
+  /** 쪽지에 답장을 받고 돌아온 이웃. id는 쪽지 번호 */
   | { kind: 'user'; id: string }
   /** 놀러 온 사냥터의 주인 */
   | { kind: 'lord'; id: LordId | 'dragon' }
@@ -19,21 +19,22 @@ export type Folk = Pt & { name: string } & (
 
 /** 마을에 누가 있는지를 정하는 것 */
 export interface Crowd {
-  stay: { cls: ClassId; name: string } | null;
+  /** 하늘문 서기가 와 있는지 */
+  clerk: boolean;
   /** 돌아온 차례대로. 쪽지 번호와 별명 */
   users: { id: string; name: string }[];
-  /** 주인들이 놀러 와 있는지. 용이 되었으면 이무기 대신 용이 온다 */
+  /** 놀러 와 있는 주인들. 용이 되었으면 이무기 대신 용이 온다 */
   lords: { id: LordId | 'dragon'; name: string }[];
   /** 두고 다니는 길동무. 앞의 것부터 나와 있다 */
   buddies: { id: MobId; name: string }[];
 }
 
-export const NOBODY: Crowd = { stay: null, users: [], lords: [], buddies: [] };
+export const NOBODY: Crowd = { clerk: false, users: [], lords: [], buddies: [] };
 
 export function townFolk(c: Crowd): Folk[] {
   const out: Folk[] = (Object.keys(NPCS) as NpcId[]).map((id) => ({ kind: 'npc', id, name: NPCS[id].name, x: NPCS[id].x, y: NPCS[id].y }));
-  // 버드나무 바로 옆이 남은 사람의 자리다
-  if (c.stay) out.push({ kind: 'stay', id: c.stay.cls, name: c.stay.name, ...BENCH[0]! });
+  // 버드나무 바로 옆이 서기의 자리다
+  if (c.clerk) out.push({ kind: 'clerk', id: 'gm', name: CLERK, ...BENCH[0]! });
   c.users.slice(0, BENCH.length - 1).forEach((u, i) => out.push({ kind: 'user', id: u.id, name: u.name, ...BENCH[i + 1]! }));
   for (const l of c.lords) out.push({ kind: 'lord', id: l.id, name: l.name, ...TOWN_LORDS[l.id === 'dragon' ? 'imugi' : l.id] });
   c.buddies.slice(0, TOWN_YARD.length).forEach((u, i) => out.push({ kind: 'buddy', id: u.id, name: u.name, ...TOWN_YARD[i]! }));

@@ -1,4 +1,4 @@
-"""하늘문 둘레 사냥터의 효과 애니메이션. 지워진 들판과 운영자의 시험장의 아홉 → fx_update.py가 fx11.png로 묶는다
+"""하늘문 둘레 사냥터의 효과 애니메이션. 덜 그린 들판과 서기의 그림방의 아홉 → fx_update.py가 fx11.png로 묶는다
 
 - 형식과 화풍은 fx_foes.py와 같다. 한 줄에 효과 하나, 반투명 없음.
 - 방향이 있는 효과는 왼쪽에서 오른쪽으로 친다.
@@ -310,7 +310,7 @@ def loading() -> list[Fx]:
     return fs
 
 
-# ---------- 붙여넣기 ----------
+# ---------- 풀칠벌레 ----------
 
 def dashbox(f: Fx, x0: float, y0: float, w: float, h: float, march: float, knob: int = 4, grow: float = 1) -> None:
     """점선 상자. march만큼 점선이 돌고 knob은 모서리 손잡이의 크기, grow는 그려진 몫"""

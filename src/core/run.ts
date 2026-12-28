@@ -160,20 +160,25 @@ export function newRun(cls: ClassId, seed: number, name = '나', difficulty: Dif
   };
 }
 
-/** 답장을 받고 마을에 돌아와 있는 사람 */
-export const returned = (run: Run): string[] => run.replied.filter((id) => run.loop > 0 || cleared(run) || !LATE.includes(id));
+/** 답장을 받고 마을에 돌아와 있는 사람. 서기는 길에 묶인 사람이 아니라 일터에 있으므로 이야기가 끝난 뒤에야 센다 */
+export const returned = (run: Run): string[] => run.replied.filter((id) => run.loop > 0 || cleared(run) || !(id === GM_NOTE || LATE.includes(id)));
 
-/** 마을에 와 있는 사람들. 첫 주인을 잡으면 직업이 같은 이용자가 남고, 이야기가 끝나면 주인들도 놀러 온다 */
+/** 주인을 이만큼 이기면 서생원이 마을로 찾아온다 */
+const CONFESSED = 5;
+/** 마을에 와 있는 사람들. 이야기가 끝나면 주인들도 놀러 온다 */
 function crowdOf(run: Run): Crowd {
-  const { cls } = leader(run);
   const dragon = flagged(run, 'dragon');
   const over = run.loop > 0 || cleared(run);
-  // 이야기가 끝나면 운영자와 마지막 싸움에 온 사람들도 마을에 있다. 자리가 모자라면 뒤쪽부터 빠진다
-  const users = over ? [...new Set([GM_NOTE, 'dad', 'son', ...LATE, ...returned(run), ...GUESTS.map((g) => g.id)])] : returned(run);
+  // 이야기가 끝나면 마지막 싸움에 온 사람들도 마을에 있다. 자리가 모자라면 뒤쪽부터 빠진다
+  const users = over ? [...new Set(['dad', 'son', ...LATE, ...returned(run), ...GUESTS.map((g) => g.id)])] : returned(run);
+  // 서생원은 제 잘못을 털어놓으러 먼저 온다
+  // 결말의 밤에는 콩이가 주인공 곁에 붙어 있다
+  const lords = BOSS_IDS.filter((id) => run.loop > 0 || (cleared(run) ? id !== 'bulgasari' : id === 'ratlord' && lordsDown(run) >= CONFESSED));
   return {
-    stay: lordsDown(run) > 0 || run.loop > 0 ? { cls, name: CLASSES[cls].nick } : null,
-    users: users.map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
-    lords: over ? BOSS_IDS.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })) : [],
+    // 하늘문이 열리면 일터로 간다
+    clerk: over || !lastNight(run),
+    users: users.filter((id) => id !== GM_NOTE).map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
+    lords: lords.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })),
     buddies: idle(run).map((id) => ({ id, name: MOBS[id].name })),
   };
 }
@@ -279,7 +284,7 @@ export function useOnField(run: Run, item: ItemId, uid: string): boolean {
 
 // ───────── 전투 ─────────
 
-/** 답장을 보고 돌아온 이용자 수. 마지막 싸움에서 거든다 */
+/** 답장을 보고 돌아온 사람 수. 마지막 싸움에서 거든다 */
 export const helpers = (run: Run): number => run.replied.length;
 
 /** 같은 주인에게 질 때마다 주인도 이만큼씩 지친다 */

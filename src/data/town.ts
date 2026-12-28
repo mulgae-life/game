@@ -108,7 +108,7 @@ export const PLACES: Place[] = [
   { id: 'inn', name: '주막', act: '주막에 들른다', door: true, desc: '돈을 내고 쉬면 모두의 체력과 마력이 가득 찬다. 먹을 것을 사고 도토리를 판다.', zone: { x: 3, y: 5, w: 5, h: 4 }, stand: { x: 5, y: 9 } },
   { id: 'smithy', name: '대장간', act: '장비를 벼린다', door: true, desc: '돈을 주고 무기와 옷을 벼린다. 장비를 바꿔도 벼린 힘은 남는다.', zone: { x: 23, y: 5, w: 5, h: 4 }, stand: { x: 24, y: 9 } },
   { id: 'school', name: '서당', act: '훈장을 만난다', door: true, desc: '레벨이 차면 승급한다. 연습장에서는 잃는 것 없이 겨루어 본다.', zone: { x: 3, y: 11, w: 5, h: 4 }, stand: { x: 5, y: 15 } },
-  { id: 'board', name: '게시판', act: '게시판을 읽는다', desc: '묵은 부탁이 붙어 있다. 들어주면 돈과 물건을 받는다.', zone: { x: 10, y: 7, w: 3, h: 2 }, stand: { x: 11, y: 9 } },
+  { id: 'board', name: '게시판', act: '게시판을 읽는다', desc: '마을 사람들의 부탁이 붙어 있다. 들어주면 돈과 물건을 받는다.', zone: { x: 10, y: 7, w: 3, h: 2 }, stand: { x: 11, y: 9 } },
   { id: 'stele', name: '비석', act: '비석을 읽는다', desc: '이룬 기록이 새겨진다.', zone: { x: 19, y: 7, w: 2, h: 3 }, stand: { x: 20, y: 10 } },
   { id: 'willow', name: '버드나무', act: '버드나무 아래에 선다', desc: '주운 쪽지에 답장을 매단다. 답장을 읽은 사람이 마을로 돌아온다.', zone: { x: 13, y: 9, w: 5, h: 6 }, stand: { x: 15, y: 15 } },
   { id: 'well', name: '우물', act: '우물을 들여다본다', desc: '엽전을 던지면 점괘가 떠오른다.', zone: { x: 21, y: 16, w: 2, h: 2 }, stand: { x: 21, y: 18 } },
@@ -121,7 +121,10 @@ export const NPCS: Record<NpcId, Pt & { name: string; place: PlaceId }> = {
   teacher: { x: 8, y: 14, name: '훈장', place: 'school' },
 };
 
-/** 일행이 아닌 이용자가 서 있는 자리. 돌아온 차례대로 채운다. 나무와 집에 몸이 가리는 칸과, 버드나무 앞에 늘어선 일행의 바로 아래는 비운다 */
+/** 버드나무 옆에 서 있는 하늘문 서기의 이름 */
+export const CLERK = '하늘문 서기';
+
+/** 일행이 아닌 이웃이 서 있는 자리. 맨 앞은 서기의 자리고, 나머지는 돌아온 차례대로 채운다. 나무와 집에 몸이 가리는 칸과, 버드나무 앞에 늘어선 일행의 바로 아래는 비운다 */
 export const BENCH: Pt[] = [
   { x: 18, y: 15 }, { x: 12, y: 15 }, { x: 18, y: 19 }, { x: 22, y: 14 }, { x: 12, y: 18 }, { x: 21, y: 19 }, { x: 11, y: 10 }, { x: 18, y: 10 },
   { x: 20, y: 16 }, { x: 13, y: 20 }, { x: 9, y: 15 }, { x: 21, y: 11 }, { x: 15, y: 19 }, { x: 5, y: 17 }, { x: 25, y: 11 }, { x: 14, y: 8 },
