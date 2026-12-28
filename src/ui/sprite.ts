@@ -41,7 +41,7 @@ export function lordFigure(id: BossId | 'dragon'): HTMLElement {
 }
 
 /** 몹 그림에 내주는 자리(도트). 바둑판의 칸, 네 칸을 쓰는 주인, 한 줄에 하나씩 놓은 목록, 풀어 쓴 글의 옆 */
-export const SEAT = { cell: { w: 48, h: 60 }, lord: { w: 100, h: 124 }, row: { w: 42, h: 34 }, entry: { w: 108, h: 96 } } as const;
+export const SEAT = { cell: { w: 48, h: 60 }, lord: { w: 100, h: 124 }, row: { w: 42, h: 34 }, entry: { w: 108, h: 96 }, tile: { w: 30, h: 28 } } as const;
 
 /** 몹과 주인의 서 있는 몸. 아직 못 만난 것은 그림자로 보인다. 자리(도트)를 주면 창틀의 도트로 그리되 자리보다 크면 줄이고, 주지 않으면 옆에 선 사람과 같은 도트로 그린다 */
 export function portrait(mob: MobId, known: boolean, room?: Room): HTMLElement {

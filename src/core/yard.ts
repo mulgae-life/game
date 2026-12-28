@@ -4,10 +4,10 @@ import { charmOf } from '../data/gear';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { DUMMIES, YARD_FLOOR } from '../data/yard';
-import { FULL, startBattle } from './battle';
+import { BUDDY, FULL, startBattle } from './battle';
 import { statsOf } from './party';
 import { makeRng } from './rng';
-import { count, leader, loopIn, type Run } from './run';
+import { companion, count, leader, loopIn, type Run } from './run';
 import type { Battle, BattleEvent, BattleResult, BossId, ClassId, FloorId, LinkId, MobId, MobSkillId } from './types';
 
 // 서당의 연습장. 판에는 손대지 않고 싸워 보고, 저마다 한 일을 센다
@@ -43,7 +43,7 @@ export const openYard = (run: Run, r: Rival, seed: number): Battle =>
   startBattle({
     rng: makeRng(seed), floor: r.floor, mobs: r.mobs, rows: r.rows, boss: r.boss, bag: { ...run.bag }, loop: loopIn(run, ALL_FLOORS.find((f) => f.id === r.floor)!.region), difficulty: run.difficulty, momentum: FULL, flags: run.flags,
     heroes: run.party.map((h) => ({ ...h, hp: statsOf(h).maxHp, mp: statsOf(h).maxMp })),
-    yard: { level: leader(run).level, tough: r.tough, lordly: r.lordly },
+    buddy: companion(run), yard: { level: leader(run).level, tough: r.tough, lordly: r.lordly },
   });
 
 /** 한 사람이 한 일 */
@@ -80,6 +80,10 @@ export class Ledger {
   private by: string[] = [];
   /** 방금 맞은 우리 편. 노리개로 되돌려 준 피해는 이 사람의 몫이다 */
   private struck: string | null = null;
+  /** 길동무가 나와 있는 동안인지 */
+  private helping = false;
+  /** 걸려 있는 독과 불마다 우리가 걸었는지. 길동무가 건 것은 누구의 몫도 아니다 */
+  private readonly ours = new Map<string, boolean>();
 
   constructor(private readonly b: Battle) {
     for (const u of b.units) this.enter(u.uid, u.side, u.hp);
@@ -120,6 +124,21 @@ export class Ledger {
         case 'join':
           this.enter(e.unit.uid, e.unit.side, e.unit.hp);
           break;
+        case 'buddy':
+          // 길동무가 친 것은 누구의 몫도 아니다
+          this.struck = null;
+          this.helping = true;
+          break;
+        case 'leave':
+          if (e.uid === BUDDY) this.helping = false;
+          break;
+        case 'status': {
+          if (e.status !== 'burn' && e.status !== 'poison') break;
+          const key = `${e.uid}:${e.status}`;
+          if (e.on) this.ours.set(key, !this.helping || this.ours.get(key) === true);
+          else this.ours.delete(key);
+          break;
+        }
         case 'become':
           hp.set(e.uid, e.unit.hp);
           break;
@@ -131,8 +150,9 @@ export class Ledger {
           if (me) {
             me.taken += lost;
             this.struck = e.uid;
-          } else if (e.kind === 'burn' || e.kind === 'poison') this.credit(b.units.filter((u) => u.cls === STINGER[e.kind]).map((u) => u.uid), 'dealt', lost);
-          else this.credit(this.by.some((id) => people[id]) || !this.struck ? this.by : [this.struck], 'dealt', lost);
+          } else if (e.kind === 'burn' || e.kind === 'poison') {
+            if (this.ours.get(`${e.uid}:${e.kind}`) !== false) this.credit(b.units.filter((u) => u.cls === STINGER[e.kind]).map((u) => u.uid), 'dealt', lost);
+          } else this.credit(this.by.some((id) => people[id]) || !this.struck ? this.by : [this.struck], 'dealt', lost);
           break;
         }
         case 'heal':

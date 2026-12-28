@@ -1,5 +1,7 @@
-import { SAVE_VERSION, type Run } from '../core/run';
+import { ALONG, SAVE_VERSION, type Run } from '../core/run';
 import type { MobId } from '../core/types';
+import { BESTIARY_IDS } from '../data/bestiary';
+import { FIRST, followable } from '../data/buddies';
 import { CLASS_IDS, SLOTS } from '../data/classes';
 import { DIFFICULTY_IDS } from '../data/difficulty';
 import { ALL_FLOORS, FLOORS } from '../data/floors';
@@ -52,6 +54,16 @@ function field(f: unknown, pos: unknown): boolean {
   return spot(f.start, size) && spot(pos, size);
 }
 
+/** 길동무가 될 수 있는 몹 */
+const PALS: string[] = [FIRST.mob, ...BESTIARY_IDS.filter(followable)];
+/** 사귄 길동무마다 정이 있고, 데리고 다니는 것은 그 가운데 하나뿐인지. 길동무를 아는 판에는 첫 길동무가 꼭 있다 */
+function pals(tally: Record<string, number>, flags: string[]): boolean {
+  const mine = Object.keys(tally).filter((k) => k.startsWith(ALONG));
+  const along = flags.filter((f) => f.startsWith(ALONG));
+  if (flags.includes('scene:buddy') && !mine.includes(ALONG + FIRST.mob)) return false;
+  return mine.every((k) => PALS.includes(k.slice(ALONG.length)) && Number.isInteger(tally[k]) && tally[k]! > 0) && along.length <= 1 && along.every((f) => mine.includes(f));
+}
+
 /** 저장본이 지금 규칙으로 이어서 할 수 있는 모양인지 */
 export function isRun(x: unknown): x is Run {
   if (!obj(x) || x.version !== SAVE_VERSION) return false;
@@ -66,6 +78,7 @@ export function isRun(x: unknown): x is Run {
   if (!texts(x.beaten) || !x.beaten.every((b) => within(b, [...BOSS_IDS, ...KING_IDS])) || !texts(x.charms) || !x.charms.every((c) => within(c, Object.keys(CHARMS)))) return false;
   if (!texts(x.notes) || !texts(x.replied) || ![...x.notes, ...x.replied].every((n) => KNOWN_NOTES.includes(n))) return false;
   if (!texts(x.feats) || !texts(x.flags) || !obj(x.quests) || !allNums(x.tally)) return false;
+  if (!pals(x.tally as Record<string, number>, x.flags)) return false;
   if (x.wish !== null && !(obj(x.wish) && within(x.wish.kind, ['atk', 'def', 'exp']) && num(x.wish.left))) return false;
   return field(x.field, x.pos);
 }

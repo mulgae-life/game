@@ -1,16 +1,17 @@
 import { EXP_PER_LEVEL } from '../core/battle';
 import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
 import { artsOf, awaited, knownSkills, slotSkill, statsOf, titleOf, wornBuild } from '../core/party';
-import { caveOf, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
+import { befriending, buddyOf, caveOf, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
 import { ARTS, BUILDS, CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
 import { charmsAt } from '../data/cave';
 import { CHARMS, FORGE_MAX, STAT, type StatId } from '../data/gear';
 import { FIELD_ITEMS, ITEMS } from '../data/items';
 import { MASTERY_NAMES, SKILLS } from '../data/skills';
+import { buddyWindow } from './buddyWindow';
 import { about, button, el, icon, keepFocus, tab, uiSound } from './dom';
 import { skillLines } from './skillText';
-import { face, heroSprite } from './sprite';
+import { SEAT, face, heroSprite, portrait } from './sprite';
 import { BARE, GEAR_ICON, gearStats, josa, statText } from './words';
 import { openWindow } from './window';
 
@@ -170,6 +171,14 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         return [el('div', 'cave-worn', rack(worn(h), most), fill, el('p', 'gear-sub', `${floor}층에서는 한 사람에 ${most}개까지 단다. ${full ? '더 고르면 맨 뒤의 것과 바꾼다.' : '다른 사람 것을 고르면 가져온다.'}`)), ...order.map(row)];
       };
 
+      /** 일행 옆에 놓는 길동무. 누르면 길동무 창이 열린다 */
+      const buddyTile = (): HTMLElement => {
+        const mob = buddyOf(run);
+        const b = button(mob ? portrait(mob, true, SEAT.tile) : icon('ui_heart', 'blank'), () => void buddyWindow(run).then(redraw), 'tab buddy-tile');
+        b.setAttribute('aria-label', '길동무');
+        return b;
+      };
+
       const draw = (): void => {
         const h = run.party.find((x) => x.uid === uid) ?? run.party[0]!;
         // 미뤄 둔 새 기술을 보았으므로 알림을 거둔다
@@ -181,6 +190,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
             order = [];
             redraw();
           }, { name: x.name })),
+          ...(befriending(run) ? [buddyTile()] : []),
         );
         pages.replaceChildren(
           ...TABS.map(([id, name]) => tab(name, id === open, () => {

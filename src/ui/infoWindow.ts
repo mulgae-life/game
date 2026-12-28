@@ -3,8 +3,9 @@ import { caveOf, met, regionOf, type Run } from '../core/run';
 import type { Battle, MobId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
 import { hallOf } from '../data/cave';
-import { isBoss, isLord } from '../data/mobs';
+import { MOBS, isBoss, isLord } from '../data/mobs';
 import { STATUS_IDS, statusOf } from '../data/status';
+import { helpLines } from './buddyWindow';
 import { button, el } from './dom';
 import { beastEntry } from './guide/beasts';
 import { head, say, type Block, type Entry } from './guide/block';
@@ -35,7 +36,8 @@ export function infoBlocks(b: Battle, run: Run): Block[] {
   });
   const list = [...marks, ...strokes(all)];
   const against: Block[] = kinds.length > 0 ? [head('맞선 적'), { kind: 'list', of: kinds.map(({ id, level }) => (isBoss(id) && !met(run, id) ? stranger(id, level, caveOf(run) > 0 && hallOf(caveOf(run)) === 'tiger') : beastEntry(id, level, { fighting: true }))) }] : [];
-  return list.length > 0 ? [head('걸린 상태'), { kind: 'list', of: list }, ...against] : [...against, say('지금은 아무에게도 걸린 상태가 없다.')];
+  const pal: Block[] = b.buddy ? [head('길동무'), { kind: 'list', of: [{ pic: { mob: b.buddy.mob, known: true }, name: MOBS[b.buddy.mob].name, notes: helpLines(b.buddy.mob, b.buddy.stage).map((text) => ({ text })) }] }] : [];
+  return list.length > 0 ? [head('걸린 상태'), { kind: 'list', of: list }, ...against, ...pal] : [...against, ...pal, say('지금은 아무에게도 걸린 상태가 없다.')];
 }
 
 /** 싸우는 동안 펴 보는 정보. 여기서 설정과 설명서로 이어 간다 */

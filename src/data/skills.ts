@@ -1,5 +1,6 @@
-import type { ClassId, ComboId, Elem, MobId, MobSkillId, SkillId, StanceId, StatusId } from '../core/types';
+import type { ClassId, ComboId, Elem, ItemId, MobId, MobSkillId, SkillId, StanceId, StatusId } from '../core/types';
 import { DEN_SKILLS } from './dens';
+import { HELP_SKILLS } from './helps';
 import { fill } from './fill';
 import { gap, statusOf } from './status';
 
@@ -275,6 +276,15 @@ export interface MobSkillDef {
   snips?: true;
   /** 깃든 성질. 젖은 것에게 벼락이 더 아프다 */
   elem?: Elem;
+  /** 길동무가 우리에게 해 주는 것. 나쁜 상태를 씻고, 쓰러진 사람을 이만큼의 체력으로 일으키고, 기세를 올리고, 최대 마력의 이만큼을 채우고, 레벨마다 엽전을 물어 오고, 물건을 집어 온다 */
+  washes?: true;
+  raises?: number;
+  /** 길동무가 한 싸움에 쓸 수 있는 수. 적지 않으면 얼마든지 쓴다 */
+  uses?: number;
+  rouses?: number;
+  refills?: number;
+  coins?: number;
+  brings?: ItemId;
 }
 
 export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
@@ -345,6 +355,7 @@ export const MOB_SKILLS: Record<MobSkillId, MobSkillDef> = {
   inferno: { name: '달궈진 숨', fx: 'inferno', reach: 'all', power: 2.4, gives: { status: 'burn', turns: 2, chance: 0.5 } },
 
   burrow: { name: '땅으로 숨기', fx: 'broomdust', reach: 'self', power: 0, buries: true },
+  ...HELP_SKILLS,
   ...DEN_SKILLS,
 };
 

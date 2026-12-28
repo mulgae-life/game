@@ -1,6 +1,7 @@
 import { ATLAS, bossSheet, costume, fieldFrame, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet } from '../assets';
 import type { BossId, ClassId, Dir, MobId, Rank } from '../core/types';
 import type { Folk } from '../core/town';
+import { FIRST } from '../data/buddies';
 import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { NOTE_LOOK } from '../data/story/notes';
@@ -21,7 +22,7 @@ const TALL = 44;
 export const heroLook = (cls: ClassId, dir: Dir = 'down', rank: Rank = 0): Look => ({ sheet: costume('heroes_field', rank), frame: fieldFrame(cls, dir, 0), oy: FOOT });
 /** 마을 사람과 이용자. 선 자세, 숨 쉬는 자세, 말하는 자세가 잇달아 있다 */
 const personLook = (sheet: 'npcs' | 'users', row: number): Look => ({ sheet, frame: row * 3, oy: FOOT, breath: 1, talk: 2 });
-export const miniLook = (shadow?: number): Look => ({ sheet: 'mini', frame: 0, oy: FOOT, breath: 1, shadow });
+export const miniLook = (shadow?: number): Look => ({ sheet: 'mini', frame: 0, oy: FOOT, breath: 1, stride: [2, 3], shadow });
 
 /** 주인과 용, 여의주. spread는 그림 칸에 견준 그림자의 폭, row는 몇째 줄의 모습인지 */
 export function beastLook(id: BossId | 'orb' | 'dragon', spread = 0.5, row = 0): Look {
@@ -54,13 +55,20 @@ export function userLook(id: string): Guise {
 /** 놀러 온 사냥터의 주인 */
 export const lordLook = (id: BossId | 'dragon'): Guise => (id === 'bulgasari' ? [miniLook(), 34, NAME_COLOR.lord] : [beastLook(id, 0.45), bossSheet(id).tall, NAME_COLOR.lord]);
 
+/** 길동무. 작은 불가살이는 걷는 그림이 따로 있다 */
+export const buddyLook = (mob: MobId): { look: Look; tall: number } => (mob === FIRST.mob ? { look: miniLook(14), tall: 34 } : mobLook(mob));
+
 export function folkLook(f: Folk): Guise {
   if (f.kind === 'npc') return [personLook('npcs', ATLAS.npcs[f.id]!), TALL, NAME_COLOR.npc];
+  if (f.kind === 'buddy') {
+    const { look, tall } = buddyLook(f.id);
+    return [look, tall, NAME_COLOR.user];
+  }
   return f.kind === 'lord' ? lordLook(f.id) : userLook(f.id);
 }
 
 export function mobLook(mob: MobId): { look: Look; tall: number } {
   if (mob in ATLAS.bosses) return { look: beastLook(mob as BossId | 'orb'), tall: bossSheet(mob).tall };
   const m = mobSheet(mob);
-  return { look: { sheet: m.sheet, frame: m.row * MOB_POSES, oy: m.oy / m.fh, shadow: MOBS[mob].sunk ? 0 : 18, breath: MOB_POSE.breathe }, tall: m.tall };
+  return { look: { sheet: m.sheet, frame: m.row * MOB_POSES, oy: m.oy / m.fh, shadow: MOBS[mob].sunk ? 0 : 18, breath: MOB_POSE.breathe, stride: [MOB_POSE.move, MOB_POSE.idle] }, tall: m.tall };
 }

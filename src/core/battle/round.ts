@@ -6,8 +6,9 @@ import { STATUSES } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import { heroUnit, type Flags } from '../party';
 import { chance, next, type Rng } from '../rng';
-import type { Bag, Battle, BattleEvent, BattleResult, BossId, CharmId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StatusId, Unit, WishKind } from '../types';
+import type { Bag, Battle, BattleEvent, BattleResult, BossId, Buddy, CharmId, Command, Difficulty, FloorId, Hero, MobId, Order, SkillId, StatusId, Unit, WishKind } from '../types';
 import { react, ruleOf, transform } from './bosses';
+import { feed, pitchIn } from './buddy';
 import { castCombo, ready } from './combos';
 import { hurt, lose, mend, raise, refill, seared, tickOf, wishedAtk } from './damage';
 import { amass, answer, arise, avenge, chorus, clad, climb, drift, flutter, foeAct, grant, gutter, huddle, pall, palled, planFoe, rebound, recall, regroup, rekindle, relay, resent, restore, ripen, serve, shape, startle, takeStance, tally } from './foes';
@@ -49,6 +50,9 @@ export interface BattleSetup {
   deep?: Battle['deep'];
   /** 적이 설 줄. 적지 않으면 몹마다 정해진 줄에 선다 */
   rows?: (0 | 1)[];
+  /** 데리고 온 길동무와, 떡을 건네 데려올 수 있는 싸움인지 */
+  buddy?: Buddy | null;
+  feeds?: boolean;
 }
 
 export function startBattle(s: BattleSetup): Battle {
@@ -56,6 +60,7 @@ export function startBattle(s: BattleSetup): Battle {
     rng: s.rng, floor: s.floor, loop: s.loop ?? 0, difficulty: s.difficulty ?? 'normal', boss: s.boss ?? null, ambush: s.ambush ?? false,
     self: s.boss ?? null, round: 0, units: [], bag: s.bag, momentum: s.momentum ?? 0, pending: [], helpers: s.helpers ?? 0, friends: s.friends ?? [], dragon: s.dragon ?? false, tired: s.tired ?? 0, over: null, nextUid: 1, coins: 0, slain: [], downs: 0, landed: [], line: [],
     wish: s.wish ?? null, growth: {}, purse: s.purse ?? 0, yard: s.yard ?? null, deep: s.deep ?? null, law: null,
+    buddy: s.buddy ?? null, feeds: s.feeds ?? false, tamed: [],
   };
   for (const h of s.heroes) {
     const u = heroUnit(h, s.flags, s.strung?.[h.uid]);
@@ -161,7 +166,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     // 되풀이하는 수를 읽는 적이 있다
     u.mem.move = own ? moveNo(cmd, u.stance) : 0;
     // 쉬거나 물건을 쓰는 턴에 덜 다치는 노리개가 있다. 홀린 사람은 쉬는 것이 아니다
-    u.mem.still = own && !has(u, 'charm') && (cmd.kind === 'rest' || cmd.kind === 'item') ? 1 : 0;
+    u.mem.still = own && !has(u, 'charm') && (cmd.kind === 'rest' || cmd.kind === 'item' || cmd.kind === 'feed') ? 1 : 0;
   };
   // 도중에 일어나도 이번 턴에는 차례가 없다
   for (const u of fallen(b, 'ally')) Object.assign(u.mem, { move: 0, passed: b.round });
@@ -256,6 +261,11 @@ function allyAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Command): Command |
     flee(b, ev, u);
     return cmd;
   }
+  if (cmd.kind === 'feed') {
+    ev.push({ t: 'act', uid: u.uid });
+    feed(b, ev, u, cmd.target);
+    return cmd;
+  }
   if (cmd.kind !== 'combo') return heroAct(b, ev, u, cmd);
   ev.push({ t: 'act', uid: u.uid });
   const mate = unitOf(b, cmd.mate);
@@ -340,6 +350,7 @@ export const SEEP = 0.02;
 
 function endRound(b: Battle, ev: BattleEvent[]): void {
   fallStars(b, ev);
+  if (!won(b)) pitchIn(b, ev);
   flit(b, ev);
   resent(b);
   settle(b, ev);

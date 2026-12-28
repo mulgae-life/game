@@ -140,15 +140,12 @@ function addAnswer(v: View, i: Idea, who: readonly Unit[] = [v.me]): void {
     if (callers.length > 0 && !proof(u, 'charm')) i.gain -= W.win;
   }
 }
+/** 이 일을 하면 곧바로 되물 적. 이 한 번에 함께 쓰러질 것은 되물지 못한다 */
+export const biters = (v: View, i: Idea): Unit[] =>
+  i.later ? [] : avengers(v.turn, unitOf(v.turn, v.me.uid), i.hits.filter((h) => h.n > 0).map((h) => h.to.uid)).filter((f) => !i.hits.some((h) => h.to.uid === f.uid && h.n * SURE >= f.hp));
 /** 곁의 적을 때리면 곧바로 되무는 적이 있다 */
 function addRevenge(v: View, i: Idea): Idea {
-  if (i.later) return i;
-  const hit = i.hits.filter((h) => h.n > 0).map((h) => h.to.uid);
-  // 이 한 번에 함께 쓰러질 것은 되물지 못한다
-  for (const f of avengers(v.turn, unitOf(v.turn, v.me.uid), hit)) {
-    if (i.hits.some((h) => h.to.uid === f.uid && h.n * SURE >= f.hp)) continue;
-    i.draws += plainDamage(v.turn, f, v.me, f.atk * TRAITS.avenge.by, { kind: 'hit' });
-  }
+  for (const f of biters(v, i)) i.draws += plainDamage(v.turn, f, v.me, f.atk * TRAITS.avenge.by, { kind: 'hit' });
   return i;
 }
 /** 불에 맞은 불쏘시개가 터지면 다른 불쏘시개로 옮아 모두 터진다. 곁의 적이 함께 다치는 몫을 더한다 */

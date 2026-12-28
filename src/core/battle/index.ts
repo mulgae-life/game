@@ -1,4 +1,5 @@
 export { EXP_PER_LEVEL, SCORCH, SURE, backOf, backing, baneOf, braceOf, bruise, burning, crack, critMean, dazesOn, duck, ducks, used, endure, evadeOf, expose, face, favored, flinch, flips, fold, glimmers, inStep, lasting, lasts, lingers, mark, mended, missOf, nextInLine, pierces, plainDamage, pop, pricks, raise, recoil, refill, ripple, scorches, seethe, skims, slips, smart, sentry, soaks, spill, splits, sprawl, sprawls, spread, spurns, stands, takesBy, tickOf, unhook, wager, watched, wrapOf } from './damage';
+export { BUDDY, buddyName, distracted, dueIn, feedable, munch, oddsOf } from './buddy';
 export { FULL, comboHeal, comboSear, leave, leftover, ready } from './combos';
 export { LEANS } from './bosses/dokkaebi';
 export { HUSH_MAX, NAMED_MAX, SILENT, called } from './bosses/reaper';

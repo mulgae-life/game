@@ -3,10 +3,10 @@ import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/ski
 import { TRAITS } from '../../data/traits';
 import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, foretold, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
 import type { Battle, Order, StanceId, Unit } from '../types';
-import { again, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
+import { again, biters, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
 import { courtWorth, foiled, strikes, stung } from './kings';
-import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hazy, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View } from './view';
+import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hazy, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View, wooed } from './view';
 
 export type { Orders } from './foresee';
 
@@ -82,6 +82,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 턴 끝에 떨어지는 것은 자세와 상관없이 들어간다
   const deal = i.later ? 1 : dealOf(v, stance);
   const aim = 'target' in i.cmd ? i.cmd.target : undefined;
+  if (i.hits.some((h) => wooed(v, h.to)) || (stance === 'counter' && snubs(v, i))) return -Infinity;
   /** 몸을 숨기려는 적에게는 그보다 먼저, 신기루를 띄운 적에게는 그보다 늦게 움직여야 닿는다. 물결을 타는 적에게는 맹공이 닿지 않는다 */
   const open = (f: Unit): number => (!i.later && skims(v.me, atTurn(v, f), stance) ? 0 : eludes(i, f) ? sooner(v, stance, i.cmd, f) : f.uid === aim && hazy(v, f) ? 1 - sooner(v, stance, i.cmd, f) : 1);
   const mark = v.foes.find((f) => f.uid === aim);
@@ -165,6 +166,12 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 버티지 못할지도 모르면 크게 꺼린다
   return n - lifeWorth(v, 0.3) * peril(v, v.me.uid, hp - toll, { take, more: draws, keep: (t) => 1 - (spare.get(t.from) ?? 0) });
 }
+
+/** 반격 자세를 잡으면 떡을 건네는 적까지 되받아치게 되는지 */
+const snubs = (v: View, i: Idea): boolean => {
+  const near = v.threats.filter((t) => t.near && (t.to === v.me.uid || (i.pulls && !t.wide))).map((t) => t.from);
+  return [...v.foes.filter((f) => near.includes(f.uid)), ...biters(v, i)].some((f) => struckBack(v.b, v.me, f).some((x) => wooed(v, x)));
+};
 
 /** 반격 자세로 되받아치는 값어치와, 그러다 잃을 체력, 주인에게 줄 피해. 눈길을 끌면 남을 노리던 적까지 나에게 오고, 숨으면 찾아낼 줄 아는 적만 나를 찾는다 */
 function riposte(v: View, { cmd, pulls, hides }: Idea): { n: number; toll: number; struck: number } {

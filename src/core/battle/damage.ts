@@ -839,10 +839,16 @@ function reclaim(b: Battle, ev: BattleEvent[], u: Unit): void {
   ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 떨어뜨린 돈 ${jeon(back)}을 주웠다`, tone: 'gold' });
 }
 
-/** 하나가 쓰러진 뒤에 벌어지는 일. 짝은 성을 내고, 비웃던 것은 더 사나워지고, 물려 있던 사람은 풀려나고, 배에 모은 피는 되찾고, 물통이 터져 마력이 차고, 부품이 흩어지고, 갈까마귀가 모두 쓰러지면 돌린 부고도 없던 일이 된다 */
-export function ripple(b: Battle, ev: BattleEvent[], u: Unit): void {
+/** 하나가 자리를 비우면 벌어지는 일. 쓰러졌든 떠났든 같다. 짝은 성을 내고, 물려 있던 사람은 풀려나고, 부고를 돌리던 것이 모두 사라지면 부고도 거두어진다 */
+export function part(b: Battle, ev: BattleEvent[], u: Unit): void {
   bereave(b, ev, u);
   unclench(b, ev, u);
+  if (traitOf(u)?.id === 'omen' && !living(b, u.side).some((x) => traitOf(x)?.id === 'omen')) for (const x of living(b, 'ally')) clearStatus(b, ev, x, 'doomed');
+}
+
+/** 하나가 쓰러진 뒤에 벌어지는 일. 짝은 성을 내고, 비웃던 것은 더 사나워지고, 물려 있던 사람은 풀려나고, 배에 모은 피는 되찾고, 물통이 터져 마력이 차고, 부품이 흩어지고, 갈까마귀가 모두 쓰러지면 돌린 부고도 없던 일이 된다 */
+export function ripple(b: Battle, ev: BattleEvent[], u: Unit): void {
+  part(b, ev, u);
   const low = u.mem.sac ? weakest(around(b, 'ally')) : null;
   if (low && low.hp < low.maxHp) {
     ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 모아 둔 것을 ${josa(low.name, '이', '가')} 되찾았다`, tone: 'good' });
@@ -857,7 +863,6 @@ export function ripple(b: Battle, ev: BattleEvent[], u: Unit): void {
   }
   if (id === 'scrapon') u.mem.loose = 1;
   for (const x of rest) if (traitOf(x)?.id === 'cackle') x.mem.mourned = (x.mem.mourned ?? 0) + 1;
-  if (id === 'omen' && !rest.some((x) => traitOf(x)?.id === 'omen')) for (const x of living(b, 'ally')) clearStatus(b, ev, x, 'doomed');
 }
 
 /** 쓰러져도 이번 턴에 하려던 일은 마저 하는 적인지. 굳었거나 홀렸거나 이미 움직였으면 그대로 눕는다 */
@@ -886,11 +891,16 @@ export function fall(b: Battle, ev: BattleEvent[], u: Unit): void {
   ripple(b, ev, u);
   // 불에 탄 것은 먹지도 일으키지도 못한다
   if (u.mem.scorched === b.round) u.mem.ashes = 1;
-  const m = MOBS[u.mob];
   b.downs += 1;
   rouse(b, ROUSE.kill);
   if (splits(b, u)) halve(b, ev, u);
-  if (u.mem.hollow) return;
+  spoil(b, ev, u);
+}
+
+/** 하나를 이겨 얻는 것. 떡을 받아먹고 따라나선 것도 이긴 것과 같다 */
+export function spoil(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (u.mem.hollow || !u.mob) return;
+  const m = MOBS[u.mob];
   /** 하나로 뭉친 것은 둘을 쓰러뜨린 것으로 친다 */
   const count = 1 + (u.mem.lumps ?? 0);
   for (let i = 0; i < count; i++) b.slain.push(u.mob);

@@ -1,3 +1,4 @@
+import { FEED, FIRST, bondStage } from '../data/buddies';
 import { BUILDS, CLASSES, START_LEVEL } from '../data/classes';
 import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
 import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf } from '../data/dens';
@@ -8,6 +9,7 @@ import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
 import { GM_NOTE, LATE, NOTES, noteOf } from '../data/story/notes';
 import type { QuestId } from '../data/quests';
+import { TOWN_YARD } from '../data/town';
 import type { FeatId } from '../data/feats';
 import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
@@ -17,7 +19,7 @@ import { buildFlag, equip, keepShare, knownSkills, makeHero, planOf, statsOf, su
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { shutRoads } from './room';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
-import type { Bag, Battle, BossId, CharmId, ClassId, DenId, Difficulty, Dir, Gear, Hero, ItemId, LordId, MobId, Pt, RegionId, SkillId, StoryRegion, WishKind } from './types';
+import type { Bag, Battle, BossId, Buddy, CharmId, ClassId, DenId, Difficulty, Dir, Gear, Hero, ItemId, LordId, MobId, Pt, RegionId, SkillId, StoryRegion, WishKind } from './types';
 
 export const SAVE_VERSION = 2;
 
@@ -86,8 +88,13 @@ export function placeOf(run: Run): string {
 }
 /** 이 몹들을 그리는 데 그림이 드는 사냥터. 둔갑하는 왕은 빌릴 모습들의 것까지 든다 */
 export const landsOf = (mobs: readonly MobId[]): RegionId[] => mobs.flatMap(facesOf).flatMap((m) => denHome(m) ?? []);
-/** 지금 있는 곳을 그리는 데 그림이 드는 사냥터. 굴에는 여러 곳의 몹이 섞여 있다 */
-export const landsHere = (run: Run): RegionId[] => [...new Set([regionOf(run).id, ...landsOf(run.field.groups.flatMap((g) => g.mobs))])];
+/** 지금 있는 곳을 그리는 데 그림이 드는 사냥터. 굴에는 여러 곳의 몹이 섞여 있고, 길동무는 멀리서 온 것일 수 있다 */
+export function landsHere(run: Run): RegionId[] {
+  const town = run.place === 'town';
+  const buddy = buddyOf(run);
+  const mobs = town ? idle(run) : run.field.groups.flatMap((g) => g.mobs);
+  return [...new Set([...(town ? [] : [regionOf(run).id]), ...landsOf(buddy ? [...mobs, buddy] : mobs)])];
+}
 export const flagged = (run: Run, flag: string): boolean => run.flags.includes(flag);
 export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
 
@@ -167,6 +174,7 @@ function crowdOf(run: Run): Crowd {
     stay: lordsDown(run) > 0 || run.loop > 0 ? { cls, name: CLASSES[cls].nick } : null,
     users: users.map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
     lords: over ? BOSS_IDS.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })) : [],
+    buddies: idle(run).map((id) => ({ id, name: MOBS[id].name })),
   };
 }
 
@@ -296,6 +304,36 @@ export function lossesTo(run: Run, boss: BossId): number {
 /** 여러 번 진 사람이 막히지 않게 한다. 매운맛에서는 봐주지 않는다 */
 export const tiredOf = (run: Run, boss: BossId): number => (run.difficulty === 'spicy' ? 0 : Math.min(TIRED.most, lossesTo(run, boss) * TIRED.step));
 
+/** 길동무를 사귈 수 있게 되었는지. 작은 불가살이가 떡을 나눠 먹는 장면을 본 뒤부터다 */
+export const befriending = (run: Run): boolean => flagged(run, 'scene:buddy');
+/** 이 몹과 쌓은 정. 떡을 받아먹고 따라오면 1이고, 함께 이길 때마다 오른다 */
+export const bondOf = (run: Run, mob: MobId): number => count(run, `buddy:${mob}`);
+/** 정을 적는 칸과, 지금 데리고 다니는 것을 남기는 깃발의 머리말 */
+export const ALONG = 'buddy:';
+/** 지금 데리고 다니는 길동무 */
+export const buddyOf = (run: Run): MobId | null => (run.flags.find((f) => f.startsWith(ALONG))?.slice(ALONG.length) as MobId | undefined) ?? null;
+/** 데리고 갈 길동무를 바꾼다. null이면 모두 버들골에 두고 간다 */
+export function takeAlong(run: Run, mob: MobId | null): void {
+  run.flags = run.flags.filter((f) => !f.startsWith(ALONG));
+  if (mob) raiseFlag(run, ALONG + mob);
+}
+/** 데려온 길동무 모두. 사귄 차례대로다 */
+export const buddiesOf = (run: Run): MobId[] => Object.keys(run.tally).flatMap((k) => (k.startsWith(ALONG) ? [k.slice(ALONG.length) as MobId] : []));
+/** 마을에서 노는 길동무. 정이 깊은 것부터다. 작은 불가살이는 주인들 곁에 따로 자리가 있다 */
+const idle = (run: Run): MobId[] =>
+  buddiesOf(run).filter((id) => id !== buddyOf(run) && id !== FIRST.mob).sort((a, b) => bondOf(run, b) - bondOf(run, a)).slice(0, TOWN_YARD.length);
+/** 떡을 나눠 먹는 것을 보고 나서 첫 길동무를 얻는다 */
+export function befriend(run: Run): void {
+  if (bondOf(run, FIRST.mob) === 0) tally(run, ALONG + FIRST.mob);
+  takeAlong(run, FIRST.mob);
+  run.bag[FEED.item] += FIRST.treat;
+}
+/** 싸움에 데리고 들어가는 길동무 */
+export const companion = (run: Run): Buddy | null => {
+  const mob = buddyOf(run);
+  return mob && { mob, stage: bondStage(bondOf(run, mob)) };
+};
+
 /** 불가살이를 고치기 전에 나오는 장면 */
 const VOID_SCENES = ['void-confess', 'void-names', 'void-lords', 'void-fixed'].map((id) => `scene:${id}`);
 
@@ -307,6 +345,8 @@ export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   return startBattle({
     rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: floor > 0 ? 0 : loopIn(run, regionOf(run).id), difficulty: run.difficulty,
     ...(floor > 0 && { deep: { level: caveLevel(floor), might: caveMight(floor) }, strung: Object.fromEntries(run.party.map((h) => [h.uid, strungOf(run, h.uid)])) }),
+    // 다시 커진 불가살이와 싸우는 동안에는 작은 것이 없다
+    buddy: boss === 'bulgasari' && buddyOf(run) === FIRST.mob ? null : companion(run), feeds: befriending(run) && !boss,
     momentum: run.momentum, helpers: helpers(run), friends: run.replied.filter((id) => id !== GM_NOTE), dragon: flagged(run, 'dragon'), tired: boss ? tiredOf(run, boss) : 0, wish: run.wish?.kind ?? null, purse: run.coins, mended: run.loop > 0 || flagged(run, 'void-fixed'), flags: run.flags,
   });
 }
@@ -331,7 +371,11 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   // 싸우다 닫으면 처음부터 다시 싸우므로, 쓴 물건과 소원은 끝난 뒤에 줄어든다
   tally(run, 'battle');
   for (const mob of new Set(g.mobs)) tally(run, `meet:${mob}`);
+  // 이기지 않고 빠져나와 같은 무리에게서 먹을 것을 거듭 얻지 못하게 한다
+  if (b.over !== 'win') for (const id of ITEM_IDS) b.bag[id] = Math.min(b.bag[id], run.bag[id]);
   run.bag = b.bag;
+  // 처음 따라온 것과는 정이 1이고, 이미 사귄 것에게 또 주면 더 가까워진다
+  for (const mob of b.tamed) tally(run, `buddy:${mob}`, bondOf(run, mob) > 0 ? FEED.again : 1);
   if (run.wish && --run.wish.left <= 0) run.wish = null;
   for (const h of run.party) {
     const u = b.units.find((x) => x.uid === h.uid);
@@ -355,6 +399,7 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
     return null;
   }
   if (key === 'cave:lose') delete run.tally[key];
+  if (b.buddy) tally(run, `buddy:${b.buddy.mob}`);
 
   for (const mob of b.slain) {
     tally(run, 'kill');

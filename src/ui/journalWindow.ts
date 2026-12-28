@@ -1,5 +1,5 @@
 import { fulfilled, progress, underway } from '../core/deeds';
-import { count, knownRegions, madeRegions, met, type Run } from '../core/run';
+import { befriending, bondOf, count, knownRegions, madeRegions, met, type Run } from '../core/run';
 import { goalOf } from '../core/story';
 import type { MobId, RegionId, StoryRegion } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
@@ -7,10 +7,11 @@ import { CAVE } from '../data/cave';
 import { DEEP_DENS } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, densIn, landOf } from '../data/floors';
+import { followable } from '../data/buddies';
 import { MOBS, isBoss } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import { wishDef } from '../data/wishes';
-import { button, el, keepFocus, tab } from './dom';
+import { button, el, icon, keepFocus, tab } from './dom';
 import { folkOf } from './guide/beasts';
 import { regionNow } from './guideWindow';
 import { paper } from './noteWindows';
@@ -77,7 +78,7 @@ export function journalWindow(run: Run): Promise<void> {
         const wins = (id: MobId): number => count(run, `kill:${id}`);
         const cell = (id: MobId): HTMLElement => {
           const known = met(run, id);
-          const b = button([portrait(id, known, isBoss(id) ? SEAT.lord : SEAT.cell)], () => {
+          const b = button([portrait(id, known, isBoss(id) ? SEAT.lord : SEAT.cell), bondOf(run, id) > 0 && icon('ui_heart', 'along')], () => {
             mob = mob === id ? null : id;
             keepFocus(draw);
             body.querySelector('.beast-info')?.scrollIntoView({ block: 'nearest' });
@@ -90,7 +91,7 @@ export function journalWindow(run: Run): Promise<void> {
         };
         const about = (id: MobId): HTMLElement => {
           const [looks, tip] = BESTIARY[id]!;
-          return el('div', 'beast-info', portrait(id, true, SEAT.entry), el('div', '', el('p', '', el('b', '', MOBS[id].name), el('span', 'info-note', wins(id) > 0 ? ` ${wins(id)}번 물리침` : ' 아직 이기지 못했다')), el('p', '', looks), el('p', 'gear-sub', tip)));
+          return el('div', 'beast-info', portrait(id, true, SEAT.entry), el('div', '', el('p', '', el('b', '', MOBS[id].name), el('span', 'info-note', wins(id) > 0 ? ` ${wins(id)}번 물리침` : ' 아직 이기지 못했다'), bondOf(run, id) > 0 && el('span', 'info-note', ', 길동무')), el('p', '', looks), el('p', 'gear-sub', tip)));
         };
         const page = (r: RegionId): HTMLElement => {
           const all = folkOf(r);
@@ -105,7 +106,7 @@ export function journalWindow(run: Run): Promise<void> {
           keepFocus(draw);
         }, { cls: 'leaf' });
         return present([
-          el('p', 'gear-sub full', `물리친 것 ${all.filter((id) => wins(id) > 0).length}/${all.length}. 그림을 누르면 자세히 본다.`),
+          el('p', 'gear-sub full', `물리친 것 ${all.filter((id) => wins(id) > 0).length}/${all.length}. ${befriending(run) ? `사귄 것 ${all.filter((id) => bondOf(run, id) > 0).length}/${all.filter(followable).length}. ` : ''}그림을 누르면 자세히 본다.`),
           lands.length > 1 && el('div', { class: 'leaves full', attrs: { role: 'tablist', 'aria-label': '사냥터' } }, ...lands.map((r) => leaf(REGIONS[r].name, r)), DEEP_DENS.some((id) => known.includes(id)) && leaf(CAVE.name, 'cave')),
           ...(land === 'cave' ? DEEP_DENS : [land, ...densIn(land)]).filter((r) => known.includes(r)).map(page),
           left > 0 && el('p', 'gear-sub full', `아직 가 보지 못한 곳에 ${left}가지가 더 있다.`),

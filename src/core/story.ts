@@ -7,6 +7,7 @@ import { FIRST, SECOND, STAY, THIRD } from '../data/story/mates';
 import { noteOf, NOTES } from '../data/story/notes';
 import * as road from '../data/story/road';
 import type { Say, Speaker, Step, When } from '../data/story/step';
+import { BUDDY_FOUND } from '../data/story/buddy';
 import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
@@ -18,7 +19,7 @@ import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
 import { canRank } from './market';
 import { leftIn, slides } from './room';
-import { beaten, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
+import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, type Run } from './run';
 import type { BossId, ClassId, LordId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
@@ -32,6 +33,8 @@ export type Moment =
   | { at: 'after'; boss: BossId }
   /** 호랑이굴의 층을 지키던 것을 이겼을 때 */
   | { at: 'passed' }
+  /** 여느 무리를 이겼을 때 */
+  | { at: 'won' }
   /** 싸움 도중. 이름은 전투 규칙이 알려 준다 */
   | { at: 'battle'; id: string }
   | { at: 'note' }
@@ -59,6 +62,9 @@ const BATTLE: Record<string, Step[]> = {
 };
 const TOWN: Step[][] = [village.LOGIN, village.TOWN1, village.TOWN2, village.TOWN3, village.TOWN4, village.TOWN5, village.TOWN6];
 
+/** 길동무를 알게 되는 장면 */
+const BUDDY = 'buddy';
+
 /** 이 순간에 처음 틀 장면. 없거나 이미 보았으면 null */
 export function sceneFor(run: Run, m: Moment): Scene | null {
   const found = find(run, m);
@@ -67,7 +73,10 @@ export function sceneFor(run: Run, m: Moment): Scene | null {
 }
 
 /** 장면을 다 보았다고 적는다 */
-export const markSeen = (run: Run, s: Scene): void => raiseFlag(run, `scene:${s.id}`);
+export function markSeen(run: Run, s: Scene): void {
+  raiseFlag(run, `scene:${s.id}`);
+  if (s.id === BUDDY) befriend(run);
+}
 
 function find(run: Run, m: Moment): Scene | null {
   const first = run.loop === 0;
@@ -84,6 +93,9 @@ function find(run: Run, m: Moment): Scene | null {
       const steps = CAVE_PASSED[caveOf(run)];
       return steps ? { id: `cave-${caveOf(run)}-passed`, steps } : null;
     }
+    case 'won':
+      // 이튿날 아침의 소식을 다 들은 뒤에 나온다
+      return !first && flagged(run, 'scene:update') ? { id: BUDDY, steps: BUDDY_FOUND } : null;
     case 'floor': {
       const cave = caveOf(run);
       if (cave > 0) return CAVE_ENTER[cave] ? { id: `cave-${cave}`, steps: CAVE_ENTER[cave] } : null;

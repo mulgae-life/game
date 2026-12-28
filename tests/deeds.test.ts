@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, called, FULL, has, LEANS, living, ready, readyLinks, skillTargets } from '../src/core/battle';
+import { blockedBy, called, feedable, FULL, has, LEANS, living, ready, readyLinks, skillTargets } from '../src/core/battle';
 import { enterCave } from '../src/core/cave';
 import { accept, carve, finish, finished, fulfilled, posted, progress, underway } from '../src/core/deeds';
 import type { Spot } from '../src/core/field';
 import { forge } from '../src/core/market';
 import { slotSkill } from '../src/core/party';
-import { count, drinkSpring, enter, healAll, leader, nextLoop, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
-import { sceneFor } from '../src/core/story';
+import { befriending, buddiesOf, count, drinkSpring, enter, healAll, leader, nextLoop, pickNote, raiseFlag, replyNote, stackCairn, tally, type Run } from '../src/core/run';
+import { markSeen, sceneFor } from '../src/core/story';
 import type { Difficulty, MobId, RegionId } from '../src/core/types';
+import { BESTIARY_IDS } from '../src/data/bestiary';
+import { followable } from '../src/data/buddies';
 import { caveLevel } from '../src/data/cave';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { FEATS, type FeatId } from '../src/data/feats';
@@ -245,7 +247,34 @@ const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => vo
   cave30: { tier: 7, act: (r) => [10, 20, 30].forEach((floor) => delve(r, floor)) },
   cave40: { tier: 7, act: (r) => [10, 20, 30, 40].forEach((floor) => delve(r, floor)) },
   cave50: { tier: 7, act: (r) => [10, 20, 30, 40, 50].forEach((floor) => delve(r, floor)) },
+  buddy: { tier: 0, act: (r) => court(r, 1) },
+  buddy30: { tier: 7, act: (r) => court(r, 1) },
+  buddy100: { tier: 7, act: (r) => court(r, 3) },
+  bond: { tier: 7, act: (r) => (befriending(r) ? hunt(r, ['squirrel']) : learn(r)) },
 };
+
+/** 떡을 나눠 먹는 장면을 본다 */
+function learn(run: Run): void {
+  run.loop = 1;
+  raiseFlag(run, 'scene:update');
+  markSeen(run, sceneFor(run, { at: 'won' })!);
+}
+
+/** 모두가 떡을 건넨다. 더 건넬 것이 없으면 기다린다 */
+const treat: Choose = (b) => {
+  const to = feedable(b)[0];
+  return { stance: 'normal', cmd: to ? { kind: 'feed', target: to.uid } : { kind: 'rest' } };
+};
+
+/** 아직 사귀지 않은 것을 n마리 찾아가 떡으로 꾄다 */
+function court(run: Run, n: number): void {
+  if (!befriending(run)) learn(run);
+  for (const mob of BESTIARY_IDS.filter((id) => followable(id) && !buddiesOf(run).includes(id)).slice(0, n)) {
+    healAll(run);
+    run.bag.meat = 40;
+    hunt(run, [mob], treat);
+  }
+}
 
 /** 아직 터뜨리지 않은 연계를 하나 골라, 거는 기술과 터뜨리는 기술을 끼우고 이어 쓴다 */
 function weave(run: Run): void {

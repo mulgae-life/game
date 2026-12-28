@@ -105,6 +105,7 @@ game/
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
 | 지도 | `src/app/Walk.ts`, `src/view/FieldScene.ts` | 부딪히거나 누른 것마다 할 일, 지도 그리기 | 영역 |
 | 호랑이굴 | `src/core/{cave,room}.ts`, `src/data/cave.ts`, `src/data/story/cave.ts`, `src/ui/caveWindow.ts` | 내려가기와 다시 시작하는 층, 노리개 여러 개 달기, 길 셋이 갈라지는 방, 층마다의 세기와 길 끝의 것, 장면, 채비 창 | 영역 |
+| 길동무 | `src/core/battle/buddy.ts`, `src/data/{buddies,helps}.ts`, `src/ui/buddyWindow.ts` | 떡을 건네 사귀기와 따라올 확률, 뛰어들어 거드는 일, 몹마다의 버릇, 정의 단계, 고르는 창 | 영역 |
 | 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
 | 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 대본 | 영역 |
 | 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |

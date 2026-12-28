@@ -92,6 +92,9 @@ export function stand(y: Yard, row: 0 | 1, lane: number, lanes: readonly [number
   return { x: Math.round(y.mid + y.out * (centre + off + aside)), y: Math.round(y.top + deep * t - back) };
 }
 
+/** 길동무가 뛰어들어 잠깐 서는 자리. 앞줄보다 앞, 맨 아래다 */
+export const lead = (y: Yard): Spot => ({ x: Math.round(y.mid + y.out * SLANT), y: y.bottom });
+
 /** 주인의 발이 화면 아래 끝에서 떨어지는 높이. 아랫몸이 물에 잠긴 주인은 더 내려선다 */
 const LORDS = { feet: 32, rooted: 24 };
 /** 주인은 머리 위의 세모(CROWN)를 빼고도 위가 남으면 이만큼까지 물러선다. 발치에 곁의 적이 설 자리를 낸다 */

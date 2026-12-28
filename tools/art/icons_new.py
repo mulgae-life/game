@@ -1649,6 +1649,17 @@ SMALL: dict[str, tuple[list[str], dict[str, str]]] = {
         ".wwwrrvvv.",
         "wwwwwrvvvv",
     ], {"F": P["fox"][3], "f": P["fox"][2], "i": P["rose"][1], "b": INK, "m": P["ivory"][3], "M": P["ivory"][2], "w": P["ivory"][3], "v": P["ivory"][2], "r": P["red"][2]}),
+    "ui_heart": ([
+        ".333..222.",
+        "3ww3322221",
+        "3w33322221",
+        "3333322221",
+        "3333222211",
+        ".33222211.",
+        "..322211..",
+        "...2211...",
+        "....11....",
+    ], ramp_legend(P["red"], w="#ffffff")),
     "ui_star": ([
         "....44....",
         "....43....",
@@ -1772,7 +1783,7 @@ NAMES24 = (
 )
 NAMES12 = (
     [f"s_{n}" for n in "frost taunt dodge vamp venom echo might fear dragged eaten ward broken grit named1 named2".split()]
-    + [f"ui_{n}" for n in "sound mute gear user star lock check save link".split()]
+    + [f"ui_{n}" for n in "sound mute gear user star lock check save link heart".split()]
     + [f"tell_{n}" for n in "assault guard first counter".split()]
 )
 

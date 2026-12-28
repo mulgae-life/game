@@ -1,5 +1,5 @@
 import { carve } from '../core/deeds';
-import { cleared, flagged, goTown, leader, nextLoop, raiseFlag, type Run } from '../core/run';
+import { cleared, flagged, goTown, landsHere, leader, nextLoop, raiseFlag, type Run } from '../core/run';
 import { songOf } from '../core/story';
 import { TOWN_START } from '../data/town';
 import { isCalm } from '../settings';
@@ -32,6 +32,8 @@ export class Ending {
     await shell.cover(true, 300);
     shell.setDark(false);
     shell.setLast(false);
+    // 마을에 선 길동무의 그림까지 받아 둔다
+    await this.h.prepare(landsHere(run));
     this.h.show();
     await shell.cover(false, 600);
     shell.log.add(`${leader(run).name}의 ${run.loop + 1}일째가 시작됐다`, 'gold');

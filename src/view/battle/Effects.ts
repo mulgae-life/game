@@ -52,7 +52,7 @@ export class Effects {
   constructor(
     private readonly scene: Phaser.Scene,
     /** 왼쪽 끝이 x인 글자가 올라갈 수 있는 가장 높은 자리 */
-    private readonly ceiling: (x: number) => number,
+    readonly roof: (x: number) => number,
     /** 말풍선이 그 밑에 숨으면 안 되는 위쪽의 판들. 자리는 캔버스의 도트로 잰다 */
     private readonly signs: () => readonly Plate[],
   ) {}
@@ -176,7 +176,7 @@ export class Effects {
     const reach = (t.width * big) / 2 + 1;
     t.x = Phaser.Math.Clamp(t.x, reach, width - reach);
     // 장소 이름과 같은 줄 가운데에 기술 이름 띠가 뜨므로 어디서든 그 줄 아래에 멈춘다
-    const roof = this.ceiling(0) + tall + 4;
+    const roof = this.roof(0) + tall + 4;
     const free = (y: number): boolean => ![...this.floats.keys()].some((f) => t.x + half > f.left && t.x - half < f.right && y > f.top && y - tall < f.bottom);
     // 보통은 위로 쌓고, 위쪽이 막혀 있으면 막힌 곳부터 화면 아래 끝까지 쌓는다. 큰 주인은 몸 위에 겹쳐 띄운다
     const want = v.home.y - Math.min(v.tall, 84) + 6 + dy - rise;

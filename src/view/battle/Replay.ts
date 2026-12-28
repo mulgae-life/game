@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
-import { REST_GAIN } from '../../core/battle';
+import { BUDDY, REST_GAIN } from '../../core/battle';
 import type { Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
+import { FEED } from '../../data/buddies';
 import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
 import { MOBS } from '../../data/mobs';
@@ -10,7 +11,7 @@ import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
 import { COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
 import type { Effects } from './Effects';
-import type { Body, Fighter, Spot } from './Fighter';
+import { sheetOfIcon, type Body, type Fighter, type Spot } from './Fighter';
 import { arrange, isHit, partOf } from './order';
 
 export interface PlayHooks {
@@ -28,6 +29,9 @@ export interface Board extends Phaser.Scene {
   readonly views: Map<string, Fighter>;
   readonly fx: Effects;
   addView(u: Unit): Fighter;
+  /** 길동무가 잠깐 들어왔다 나간다 */
+  visit(u: Unit): Fighter;
+  dismiss(v: Fighter): void;
   bodyOf(u: Unit): Body;
   slot(v: Fighter): Spot;
   rehome(v: Fighter): void;
@@ -51,6 +55,12 @@ const RAM = 90;
 const LEAP = 260;
 const FLIGHT = 170;
 const BREATH = 380;
+/** 던진 떡이 떠오르는 높이(도트)와, 날아가는 시간(ms) */
+/** 길동무가 제 몸에 뜬 효과를 마저 보여 주고 나가는 데 가장 오래 걸리는 시간 */
+const LINGER = 400;
+const TOSS = { up: 34, ms: 380 };
+/** 화면 밖으로 다 나간 자리까지의 거리(도트) */
+const OFFSTAGE = 50;
 /** 내던져진 사람이 떠오르는 높이(도트)와, 떨어질 때까지의 시간(ms) */
 const HURL = { up: 60, ms: 440 };
 /** 무게마다 맞는 순간에 멈추는 시간(ms) */
@@ -94,6 +104,8 @@ export class Replay {
   private voiced = false;
   /** 이어서 나타나는 것에 틀 그림. 적지 않으면 연기가 오른다 */
   private entrance: string | null = null;
+  /** 떡을 받아먹고 따라나선 것 */
+  private readonly tame = new Set<string>();
   /** 이 기술에서 터진 연계를 이미 알렸다 */
   private linked = false;
   /** 동작이 끝난 뒤 쉬어 가는 시간(ms) */
@@ -294,6 +306,10 @@ export class Replay {
         return;
       case 'item':
         return v ? this.showItem(v, e) : undefined;
+      case 'feed':
+        return v ? this.showFeed(v, e) : undefined;
+      case 'buddy':
+        return this.showBuddy(e.unit);
       case 'block':
         return this.showBlock(v, e.read ? 'read' : e.lit ? 'lit' : e.thick ? 'thick' : null, together);
       case 'miss':
@@ -792,6 +808,8 @@ export class Replay {
       if (act.veil === 'down') this.submerge(v);
       if (act.joins) this.entrance = s.fx;
       else await this.strew(act.how, s.fx, v, act.how === 'self' ? [v] : targets, at);
+      // 길동무는 거들자마자 나간다. 제 몸에 뜬 효과가 빈자리에 남지 않게 마저 보여 준다
+      if (v.uid === BUDDY && act.how === 'self') await this.fx.wait(Math.min(LINGER, this.length(s.fx) - at));
       if (!hits) this.land();
     }
     this.later(v, 240, () => this.home(v));
@@ -1235,7 +1253,73 @@ export class Replay {
     this.home(v);
   }
 
+  /** 떡이 포물선을 그리며 날아간다. 마음을 열었으면 하트가 뜬다 */
+  private async showFeed(v: Fighter, e: Extract<BattleEvent, { t: 'feed' }>): Promise<void> {
+    this.begin(0);
+    this.voiced = true;
+    this.engage(v);
+    v.pose('cast');
+    const to = this.board.views.get(e.target);
+    if (to) {
+      const from = this.body(v);
+      const at = this.body(to);
+      const { icon } = ITEMS[FEED.item];
+      const cake = this.board.add.image(from.x, from.y, sheetOfIcon(icon), icon).setDepth(8500);
+      this.cue('wind', { rate: 1.5, volume: 0.4 });
+      await new Promise<void>((ok) => {
+        const half = this.fx.ms(TOSS.ms / 2);
+        const top = Math.max(this.fx.roof(at.x) + cake.height / 2, Math.min(from.y, at.y) - TOSS.up);
+        const fall = (): void => void this.board.tweens.add({ targets: cake, y: at.y, duration: half, ease: 'Quad.easeIn', onComplete: () => ok() });
+        this.board.tweens.add({ targets: cake, x: at.x, duration: half * 2, ease: 'Linear' });
+        this.board.tweens.add({ targets: cake, y: top, duration: half, ease: 'Quad.easeOut', onComplete: fall });
+      });
+      cake.destroy();
+      this.cue('eat');
+      if (e.joins) {
+        this.tame.add(to.uid);
+        this.cue('heal', { at: 160 });
+        void this.fxOn('heart', to);
+      } else this.fx.pop(to, '냠냠', '#f0d870');
+      await this.fx.wait(e.joins ? 520 : 240);
+    }
+    this.home(v);
+  }
+
+  /** 길동무가 왼쪽 밖에서 뛰어든다 */
+  private async showBuddy(u: Unit): Promise<void> {
+    const v = this.board.visit(u);
+    for (const o of [v.sprite, v.shadow]) o.setX(-OFFSTAGE);
+    this.engage(v);
+    v.pose('ready');
+    this.cue('rush', { rate: 1.5, volume: 0.5 });
+    await this.move(v, v.home.x, v.home.y, 280, 'Quad.easeOut');
+  }
+
+  /** 거든 길동무와, 떡을 받아먹고 따라나선 것은 우리가 온 쪽으로 나간다 */
+  private async showFollow(v: Fighter): Promise<void> {
+    this.engage(v);
+    v.sprite.setFlipX(false);
+    v.pose('ready');
+    v.away = true;
+    v.drawBar();
+    await this.move(v, -OFFSTAGE, v.home.y, v.side === 'ally' ? 260 : 620, 'Quad.easeIn');
+  }
+
   private async showLeave(v: Fighter): Promise<void> {
+    if (v.side === 'ally') {
+      await this.showFollow(v);
+      this.board.dismiss(v);
+      return;
+    }
+    if (this.tame.delete(v.uid)) {
+      v.down = true;
+      v.tell('');
+      v.setStatus([]);
+      await this.showFollow(v);
+      v.sprite.setVisible(false);
+      v.shadow.setVisible(false);
+      return;
+    }
     v.down = true;
     v.tell('');
     v.sprite.setFlipX(!v.body.flip);

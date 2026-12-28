@@ -165,6 +165,7 @@
   height: auto;
 }
 .beast[aria-pressed='true'] {
+  background: var(--hanji-dark);
   box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--lacquer);
 }
 .beast-info {
@@ -177,6 +178,48 @@
 }
 .beast-info > div {
   flex: 1 1 calc(180 * var(--u));
+}
+
+/* ───────── 길동무 ───────── */
+
+.buddy-card {
+  /* 목록에서 고르면 이 자리까지 굴린다. 제목 판에 바짝 붙지 않게 띄운다 */
+  scroll-margin-top: calc(10 * var(--u));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+.hearts {
+  display: inline-flex;
+  gap: calc(2 * var(--u));
+}
+.icon.blank {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.facts {
+  display: grid;
+  gap: calc(4 * var(--u));
+}
+@media (max-height: 480px) {
+  .facts {
+    gap: calc(2 * var(--u));
+  }
+}
+@media (min-height: 560px) {
+  .window.buddy-window {
+    --wide: min(calc(60 * var(--fs)), calc(var(--safe-w) - 16px));
+  }
+}
+.beast {
+  position: relative;
+}
+/* 도감에서는 사귄 것, 길동무 창에서는 지금 함께 다니는 것 */
+.beast .along {
+  position: absolute;
+  top: calc(3 * var(--u));
+  right: calc(3 * var(--u));
 }
 
 /* ───────── 할 일 ───────── */

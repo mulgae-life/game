@@ -108,7 +108,9 @@ function mobBody(u: Unit): Body {
 export function bodyOf(scene: Phaser.Scene, u: Unit, rankOf: (cls: keyof typeof HERO_ROW) => Rank): Body {
   if (u.cls) return heroBody(u.cls, u.arts.length as Rank, false);
   if (u.look) return heroBody(u.look, rankOf(u.look), true);
-  return u.mob! in ATLAS.bosses ? bossBody(scene, u.mob!, u.form) : mobBody(u);
+  const body = u.mob! in ATLAS.bosses ? bossBody(scene, u.mob!, u.form) : mobBody(u);
+  // 몹의 그림은 왼쪽을 본다. 거들러 온 길동무는 적을 보게 뒤집는다
+  return u.side === 'enemy' ? body : { ...body, flip: true, wide: [body.wide[1], body.wide[0]] };
 }
 
 /** 전투에 서 있는 하나 */
@@ -200,6 +202,14 @@ export class Fighter {
   get tall(): number {
     const { tall, wide } = this.body;
     return this.laid ? wide[0] + wide[1] : tall;
+  }
+
+  /** 화면에서 아주 걷어 낸다 */
+  destroy(): void {
+    this.stop?.();
+    this.leaveTrace(null);
+    this.setStatus([]);
+    for (const o of [this.sprite, this.shadow, this.tag, this.tagIcon, this.bar, this.perch]) o?.destroy();
   }
 
   /** 옆으로 눕거나 일어선다 */
@@ -432,7 +442,7 @@ export class Fighter {
 }
 
 /** 아이콘은 여러 장에 나뉘어 있다 */
-function sheetOfIcon(name: string): string {
+export function sheetOfIcon(name: string): string {
   const at = ATLAS.icons[name];
   if (!at) throw new Error(`아이콘이 없습니다: ${name}`);
   return at.sheet;

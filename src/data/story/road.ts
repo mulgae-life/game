@@ -239,5 +239,8 @@ export const AGAIN: Record<string, Step[]> = {
   dokkaebi: [sfx('laugh'), say('dokkaebi', '허허! 기다렸네! 한 판 더!', 'laugh')],
   reaper: [say('reaper', '안녕하십니까. 오늘은 출석만 부르겠습니다.', 'gentle')],
   imugi: [say('dragon', '용이다만, 몸은 풀어야지.', undefined, { flag: 'dragon' }), say('imugi', '안 도망가는 녀석들이 왔구나.', undefined, { not: 'dragon' })],
-  bulgasari: [tell('작아졌던 불가살이가 마을의 못을 다 주워 먹고 다시 커졌다.'), tell('꼬리를 흔든다. 땅이 울린다.')],
+  bulgasari: [
+    tell('작아졌던 불가살이가 마을의 못을 다 주워 먹고 다시 커졌다.', { not: 'buddy:mini' }),
+    tell('작은 불가살이가 못을 주워 먹더니 다시 커졌다. 이번에는 거들지 못한다.', { flag: 'buddy:mini' }),
+    tell('꼬리를 흔든다. 땅이 울린다.')],
 };

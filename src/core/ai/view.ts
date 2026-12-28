@@ -548,8 +548,24 @@ function spilled(v: View, f: Unit): number {
   return low ? hpWorth(v, low, low.hp, Math.min(low.maxHp, low.hp + f.mem.sac!)) : 0;
 }
 
-/** 적 하나를 이만큼 때리는 값어치. 쓰러뜨리면 앞으로 덜 맞는 몫까지 친다 */
+/** 쓰러질 만한 한 대가 이보다 자주 맞을 것 같으면 위험하다고 본다 */
+const DIRE = 0.2;
+/** 이 적의 한 대에 이번 턴 쓰러질 만한 사람이 있는지. 다른 적에게 맞을 몫은 미리 뺀다 */
+const deadly = (v: View, f: Unit): boolean =>
+  from(v, f).some((t) => t.odds * t.lands > DIRE && t.blow * 1.15 >= unitOf(v.b, t.to).hp - (incoming(v, t.to) - t.amount));
+/** 누가 이번 턴에 떡을 건네는 적인지. 따라오지 않아도 다음 턴에 또 건넬 수 있게 살려 둔다. 떡으로는 막지 못할 위험이 있으면 예외다 */
+export const wooed = (v: View, f: Unit): boolean => f.mem.treatAt === v.b.round && !f.charging && !deadly(v, f);
+/** 떡을 먹인 적은 사귀려는 것이다. 다른 적이 있는 동안에는 치는 값어치를 이만큼으로 본다 */
+const SPARED = 0.3;
+
+/** 적 하나를 이만큼 때리는 값어치 */
 export function blowWorth(v: View, f: Unit, amount: number, how: Manner = {}): number {
+  const worth = plainWorth(v, f, amount, how);
+  return worth > 0 && f.mem.treated && v.foes.some((x) => !x.mem.treated) ? worth * SPARED : worth;
+}
+
+/** 쓰러뜨리면 앞으로 덜 맞는 몫까지 친다 */
+function plainWorth(v: View, f: Unit, amount: number, how: Manner = {}): number {
   const { burns = false, later = false, last = 0, top = 0 } = how;
   const { id } = traitOf(f) ?? {};
   // 밥을 짓는 것은 쳐도 얻을 것이 없다. 그대로 두면 밥상을 두고 떠난다

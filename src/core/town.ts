@@ -1,6 +1,6 @@
-import { BENCH, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, type NpcId, type Place } from '../data/town';
+import { BENCH, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, TOWN_YARD, type NpcId, type Place } from '../data/town';
 import type { Field } from './field';
-import type { ClassId, LordId, Pt } from './types';
+import type { ClassId, LordId, MobId, Pt } from './types';
 
 export { TOWN_START };
 
@@ -13,6 +13,8 @@ export type Folk = Pt & { name: string } & (
   | { kind: 'user'; id: string }
   /** 놀러 온 사냥터의 주인 */
   | { kind: 'lord'; id: LordId | 'dragon' }
+  /** 마을에 두고 다니는 길동무 */
+  | { kind: 'buddy'; id: MobId }
 );
 
 /** 마을에 누가 있는지를 정하는 것 */
@@ -22,9 +24,11 @@ export interface Crowd {
   users: { id: string; name: string }[];
   /** 주인들이 놀러 와 있는지. 용이 되었으면 이무기 대신 용이 온다 */
   lords: { id: LordId | 'dragon'; name: string }[];
+  /** 두고 다니는 길동무. 앞의 것부터 나와 있다 */
+  buddies: { id: MobId; name: string }[];
 }
 
-export const NOBODY: Crowd = { stay: null, users: [], lords: [] };
+export const NOBODY: Crowd = { stay: null, users: [], lords: [], buddies: [] };
 
 export function townFolk(c: Crowd): Folk[] {
   const out: Folk[] = (Object.keys(NPCS) as NpcId[]).map((id) => ({ kind: 'npc', id, name: NPCS[id].name, x: NPCS[id].x, y: NPCS[id].y }));
@@ -32,6 +36,7 @@ export function townFolk(c: Crowd): Folk[] {
   if (c.stay) out.push({ kind: 'stay', id: c.stay.cls, name: c.stay.name, ...BENCH[0]! });
   c.users.slice(0, BENCH.length - 1).forEach((u, i) => out.push({ kind: 'user', id: u.id, name: u.name, ...BENCH[i + 1]! }));
   for (const l of c.lords) out.push({ kind: 'lord', id: l.id, name: l.name, ...TOWN_LORDS[l.id === 'dragon' ? 'imugi' : l.id] });
+  c.buddies.slice(0, TOWN_YARD.length).forEach((u, i) => out.push({ kind: 'buddy', id: u.id, name: u.name, ...TOWN_YARD[i]! }));
   return out;
 }
 

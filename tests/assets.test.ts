@@ -10,6 +10,7 @@ import { DEN_IDS, denOf } from '../src/data/dens';
 import { FEATS } from '../src/data/feats';
 import { ALL_FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { CHARMS } from '../src/data/gear';
+import { HELPS } from '../src/data/helps';
 import { ITEMS } from '../src/data/items';
 import { MOBS, escortOf, isBoss } from '../src/data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
@@ -123,11 +124,16 @@ describe('그림', () => {
     const dens = DEN_IDS.map(denOf);
     for (const d of dens) {
       const traits = Object.keys(d.mobs).flatMap((m) => MOBS[m as keyof typeof MOBS].trait?.id ?? []);
-      const own = [...[...Object.keys(d.mobs), d.king].map((m) => strikeOf(m as Parameters<typeof strikeOf>[0], undefined).fx), ...traits.map((id) => QUIRKS[id]?.fx)];
+      // 길동무가 된 몹은 제 사냥터의 그림을 데리고 다닌다
+      const helps = Object.keys(d.mobs).flatMap((m) => HELPS[m as keyof typeof MOBS] ?? []);
+      const own = [
+        ...[...Object.keys(d.mobs), d.king].map((m) => strikeOf(m as Parameters<typeof strikeOf>[0], undefined).fx), ...traits.map((id) => QUIRKS[id]?.fx),
+        ...helps.map((id) => MOB_SKILLS[id].fx),
+      ];
       const used = kept([...own, ...Object.values(d.skills).map((s) => s.fx), ...flair(d.king)]);
       expect(used.filter((land) => land !== d.land), d.king).toEqual([]);
     }
-    const local = new Set(dens.flatMap((d) => [...Object.keys(d.skills), d.king]));
+    const local = new Set(dens.flatMap((d) => [...Object.keys(d.skills), d.king, ...Object.keys(d.mobs).flatMap((m) => HELPS[m as keyof typeof MOBS] ?? [])]));
     const common = [
       ...Object.values(SKILLS).map((s) => s.fx), ...Object.values(COMBO_ACTS).map((c) => c.fx), ...CLASS_IDS.map((c) => strikeOf(undefined, c).fx),
       ...Object.entries(MOB_SKILLS).flatMap(([id, s]) => (local.has(id) ? [] : [s.fx])), ...Object.keys(FLAIR).flatMap((id) => (local.has(id) ? [] : flair(id))),

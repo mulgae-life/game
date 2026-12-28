@@ -357,9 +357,22 @@
   position: absolute;
   bottom: calc(6 * var(--u));
   left: var(--left);
-  display: grid;
-  justify-items: start;
-  gap: calc(4 * var(--u));
+  display: flex;
+  align-items: flex-end;
+  gap: calc(6 * var(--u));
+}
+/* 길동무가 몇 턴 뒤에 뛰어드는지. 막대는 그만큼 짧아진다 */
+.momentum.escorted {
+  --nook: calc(32 * var(--u) + 4 * var(--fs-s));
+}
+.momentum-mate {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(3 * var(--u));
+  color: var(--brass-light);
+  line-height: 1;
+  text-shadow: var(--rimmed);
+  white-space: nowrap;
 }
 /* 와 준 사람들을 비추는 동안에는 싸움의 표시를 비켜 둔다 */
 .momentum,
@@ -386,7 +399,7 @@
 .momentum-bar {
   display: block;
   /* 좁은 화면에서는 오른쪽에 떠 있는 단추 셋의 앞까지만 온다. 단추는 '무르기'처럼 세 글자가 들면 넓어진다 */
-  width: min(124 * var(--u), 100vw - 3 * max(var(--tap), 3 * var(--fs-s) + 10 * var(--u)) - 2 * var(--fs-s) - 36 * var(--u));
+  width: min(124 * var(--u), 100vw - 3 * max(var(--tap), 3 * var(--fs-s) + 10 * var(--u)) - 2 * var(--fs-s) - 36 * var(--u) - var(--nook, 0px));
   height: calc(11 * var(--u));
   border: calc(3 * var(--u)) solid transparent;
   border-image: url('/assets/ui_bar.png') 3 fill / calc(3 * var(--u)) stretch;

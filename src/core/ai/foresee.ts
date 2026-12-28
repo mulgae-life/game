@@ -1,3 +1,4 @@
+import { FEED } from '../../data/buddies';
 import { ARTS } from '../../data/classes';
 import { charmOf } from '../../data/gear';
 import { ITEMS } from '../../data/items';
@@ -8,7 +9,7 @@ import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
   aimable, answer, around, avengers, backOf, bearer, bestow, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, tooSoon, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, resent, ripple, seen, seethe, setStatus, skillTargets, smear, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed,
-  REST_GAIN, SURE, SWING_GAIN,
+  REST_GAIN, SURE, SWING_GAIN, feedable, munch,
 } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
@@ -115,6 +116,12 @@ function happen(d: Deed): void {
     const { resting } = charmOf(u) ?? {};
     if (resting) for (const x of around(b, 'ally')) lift(x, x.maxHp * resting);
   } else if (cmd.kind === 'item') use(d, cmd);
+  // 받아먹고 따라올지는 알 수 없어, 안 따라온 것으로 본다. 동료가 이것을 보고 다른 적부터 친다
+  else if (cmd.kind === 'feed') {
+    b.bag[FEED.item] -= 1;
+    const to = feedable(b).find((x) => x.uid === cmd.target);
+    if (to) munch(b, to);
+  }
   else if (cmd.kind === 'combo') together(d, cmd);
   else if (cmd.kind === 'skill') cast(d, cmd);
   for (const x of crew) {

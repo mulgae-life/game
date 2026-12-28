@@ -1,8 +1,9 @@
 """길에서 만나는 작은 자리(옹달샘, 쪽지, 돌탑)와 아기 불가살이를 그린다.
 
 실행: python3 tools/art/spots.py [미리보기 폴더]
-- 출력: public/assets/의 props_spots(png, json)와 mini.png(48x48 다섯 칸)
+- 출력: public/assets/의 props_spots(png, json)와 mini.png, mob_mini.png(48x48 다섯 칸)
 - mini 칸: 서기, 숨쉬기, 걷기1, 걷기2, 기뻐하기. 왼쪽을 보고 발바닥 외곽선은 y=44
+- mob_mini 칸: 길동무로 싸울 때의 서기, 숨쉬기, 달려들기, 물기, 움찔하기. 다른 몹의 칸과 차례가 같다
 - 미리보기 폴더를 주면 바닥색마다 올린 확대 그림을 그곳에 저장
 """
 from __future__ import annotations
@@ -173,8 +174,14 @@ def leg(a: Art, x: float, y: float, fx: float, fy: float, far: bool = False) -> 
 EYE = ([".kkk.", "kwwkk", "kwwkk", "kkkkk", "kbbbk", ".kkk."], [".kk.", "kwkk", "kwkk", "kkkk", "kbbk", ".kk."])
 
 
-def head(a: Art, x: float, y: float, trunk: Sequence[Pt], happy: bool = False) -> None:
+def jaws(a: Art, x: float, y: float) -> None:
+    """쇠를 깨물려고 크게 벌린 입"""
+    a.grid(x - 8, y + 2, [".kkkkkkk.", "kiirriirk", "krrrrrrrk", "krpppprrk", ".kipppik.", "..kkkkk.."], {"k": INK, "r": RED[0], "p": ROSE[2], "i": IVORY[3]})
+
+
+def head(a: Art, x: float, y: float, trunk: Sequence[Pt], mood: str = "calm") -> None:
     """x, y는 머리통 중심. trunk는 중심에서 잰 코의 마디"""
+    happy = mood == "happy"
     a.ell(x - 5, y - 6.5, 3.2, 3.2, IRON_FAR)
     for dx, h in ((0, 2), (3, 1)):
         a.poly([(x + dx - 2, y - 6), (x + dx + 1, y - 7 - h), (x + dx + 2, y - 6)], STEEL[2])
@@ -183,21 +190,28 @@ def head(a: Art, x: float, y: float, trunk: Sequence[Pt], happy: bool = False) -
     a.ell(x + 8, y - 5, 2.4, 2.4, [ROSE[0], ROSE[1]])
     if happy:
         a.grid(x - 5, y + 3, ["kkkkkkk", "krrrrrk", ".krppk.", "..kkk.."], {"k": INK, "r": RED[1], "p": ROSE[2]})
+    if mood == "bite":
+        jaws(a, x, y)
     a.limb([(x + p, y + q) for p, q in trunk], [2.7, 2.5, 2.2, 1.9, 1.6], IRON, sep=STEEL[0], bias=0.14, full=True)
-    if happy:
+    if mood == "ouch":
+        a.grid(x, y - 2, ["kk..k", "..kk.", "kk..k"], {"k": INK})
+        a.grid(x - 7, y - 2, ["k.kk", ".k..", "k.kk"], {"k": INK})
+    elif happy:
         a.grid(x, y - 2, [".kkk.", "kk.kk", "k...k"], {"k": INK})
         a.grid(x - 7, y - 2, [".kk.", "kkkk", "k..k"], {"k": INK})
     else:
         for rows, dx in zip(EYE, (0, -7)):
-            a.grid(x + dx, y - 2, rows, {"k": INK, "w": WHITE, "b": BRASS[1]})
+            a.grid(x + dx, y - 2 - (mood == "bite"), rows, {"k": INK, "w": WHITE, "b": BRASS[1]})
         # 갓 난 엄니
-        a.px([(x - 1, y + 5), (x - 1, y + 6)], IVORY[3])
+        if mood == "calm":
+            a.px([(x - 1, y + 5), (x - 1, y + 6)], IVORY[3])
     a.px([(x + 4, y + 4), (x + 5, y + 4), (x + 6, y + 4)], ROSE[2])
 
 
 HANG = [(-3.5, 1), (-6, 5), (-7.5, 9), (-10, 11), (-12, 9)]
 SWAY = [(-3.5, 1), (-6, 5), (-7, 9), (-9, 12), (-11.5, 11.5)]
 LIFT = [(-7, 1), (-10, 2.5), (-13, 0.5), (-13.5, -3.5), (-11.5, -6)]
+RAISED = [(-6, -1), (-9.5, -2), (-12, -5), (-11.5, -9), (-9, -11)]
 
 
 def scales(a: Art, m: np.ndarray, x: float, y: float) -> None:
@@ -214,6 +228,42 @@ def bell(a: Art, x: int, y: int) -> None:
     a.grid(x, y, [".rr.", "kbbk", "bybb", "bkkb", ".bb."], {"r": RED[2], "k": INK, "b": BRASS[2], "y": BRASS[3]})
 
 
+def lunge() -> Art:
+    """몸을 앞으로 던지며 문다"""
+    a = Art(48, 48)
+    a.limb([(38, 31), (43, 28), (45, 23)], [1.5, 1.2, 1], IRON[:3])
+    a.ell(45, 21, 1.8, 2.6, IRON)
+    leg(a, 18, 36, 12, 40, far=True)
+    leg(a, 34, 38, 38, 41, far=True)
+    for dx, h in ((28, 3), (32, 3), (36, 2)):
+        a.poly([(dx - 2, 28), (dx + 2, 24 - h), (dx + 2, 29)], STEEL[2])
+    m = a.ell(29.5, 32, 9.6, 7.2, IRON, bias=0.05)
+    scales(a, m, 25, 28)
+    leg(a, 24, 37, 18, 41)
+    leg(a, 36, 36, 41, 41)
+    head(a, 16, 25, RAISED, "bite")
+    bell(a, 20, 34)
+    return a.outline()
+
+
+def flinch() -> Art:
+    """고개를 젖히고 눈을 질끈 감는다"""
+    a = Art(48, 48)
+    a.limb([(36, 33), (41, 34), (44, 38)], [1.5, 1.2, 1], IRON[:3])
+    a.ell(44, 40, 1.8, 2.4, IRON)
+    leg(a, 20, 38, 16, 41, far=True)
+    leg(a, 32, 38, 31, 41, far=True)
+    for dx, h in ((29, 2), (33, 1), (37, 1)):
+        a.poly([(dx - 2, 30), (dx + 2, 27 - h), (dx + 2, 31)], STEEL[2])
+    m = a.ell(30, 34, 9, 7.4, IRON, bias=0.05)
+    scales(a, m, 26, 30)
+    leg(a, 25, 38, 22, 41)
+    leg(a, 36, 38, 37, 41)
+    head(a, 21, 25, SWAY, "ouch")
+    bell(a, 22, 33)
+    return a.outline()
+
+
 def baby(f: int) -> Art:
     a = Art(48, 48)
     if f == 4:
@@ -223,7 +273,7 @@ def baby(f: int) -> Art:
         m = a.limb([(27, 29), (30, 36)], [7, 7.6], IRON, bias=0.05, clip=a.yy <= SOLE)
         scales(a, m, 25, 32)
         leg(a, 33, 39, 29, 41)
-        head(a, 21, 25, LIFT, happy=True)
+        head(a, 21, 25, LIFT, "happy")
         leg(a, 27, 38, 17, 35)
         bell(a, 24, 33)
     else:
@@ -249,11 +299,15 @@ def mini() -> Image.Image:
     return sheet([[baby(f).cv for f in range(5)]], 48, 48)
 
 
+def fighter() -> Image.Image:
+    return sheet([[a.cv for a in (baby(0), baby(1), baby(2), lunge(), flinch())]], 48, 48)
+
+
 FLOORS = {"dark": "#181010", "grass": "#6c8c3c", "gray": "#9c968c"}
 
 
 def main() -> None:
-    ps, mim = props(), mini()
+    ps, mim, war = props(), mini(), fighter()
     for n, c in ps.items():
         ys = np.nonzero(alpha(c).any(1))[0]
         if len(ys) == 0 or c.h - 1 - ys[-1] > 2:
@@ -261,15 +315,17 @@ def main() -> None:
         if clipped(c):
             raise ValueError(f"소품 {n}: 캔버스 끝에서 잘림")
     pim, ppos = atlas(ps, width=186, pad=1)
-    for n, im in (("props_spots", pim), ("mini", mim)):
+    for n, im in (("props_spots", pim), ("mini", mim), ("mob_mini", war)):
         check(im, n)
     save(pim, "props_spots.png", ppos)
     save(mim, "mini.png")
+    save(war, "mob_mini.png")
     if len(sys.argv) > 1:
         out = Path(sys.argv[1])
         for k, bg in FLOORS.items():
             preview(pim, out / f"props_spots_{k}.png", 6, bg=bg)
             preview(mim, out / f"mini_{k}.png", 6, bg=bg)
+            preview(war, out / f"mob_mini_{k}.png", 6, bg=bg)
 
 
 if __name__ == "__main__":

@@ -75,6 +75,8 @@ export type MobId =
   | 'orb'
   /** 연습장의 허수아비 */
   | 'straw'
+  /** 결말 뒤에 따라다니는 작은 불가살이 */
+  | 'mini'
   | DenMob
   | BossId;
 
@@ -118,7 +120,14 @@ export type MobSkillId =
   | 'devour' | 'needles' | 'trample' | 'inferno'
   /** 땅속으로 숨는다. 여러 몹이 함께 쓴다 */
   | 'burrow'
+  | HelpSkill
   | Dens[DenId]['skill'];
+/** 길동무가 되었을 때만 쓰는 기술 */
+export type HelpSkill =
+  | 'acornflick' | 'honeyshare' | 'splashing' | 'leafshare' | 'shinyfind' | 'tumble' | 'hundredkicks' | 'darkram' | 'threadspray' | 'eggroll'
+  | 'rootbroth' | 'snackfind' | 'tailtrain' | 'growcheer' | 'emberroll' | 'wakebell' | 'silkshare' | 'badnews' | 'riseandshine' | 'puddlebeat' | 'pickclean' | 'cuckoocall' | 'hotmeal' | 'ironbite' | 'lastspark'
+  | 'barricade' | 'widengap' | 'nightmark' | 'wingscare' | 'packhowl' | 'summerchorus' | 'meadowtune' | 'sporepuff' | 'rashleaf' | 'sunshare' | 'fluffsneeze' | 'sipshare' | 'mudspray' | 'ladleshare' | 'watershare'
+  | 'pennydrop' | 'icesplash' | 'sheepcount' | 'calmknock' | 'warding' | 'bushcover' | 'marchhorn' | 'foxlight' | 'darkblot' | 'wishfold' | 'giggle' | 'rewindtape' | 'rainrinse' | 'vshape' | 'wetgrip';
 
 export type StanceId = 'normal' | 'assault' | 'guard' | 'first' | 'counter';
 
@@ -346,6 +355,8 @@ export type Command =
   | { kind: 'skill'; skill: SkillId; target?: string }
   | { kind: 'combo'; combo: ComboId; mate: string; target?: string }
   | { kind: 'item'; item: ItemId; target: string }
+  /** 싸우던 것에게 떡을 건넨다 */
+  | { kind: 'feed'; target: string }
   | { kind: 'rest' }
   | { kind: 'flee' };
 
@@ -383,6 +394,14 @@ export interface Law {
   /** 직업을 조정할 때, 오른 직업과 내린 직업 */
   gains?: ClassId;
   loses?: ClassId;
+}
+
+/** 데리고 온 길동무. stage는 정이 든 단계로, 1부터 센다 */
+export interface Buddy {
+  /** 횟수가 정해진 기술을 이번 싸움에서 쓴 수 */
+  used?: number;
+  mob: MobId;
+  stage: number;
 }
 
 export interface Battle {
@@ -436,6 +455,12 @@ export interface Battle {
   deep: { level: number; might: Record<'pack' | 'boss', { hp: number; atk: number }> } | null;
   /** 싸우는 도중에 바뀐 세상의 규칙 */
   law: Law | null;
+  /** 몇 턴마다 뛰어들어 거드는 길동무. 겨눠지지도 다치지도 않아 units에는 넣지 않는다 */
+  buddy: Buddy | null;
+  /** 떡을 건네 길동무로 데려올 수 있는 싸움인지 */
+  feeds: boolean;
+  /** 이 싸움에서 떡을 받아먹고 따라나선 것 */
+  tamed: MobId[];
 }
 
 /** 레벨과 함께 능력치를 정하는 것. 전투 중 레벨이 오를 때 다시 셈하는 데 쓴다 */
@@ -509,6 +534,10 @@ export type BattleEvent =
   | { t: 'maxhp'; uid: string; hp: number; maxHp: number }
   | { t: 'join'; unit: Unit }
   | { t: 'item'; uid: string; item: ItemId; target: string }
+  /** 떡을 건넸다. joins면 따라나선 것이고, 아니면 먹기만 한 것이다 */
+  | { t: 'feed'; uid: string; target: string; joins: boolean }
+  /** 길동무가 뛰어들었다. 거들고 나면 떠난다(leave) */
+  | { t: 'buddy'; unit: Unit }
   | { t: 'say'; uid: string; text: string }
   /** 싸움 도중에 끼어드는 이야기 장면 */
   | { t: 'scene'; id: string }

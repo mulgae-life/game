@@ -12,10 +12,13 @@ import { BENCH, NPCS, PLACES, TOWN_START, TOWN_STALLS } from '../src/data/town';
 import { squad, win } from './play';
 
 const LORDS: Crowd['lords'] = BOSS_IDS.map((id) => ({ id, name: MOBS[id].name }));
+const PALS: Crowd['buddies'] = (['squirrel', 'fox', 'grub', 'weasel', 'magpie', 'rat'] as const).map((id) => ({ id, name: MOBS[id].name }));
 const crowd = (users: number, stay: boolean, lords: boolean): Crowd => ({
   stay: stay ? { cls: 'mage', name: CLASSES.mage.nick } : null,
   users: NOTES.slice(0, users).map((n) => ({ id: n.id, name: n.who })),
   lords: lords ? LORDS : [],
+  // 길동무도 결말 뒤에만 나온다
+  buddies: lords ? PALS : [],
 });
 
 /** 실제로 나올 수 있는 모임. 주인들은 결말 뒤에만 오고 그때는 남은 사람도 있다 */

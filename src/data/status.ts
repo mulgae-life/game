@@ -86,5 +86,7 @@ export const STATUSES = {
 
 export const statusOf = (s: StatusId): StatusDef => STATUSES[s];
 export const STATUS_IDS = Object.keys(STATUSES) as StatusId[];
+/** 사람에게도 적에게도 뜻이 있는 나쁜 상태. 빈손, 부고, 빈대, 봉인, 졸음, 어지럼, 물림, 끌려 나옴은 사람에게만 뜻이 있어 뺀다 */
+export const SHARED: readonly StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'cracked', 'sooty'];
 /** 다른 사람과 나눌 수 있는 좋은 상태인지 */
 export const lendable = (s: StatusId): boolean => statusOf(s).good && !statusOf(s).own;

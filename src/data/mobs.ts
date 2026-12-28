@@ -115,6 +115,9 @@ export const MOBS: Record<MobId, MobDef> = {
   // 연습장. 체력은 같은 레벨의 주인과 비슷하다
   straw: M('straw', { name: '허수아비', level: 5, hp: 570, atk: 0, def: 0, spd: 1, evade: 0, exp: 0, coins: [0, 0], row: 0, stances: { normal: 1 }, skills: {}, still: true, gear: 0 }),
 
+  // 첫 길동무. 싸울 적으로는 나오지 않는다
+  mini: M('mini', { name: '작은 불가살이', level: 26, hp: 1, atk: 0, def: 0, spd: 1, exp: 0, coins: [0, 0], row: 0, stances: { normal: 1 }, skills: {}, strike: 'bite', gear: 0 }),
+
   // 주인들. 규칙은 core/battle/bosses 에 있다
   tusk: M('tusk', { name: '외엄니', level: 8, hp: 2500, atk: 75, def: 5, spd: 10, exp: 120, coins: [60, 80], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bash', gear: 1 }),
   ratlord: M('ratlord', { name: '서생원', level: 11, hp: 9300, atk: 180, def: 5, spd: 14, exp: 120, coins: [120, 160], row: 0, stances: { normal: 4, first: 2, guard: 2 }, skills: {}, gear: 1 }),

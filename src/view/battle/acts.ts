@@ -1,6 +1,7 @@
 import { ATLAS } from '../../assets';
-import type { ClassId, ComboId, DenId, Dens, MobId, MobSkillId, SkillId, StatusId, TraitId } from '../../core/types';
+import type { ClassId, ComboId, MobId, MobSkillId, SkillId, StatusId, TraitId } from '../../core/types';
 import { DEN_SKILLS } from '../../data/dens';
+import { HELP_SKILLS } from '../../data/helps';
 import { MOBS, type Strike } from '../../data/mobs';
 import type { MobSkillDef } from '../../data/skills';
 import type { Rgb } from './Effects';
@@ -70,7 +71,7 @@ export const COMBO_ACTS: Record<ComboId, { fx: string; at: 'target' | 'foes' | '
 /** 그림마다 어울리는 소리 */
 const VOICE: Record<string, string> = {
   nick: 'stab', vital: 'stab', slash: 'slash', claw: 'claw', bite: 'bite', bash: 'blunt', slam: 'quake', gust: 'wind', roar: 'roar', devour: 'bite', drain: 'drain',
-  venom: 'venom', splash: 'water', healrain: 'water', hellfire: 'bigfire', curse: 'curse', mpup: 'buff', gather: 'buff', poof: 'smoke',
+  venom: 'venom', splash: 'water', healrain: 'water', hellfire: 'bigfire', curse: 'curse', mpup: 'buff', gather: 'buff', vajra: 'buff', poof: 'smoke',
   heal: 'heal', broomdust: 'wind', ripple: 'water', melody: 'squeak',
   web: 'debuff', coil: 'debuff', scent: 'curse', lacquer: 'venom', spines: 'stab', drill: 'stab', hooves: 'blunt', roots: 'stone', petals: 'wind', feathers: 'wind', seeds: 'snort', wail: 'wail', scream: 'wail', howl: 'howl',
   redbloom: 'buff', whitebloom: 'heal', goldbloom: 'smoke', coins: 'coins', orbglow: 'orb',
@@ -93,10 +94,10 @@ function usual({ reach, fx, brace }: MobSkillDef): Act {
   const how = reach === 'front' || reach === 'all' ? (ATLAS.fx[fx]!.w >= SPAN ? 'wide' : 'each') : HOW[reach];
   return A(how, sfx, brace ? { weight: 2, shake: [360, 0.012] } : {});
 }
-type DenSkill = Dens[DenId]['skill'];
+const acts = <K extends MobSkillId>(table: Record<K, MobSkillDef>): Record<K, Act> => Object.fromEntries(Object.entries<MobSkillDef>(table).map(([id, s]) => [id, usual(s)])) as Record<K, Act>;
 
 export const MOB_ACTS: Record<MobSkillId, Act> = {
-  ...(Object.fromEntries(Object.entries(DEN_SKILLS).map(([id, s]) => [id, usual(s)])) as Record<DenSkill, Act>),
+  ...acts(DEN_SKILLS), ...acts(HELP_SKILLS),
   kick: A('close', 'blunt'), gust: A('close', 'wind'), leech: A('close', 'drain'), venom: A('close', 'bite'), gnaw: A('close', 'bite'),
   wisp: A('bolt', 'fire'), scratch: A('close', 'claw'), charm: A('each', 'curse'), liver: A('close', 'drain'), sweep: A('each', 'claw'), foxstorm: A('wide', 'bigfire', { weight: 2, shake: [620, 0.014], flash: [120, 230, 230] }), callfox: A('self', 'foxcry'), foxrain: A('each', 'heal'),
   catchfire: A('each', 'fire'), broomsweep: A('wide', 'wind'), merry: A('each', 'buff'), stomp: A('close', 'quake', { weight: 2, brew: 'ready', shake: [360, 0.012] }),
@@ -135,7 +136,7 @@ export const MOB_ACTS: Record<MobSkillId, Act> = {
   partypop: A('each', 'crackers', { weight: 2, shake: [420, 0.01], flash: [255, 220, 140] }), fiddlecut: A('each', 'slash2', { first: 'squeak' }), highnote: A('wide', 'cicada', { shake: [520, 0.008] }),
   bigbite: A('close', 'bite', { shake: [220, 0.008] }), clearplate: A('self', 'eat', { pose: 'eat' }), callmourners: A('self', 'hyena'), gobbleup: A('self', 'eat', { pose: 'strike' }), bierbell: A('self', 'shrine', { joins: true }),
   palmpress: A('close', 'quake', { shake: [260, 0.01] }), belchout: A('wide', 'belch', { weight: 2, pose: 'cast', eager: 'ready', shake: [620, 0.012], flash: [220, 190, 90] }),
-  silkwrap: A('each', 'debuff'), popout: A('leap', 'blunt'), lovedive: A('close', 'bigfire', { ram: true, shake: [220, 0.008] }),
+  silkwrap: A('each', 'debuff'), silkshare: A('each', 'buff'), popout: A('leap', 'blunt'), lovedive: A('close', 'bigfire', { ram: true, shake: [220, 0.008] }),
   longneedle: A('each', 'stab', { pose: 'strike', shake: [200, 0.008] }), tieknot: A('each', 'shrine', { weight: 2, eager: 'ready' }),
   tollbell: A('self', 'toll', { shake: [520, 0.006] }), chimewind: A('each', 'wind', { first: 'shrine' }),
   furclaw: A('close', 'claw', { shake: [200, 0.008] }), stompwave: A('each', 'quake', { pose: 'cast', shake: [360, 0.01] }), beakdart: A('leap', 'stab', { shake: [200, 0.008] }), featherstorm: A('wide', 'wind', { shake: [420, 0.008] }),

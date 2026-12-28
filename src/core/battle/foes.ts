@@ -3,7 +3,7 @@ import { charmOf } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import { MOBS, isBoss } from '../../data/mobs';
 import { MOB_SKILLS } from '../../data/skills';
-import { STATUSES, lendable } from '../../data/status';
+import { SHARED, STATUSES, lendable } from '../../data/status';
 import { TRAITS, type Trait } from '../../data/traits';
 import { jeon, josa } from '../korean';
 import { chance, int, pick, weighted } from '../rng';
@@ -1226,15 +1226,18 @@ function afflict(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, id: MobSkillId
   if (!friendly && has(to, g.status)) mirror(b, ev, u, to, g);
 }
 
-/** 되돌려 줄 수 있는 나쁜 상태. 빈손, 부고, 빈대, 봉인, 졸음, 어지럼, 물림, 끌려 나옴은 사람에게만 뜻이 있어 뺀다 */
-const MIRRORED: StatusId[] = ['curse', 'stun', 'poison', 'charm', 'burn', 'frost', 'fear', 'cracked', 'sooty'];
+/** 우리 쪽에서 적에게 나쁜 상태를 건다. 화상과 독은 거는 쪽의 힘만큼 아프다 */
+export function inflict(ev: BattleEvent[], from: Unit, to: Unit, status: StatusId, turns: number): void {
+  if (status === 'stun') stun(ev, to, turns);
+  else if (status === 'burn' || status === 'poison') sting(ev, to, status, turns, from.atk * SCORCH);
+  else setStatus(ev, to, status, turns);
+}
+
 /** 떼어 낸 부적을 단 사람에게 나쁜 상태를 걸면 저도 함께 걸린다. 왕은 홀리지 않는다 */
 function mirror(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, { status, turns }: { status: StatusId; turns: number }): void {
-  if (!charmOf(to)?.mirrors || !MIRRORED.includes(status) || u.hp <= 0) return;
+  if (!charmOf(to)?.mirrors || !SHARED.includes(status) || u.hp <= 0) return;
   const x = bearer(b, u);
   if (status === 'charm' && isBoss(x.mob)) return;
   ev.push({ t: 'log', text: `${to.name}의 부적이 ${x.name}에게도 붙었다`, tone: 'good' });
-  if (status === 'stun') stun(ev, x, turns);
-  else if (status === 'burn' || status === 'poison') sting(ev, x, status, turns, u.atk * SCORCH);
-  else setStatus(ev, x, status, turns);
+  inflict(ev, u, x, status, turns);
 }

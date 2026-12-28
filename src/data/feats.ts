@@ -1,6 +1,7 @@
 export type FeatId =
   | 'first' | 'stuck' | 'face' | 'foxform' | 'wrestle' | 'silent' | 'orb' | 'dragon' | 'zero'
-  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30' | 'cave40' | 'cave50';
+  | 'reply10' | 'reply21' | 'combo6' | 'link6' | 'mastery' | 'counter' | 'forge' | 'quests' | 'level' | 'spicy' | 'meadowkings' | 'barnkings' | 'foxkings' | 'passkings' | 'hauntkings' | 'swampkings' | 'updatekings' | 'cave10' | 'cave30' | 'cave40' | 'cave50'
+  | 'buddy' | 'buddy30' | 'buddy100' | 'bond';
 
 export interface FeatDef {
   id: FeatId;
@@ -30,6 +31,10 @@ export const FEATS: FeatDef[] = [
   { id: 'cave30', name: '정신만 차리면 산다', desc: '호랑이굴 30층의 호랑이를 이겼다', icon: 'ch_mainspring', secret: true },
   { id: 'cave40', name: '하룻강아지 범 무서운 줄 모른다', desc: '호랑이굴 40층의 호랑이를 이겼다', icon: 'ch_pupbell', secret: true },
   { id: 'cave50', name: '지워진 것은 없다', desc: '호랑이굴 50층의 호랑이를 이겼다', icon: 'ch_tigerclaw', secret: true },
+  { id: 'buddy', name: '콩 한 쪽도 나눠 먹는다', desc: '떡을 건네 길동무를 사귀었다', icon: 'it_meat', secret: true },
+  { id: 'buddy30', name: '가는 떡이 커야 오는 떡이 크다', desc: '길동무를 서른 마리 사귀었다', icon: 'it_meat', secret: true },
+  { id: 'buddy100', name: '친구 따라 강남 간다', desc: '길동무를 백 마리 사귀었다', icon: 'it_meat', secret: true },
+  { id: 'bond', name: '정들면 고향', desc: '길동무 하나와 정이 가득 들었다', icon: 'ui_heart', secret: true },
   { id: 'orb', name: '깨진 구슬', desc: '여의주를 두 번 깨뜨렸다', icon: 'ch_pearl', secret: true },
   { id: 'dragon', name: '용이다!', desc: '이무기를 용이라고 불러 주었다', icon: 'ch_pearl', secret: true },
   { id: 'zero', name: '0 하나', desc: '26년 만에 불가살이를 잡았다', icon: 'ch_ironscale', secret: true },

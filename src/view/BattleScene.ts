@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BACKDROP, bossSheet } from '../assets';
-import { called, has, posture, veiled } from '../core/battle';
+import { BUDDY, called, has, posture, veiled } from '../core/battle';
 import type { Battle, BattleEvent, Rank, StatusId, Unit } from '../core/types';
 import { ALL_FLOORS } from '../data/floors';
 import { MOB_SKILLS, STANCES } from '../data/skills';
@@ -12,7 +12,7 @@ import { Effects, SWAY } from './battle/Effects';
 import { Crowd } from './battle/Crowd';
 import { bodyOf, Fighter, type Body, type Pose, type Spot } from './battle/Fighter';
 import { Replay, type PlayHooks } from './battle/Replay';
-import { FRONT, beside, stand, throne, yardOf, type Ground } from './battle/stand';
+import { FRONT, beside, lead, stand, throne, yardOf, type Ground } from './battle/stand';
 import { arrowOf, tagsOf, type Sky } from './battle/tags';
 import { glide } from './glide';
 import { LOOKS } from './ground';
@@ -205,6 +205,20 @@ export class BattleScene extends Phaser.Scene {
     return v;
   }
 
+  /** 길동무가 잠깐 뛰어든다. 숨 쉴 틈 없이 거들고 나가므로 가만히 선 모습은 없다 */
+  visit(u: Unit): Fighter {
+    const v = new Fighter(this, u, this.bodyOf(u));
+    this.views.set(u.uid, v);
+    v.home = this.slot(v);
+    v.settle();
+    return v;
+  }
+
+  dismiss(v: Fighter): void {
+    this.views.delete(v.uid);
+    v.destroy();
+  }
+
   /** 몸 그림. 얼굴을 훔친 적은 그 직업이 승급한 옷까지 따라 입는다 */
   bodyOf(u: Unit): Body {
     return bodyOf(this, u, (cls) => this.ranks[cls] ?? 0);
@@ -290,6 +304,11 @@ export class BattleScene extends Phaser.Scene {
     const floor = this.scale.height - Math.round(this.foot() / this.scale.zoom);
     const ground: Ground = { left: Math.round(this.notch() / this.scale.zoom), right: w, height: Math.min(this.scale.height, floor + FRONT - HEEL), floor, roof: (from, to) => this.roof(from, to) };
     const yard = yardOf(v.side, ground);
+    if (v.uid === BUDDY) {
+      // 단추가 걷힌 재생 중에만 나오므로 화면의 아래 끝까지 내려서 앞줄과 떨어진다
+      const p = lead(yard);
+      return { ...p, y: Math.max(p.y, this.scale.height - FRONT) };
+    }
     if (v.boss) {
       // 모습에 따라 키가 달라져도 발은 그 자리에 둔다
       const seat = throne(yard, ground, { wide: v.body.wide, tall: bossSheet(v.mob!).tall, rooted: v.rooted });

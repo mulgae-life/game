@@ -12,6 +12,8 @@ export interface Look {
   /** 선 자세에서 숨 쉬는 자세와 말하는 자세까지의 칸 차이. 없으면 그 자세의 그림이 없다 */
   breath?: number;
   talk?: number;
+  /** 걸을 때 번갈아 쓰는 두 칸까지의 차이 */
+  stride?: readonly [number, number];
 }
 
 /** 사람이 서는 지도. 이름은 그림 위에 겹친 글자층에 쓴다 */
@@ -63,6 +65,12 @@ export class Actor {
   breathe(): void {
     const { frame, breath = 0 } = this.look;
     if (this.sprite.active) this.sprite.setFrame(Number(this.sprite.frame.name) === frame ? frame + breath : frame);
+  }
+
+  /** 걷는 자세를 한다. foot은 내딛는 발이고, 0이면 선다 */
+  tread(foot: 0 | 1 | 2): void {
+    const { frame, stride } = this.look;
+    this.sprite.setFrame(frame + (foot > 0 && stride ? stride[foot - 1]! : 0));
   }
 
   /** 말하는 자세를 한다. 다음 숨을 쉴 때 돌아온다 */

@@ -1,8 +1,8 @@
 import { chooseOrders, soften } from '../core/ai';
-import { bossUnit, canAct, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
+import { BUDDY, bossUnit, buddyName, canAct, dueIn, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
-import { caveOf, closeBattle, flagged, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
+import { buddiesOf, buddyOf, caveOf, closeBattle, flagged, landsHere, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
 import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
 import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, Rank, RegionId, StatusId, Unit } from '../core/types';
@@ -24,6 +24,7 @@ import { anyOf, type Host } from './host';
 
 /** 체력이 이만큼 아래면 다친 사람으로 친다 */
 const HURT = 0.7;
+/** 체력이 이만큼 아래로 떨어진 적은 떡에 마음을 열 만하다 */
 /** 체력이 이만큼 아래로 떨어진 사람이 있으면 아슬아슬하게 이긴 것이다 */
 const CLOSE = 0.3;
 
@@ -77,6 +78,8 @@ const REST: Order = { stance: 'normal', cmd: { kind: 'rest' } };
 export interface Outcome {
   result: BattleResult;
   spoils: Spoils | null;
+  /** 떡을 받아먹고 따라온 것 */
+  tamed: MobId[];
   /** 졌지만 그 자리에서 다시 붙기로 했다 */
   again?: boolean;
 }
@@ -122,7 +125,8 @@ export class Fight {
   async spar(r: Rival): Promise<Drill> {
     const { run, shell, stage, sound, settings } = this.h;
     // 그림을 다 받은 뒤에 덮는다. 덮은 것은 곧 걷히므로 먼저 덮으면 받는 동안 마을이 다시 드러난다
-    await this.h.prepare([...new Set([regionAt(r.floor), ...landsOf(r.mobs)])]);
+    const buddy = buddyOf(run);
+    await this.h.prepare([...new Set([regionAt(r.floor), ...landsOf(buddy ? [...r.mobs, buddy] : r.mobs)])]);
     await stage.field.swallow();
     const b = openYard(run, r, (Math.random() * 0xffffffff) >>> 0);
     const ledger = new Ledger(b);
@@ -192,6 +196,7 @@ export class Fight {
     this.now = b;
     while (!b.over) {
       shell.setPlace(`${b.round}턴`);
+      shell.momentum.escort(b.buddy?.mob ?? null, dueIn(b) ?? 0);
       if (this.curious) await this.info(b);
       if (!b.yard) this.teach(b);
       const events = resolveRound(b, await this.collect(b));
@@ -301,7 +306,10 @@ export class Fight {
       shell.log.clear();
       shell.log.add(held ? '누가 손을 잡아 일으켰다' : cave === 0 ? '서낭당 앞에서 눈을 떴다' : run.place === 'town' ? '굴 밖에서 눈을 떴다' : '같은 층에서 눈을 떴다');
     }
-    if (run.place === 'town') this.h.show();
+    if (run.place === 'town') {
+      await this.h.prepare(landsHere(run));
+      this.h.show();
+    }
     else {
       shell.setMode('field');
       stage.show('field');
@@ -314,12 +322,12 @@ export class Fight {
       if (held) {
         const pick = await onceMoreWindow(run, lord!.times);
         if (pick === 'ease') this.ease();
-        return { result, spoils, again: pick !== 'later' };
+        return { result, spoils, tamed: b.tamed, again: pick !== 'later' };
       }
       const tips = [fallen && BESTIARY[fallen] ? `${MOBS[fallen].name}: ${BESTIARY[fallen]![1]}` : null, b.boss && hindsight(leader(run).slots, this.charged)].filter((x) => x !== null);
       if (await fallWindow(run, { lost, tips, young: quarryOf(run) !== null, lord, cave })) this.ease();
     }
-    return { result, spoils };
+    return { result, spoils, tamed: b.tamed };
   }
 
   private ease(): void {
@@ -355,6 +363,7 @@ export class Fight {
     const orders: Record<string, Order> = {};
     const able = living(b, 'ally').filter((u) => canAct(u) && !has(u, 'charm'));
     const asked: Unit[] = [];
+    const buddies = [...buddiesOf(this.h.run), ...b.tamed];
     /** 합격기를 고른 사람과 그 짝. 짝은 함께 나서므로 따로 묻지 않는다 */
     let pair: { by: string; mate: string } | null = null;
     // 씨름은 자세를 고르는 싸움이라 지휘를 꺼 두었어도 붙잡힌 사람에게 묻는다
@@ -363,7 +372,7 @@ export class Fight {
     while (!this.switches.auto) {
       const u = able.find((x) => !orders[x.uid] && x.uid !== pair?.mate && (asked.length === 0 || this.switches.command || held.includes(x.uid)));
       if (!u) break;
-      const a = await this.h.shell.battle.ask(b, u, orders, { undo: asked.length > 0, combo: pair === null });
+      const a = await this.h.shell.battle.ask(b, u, orders, { undo: asked.length > 0, combo: pair === null, buddies });
       if (a.kind === 'auto') break;
       if (a.kind === 'undo') {
         const last = asked.pop()!;
@@ -417,7 +426,7 @@ export class Fight {
   private follow(b: Battle, e: BattleEvent): void {
     const { party, log, boss: bar, momentum } = this.h.shell;
     const unit = (uid: string): Unit | undefined => b.units.find((u) => u.uid === uid);
-    const name = (uid: string): string => unit(uid)?.name ?? '';
+    const name = (uid: string): string => unit(uid)?.name ?? (uid === BUDDY ? buddyName(b.buddy!.mob) : '');
     const lord = 'uid' in e && b.boss !== null && unit(e.uid)?.mob === b.boss;
     switch (e.t) {
       case 'damage':

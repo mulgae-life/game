@@ -4,16 +4,17 @@ import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import { leftIn, prizeOf } from '../core/room';
 import {
-  PICK, beaten, caveOf, chestGuard, cleared, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lordsDown, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer,
+  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, joinMate, landsHere, lastNight, leader, lordsDown, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
 import { errandOf, foeAhead, lordAhead, onlineOf, quarryOf, sceneFor, songOf } from '../core/story';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
-import type { BossId, CharmId, Pt, RegionId } from '../core/types';
+import type { BossId, Buddy, CharmId, MobId, Pt, RegionId } from '../core/types';
+import { bondStage } from '../data/buddies';
 import { PRIZES, TIGER_SAYS, charmsAt, hallOf, tigerAt } from '../data/cave';
 import { REGIONS } from '../data/floors';
 import { CHARMS } from '../data/gear';
-import { isLord } from '../data/mobs';
+import { MOBS, isLord } from '../data/mobs';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { STAY_CHATTER, TOWN_CHATTER } from '../data/lines';
 import { questOf, type QuestId } from '../data/quests';
@@ -24,6 +25,7 @@ import type { Speaker } from '../data/story/step';
 import { GM_TALK, LORD_TALK, NPC_TALK, USER_TALK } from '../data/story/village';
 import { PLACES, type NpcId, type Place } from '../data/town';
 import { boardWindow } from '../ui/boardWindow';
+import { buddyWindow, growth, newBuddyWindow } from '../ui/buddyWindow';
 import { caveWindow, pickWindow } from '../ui/caveWindow';
 import { charmWindow, gearWindow } from '../ui/gearWindow';
 import { heroWindow } from '../ui/heroWindow';
@@ -127,7 +129,7 @@ export class Walk implements FieldHooks {
     await shell.cover(true, 260);
     await along?.();
     change(run);
-    if (run.place === 'field') await this.h.prepare(landsHere(run));
+    await this.h.prepare(landsHere(run));
     this.show();
     this.h.save();
     await shell.cover(false, 260);
@@ -164,7 +166,9 @@ export class Walk implements FieldHooks {
     if (now !== gate) shell.log.add(`다음에는 ${now}층부터 내려간다`, 'good');
     if (from === 0 || charmsAt(floor) === charmsAt(from)) return;
     shell.log.add(`이제 노리개를 ${charmsAt(floor)}개까지 단다`, 'good');
+    const was = buddyOf(run);
     await heroWindow(run, leader(run).uid, () => this.h.refresh(), 'charm');
+    await this.swapped(was);
   }
 
   // ───────── 걷는 동안 ─────────
@@ -271,7 +275,9 @@ export class Walk implements FieldHooks {
     const boss = g.boss && !cave ? regionOf(run).boss : null;
     const spot = { x: g.x, y: g.y };
     if (boss) await story.play({ at: 'before', boss });
-    const { result, spoils, again } = await this.h.fight.run(g, ambush);
+    const pal = companion(run);
+    const known = buddiesOf(run);
+    const { result, spoils, tamed, again } = await this.h.fight.run(g, ambush);
     if (again) return this.meet(g, false);
     if (result === 'win' && boss === 'bulgasari') {
       await this.aftermath(boss, spot);
@@ -279,16 +285,65 @@ export class Walk implements FieldHooks {
       return true;
     }
     this.h.sound.music(songOf(run));
-    if (result !== 'win') return false;
+    if (result !== 'win') {
+      await this.welcome(tamed, known);
+      return false;
+    }
     if (cave) await this.passed(spot);
     // 물러난 주인의 이야기를 먼저 듣고 얻은 것을 챙긴다. 이긴 흥이 창을 닫는 사이에 식지 않게 한다
     if (boss) await this.aftermath(boss, spot);
     this.tell('이겼다', spoils!);
     await this.spoils();
     await this.owed();
+    await this.welcome(tamed, known);
+    this.bonded(pal);
+    if (!g.boss) await story.play({ at: 'won' });
+    this.h.refresh();
     this.remind();
     if (boss && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : `${regionOf(run).name}의 왕을 잡았다.`, '돌아간다', '더 둘러본다'))) await this.home();
     return true;
+  }
+
+  /** 함께 이겨 정이 한 단계 깊어졌으면 알린다 */
+  private bonded(was: Buddy | null): void {
+    const { run, shell } = this.h;
+    // 그사이 새 길동무로 바꾸었을 수 있다
+    const stage = was ? bondStage(bondOf(run, was.mob)) : 0;
+    if (!was || stage <= was.stage) return;
+    const title = `${josa(MOBS[was.mob].name, '과', '와')} 정이 깊어졌다`;
+    const text = `이제 ${growth(was.mob, stage)}`;
+    shell.toasts.add({ icon: 'ui_heart', title, text });
+    shell.log.add(`${title}. ${text}`, 'good');
+    this.h.sound.play('mastery');
+  }
+
+  /** 싸우다 따라온 것을 맞는다. 이미 사귄 것이면 정만 더 든다 */
+  private async welcome(tamed: readonly MobId[], known: readonly MobId[]): Promise<void> {
+    const { run, shell, sound } = this.h;
+    const was = buddyOf(run);
+    for (const mob of new Set(tamed)) {
+      const { name } = MOBS[mob];
+      if (known.includes(mob)) {
+        shell.log.add(`${josa(name, '과', '와')} 정이 더 들었다`, 'good');
+        continue;
+      }
+      sound.jingle('join');
+      const along = await newBuddyWindow(run, mob);
+      if (along) takeAlong(run, mob);
+      shell.log.add(along ? `${josa(name, '이', '가')} 함께 간다` : `${josa(name, '은', '는')} 버들골로 놀러 갔다`, 'good');
+      this.h.save();
+    }
+    await this.swapped(was);
+  }
+
+  /** 길동무를 바꾸었으면 그 그림을 받아 다시 세운다 */
+  async swapped(was: MobId | null): Promise<void> {
+    const { run } = this.h;
+    if (buddyOf(run) === was) return;
+    await this.h.prepare(landsHere(run));
+    if (run.place === 'field') return;
+    resettle(run);
+    this.show();
   }
 
   /** 굴의 길 하나를 뚫었다. 나머지 길이 무너지고 문이 열린다 */
@@ -668,6 +723,11 @@ export class Walk implements FieldHooks {
       if (f.kind === 'lord') {
         const t = LORD_TALK[f.id]!;
         return say(t.lines, t.who, t.mood);
+      }
+      if (f.kind === 'buddy') {
+        const was = buddyOf(run);
+        await buddyWindow(run, f.id);
+        return this.swapped(was);
       }
       if (f.kind === 'user') return f.id === GM_NOTE && (run.loop > 0 || cleared(run)) ? say(GM_TALK, 'gm', 'smile') : say(guestOf(f.id)?.lines ?? noteOf(f.id).back, null);
     });

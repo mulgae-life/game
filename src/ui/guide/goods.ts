@@ -1,6 +1,7 @@
 import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP } from '../../core/market';
-import { charmFrom, knownRegions, madeRegions } from '../../core/run';
+import { befriending, charmFrom, knownRegions, madeRegions } from '../../core/run';
 import type { Rarity, RegionId } from '../../core/types';
+import { FEED } from '../../data/buddies';
 import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
 import { REGIONS, REGION_IDS, isDen } from '../../data/floors';
@@ -12,9 +13,9 @@ import { head, percent, say, type Block, type Chapter, type Entry, type Reader }
 
 // 설명서의 넷째 장: 먹을 것, 장비, 벼리기, 노리개
 
-const bag = (): Block[] => [
+const bag = ({ run }: Reader): Block[] => [
   say('싸울 때는 가방에서 꺼내 쓴다. 걸을 때는 인물 창에서 떡과 식혜를 먹인다.'),
-  { kind: 'list', of: ITEM_IDS.map((id): Entry => ({ pic: { icon: ITEMS[id].icon }, name: ITEMS[id].name, tag: `주막에서 ${jeon(ITEMS[id].price)}`, notes: [{ text: ITEMS[id].desc }] })) },
+  { kind: 'list', of: ITEM_IDS.map((id): Entry => ({ pic: { icon: ITEMS[id].icon }, name: ITEMS[id].name, tag: `주막에서 ${jeon(ITEMS[id].price)}`, notes: [{ text: ITEMS[id].desc }, ...(id === FEED.item && run && befriending(run) ? [{ text: '싸울 때 적에게 건네면 길동무로 사귀기도 한다' }] : [])] })) },
   {
     kind: 'list',
     of: [

@@ -1,7 +1,7 @@
 import { Sound } from '../audio/Sound';
 import { realign } from '../core/cave';
 import { carve } from '../core/deeds';
-import { caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, resettle, type Run } from '../core/run';
+import { buddyOf, caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, resettle, type Run } from '../core/run';
 import { goalOf, hourOf, onlineOf } from '../core/story';
 import type { Dir, RegionId } from '../core/types';
 import { FEATS } from '../data/feats';
@@ -201,7 +201,7 @@ export class Game implements Host {
     markRecent(slot);
     this.sound.music(null);
     const { name } = leader(run);
-    const ready = Promise.all([run.place === 'field' ? this.stage.prepare(landsHere(run)) : this.stage.ready, fontsFor(name)]).then(() => undefined);
+    const ready = Promise.all([this.stage.prepare(landsHere(run)), fontsFor(name)]).then(() => undefined);
     const lift = await connecting(this.shell.root, { name, long: hero !== null, ready, progress: () => this.loaded, sfx: (n, rate) => this.sound.play(n, { rate }) });
     this.title.close();
     this.title = null;
@@ -273,7 +273,11 @@ export class Game implements Host {
   }
 
   private people(uid: string, page: 'body' | 'skills' = 'body'): void {
-    this.during(() => heroWindow(this.run, uid, () => this.refresh(), page));
+    this.during(async () => {
+      const was = buddyOf(this.run);
+      await heroWindow(this.run, uid, () => this.refresh(), page);
+      await this.walk.swapped(was);
+    });
   }
 
   /** 새로 이룬 기록을 비석에 새기고 알린다 */

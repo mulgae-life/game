@@ -94,7 +94,7 @@ const outran = (b: Battle, from: Unit, u: Unit): boolean => traitOf(from)?.id ==
 const open = (b: Battle, from: Unit): Unit[] => living(b, other(from.side)).filter((u) => (!has(u, 'hide') || has(u, 'moonlit') || traitOf(from)?.id === 'seer') && !has(u, 'sprawled') && !held(u) && !outran(b, from, u));
 const inFront = (list: Unit[]): Unit[] => list.filter((u) => u.row === 0);
 /** 덤불인 척 숨어 있어 따로 겨눌 수 없는 것을 뺀 나머지. 그것만 남았으면 그대로다 */
-const unmasked = (list: Unit[]): Unit[] => {
+export const unmasked = (list: Unit[]): Unit[] => {
   const plain = list.filter((u) => !u.mem.lurk);
   return plain.length > 0 ? plain : list;
 };

@@ -1,18 +1,21 @@
 import { BAD, COUNTERS, REST_GAIN, SEEP, SWING_GAIN } from '../../core/battle';
-import { met } from '../../core/run';
+import { befriending, met } from '../../core/run';
 import type { StanceId, StatusId } from '../../core/types';
 import { BESTIARY_IDS } from '../../data/bestiary';
+import { BOND, FEED } from '../../data/buddies';
 import { ARTS, CLASSES, CLASS_IDS, type ArtDef } from '../../data/classes';
+import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, SKILLS, STANCES, STANCE_IDS, type SkillDef } from '../../data/skills';
 import { STATUS_IDS, statusOf } from '../../data/status';
+import { TOWN_YARD } from '../../data/town';
 import { TRAIT_IDS, traitDef } from '../../data/traits';
 import { facing } from '../advice';
 import { WASHERS, josa, listed } from '../words';
-import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
+import { change, head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 
-// 설명서의 둘째 장: 한 턴의 흐름, 자세, 기 끊기, 합격기, 연계, 상태
+// 설명서의 둘째 장: 한 턴의 흐름, 자세, 기 끊기, 합격기, 연계, 상태, 성질, 길동무
 
 const ALL = Object.values(SKILLS);
 const pick = (want: (s: SkillDef) => boolean): string[] => ALL.filter(want).map((s) => s.name);
@@ -131,6 +134,32 @@ const natures = ({ run }: Reader): Block[] | null => {
   return of.length > 0 ? [say('둘레의 사냥터에는 성질을 타고난 몹이 많다. 만나 본 것만 적는다.'), { kind: 'list', of }] : null;
 };
 
+/** 길동무. 떡을 나눠 먹는 장면을 본 사람에게만 편다 */
+function buddies({ run }: Reader): Block[] | null {
+  if (!run || !befriending(run)) return null;
+  const treat = ITEMS[FEED.item].name;
+  return [
+    say(`싸우다 적에게 ${josa(treat, '을', '를')} 건네면 길동무로 사귈 수 있다. 하나를 데리고 다니면 첫 턴부터 몇 턴마다 뛰어들어 한 번 거든다.`),
+    say('힘의 바탕은 우리 네 사람의 공격을 고르게 나눈 만큼이다. 어디서 만났든 같다. 거들 일이 없으면 적에게 달려들고, 많이 다친 사람이 있으면 고치는 것부터 한다.'),
+    {
+      kind: 'terms',
+      of: [
+        ['건네기', `가방에서 ${josa(treat, '을', '를')} 고르고 적을 누르면 확률이 뜬다. 한 번 더 누르면 건넨다. 다른 일보다 먼저 건넨다.`],
+        ['지휘', `켜면 네 사람이 함께 건넨다. 끄면 동료는 ${josa(treat, '을', '를')} 먹인 적을 나중에 친다.`],
+        ['따라올 확률', `멀쩡한 적은 ${percent(FEED.base)}다. 크게 다칠수록, 나쁜 상태가 많을수록, 앞선 턴에 얻어먹었을수록 오른다.`],
+        ['안 따라오면', '처음 한 번은 받아먹느라 하려던 일을 잊는다. 기를 모으던 적은 받아먹고도 멈추지 않는다.'],
+        ['따라오면', '그 자리에서 싸움을 그만둔다. 경험치와 돈은 쓰러뜨린 것과 같다. 지거나 달아나도 길동무는 남는다. 길동무가 집어 온 것은 이겨야 남는다.'],
+        ['사귈 수 없는 적', '주인과 왕, 그 곁의 적, 한자리에 심긴 것, 사람이던 것, 불려 나온 것은 받아먹지 않는다. 연습장에서는 건넬 수 없다.'],
+        ['바꾸기', `인물 창에서 일행 옆의 길동무를 누른다. 버들골에는 정이 깊은 것부터 ${TOWN_YARD.length}마리가 나와 있고, 누르면 데리고 갈 수 있다.`],
+      ],
+    },
+    head('정'),
+    say(`함께 이길 때마다 정이 든다. 이미 사귄 것이 또 따라오면 ${FEED.again}번 이긴 만큼 든다. 기를 모아 크게 치는 길동무는 한 턴 더 뜸을 들인다.`),
+    say('힘은 때리는 피해와 채우는 체력에 듣는다.'),
+    { kind: 'table', head: ['정', '나서는 때', '힘'], rows: BOND.map((x, i) => [`${i + 1}단계`, `${x.every}턴마다`, x.force > 1 ? change(x.force) : '그대로']) },
+  ];
+}
+
 export const FIGHTING: Chapter = {
   id: 'fight',
   name: '싸움',
@@ -142,5 +171,6 @@ export const FIGHTING: Chapter = {
     { id: 'link', name: '연계', fill: links },
     { id: 'status', name: '상태', fill: statuses },
     { id: 'nature', name: '성질', fill: natures },
+    { id: 'buddy', name: '길동무', fill: buddies },
   ],
 };

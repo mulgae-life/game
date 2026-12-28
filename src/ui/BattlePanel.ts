@@ -1,13 +1,14 @@
 import type { Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
-import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, callersOf, canAct, delves, dodges, dozes, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, poised, proof, reachable, ready, readyLinks, skillTargets, skims, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, bossUnit, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, oddsOf, poised, proof, reachable, ready, readyLinks, skillTargets, skims, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
+import { FEED } from '../data/buddies';
 import { CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
-import type { Battle, ComboId, Command, ItemId, Order, SkillId, StanceId, Unit } from '../core/types';
+import type { Battle, ComboId, Command, ItemId, MobId, Order, SkillId, StanceId, Unit } from '../core/types';
 import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
@@ -53,6 +54,8 @@ interface Turn {
   /** 그때 터뜨릴 수 있는 연계 */
   links: ReturnType<typeof readyLinks>;
   undo: boolean;
+  /** 이미 사귄 것들 */
+  buddies: readonly MobId[];
   /** 합격기를 고를 수 있는지. 한 턴에 하나만 쓴다 */
   combo: boolean;
   answer: (a: Answer) => void;
@@ -74,6 +77,9 @@ const explain = (text: string): HTMLElement => el('p', 'info-desc', tidy(text));
  * 전투 명령판. 한 번 누르면 고르고, 한 번 더 누르거나 대상을 누르면 실행한다.
  * 기본 명령은 처음부터 골라져 있어서 적을 누르기만 하면 때린다.
  */
+/** 체력이 이보다 적은 사람이 있으면 떡은 그 사람부터다 */
+const FAINT = 0.5;
+
 export class BattlePanel {
   readonly root: HTMLElement;
   /** 언제나 고를 수 있는 명령. 세로 화면에서는 싸움터의 바닥 위에 뜬다 */
@@ -96,6 +102,8 @@ export class BattlePanel {
   private aimed: string | null = null;
   /** 스스로 고르기 전. 이때는 고른 명령의 설명 대신 지금 알아야 할 것을 보여 준다 */
   private opening = true;
+  /** 떡을 건네려고 한 번 누른 적. 한 번 더 누르면 건넨다 */
+  private offered: string | null = null;
   /** 명령 칸에 펼친 것 */
   private page: 'skills' | 'bag' | 'combo' = 'skills';
   /** 처음 전투에서만 보여 주는 도움말. seen은 실제로 보였을 때 부른다 */
@@ -135,7 +143,7 @@ export class BattlePanel {
   // ───────── 밖에서 부르는 것 ─────────
 
   /** 한 사람의 명령을 받는다 */
-  ask(b: Battle, u: Unit, given: Orders, can: { undo: boolean; combo: boolean }): Promise<Answer> {
+  ask(b: Battle, u: Unit, given: Orders, can: { undo: boolean; combo: boolean; buddies: readonly MobId[] }): Promise<Answer> {
     return new Promise((answer) => {
       this.page = 'skills';
       // 겁먹은 사람은 보통 자세밖에 잡지 못한다
@@ -273,17 +281,42 @@ export class BattlePanel {
       return;
     }
     this.opening = fresh;
+    this.offered = null;
     this.action = a;
     // 쉬기와 도망은 칸 밖의 명령이라 펼친 칸을 접는다. 합격기 단추가 '나선다!'로 남지 않게 한다
     if (!fresh && (a.kind === 'rest' || a.kind === 'flee')) this.page = 'skills';
+    this.offer(a, this.firstAim(a));
+  }
+
+  /** 겨눌 수 있는 대상을 싸움터에 알리고 aimed부터 겨눈다 */
+  private offer(a: Action, aimed: string | null): void {
     this.targets = this.candidates(a).map((x) => x.uid);
-    this.aimed = this.firstAim(a);
+    this.aimed = aimed;
     if (this.aimed) {
       const i = this.targets.indexOf(this.aimed);
       this.targets = [...this.targets.slice(i), ...this.targets.slice(0, i)];
     }
-    this.pointer.pick(this.targets, { done: (uid) => this.commit(uid), refuse: (uid) => this.refuse(uid), hover: (uid) => this.aim(uid) }, this.wide(a));
+    this.pointer.pick(this.targets, { done: (uid) => this.press(uid), refuse: (uid) => this.refuse(uid), hover: (uid) => this.aim(uid) }, this.wide(a));
     this.draw();
+  }
+
+  /** 떡을 적에게 건네는 것이면 그 적 */
+  private guest(a: Action, uid: string | null): Unit | null {
+    const { b } = this.turn!;
+    return (a.kind === 'item' && a.item === FEED.item && feedable(b).find((x) => x.uid === uid)) || null;
+  }
+
+  /** 싸움터의 대상을 눌렀다. 떡은 처음 누르면 겨누기만 해서, 따라올 확률부터 보게 한다. 저절로 겨눴거나 마우스를 올린 것은 누른 것이 아니다 */
+  private press(uid: string): void {
+    if (uid === this.offered || !this.guest(this.action, uid)) return this.commit(uid);
+    this.offered = uid;
+    this.opening = false;
+    this.offer(this.action, uid);
+  }
+
+  /** 길동무를 아는 판인지 */
+  private known(): boolean {
+    return this.turn!.buddies.length > 0;
   }
 
   /** 적 모두나 우리 모두에게 가는 명령인지 */
@@ -303,12 +336,16 @@ export class BattlePanel {
       this.describe(a, null, '숨어 있어 따로 겨눌 수 없다. 모두를 때리는 기술로 들춰내거나, 나올 때까지 막는다.');
       return '숨어 있다';
     }
+    if (b.feeds && !this.opening && a.kind === 'item' && a.item === FEED.item) {
+      this.describe(a, null, `${josa(foe.name, '은', '는')} ${josa(ITEMS[a.item].name, '을', '를')} 거들떠보지 않는다`);
+      return '안 먹는다';
+    }
     if (a.kind !== 'attack' && (a.kind !== 'skill' || SKILLS[a.skill].target !== 'enemy')) {
       if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : hangs(foe) ? '너무 높다' : null;
       this.lastTarget.set(u.uid, uid);
       this.page = 'skills';
       this.choose({ kind: 'attack' }, true);
-      return '한 번 더 누르면 때린다';
+      return a.kind === 'item' && a.item === FEED.item && this.known() ? `${josa(ITEMS[a.item].name, '은', '는')} 안 먹는다. 한 번 더 누르면 때린다` : '한 번 더 누르면 때린다';
     }
     const prey = a.kind === 'skill' ? SKILLS[a.skill].prey : undefined;
     const never = undrained(b, foe);
@@ -357,7 +394,7 @@ export class BattlePanel {
       const { target } = COMBOS[a.combo];
       return target === 'allies' ? around(b, u.side) : target === 'enemy' ? aimable(b, u, 'any') : reachable(b, u, 'any');
     }
-    if (a.kind === 'item') return itemTargets(b, u, a.item);
+    if (a.kind === 'item') return [...itemTargets(b, u, a.item), ...(a.item === FEED.item ? feedable(b) : [])];
     return [u];
   }
 
@@ -388,7 +425,13 @@ export class BattlePanel {
     const ally = a.kind === 'item' || (a.kind === 'skill' && ['ally', 'fallen'].includes(SKILLS[a.skill].target));
     if (ally) {
       const share = (x: Unit): number => (a.kind === 'item' && ITEMS[a.item].mp ? x.mp / x.maxMp : x.hp / x.maxHp);
-      return list.reduce((p, c) => (share(c) < share(p) ? c : p)).uid;
+      const mates = list.filter((x) => x.side === u.side);
+      // 모두 멀쩡하면 떡을 먹을 까닭이 없다. 가장 잘 따라올 것부터 겨눈다
+      const foes = list.filter((x) => x.side !== u.side);
+      // 이미 먹인 적이 있으면 사귀는 중이다. 크게 다친 사람이 없는 한 마저 먹인다
+      const guests = mates.every((x) => share(x) >= 1) ? foes : mates.every((x) => share(x) >= FAINT) ? foes.filter((x) => x.mem.treated) : [];
+      if (guests.length > 0) return guests.reduce((p, c) => (oddsOf(soon.b, c) > oddsOf(soon.b, p) ? c : p)).uid;
+      return mates.reduce((p, c) => (share(c) < share(p) ? c : p)).uid;
     }
     const last = this.lastTarget.get(u.uid);
     const alive = list.filter((x) => x.hp > 0);
@@ -440,7 +483,7 @@ export class BattlePanel {
 
   private orderFor(target: string): Order {
     const a = this.action;
-    const cmd: Command = a.kind === 'rest' || a.kind === 'flee' ? a : { ...a, target };
+    const cmd: Command = a.kind === 'rest' || a.kind === 'flee' ? a : this.guest(a, target) ? { kind: 'feed', target } : { ...a, target };
     return { stance: this.stance, cmd };
   }
 
@@ -585,6 +628,8 @@ export class BattlePanel {
   /** 지금 고른 명령과 자세로 줄 피해나 회복의 예상치 */
   private sum(): HTMLElement | false {
     const a = this.action;
+    const guest = this.guest(a, this.aimed);
+    if (guest) return el('span', 'info-sum', `따라올 확률 ${percent(oddsOf(this.turn!.b, guest))}`);
     const { turn, me } = this.sight();
     const amount = this.aimed ? forecast(turn, me, this.orderFor(this.aimed)) : null;
     const healing = a.kind === 'skill' && SKILLS[a.skill].mend !== undefined;
@@ -659,8 +704,15 @@ export class BattlePanel {
         }
         case 'combo':
           return { name: COMBOS[a.combo].name, note: `${josa(unitOf(b, a.mate).name, '과', '와')} 함께`, desc: this.comboDesc(a) };
-        case 'item':
-          return { name: ITEMS[a.item].name, note: '', desc: ITEMS[a.item].desc };
+        case 'item': {
+          const guest = this.guest(a, this.aimed);
+          if (guest) {
+            const old = this.turn!.buddies.includes(guest.mob!);
+            const stops = distracted(b, guest) ? '받아먹느라 하려던 일을 잊는다. ' : guest.charging ? '기를 모으고 있어 멈추지 않는다. ' : '';
+            return { name: `${ITEMS[a.item].name} 건네기`, note: old ? '이미 사귄 길동무' : '', desc: `${stops}${old ? '또 따라오면 정이 더 든다' : '크게 다칠수록, 나쁜 상태가 많을수록 잘 따라온다'}` };
+          }
+          return { name: ITEMS[a.item].name, note: '', desc: a.item === FEED.item && feedable(b).length > 0 ? `${ITEMS[a.item].desc}. 적에게 건네면 길동무로 사귀기도 한다` : ITEMS[a.item].desc };
+        }
         case 'rest':
           return { name: '쉬기', note: '', desc: `숨을 골라 마력을 ${percent(REST_GAIN)} 채운다. 한 번 더 누르면 쉰다` };
         case 'flee':

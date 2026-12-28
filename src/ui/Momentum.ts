@@ -1,4 +1,10 @@
+import type { MobId } from '../core/types';
+import { MOBS } from '../data/mobs';
 import { button, el, keycap } from './dom';
+import { portrait } from './sprite';
+
+/** 길동무의 그림이 놓이는 자리(도트) */
+const NOOK = { w: 26, h: 20 };
 
 /** 일행이 함께 쌓는 기세. 가득 차면 합격기 단추가 된다 */
 export class Momentum {
@@ -6,17 +12,25 @@ export class Momentum {
   private readonly fill = el('i', 'fill');
   private readonly call: HTMLButtonElement;
   private readonly label = el('span', '', '합격기');
+  private readonly mate = el('div', { class: 'momentum-mate', attrs: { hidden: '' } });
   private value = 0;
 
   constructor(onCall: () => void) {
     this.call = button([keycap('C'), this.label], onCall, 'combo-call');
     this.call.hidden = true;
-    this.root = el('div', { class: 'momentum', attrs: { hidden: '' } }, this.call, el('div', { class: 'momentum-gauge', attrs: { role: 'img', 'aria-label': '기세' } }, el('small', '', '기세'), el('span', 'momentum-bar', this.fill)));
+    this.root = el('div', { class: 'momentum', attrs: { hidden: '' } }, this.call, el('div', { class: 'momentum-gauge', attrs: { role: 'img', 'aria-label': '기세' } }, el('small', '', '기세'), el('span', 'momentum-bar', this.fill)), this.mate);
   }
 
   show(on: boolean): void {
     this.root.hidden = !on;
     if (!on) this.offer(false);
+  }
+
+  /** 길동무가 몇 턴 뒤에 뛰어드는지 곁에 적는다. 길동무가 없으면 치운다 */
+  escort(mob: MobId | null, due: number): void {
+    this.mate.hidden = mob === null;
+    this.root.classList.toggle('escorted', mob !== null);
+    if (mob) this.mate.replaceChildren(portrait(mob, true, NOOK), el('small', '', el('span', 'aloud', `${MOBS[mob].name}, `), due === 0 ? '이번 턴' : due === 1 ? '다음 턴' : `${due}턴 뒤`));
   }
 
   /** 새로 가득 찼으면 true */

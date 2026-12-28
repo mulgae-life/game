@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, TILE } from '../assets';
 import { at, covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
-import { caveOf, cleared, folkOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
+import { befriending, buddyOf, caveOf, cleared, folkOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
 import { SIGHT } from '../core/room';
 import { nightOf } from '../core/story';
 import { placeAt, type Folk } from '../core/town';
-import type { BossId, Dir, Pt } from '../core/types';
+import type { BossId, Dir, MobId, Pt } from '../core/types';
+import { FIRST } from '../data/buddies';
 import { CLASSES } from '../data/classes';
 import { MOBS, type Gait } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
@@ -14,7 +15,7 @@ import type { Plate } from '../scale';
 import { Actor } from './Actor';
 import { Air } from './Air';
 import { Captions, type Caption } from './Captions';
-import { beatenLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
+import { beatenLook, buddyLook, folkLook, heroLook, miniLook, mobLook, NAME_COLOR } from './looks';
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
 import { thump } from './thump';
@@ -103,7 +104,9 @@ export class FieldScene extends Phaser.Scene {
   private mapSerial = 0;
   private stuff: Phaser.GameObjects.GameObject[] = [];
   private heroes: Actor[] = [];
+  /** 일행의 뒤를 따르는 길동무와, 그것이 무엇인지 */
   private pet: Actor | null = null;
+  private petOf: MobId | null = null;
   private packs: Pack[] = [];
   private chests: Phaser.GameObjects.Image[] = [];
   private spots: (Phaser.GameObjects.Sprite | null)[] = [];
@@ -249,6 +252,7 @@ export class FieldScene extends Phaser.Scene {
       this.mate = null;
     }
     while (this.heroes.length < this.run.party.length) this.addHero(this.heroes.length);
+    this.leash();
     this.place();
   }
 
@@ -554,7 +558,7 @@ export class FieldScene extends Phaser.Scene {
       this.time.addEvent({ delay: 2600, startAt: 1800, loop: true, callback: () => this.mate && !this.frozen && this.fx('alert', this.mate.x, this.mate.y - 58) });
     }
     this.run.party.forEach((_, i) => this.addHero(i));
-    if (this.run.loop > 0 || cleared(this.run)) this.pet = new Actor(this, miniLook(14));
+    this.leash();
     this.place();
     this.light();
     if (this.town && lastNight(this.run) && !cleared(this.run)) this.addRift(1);
@@ -732,10 +736,22 @@ export class FieldScene extends Phaser.Scene {
     const actor = new Actor(this, look);
     actor.tall = tall;
     actor.put(cx(who.x), feet(who.y));
-    actor.name(who.name, color);
+    // 길동무는 이름까지 띄우면 모인 사람들의 이름과 겹친다. 누르면 창에 적힌다
+    if (who.kind !== 'buddy') actor.name(who.name, color);
     if (who.kind !== 'npc' && who.x < 14 && look.sheet !== 'users') actor.sprite.setFlipX(who.kind === 'lord');
     this.folk.push({ who, actor });
     this.time.addEvent({ delay: 480 + Math.floor(hash(who.x, who.y) * 320), loop: true, callback: () => actor.breathe() });
+  }
+
+  /** 데리고 다니는 길동무를 일행 뒤에 세운다. 길동무를 알기 전에는 작은 불가살이가 따라온다. 마을에서는 작은 불가살이가 제자리에 가서 논다 */
+  private leash(): void {
+    const { run } = this;
+    const mob = befriending(run) ? buddyOf(run) : run.loop > 0 || cleared(run) ? FIRST.mob : null;
+    const now = this.town && mob === FIRST.mob ? null : mob;
+    if (now === this.petOf && (now === null || this.pet)) return;
+    this.pet?.destroy();
+    this.petOf = now;
+    this.pet = now && new Actor(this, buddyLook(now).look);
   }
 
   private addHero(i: number): void {
@@ -1043,7 +1059,7 @@ export class FieldScene extends Phaser.Scene {
       if (i > 0 && same(p, prev)) return;
       const d = i === 0 ? dir : ((Object.keys(DIRS) as Dir[]).find((k) => prev.x + DIRS[k].x === p.x && prev.y + DIRS[k].y === p.y) ?? dir);
       if (who === this.pet) {
-        who.sprite.setFrame(1 + this.foot);
+        who.tread(this.foot);
         if (d === 'left' || d === 'right') who.sprite.setFlipX(d === 'right');
       } else this.pose(i, d, this.foot);
       legs.push({ who, from: { x: cx(prev.x), y: feet(prev.y) }, to: { x: cx(p.x), y: feet(p.y) }, order: i });
@@ -1066,7 +1082,7 @@ export class FieldScene extends Phaser.Scene {
 
   private faceAll(): void {
     this.heroes.forEach((_, i) => this.pose(i, i === 0 ? this.run.facing : null, 0));
-    if (this.pet && !this.stride) this.pet.sprite.setFrame(0);
+    if (this.pet && !this.stride) this.pet.tread(0);
   }
 
   /** 키 큰 소품 뒤로 들어가면 소품을 옅게 한다 */

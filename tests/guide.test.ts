@@ -3,7 +3,7 @@ import { ATLAS, bossSheet, mobSheet } from '../src/assets';
 import { habitsOf, planFoe, startBattle } from '../src/core/battle';
 import { makeHero } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { knownRegions, newRun, openBattle, tally, enter, type Run } from '../src/core/run';
+import { knownRegions, newRun, openBattle, raiseFlag, tally, enter, type Run } from '../src/core/run';
 import { openYard, rivalsOf } from '../src/core/yard';
 import type { MobId, StanceId, StatusId } from '../src/core/types';
 import { BESTIARY_IDS } from '../src/data/bestiary';
@@ -56,6 +56,7 @@ function veteran(): Run {
   for (const id of BESTIARY_IDS) tally(run, `kill:${id}`);
   // 굴에만 있는 사냥터는 그 층까지 내려가 보아야 안다
   tally(run, 'cave:best', 50);
+  raiseFlag(run, 'scene:buddy');
   return run;
 }
 

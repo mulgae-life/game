@@ -1,3 +1,4 @@
+import { BOND, bondStage } from '../data/buddies';
 import { FORGE_MAX } from '../data/gear';
 import { FEATS, type FeatId } from '../data/feats';
 import { LINK_IDS } from '../data/links';
@@ -8,7 +9,7 @@ import { DEN_IDS, denOf } from '../data/dens';
 import { densIn } from '../data/floors';
 import { COMBOS } from '../data/skills';
 import { bossUnit } from './battle';
-import { count, flagged, leader, madeRegions, tally, type Run } from './run';
+import { bondOf, buddiesOf, count, flagged, leader, madeRegions, tally, type Run } from './run';
 import type { Battle, BattleEvent, StoryRegion } from './types';
 
 // 무엇을 몇 번 했는지 세고, 의뢰와 기록을 매긴다
@@ -112,6 +113,11 @@ const DONE: Record<FeatId, (run: Run) => boolean> = {
   cave30: (r) => count(r, 'cave:gate') >= 30,
   cave40: (r) => count(r, 'kill:papertiger') >= 1,
   cave50: (r) => count(r, 'kill:sangun') >= 1,
+  // 첫 길동무는 저절로 생긴 것이라 떡을 건네 사귄 것부터 센다
+  buddy: (r) => buddiesOf(r).length > 1,
+  buddy30: (r) => buddiesOf(r).length >= 30,
+  buddy100: (r) => buddiesOf(r).length >= 100,
+  bond: (r) => buddiesOf(r).some((id) => bondStage(bondOf(r, id)) === BOND.length),
 };
 
 /** 새로 이룬 기록을 비석에 새기고 돌려준다 */
