@@ -153,8 +153,8 @@ export class Walk implements FieldHooks {
       return;
     }
     const known = new Set(leadsOf(run).map((l) => l.tale.id));
-    // 마을에서는 큰 장면 뒤에 돌아온 사람의 장면이 이어지기도 한다
     const sat = honorOf(run);
+    // 마을에서는 큰 장면 뒤에 돌아온 사람의 장면이 이어지기도 한다
     while (await story.play({ at: 'town' }));
     await this.seat(sat);
     this.settle();
@@ -851,7 +851,10 @@ export class Walk implements FieldHooks {
       }
       if (f.kind === 'user') return say(guestOf(f.id)?.lines ?? noteOf(f.id).back, null);
       if (f.kind === 'settler') return say(settlerOf(f.id).lines, null);
-      if (f.kind === 'honor') return say(honorOf(run)!.lines, f.id === 'sangun' ? f.id : null, 'warm');
+      if (f.kind === 'honor') {
+        const { lines, face = null } = honorOf(run)!;
+        return say(lines, face, 'warm');
+      }
       // 가게를 지키는 사람은 onPlace가 맡는다. 새로 생긴 사람을 빠뜨리면 타입 검사가 잡는다
       f.kind satisfies 'npc';
     });

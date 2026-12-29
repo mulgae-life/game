@@ -161,9 +161,10 @@ describe('저장본', () => {
     expect(isRun({ ...copy(run), beaten: ['bee'] })).toBe(false);
   });
 
-  // 저장본의 depth는 이 배열의 번호다. 차례가 바뀌면 이미 공개한 판이 엉뚱한 곳에서 열린다
+  // 저장본의 depth는 이 배열의 번호다. 차례가 바뀌면 이미 공개한 판이 엉뚱한 곳에서 열린다.
+  // 모든 층과 견주므로, 새 사냥터를 더하면 이 목록의 끝에도 적어야 통과한다
   it('공개한 층의 번호가 바뀌지 않는다', () => {
-    expect(ALL_FLOORS.slice(0, FLOORS.length + 49).map((f) => f.id)).toEqual([
+    expect(ALL_FLOORS.map((f) => f.id)).toEqual([
       'meadow1', 'meadow2', 'ratden1', 'ratden2', 'foxden1', 'foxden2', 'goblin1', 'goblin2', 'haunt1', 'haunt2', 'lake1', 'lake2', 'void1',
       'beehill1', 'frogpond1', 'anthill1', 'cabbage1', 'ricefield1', 'molehill1',
       'snakepit1', 'centden1', 'mushroom1', 'oldwell1', 'granary1',
@@ -173,7 +174,8 @@ describe('저장본', () => {
       'mosquito1', 'crocriver1', 'mudflat1', 'carpfalls1', 'reedbed1', 'watermill1',
       'blankfield1', 'scrapyard1', 'dinovale1', 'snowfield1', 'dunes1', 'cloudsea1', 'testroom1',
       'foldroom1', 'tigeryard1',
-      'kitehill1', 'longporch1', 'yutfield1', 'yarnyard1',
+      'kitehill1', 'longporch1', 'yutfield1', 'yarnyard1', 'trickfair1', 'roostyard1', 'ballalley1', 'fortuneyard1',
+      'dashlane1', 'bellhill1', 'ricepass1', 'moonmill1',
     ]);
   });
 });

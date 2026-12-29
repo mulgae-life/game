@@ -52,7 +52,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         redraw();
       };
 
-      /** 띠의 신에게서 받은 기운. 둘을 받았으면 들을 것을 고른다 */
+      /** 띠의 신에게서 받은 기운. 여럿을 받았으면 들을 것을 고른다 */
       const spiritRow = (h: Hero): HTMLElement | null => {
         const now = heededOf(h.cls, run.flags);
         if (!now) return null;

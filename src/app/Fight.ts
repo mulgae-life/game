@@ -315,6 +315,8 @@ export class Fight {
       shell.setMode('field');
       stage.show('field');
       stage.field.sync();
+      // 싸움 앞의 장면에서 왕 곁에 있던 산군은 지고 돌아온 자리에 남지 않는다
+      if (result === 'lose') await stage.field.gone(true);
     }
     this.h.refresh();
     if (result === 'lose') {

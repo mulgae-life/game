@@ -848,7 +848,7 @@ export interface Deaf extends Rule {
 /** 떡을 찾는 왕. 한 사람을 짚고 떡을 부른 뒤 맨 나중에 움직인다. 나머지가 그만큼 쉬거나 물건을 쓰면 받아먹고, 모자라면 짚은 사람을 덮친 뒤 받아먹은 수만큼의 턴 동안 주저앉는다 */
 export interface Toll extends Rule {
   kind: 'toll';
-  /** 한 번에 부르는 떡과, 주저앉는 턴의 끝 */
+  /** 한 번에 부르는 떡과 주저앉는 턴은 많아야 이만큼이다 */
   most: number;
   pounce: MobSkillId;
   /** 받아먹은 수마다 덮치는 힘에 더하는 값 */

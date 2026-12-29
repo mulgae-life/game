@@ -1,5 +1,5 @@
 import type { Toll } from '../../../data/kings';
-import { josa } from '../../korean';
+import { counted, josa } from '../../korean';
 import { pick } from '../../rng';
 import type { Battle, Deed, Unit } from '../../types';
 import { foeAct, shape, takeStance } from '../foes';
@@ -32,7 +32,7 @@ export const toll = (d: Toll): BossRule => ({
     const calls = Math.min(d.most, Math.max(1, givers), u.mem.gauge! + 1);
     Object.assign(u.mem, { pawed: to ? seatOf(b, to) : 0, own: Number(givers === 0), calls, callAt: to ? b.round : 0 });
     if (to && (u.plan?.kind === 'attack' || u.plan?.kind === 'skill')) u.plan.target = to.uid;
-    if (to) u.tell = { text: `떡 ${COUNTS[calls]} 개!`, tone: 'warn', target: to.uid };
+    if (to) u.tell = { text: `떡 ${counted(calls)} 개!`, tone: 'warn', target: to.uid };
   },
 
   // 굳은 턴에는 움직이지 못해, 받지도 덮치지도 않고 받아먹은 수가 그대로 남는다
@@ -45,7 +45,7 @@ export const toll = (d: Toll): BossRule => ({
     if (givenTo(b, u, b.went).length >= calls) {
       gauge(ev, u, Math.min(d.most, u.mem.gauge! + 1));
       shape(ev, u, FORMS.full);
-      ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 떡 ${COUNTS[calls]} 개를 받아먹었다`, tone: 'good' });
+      ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 떡 ${counted(calls)} 개를 받아먹었다`, tone: 'good' });
       foeAct(b, ev, u);
       return;
     }
@@ -60,8 +60,6 @@ export const toll = (d: Toll): BossRule => ({
   },
 });
 
-/** 떡을 세는 말 */
-export const COUNTS = ['', '한', '두', '세'];
 /** 이번 턴에 부른 떡의 수. 부르지 않았으면 0이다 */
 export const callOf = (b: Battle, u: Unit): number => (u.mem.callAt === b.round && !u.mem.down ? u.mem.calls! : 0);
 /** 이 일들 가운데 떡이 되는 것을 한 사람들. 짚인 사람 말고, 쉬거나 물건을 쓴 사람이다. 줄 사람이 짚인 사람뿐이었으면 그 사람도 준다 */

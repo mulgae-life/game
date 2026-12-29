@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
+import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -181,6 +181,12 @@ function tolled(b: Battle, f: Unit, real: Battle, given: Orders, list: (f: Unit,
   if (rule?.kind !== 'toll' || odds === 0) return list(f, chance);
   return [...(odds < 1 ? list(f, chance * (1 - odds)) : []), ...list(pouncing(b, f, rule.pounce), odds * chance)];
 }
+/** 한 바퀴 도는 왕을, 이미 할 일을 정한 사람이 제치는지. 그러면 헛돌아 아무도 다치지 않는다 */
+function balked(real: Battle, given: Orders, uid: string): boolean {
+  const boss = unitOf(real, uid);
+  const rule = MOBS[boss.mob!].rule;
+  return rule?.kind === 'race' && casts(boss, rule.laps) && living(real, 'ally').some((x) => x.mem.fore !== 1 && canAct(x) && !has(x, 'charm') && taskOf(given, x.uid) && paceOf(real, given, x.uid) > turnOf(real, boss, boss.stance));
+}
 /** 마력의 냄새를 맡은 왕이 턴이 끝날 때 덮칠 것 */
 function gulpOf(b: Battle): Threat[] {
   const boss = bossUnit(b);
@@ -268,7 +274,7 @@ export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: r
   const poseOf = (m: Unit): StanceId => (poised(unitOf(real, m.uid)) ? orderOf(m).stance : 'normal');
   const turns: Turns = { late: (m, f) => 1 - leads(real, m, poseOf(m), orderOf(m).cmd, f), pose: poseOf };
   /** 따라쟁이는 저보다 바로 앞에 나선 사람이 치지 않았으면 가만히 있는다. 정한 명령만 보고 가린다 */
-  const mute = (f: Unit): boolean => traitOf(f)?.id === 'ape' && shy(real, given, f);
+  const mute = (f: Unit): boolean => (traitOf(f)?.id === 'ape' && shy(real, given, f)) || balked(real, given, f.uid);
   const main = (f: Unit): boolean => f.side === 'enemy' && counts(b, f);
   const rates = new Map<string, number>();
   const pace = Math.max(1, mates.reduce((n, m) => n + rateOf({ b, rates }, m), 0));

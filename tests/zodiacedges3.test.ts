@@ -36,15 +36,14 @@ describe('토끼의 박자와 합격기', () => {
     return u;
   };
   /** 넷째 박자까지 부르고 셋째로 나선 도적이 준 피해. 앞의 두 박자를 합격기 하나가 맡는다 */
-  const third = (id: 'bulwark' | 'flamesword', mate: ClassId, beats: boolean[]): number => {
+  const third = (beats: boolean[]): number => {
     const b = meet('moonhare');
     const u = score(b, beats);
     b.momentum = 100;
-    const others = PARTY.filter((c) => c !== 'warrior' && c !== mate);
-    return sum(damage(turn(b, { warrior: combo(id, mate, u.uid), [others[0]!]: hit(u), [others[1]!]: rest() }), u).slice(id === 'bulwark' ? 0 : 2));
+    return sum(damage(turn(b, { warrior: combo('bulwark', 'taoist', u.uid), rogue: hit(u), mage: rest() }), u));
   };
   it('치지 않는 합격기가 떡 둘을 맡으면, 짝이 맡은 떡의 힘이 그다음 쿵에 실린다', () => {
-    const [full, bare] = [third('bulwark', 'taoist', [false, false, true, true]), third('bulwark', 'taoist', [true, true, true, true])];
+    const [full, bare] = [third([false, false, true, true]), third([true, true, true, true])];
     expect(near(full / bare, d.lifts, 0.12)).toBe(true);
   });
   it('치는 합격기가 떡과 쿵을 맡으면 떡은 틀린 것이라 힘이 실리지 않는다', () => {
@@ -269,6 +268,71 @@ describe('되새김으로 깨진 토기', () => {
   });
 });
 
+describe('마지막 네 신이 준 기운', () => {
+  const gifted = (id: string, mobs: DenMob[], heroes: ClassId[]): Battle => yard(mobs, heroes, [`spirit:${id}`, `heed:${id}`]);
+  it('잊지 않는 눈은 지난 턴에 나를 때린 적에게만 실리고, 한 턴이 지나면 잊는다', () => {
+    /** 송아지가 who를 때린 뒤 late턴을 더 보내고 전사가 치는 피해 */
+    const at = (id: string, who: ClassId, late: number): number => {
+      const b = gifted(id, ['calf'], ['warrior', 'rogue']);
+      const u = foe(b);
+      Object.assign(u, { stance: 'normal', plan: { kind: 'attack', target: who } });
+      turn(b);
+      for (let i = 0; i < late; i++) still(b);
+      return sum(damage(still(b, { warrior: hit(u) }), u));
+    };
+    const gain = (who: ClassId, late: number): number => at('longeye', who, late) / at('gallop', who, late);
+    expect(near(gain('warrior', 0), 1 + ARTS.longeye.by, 0.08)).toBe(true);
+    expect([gain('rogue', 0), gain('warrior', 1)].every((n) => near(n, 1, 0.08))).toBe(true);
+  });
+  it('빼먹은 셋은 선공으로 때린 턴에만 한 턴을 더 줄인다', () => {
+    const left = (order: (u: Unit) => Order): number => {
+      const b = gifted('skipthree', ['calf'], ['rogue']);
+      const r = hero(b, 'rogue');
+      r.cooldown = { smoke: 4 };
+      still(b, { rogue: order(foe(b)) });
+      return r.cooldown.smoke!;
+    };
+    expect([left((u) => hit(u, 'first')), left((u) => hit(u)), left(() => rest('first'))]).toEqual([3 - ARTS.skipthree.by, 3, 3]);
+  });
+  it('되새김은 바로 다음 턴에 쉴 때만 듣고, 별똥별은 되새기지 않는다', () => {
+    /** 때린 뒤 late턴을 딴 일로 보내고 쉴 때 더 들어가는 몫 */
+    const chew = (late: number, skill: 'fire' | 'meteor' = 'fire'): number => {
+      const b = gifted('cudchew', ['calf'], ['mage']);
+      const [u, m] = [foe(b), hero(b, 'mage')];
+      let n = sum(damage(still(b, { mage: cast(m, skill, u) }), u).slice(0, 1));
+      if (skill === 'meteor') n = sum(damage(still(b, { mage: does({ kind: 'item', item: 'meat', target: 'mage' }) }), u));
+      m.status = {};
+      u.status = {};
+      for (let i = 0; i < late; i++) still(b, { mage: does({ kind: 'item', item: 'meat', target: 'mage' }) });
+      expect(n).toBeGreaterThan(0);
+      return sum(damage(still(b), u)) / n;
+    };
+    expect(chew(0)).toBeCloseTo(ARTS.cudchew.by, 2);
+    expect([chew(1), chew(0, 'meteor')]).toEqual([0, 0]);
+  });
+  it('한 박자 먼저는 치지 않았을 때만, 바로 다음 한 사람에게만 실린다', () => {
+    const blows = (id: string, order: (u: Unit) => Order): number[] => {
+      const b = gifted(id, ['calf'], ['taoist', 'warrior', 'rogue']);
+      queue(hero(b, 'taoist'), hero(b, 'warrior'), hero(b, 'rogue'));
+      const u = foe(b);
+      return damage(still(b, { taoist: order(u), warrior: hit(u), rogue: hit(u) }), u).slice(-2);
+    };
+    const gains = (order: (u: Unit) => Order): number[] => ((lit, bare) => lit.map((n, i) => n / bare[i]!))(blows('offbeat', order), blows('fleece', order));
+    const [[next, later], [struck]] = [gains(() => rest()), gains((u) => hit(u))];
+    expect(near(next!, 1 + ARTS.offbeat.by, 0.05)).toBe(true);
+    expect([later!, struck!].every((n) => near(n, 1, 0.05))).toBe(true);
+  });
+  it('도사가 치지 않는 합격기에 짝으로 나서도 박자를 넘긴다', () => {
+    const blow = (id: string, lead: ClassId, mate: ClassId): number => {
+      const b = gifted(id, ['calf'], ['warrior', 'mage', 'taoist']);
+      b.momentum = 100;
+      const u = foe(b);
+      return sum(damage(still(b, { [lead]: combo('bulwark', mate, lead), mage: hit(u) }), u));
+    };
+    for (const [lead, mate] of [['taoist', 'warrior'], ['warrior', 'taoist']] as const) expect(near(blow('offbeat', lead, mate) / blow('fleece', lead, mate), 1 + ARTS.offbeat.by, 0.05), lead).toBe(true);
+  });
+});
+
 describe('빼먹은 셋의 값', () => {
   const FLAGS = ['spirit:skipthree', 'heed:skipthree'];
   /** 선공으로 이 기술을 쓸 때, 기다림이 이만큼 남아 있으면 동료가 매기는 값 */
@@ -331,6 +395,41 @@ describe('명령판에 뜨는 글', () => {
     Object.assign(u.mem, { score: 0b010, beats: 3, beatAt: b.round });
     expect(plates(b, 'mage', { warrior: hit(u, 'counter'), rogue: rest() }, rest())).toEqual({ warrior: '1떡:good', rogue: '2쿵:bad', mage: '3떡:good' });
     expect(plates(b, 'warrior', {}, hit(u))).toEqual({ warrior: '1떡:plain', rogue: '2쿵:plain', mage: '3떡:plain' });
+  });
+  it('잠든 송아지는 이마를 찧은 것이 아니라고 알린다', () => {
+    const b = yard(['calf', 'primer']);
+    turn(b);
+    expect([foe(b).tell?.text, readNature(b, foe(b), hero(b, 'warrior'))?.includes('이마를 싸쥐고')]).toEqual(['꾸벅꾸벅 존다', false]);
+  });
+  it('워낭 소리를 들은 송아지는 받지 않고 그냥 친다고 알린다', () => {
+    const b = yard(['calf', 'cowbell']);
+    const m = quick(hero(b, 'mage'));
+    const v = look(b, hero(b, 'warrior'), { mage: cast(m, 'hell', foe(b, 1)) });
+    expect(readNature(v.turn, foe(v.turn), hero(b, 'warrior'))).toContain('그냥 친다');
+  });
+  it('초승달이 노리던 사람이 다치면 다른 사람을 고른다고 알린다', () => {
+    const b = yard(['crescent']);
+    const w = quick(hero(b, 'warrior'));
+    const u = foe(b);
+    Object.assign(u, { plan: { kind: 'skill', skill: 'moonnip', target: 'warrior' }, tell: { text: '', tone: 'warn', target: 'warrior' } });
+    const says = (given: Orders): string | null => ((v) => readNature(v.turn, foe(v.turn), hero(b, 'rogue')))(look(b, hero(b, 'rogue'), given));
+    expect(says({})).toContain(`${w.name}`);
+    expect(says({ warrior: cast(w, 'taegeuk', u) })).toContain('더 온전한 사람을 고른다');
+  });
+  it('느려진 쥐를 되받아치려고 기다릴 때는 배율을 적지 않는다', () => {
+    const b = meet('dashrat');
+    const u = foe(b);
+    u.status.frost = 2;
+    const w = hero(b, 'warrior');
+    expect([outcome(b, w, {}, hit(u, 'guard')), outcome(b, w, {}, hit(u, 'counter'))]).toEqual([`쥐를 제친다. ${rule('dashrat', 'race').passes}배로 들어간다`, '쥐를 제친다']);
+  });
+  it('소가 쓸어 치는 턴에도 되묻는 자세를 알려, 그대로 하면 다음 턴에 그친다', () => {
+    const b = meet('deafox');
+    const u = foe(b);
+    for (let i = 0; i < 12 && plan(u) !== 'hornsweep'; i++) turn(b);
+    const pose = STANCE_IDS.find((s) => advice(b, hero(b, 'warrior'), true)?.includes(`${STANCES[s].name}으로 새로 바꿔`) || advice(b, hero(b, 'warrior'), true)?.includes(`${STANCES[s].name}로 새로 바꿔`))!;
+    turn(b, { warrior: rest(pose) });
+    expect([plan(u), speakerOf(b, u)?.uid]).toEqual(['answerhorn', 'warrior']);
   });
   it('소가 묻는 자세의 이름에 맞는 조사를 붙인다', () => {
     const b = meet('deafox');
@@ -525,5 +624,3 @@ describe('알리는 것과 실제로 되는 것', () => {
     expect(flips).toBeGreaterThan(0);
   });
 });
-
-it('여기 적은 왕의 싸움에는 살아 있는 사람만 선다', () => expect(living(meet('dashrat'), 'ally')).toHaveLength(4));

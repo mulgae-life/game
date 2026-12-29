@@ -5,7 +5,7 @@ import { MOBS, isBoss } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS } from '../../data/skills';
 import { SHARED, STATUSES, lendable } from '../../data/status';
 import { TRAITS, type Trait } from '../../data/traits';
-import { jeon, josa } from '../korean';
+import { counted, jeon, josa } from '../korean';
 import { chance, int, pick, weighted } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, MobId, MobSkillId, StanceId, StatusId, Tell, TraitId, Unit } from '../types';
 import { SCORCH, VOW, alight, enwrap, expose, fall, gulp, hurt, lose, mend, plainDamage, unclench, winded } from './damage';
@@ -106,8 +106,7 @@ const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late',
 /** 복주머니의 그림마다 띄우는 말 */
 const POUCH = ['돈이 보인다', '떡이 보인다', '비어 보인다'];
 /** 양을 셀 때 하는 말과, 몇 번째인지 말할 때의 말 */
-const COUNTS = ['한', '두', '세', '네', '다섯'];
-const NTH = ['첫', ...COUNTS.slice(1)];
+const nth = (n: number): string => (n === 1 ? '첫' : counted(n));
 /** 그냥 때리려 할 때 머리 위에 띄우는 말. 날쌘 적은 숨이 찼는지를, 달아나거나 질 적은 남은 턴을, 매달린 적은 어디에 있는지를, 모습이 바뀌는 적은 지금의 형편을 알린다. target은 노리는 사람이다 */
 function omenOf(b: Battle, u: Unit, target: string | undefined): Tell | undefined {
   const trait = traitOf(u);
@@ -130,7 +129,7 @@ function omenOf(b: Battle, u: Unit, target: string | undefined): Tell | undefine
   if (trait?.id === 'charger') return { text: u.form === 1 ? '전구가 나갔다' : '혼자 깜박인다', tone: 'info' };
   if (trait?.id === 'mirage') return { text: trait.hint, tone: 'info' };
   if (trait?.id === 'testrun') return { text: runsLeft(u) > 0 ? `${runsLeft(u)}번 더 채운다` : '더는 못 채운다', tone: 'info' };
-  if (trait?.id === 'counting') return tallier(b)?.uid === u.uid ? { text: `${NTH[TRAITS.counting.turns - (u.mem.count ?? 0) - 1]} 번째가 잠든다`, tone: 'warn' } : { text: '따라 센다', tone: 'info' };
+  if (trait?.id === 'counting') return tallier(b)?.uid === u.uid ? { text: `${nth(TRAITS.counting.turns - (u.mem.count ?? 0))} 번째가 잠든다`, tone: 'warn' } : { text: '따라 센다', tone: 'info' };
   if (trait?.id === 'wish') return { text: u.mem.folds ? `학을 ${u.mem.folds}마리 접었다` : '접을 참이다', tone: folded(u) ? 'warn' : 'info' };
   if (trait?.id === 'hiccup') return { text: hiccups(u, 1) ? '목이 간질간질하다' : '숨을 참고 있다', tone: 'info' };
   if (trait?.id === 'dice') return { text: `눈이 ${u.mem.eye} 나왔다`, tone: u.mem.eye! >= BIG_EYE ? 'warn' : 'info' };
@@ -140,7 +139,7 @@ function omenOf(b: Battle, u: Unit, target: string | undefined): Tell | undefine
   if (trait?.id === 'lucky') return { text: POUCH[u.form]!, tone: 'info' };
   if (trait?.id === 'piggy') return { text: (u.mem.gulps ?? 0) >= TRAITS.piggy.hits ? '배가 부르다' : '돈 냄새를 맡는다', tone: 'info' };
   if (trait?.id === 'fry') return { text: u.form === 1 ? '한쪽이 익었다' : '아직 덜 익었다', tone: 'info' };
-  if (trait?.id === 'leaky') return { text: u.mem.holes ? `구멍이 ${COUNTS[u.mem.holes - 1]} 개다` : '배가 빵빵하다', tone: 'info' };
+  if (trait?.id === 'leaky') return { text: u.mem.holes ? `구멍이 ${counted(u.mem.holes)} 개다` : '배가 빵빵하다', tone: 'info' };
   if (trait?.id === 'scoop') return { text: u.form === 1 ? '담아서 안고 있다' : '담을 것을 찾는다', tone: 'info' };
   if (trait?.id === 'tipover') return { text: '묵직하게 버틴다', tone: 'info' };
   if (trait?.id === 'moonpick') return { text: '온전한 사람을 노린다', tone: 'warn' };
@@ -829,7 +828,7 @@ export function tally(b: Battle, ev: BattleEvent[], who: readonly Unit[]): void 
     const sheep = tallier(b);
     if (!sheep) return;
     sheep.mem.count = (sheep.mem.count ?? 0) + 1;
-    ev.push({ t: 'say', uid: sheep.uid, text: `${COUNTS[sheep.mem.count - 1]} 마리` });
+    ev.push({ t: 'say', uid: sheep.uid, text: `${counted(sheep.mem.count)} 마리` });
     if (sheep.mem.count < TRAITS.counting.turns) continue;
     sheep.mem.count = 0;
     if (u.hp <= 0 || has(u, 'vajra')) continue;

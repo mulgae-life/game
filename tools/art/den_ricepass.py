@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 from boss_kit import Big, finish, plug, polar
+from den_ballalley import grow, inspect
 from den_tigeryard import Quick
 from den_yarnyard import blob, drop, look, over, part, slab, star, streak
 from mob_kit import WHITE, Pt, Ramp, paint, spline
@@ -40,11 +41,6 @@ SAEK = [RED[2], BLUE[3], BRASS[3], HEAL[1], WHITE]
 SAEK_DIM = [RED[1], BLUE[2], BRASS[1], HEAL[0], IV[2]]
 
 Joint = tuple[float, float, float]
-
-
-def grow(m: np.ndarray) -> np.ndarray:
-    p = np.pad(m, 1)
-    return (p | np.roll(p, 1, 0) | np.roll(p, -1, 0) | np.roll(p, 1, 1) | np.roll(p, -1, 1))[1:-1, 1:-1]
 
 
 def specks(a: Big, pts: Sequence[tuple[int, int]], c: str) -> None:
@@ -238,7 +234,7 @@ def flour(a: Rig, m: np.ndarray, pts: Sequence[Pt]) -> None:
                 a.cv.px(i + u, j + v, c)
 
 
-def mat(a: Rig, m: np.ndarray, p: Pt, w: float, h: float, rot: float = 0, flap: float = 0) -> None:
+def mat(a: Rig, p: Pt, w: float, h: float, rot: float = 0, flap: float = 0) -> None:
     """허리에 두른 김발. 대살 끝이 들쭉날쭉하고 엮은 실은 대살을 하나 걸러 넘는다"""
     a.push(rot, p)
     ox, oy = a.at(*p)
@@ -303,7 +299,7 @@ def ricelog(f: int) -> Big:
         m = a.limb(body, [8.4, 8.4, 8.4, 8.6], DOUGH, sep=INK, full=True, bias=0.02, clip=flat)
         cut_end(a, hx + 0.2, hy - 5.2)
         laver(a, m, (12 + b, 26.4 + b * 2), (34 + b, 25 + b * 2), [(31 + b, 25.6 + b * 2), (35 + b, 24 + b * 3), (37 + b, 20.6 + b * 7)])
-        mat(a, m, (23, 35.6 + b * 0.6), 8.2, 4, 0, 3)
+        mat(a, (23, 35.6 + b * 0.6), 8.2, 4, 0, 3)
         dough_arm(a, [(16.6, 26.6 + b * 2), (12.4, 29 + b * 2), (9.6 - b, 32 + b * 2)])
         flour(a, m, [(18, 30 + b), (hx + 5, hy + 5), (hx - 7, hy)])
         look(a, hx - 2, hy + 4.4, RFACE["nap" if b else "sleepy"], LG)
@@ -314,7 +310,7 @@ def ricelog(f: int) -> Big:
         for q in (((20, 28), (27, 26), (33, 28)), ((19, 32), (26, 30.6), (34, 32.4)), ((18, 24), (23, 22.4), (30, 23))):
             a.tone(a.wedge(q, 0.7, 0.6) & m, DOUGH, -1)
         laver(a, m, (14, 28), (36, 24.6), [(30, 26), (35, 27.4), (38, 30)])
-        mat(a, m, (24.6, 36.6), 8.2, 3.6, 6, 3)
+        mat(a, (24.6, 36.6), 8.2, 3.6, 6, 3)
         dough_arm(a, [(30, 24), (36, 23), (38, 18.6)])
         dough_arm(a, [(17, 25), (13, 29), (17, 31)])
         flour(a, m, [(31, 26)])
@@ -323,7 +319,7 @@ def ricelog(f: int) -> Big:
         # 고무줄처럼 휘어 이마로 친다
         m = part(a, [(35, 39), (37.6, 28), (31, 17), (19, 15.6), (11, 22)], [8, 6.6, 5.8, 6.8, 7.8], DOUGH, 0.02)
         paint(a, a.shape([(12, 12.6), (15, 11), (20.4, 23), (18, 25)], False) & m, LEAF[0])
-        mat(a, m, (35, 36.4), 7.8, 3.6, -4, 2)
+        mat(a, (35, 36.4), 7.8, 3.6, -4, 2)
         dough_arm(a, [(26, 22), (24, 28), (19, 30)])
         dough_arm(a, [(23, 11), (22, 6), (17, 4)])
         flour(a, m, [(33, 14), (26, 11.4), (39, 26)])
@@ -337,7 +333,7 @@ def ricelog(f: int) -> Big:
         flour(a, m, [(10, 35), (36, 35), (20, 28), (31, 40)])
         look(a, 24, 35.4, RFACE["flat"], LG)
         # 튕겨 나간 김발과 김
-        mat(a, m, (21, 15.6), 7, 2.8, -14)
+        mat(a, (21, 15.6), 7, 2.8, -14)
         part(a, [(33, 20), (36, 17), (39, 18.6), (42, 15)], [1.4] * 4, GIM, 0.1)
     plug(a, 3)
     b2 = finish(a, FOOT)
@@ -390,7 +386,7 @@ def ricelog1(f: int) -> Big:
     a.ell(hx + ux * 3.4, hy + uy * 3.4, 6.4, 2.4, [IV[1]], rot=math.degrees(math.atan2(ux, -uy)), clip=m)
     a.ell(hx + ux * 3.8, hy + uy * 3.8, 5.6, 1.9, [WHITE], rot=math.degrees(math.atan2(ux, -uy)), clip=m)
     dough_arm(a, {0: [(x - 5, y - 9), (x - 10, y - 11), (x - 12, y - 15)], 1: [(x - 5, y - 8), (x - 10, y - 9), (x - 13, y - 12)], 2: [(x - 6, y - 4), (x - 11, y - 6), (x - 14, y - 2)], 3: [(x - 5, y - 7), (x - 9, y - 6), (x - 12, y - 1)], 4: [(x - 5, y - 8), (x - 9, y - 6), (x - 12, y - 1)]}[f], 1.9)
-    mat(a, m, (x - 0.4, y - 3.4), 7.2 if f != 2 else 7.6, 3.4, 2, 1.6)
+    mat(a, (x - 0.4, y - 3.4), 7.2 if f != 2 else 7.6, 3.4, 2, 1.6)
     cx, cy = (collar[0][0] + collar[1][0]) / 2, (collar[0][1] + collar[1][1]) / 2
     laver(a, m, *collar, [(cx, cy + 2), (cx + 1, cy + 7), (cx + 4 - f, cy + 10)] if f in (0, 1, 3) else [(cx, cy), (cx - 4, cy - 5), (cx - 8, cy - 5)])
     # 늘어난 자리에 남은 결
@@ -1532,16 +1528,6 @@ def charm() -> Cv:
 
 
 # ================================================================ 검사와 저장
-def inspect(name: str, cv: Cv, foot: int, hang: int = 0) -> None:
-    """반투명, 가장자리 잘림, 발바닥 높이를 본다. hang은 떠 있어도 되는 높이"""
-    px = np.array(cv.im)
-    assert set(np.unique(px[:, :, 3])) <= {0, 255}, f"{name}: 반투명"
-    edge = np.concatenate([px[0], px[-1], px[:, 0], px[:, -1]])
-    assert not ((edge[:, 3] > 0) & (edge != rgba(INK)).any(-1)).any(), f"{name}: 가장자리 잘림"
-    low = int(np.nonzero(px[:, :, 3])[0].max())
-    assert foot - hang <= low <= foot, f"{name}: 발바닥 {low}, 기대 {foot}"
-
-
 def gallery(out: Path, mobs: Image.Image, big: Image.Image, icon: Image.Image) -> None:
     """풀밭, 굴, 눈밭 바탕과 1배, 검은 윤곽. all.png는 모두를 한 장에 모은 것"""
     heroes = Image.open(Path(__file__).resolve().parents[2] / "public" / "assets" / "heroes_battle.png").convert("RGBA").crop((0, 0, 64, 256))

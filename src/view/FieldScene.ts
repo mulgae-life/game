@@ -74,7 +74,7 @@ interface Tall {
 type Guest = BossId | 'dragon' | 'small';
 /** 새해 아침에 산군이 엎드리는 성벽 위와, 그 성벽이 선 줄 */
 const PERCH = { x: 20, y: 3, wall: 5 };
-/** 주인 곁에 엎드린 산군이 떨어져 앉는 거리. 제 그림 폭의 몫이다 */
+/** 앓는 왕 곁에 엎드린 산군이 떨어져 있는 거리. 제 그림 폭의 몫이다 */
 const BESIDE = 0.64;
 /** 달의 토끼가 내려오기 시작하는 높이 */
 const DESCENT = 240;
@@ -553,7 +553,7 @@ export class FieldScene extends Phaser.Scene {
     if (!quick) await this.lookAt(sprite.x, sprite.y - tall / 2, this.calm ? 0 : 900);
   }
 
-  /** 앓는 주인 곁에 엎드려 주인을 본다. 일행이 선 쪽의 반대편이되, 지도 밖으로 나가면 자리가 넓은 쪽이다 */
+  /** 산군이 앓는 왕 곁에 엎드려 그쪽을 본다. 일행이 선 쪽의 반대편이되, 지도 밖으로 나가면 자리가 넓은 쪽이다 */
   async tend(quick: boolean): Promise<void> {
     const lord = this.guest?.actor ?? this.packs.find((p) => p.group.boss)?.members[0];
     if (!lord || !this.drawn('sangun')) return;
@@ -580,17 +580,19 @@ export class FieldScene extends Phaser.Scene {
     if (!this.drawn('moonhare')) return;
     this.invite('moonhare', this.aside([...this.run.field.props, ...folkOf(this.run)]));
     const { actor } = this.guest!;
-    if (quick) return;
     const { x, y, tall } = actor;
+    if (!quick) {
+      // 내려앉을 자리에 그림자부터 진다
+      actor.sprite.setVisible(false);
+      await this.showBoth('moonhare', actor);
+      actor.sprite.setVisible(true);
+    }
+    if (!quick && !this.calm) await glide(this, { targets: actor.sprite, y: { from: y - DESCENT, to: y }, x: { from: x + DESCENT / 3, to: x }, duration: 1100, ease: 'Quad.easeIn' });
     // 옆에 선 사람의 이름표도 몸에 걸친다
     const half = bossSheet('moonhare').fw / 2 + TILE;
-    // 내려앉을 자리에 그림자부터 진다
-    actor.sprite.setVisible(false);
-    await this.showBoth('moonhare', actor);
-    actor.sprite.setVisible(true);
-    if (!this.calm) await glide(this, { targets: actor.sprite, y: { from: y - DESCENT, to: y }, x: { from: x + DESCENT / 3, to: x }, duration: 1100, ease: 'Quad.easeIn' });
     this.behind = this.folk.map((f) => f.actor).filter((a) => Math.abs(a.x - x) < half && a.y <= y && a.y > y - tall - TILE);
     this.behind.forEach((a) => a.show(false));
+    if (quick) return;
     this.shake(240, 0.006);
     this.fx('poof', x, y - 10);
   }

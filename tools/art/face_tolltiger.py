@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from face_cursetiger import Turn, Whisked, spot, tooth, turn
-from faces_boss import BL, BR, DI, FOX, HA, IV, N, PA, RED, ROSE, ST, WHITE, XX, YY, Bust, Mask, Ramp, area, curve, grow, oval, put
+from faces_boss import BL, BR, DI, FOX, HA, IV, N, PA, RED, ROSE, ST, WHITE, XX, YY, Bust, Mask, area, curve, grow, oval, put
 from pix import INK
 
 Pts = Sequence[Sequence[float]]

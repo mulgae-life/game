@@ -1,5 +1,5 @@
 import type { Beat } from '../../../data/kings';
-import { josa } from '../../korean';
+import { counted, josa } from '../../korean';
 import { next, pick } from '../../rng';
 import type { Battle, Command, Order, Unit } from '../../types';
 import { foeAct, takeStance } from '../foes';
@@ -34,7 +34,8 @@ export const beat = (d: Beat): BossRule => ({
   },
 
   opens(b, u, orders) {
-    for (const x of living(b, 'ally')) x.mem.beat = 0;
+    // 쓰러진 사람도 이번 턴에 일어날 수 있어, 앞 턴의 박자를 함께 지운다
+    for (const x of b.units) if (x.side === 'ally') x.mem.beat = 0;
     if (beatsOf(b, u).length === 0) return;
     drummers(b, orders).forEach((uid, i) => (unitOf(b, uid).mem.beat = i + 1));
   },
@@ -61,7 +62,7 @@ export const beat = (d: Beat): BossRule => ({
     const off = strayers(b, beats);
     if (off.length === 0) {
       gauge(ev, u, u.mem.gauge! + 1);
-      if (u.mem.gauge! >= d.rounds) slump(ev, u, DOWN, d.falls, `쿵, 떡! 세 판을 맞췄다. ${josa(u.name, '이', '가')} 주저앉아 떡을 먹는다.`, true);
+      if (u.mem.gauge! >= d.rounds) slump(ev, u, DOWN, d.falls, `쿵, 떡! ${counted(d.rounds)} 판을 맞췄다. ${josa(u.name, '이', '가')} 주저앉아 떡을 먹는다.`, true);
       else ev.push({ t: 'log', text: '쿵, 떡! 박자가 딱 맞았다.', tone: 'good' });
       return;
     }

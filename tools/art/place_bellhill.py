@@ -139,12 +139,6 @@ def pompon(cv: Cv, x: int, y: int) -> None:
     cv.grid(x, y, [".wW.", "wWww", "rwwr", ".rr.", ".d..", ".d.."], {"w": IVORY[3], "W": WHITE, "r": ROSE[2], "d": GRASS[3]})
 
 
-def waves(cv: Cv, x: int, y: int, ln: int, c: str, phase: int = 0) -> None:
-    """글 대신 긋는 물결줄"""
-    for i in range(ln):
-        cv.px(x + i, y + (0, 1, 1, 0)[(i + phase) % 4], c)
-
-
 def tangle(cv: Cv, cx: float, foot: float, rx: float, tall: float, seed: int, ramp: Sequence[str] = GOLD, line: str | None = INK) -> None:
     """수북이 담기거나 흩어진 여물"""
     x, y = mesh(cv.w, cv.h)

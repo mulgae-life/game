@@ -1,7 +1,7 @@
 """줄달음 길(dashlane)의 타일, 소품, 전투 배경을 그린다.
 
 실행: python3 tools/art/place_dashlane.py [미리보기 폴더]
-- 출력: public/assets/의 tiles_dashlane·props_dashlane(png, json)와 bg_dashlane.png
+- 출력: public/assets/의 tiles_dashlane·props_dashlane(png)와 bg_dashlane.png, tools/art/sheets/의 json
 - 미리보기 폴더를 주면 확대 그림, 예시 지도, 예시 싸움을 그곳에 저장
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from place_dunes import curve, scatter
 from place_fortuneyard import sang
 from place_kitehill import cottage, range_
 from place_lanternyard import like, paint
-from place_mudflat import ball, plankpoly, standing, wide_bg
+from place_mudflat import ball, standing, wide_bg
 from place_pinepass import braid, over, strewn
 from place_roostyard import thatch
 from place_yutfield import flames

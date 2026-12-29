@@ -256,7 +256,7 @@ export function headsOf(run: Run): number {
 /** 이야기가 시작하는 날이 끝나지 않는 섣달그믐의 며칠째인지 */
 const EVES = 100;
 export const FIRST_DAY = '새해 첫날';
-/** 지도 옆에 적는 날. 땅 하나를 지나면 하루가 간다. 새해가 온 뒤로는 새해의 날을 센다 */
+/** 이야기의 날. 땅 하나를 지나면 하루가 간다. 새해가 온 뒤로는 새해의 날을 센다 */
 export function dayOf(run: Run): string {
   if (run.loop > 0) return `새해 ${run.loop + 1}일째`;
   return dawned(run) ? FIRST_DAY : `그믐 ${EVES + Math.min(lordsDown(run), REGION_IDS.length - 1)}일째`;

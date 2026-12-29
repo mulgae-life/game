@@ -3,7 +3,7 @@ import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup } from '../battle';
+import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, paceOf, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, taskOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
 import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, incoming, lifeWorth, menace, pawable, rateOf, shaky, sooner, spurtOf, type View } from './view';
@@ -396,7 +396,7 @@ function race(v: View, boss: Unit, d: Race, order: Order): number {
   const crew = around(v.b, 'ally').filter((x) => canAct(unitOf(v.now, x.uid)) && !has(x, 'charm'));
   const orders: Orders = { ...v.given, [v.me.uid]: order };
   const pace = turnOf(v.now, unitOf(v.now, boss.uid), boss.stance);
-  const leads = (x: Unit): boolean => paceOf(v, orders, x.uid) > pace;
+  const leads = (x: Unit): boolean => paceOf(v.now, orders, x.uid) > pace;
   const free = undecided(v, order).filter((x) => poised(unitOf(v.now, x.uid)));
   const set = crew.filter((x) => !free.includes(x) && taskOf(orders, x.uid));
   const past = set.filter((x) => x.mem.fore !== 1 && leads(x)).length;
@@ -415,10 +415,6 @@ function race(v: View, boss: Unit, d: Race, order: Order): number {
   return Math.max(...Array.from({ length: ready + 1 }, (_, i) => worth(i)));
 }
 
-/** 이 사람이 맡은 일. 합격기의 짝은 고른 사람과 함께 나선다 */
-const taskOf = (orders: Orders, uid: string): Order | undefined => Object.values(orders).find(({ cmd }) => cmd.kind === 'combo' && cmd.mate === uid) ?? orders[uid];
-/** 이 명령대로 나설 때의 빠르기 */
-const paceOf = (v: View, orders: Orders, uid: string): number => ((o) => turnOf(v.now, unitOf(v.now, uid), o?.stance ?? 'normal', o?.cmd))(taskOf(orders, uid));
 /** 말을 건 사람이 다음 턴에 받힐 몫. 말을 걸지 않아도 누군가는 맞으므로 얼마쯤만 친다 */
 const SCAPE = 0.15;
 /** 귀를 닫은 왕. 되묻는 자세로 새로 바꾼 첫 사람이 말을 건 것이고, 들이받히고도 같은 자세로 서 있어야 알아듣는다 */
@@ -430,8 +426,10 @@ function deaf(v: View, boss: Unit, d: Deaf, order: Order): number {
   const orders: Orders = { ...v.given, [v.me.uid]: order };
   // 소보다 먼저 굳혀야 듣던 말이 다음 턴으로 넘어간다. 들이받은 뒤에 굳히는 것은 상관없다
   if (deafened(v.now, unitOf(v.now, boss.uid), orders)) return 0;
-  const kept = speaker?.uid === v.me.uid && order.stance === STANCE_IDS[boss.mem.heardPose!] ? step : 0;
-  if (!pose) return kept;
+  const again = speaker !== undefined && orders[speaker.uid]?.stance === STANCE_IDS[boss.mem.heardPose!];
+  const kept = again && speaker.uid === v.me.uid ? step : 0;
+  // 마지막 한 마디를 알아들으면 바로 주저앉아 새 말은 듣지 않는다
+  if (!pose || (again && boss.mem.gauge! + 1 >= d.words)) return kept;
   const says = (x: Unit, stance: StanceId): boolean => stance === pose && x.uid !== speaker?.uid && mayHail(v.b, boss, x, pose);
   const mine = says(v.me, order.stance);
   const others = v.mates.filter((x) => x.uid !== v.me.uid && v.given[x.uid] && says(x, v.given[x.uid]!.stance));
@@ -451,8 +449,9 @@ function toll(v: View, boss: Unit, d: Toll, order: Order): number {
   const fed = boss.mem.gauge!;
   const sure = givenTo(v.b, boss, marching(v, order)).length;
   const more = undecided(v, order).filter((x) => x !== paw || boss.mem.own === 1).length;
-  // 덮칠 사람이 아직 자세를 정하지 않았으면 막을 것으로 본다. 내가 맞을 몫은 이미 타격(threats)에 있다
-  const hurt = prone.reduce((n, x) => n + (x.uid === v.me.uid ? 0 : wounds(v, boss, x, d.pounce)), 0) / Math.max(1, prone.length);
+  // 덮칠 사람이 아직 자세를 정하지 않았으면 막을 것으로 본다. 내가 맞을 몫은 이미 타격(threats)에 있지만, 혼자면 떡을 줄지가 나에게 달려 여기서 가른다
+  const bitten = (x: Unit): number => (x.uid !== v.me.uid ? wounds(v, boss, x, d.pounce) : boss.mem.own === 1 ? wounds(v, boss, x, d.pounce, order.stance) : 0);
+  const hurt = prone.reduce((n, x) => n + bitten(x), 0) / Math.max(1, prone.length);
   const refuse = slumpWorth(v, boss, fed) - hurt;
   const feed = fed < d.most ? NEARER * slumpWorth(v, boss, fed + 1) : slumpWorth(v, boss, fed) * NEARER;
   if (sure >= calls) return feed;

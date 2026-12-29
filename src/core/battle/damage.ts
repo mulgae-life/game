@@ -235,13 +235,13 @@ const pets = (b: Battle, to: Unit, h: Hit, pose: StanceId): boolean => to.mem.ba
 const outpaces = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): boolean => {
   if (from.mem.passed === b.round) return to.mem.passed !== b.round;
   const skill = skillNo(h.move ?? 0);
-  return turnOf(b, from, pose, skill && { kind: 'skill', skill }) > turnOf(b, to, to.stance);
+  return turnOf(b, from, pose, skill && { kind: 'skill', skill }) > (to.mem.setOffAt === b.round ? to.mem.setOff! : turnOf(b, to, to.stance));
 };
 /** 앞서느냐 뒤서느냐에 따라, 곧 자세에 따라 피해가 달라지는 왕인지 */
 export const paced = (b: Battle, to: Unit): boolean => to.mob === b.boss && MOBS[to.mob!]?.rule?.kind === 'race' && !to.mem.down;
 /** 달리는 왕의 뒤에 있던 사람이 먼저 움직여 제치면서 치는지 */
 const overtakes = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): boolean => !to.mem.down && from.mem.fore !== 1 && forward(h, pose) && outpaces(b, from, to, h, pose);
-/** 왕의 규칙이 이 공격에 매기는 배율. 가위바위보를 이기거나 졌거나, 공을 물고 돌아온 때다 */
+/** 왕의 규칙이 이 공격에 매기는 배율. 가위바위보를 이기거나 졌거나, 공을 물고 돌아왔거나, 쥐를 제쳤거나, 떡을 맞춘 다음의 쿵일 때다 */
 function ruled(b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): number {
   const rule = to.mob && MOBS[to.mob].rule;
   if (!rule || from.side === to.side) return 1;

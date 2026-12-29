@@ -247,7 +247,6 @@ export class Fighter {
     this.wear(body);
   }
 
-  /** 몸 그림을 바꾼다 */
   /** 줄에 끌려 올라가거나 내려온다. 서는 자리는 그대로고 그림만 올라간다 */
   haul(on: boolean): void {
     if (on === !!this.body.hauled) return;
@@ -257,6 +256,7 @@ export class Fighter {
     this.drawBar();
   }
 
+  /** 몸 그림을 바꾼다 */
   wear(body: Body): void {
     this.body = body;
     this.sprite.setTexture(body.sheet, body.frame(this.rest)).setFlipX(body.flip);
@@ -336,7 +336,6 @@ export class Fighter {
     this.sprite.setPosition(this.home.x, this.home.y).setDepth(this.depth);
     this.shadow.setPosition(this.home.x, this.home.y + this.body.hover).setDepth(this.depth - 1);
     this.placeTrace();
-    this.drawPerch();
     this.drawBar();
   }
 
@@ -355,7 +354,7 @@ export class Fighter {
   /** 천장에서 드리운 두 줄과 막대. 몸보다 뒤에 그려 발이 막대를 쥔 것으로 보이게 한다 */
   drawPerch(): void {
     const g = this.perch?.clear();
-    if (!g || this.down) return;
+    if (!g || this.down || this.hidden) return;
     const { x } = this.home;
     if (this.body.hauled) {
       const chest = this.home.y - Math.round(this.tall * 0.55);
@@ -439,7 +438,7 @@ export class Fighter {
   }
 
   drawBar(): void {
-    if (this.down) this.drawPerch();
+    this.drawPerch();
     if (!this.bar) return;
     this.bar.clear();
     const seen = !this.down && !this.hidden && !this.away;

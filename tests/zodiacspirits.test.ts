@@ -682,6 +682,12 @@ describe('원숭이부터 돼지까지의 마을 장면', () => {
     expect(hear(done).slice(-3)).toEqual(['zodiac-four', 'zodiac-eight', 'zodiac-lane']);
   });
 
+  it('쥐를 이미 이겼으면 줄달음 길을 알리지 않는다', () => {
+    const run = stamped(8);
+    tally(run, 'kill:dashrat');
+    expect(hear(run)).not.toContain('zodiac-lane');
+  });
+
   it('첫 바퀴에는 기록이 있어도 나오지 않는다', () => {
     const run = squad('warrior', 40);
     for (const id of COURTS) tally(run, `kill:${godOf(id)}`);

@@ -2,7 +2,7 @@ import { ARTS } from '../../data/classes';
 import { MOB_SKILLS, SKILLS } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
 import {
-  SURE, assails, canAct, cudOf, elemOf, gluttons, has, hungBy, keptIn, living, lunges, marchOf, pends, plainDamage, pounces, reachable, roused, shovers, sleepy, stoutest, tipped, topplers, traitOf, trapFor, tugged, unitOf, waitOf,
+  SURE, assails, borrowed, canAct, cudOf, elemOf, gluttons, has, hungBy, keptIn, living, lunges, marchOf, pends, plainDamage, pounces, reachable, roused, shovers, sleepy, stoutest, tipped, topplers, traitOf, trapFor, tugged, unitOf, waitOf,
 } from '../battle';
 import type { Command, Order, SkillId, StanceId, Unit } from '../types';
 import type { Idea } from './ideas';
@@ -36,7 +36,8 @@ export function addTricks(v: View, i: Idea): void {
         addSpin(v, i, h, f);
         break;
       case 'savory':
-        if (elemOf(cmd) === 'fire' && !falls(h)) for (const m of gluttons(v.turn, f)) i.haste.push({ than: m, worth: menace(v, m) + harmWorth(v, Math.min(h.to.hp, h.to.maxHp * TRAITS.savory.by)) });
+        // 흉내 낸 불에도 냄새가 퍼진다
+        if ((elemOf(cmd) ?? (cmd.kind === 'attack' ? borrowed(v.turn, v.me) : undefined)) === 'fire' && !falls(h)) for (const m of gluttons(v.turn, f)) i.haste.push({ than: m, worth: menace(v, m) + harmWorth(v, Math.min(h.to.hp, h.to.maxHp * TRAITS.savory.by)) });
         break;
       case 'leaky': {
         const { hits } = TRAITS.leaky;
@@ -50,7 +51,7 @@ export function addTricks(v: View, i: Idea): void {
         else if (cmd.kind === 'skill' && SKILLS[cmd.skill].wait > 0 && !keptIn(v.me, cmd.skill)) i.gain -= harmWorth(v, rateOf(v, v.me)) * RETURNS;
         break;
       case 'clatter':
-        addRattle(v, i, f);
+        if (!falls(h)) addRattle(v, i, f);
         break;
       case 'dough':
         addTug(v, i, h, f);
@@ -166,9 +167,10 @@ export function giftWorth(v: View, i: Idea, { stance, cmd }: Order): number {
   let n = 0;
   if (cmd.kind === 'rest' && me.arts.includes('cudchew')) n += cudOf(v.b, me).reduce((sum, x) => sum + harmWorth(v, Math.min(x.to.hp, x.n)), 0);
   if (stance === 'first' && me.arts.includes('skipthree') && i.hits.some((h) => h.n > 0)) n += waiting(me, i, cmd) * harmWorth(v, rateOf(v, me)) * SKIP * ARTS.skipthree.by;
-  if (me.arts.includes('offbeat') && !assails(cmd)) {
+  const last = cmd.kind === 'combo' ? unitOf(v.b, cmd.mate) : me;
+  if (!assails(cmd) && [me, last].some((x) => x.arts.includes('offbeat'))) {
     const line = marchOf(v.now, { ...v.given, [me.uid]: { stance, cmd } });
-    const next = line[line.findIndex((x) => x.uid === me.uid) + 1];
+    const next = line[line.findIndex((x) => x.uid === last.uid) + 1];
     const mate = next && next.cmd.kind !== 'combo' && assails(next.cmd) ? unitOf(v.b, next.uid) : undefined;
     if (mate) n += harmWorth(v, rateOf(v, mate) * ARTS.offbeat.by);
   }

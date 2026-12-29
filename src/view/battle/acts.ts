@@ -447,7 +447,7 @@ export const FLAIR: Partial<Record<MobId, Flair>> = {
   piggybank: { change: () => ({ sfx: 'coins', wait: 200 }) },
   luckybag: { change: () => ({ sfx: 'page', rate: 1.3, wait: 40 }) },
   swallowtail: { wafts: true, emerge: 'gust' },
-  // 구멍이 난 모습, 입을 다문 모습, 나동그라진 모습, 가득 찬 모습, 길게 늘어난 모습, 썩은 줄, 들린 모습, 엎어진 모습, 눈을 치뜬 모습이다. 소리는 성질의 순간에 난다
+  // 1이 저마다 구멍이 난 모습, 입을 다문 모습, 나동그라진 모습, 가득 찬 모습, 길게 늘어난 모습, 썩은 줄, 들린 모습, 엎어진 모습, 눈을 치뜬 모습이다. 소리를 적지 않은 것은 성질의 순간에 난다
   ricesack: { change: () => ({ wait: 0 }) },
   mousetrap: { change: (form) => (form === 0 ? { sfx: 'chain', rate: 1.3, wait: 90 } : { wait: 0 }) },
   calf: { broken: { word: '이마를 찧었다!', pose: 'idle' }, change: () => ({ wait: 60 }) },

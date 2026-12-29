@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 
-from faces_boss import BR, DI, FI, FOX, HA, IV, LA, LE, N, PA, RED, RO, ROSE, SK, WHITE, XX, YY, Bust, Mask, area, curve, grow, hues, oval, put
+from faces_boss import BR, FI, FOX, HA, IV, LA, LE, N, PA, RO, ROSE, SK, WHITE, XX, YY, Bust, Mask, area, curve, grow, hues, oval, put
 from pix import INK, PAL
 
 Pt = Sequence[float]

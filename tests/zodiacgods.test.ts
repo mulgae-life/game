@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { living, powerOf, resolveRound, speakerOf } from '../src/core/battle';
+import { living, powerOf, speakerOf } from '../src/core/battle';
 import type { Battle, ClassId, KingId, Order, StanceId, Unit } from '../src/core/types';
 import { MOB_SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { PARTY, REST, all, cast, court, damage, does, foe, hardy, hero, hit, plan, prey, quick, rule, said, still, sum, turn } from './kit';
@@ -9,7 +9,7 @@ import { PARTY, REST, all, cast, court, damage, does, foe, hardy, hero, hit, pla
 type Orders = Partial<Record<ClassId, Order>>;
 const meet = (king: KingId, heroes: ClassId[] = PARTY): Battle => {
   const b = hardy(court(king, heroes, { alone: true }));
-  // 이름표와 빠르기를 고르게 해, 자세만으로 앞뒤가 갈리게 한다
+  // 빠르기의 차이를 자세가 벌리는 폭보다 작게 두어, 앞뒤가 자세로 갈리게 한다
   heroes.forEach((c, i) => (hero(b, c).spd = 40 - i));
   return b;
 };
@@ -31,6 +31,18 @@ describe('먼저 뛰는 쥐', () => {
     expect(d.dash).toBeLessThan(STANCES.first.order);
     expect(d.rest).toBeLessThan(STANCES.normal.order);
     expect(d.rest).toBeGreaterThan(STANCES.guard.order);
+  });
+  it('앞뒤를 운이 가르지 않는다', () => {
+    const seen = new Set<number>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const b = meet('dashrat', ['warrior']);
+      b.rng.s = seed * 7919;
+      // 쥐보다 간발의 차로 빠르다
+      hero(b, 'warrior').spd = foe(b).spd + d.dash + 1;
+      turn(b, { warrior: rest('normal') });
+      seen.add(foe(b).mem.gauge!);
+    }
+    expect([...seen]).toEqual([d.starts - 1]);
   });
   it('첫 턴에는 내달리고, 같은 걸음은 두 번까지만 이어진다', () => {
     const b = meet('dashrat');
@@ -204,7 +216,11 @@ describe('귀 닫은 소', () => {
   it('두 마디를 알아들으면 두 턴 주저앉고, 처음부터 다시 듣는다', () => {
     const b = meet('deafox');
     const u = foe(b);
+    expect(d.words).toBe(2);
+    /** 주저앉기 바로 앞까지 알아들은 말 */
+    let had = 0;
     for (let i = 0; i < 40 && !down(u); i++) {
+      had = u.mem.gauge!;
       const p = asks(u);
       const heard = u.tell!.target as ClassId | undefined;
       const speaker = PARTY.find((c) => c !== heard)!;
@@ -214,7 +230,7 @@ describe('귀 닫은 소', () => {
       orders[speaker] = rest(p);
       turn(b, orders);
     }
-    expect(down(u)).toBe(true);
+    expect([down(u), had]).toEqual([true, d.words - 1]);
     let n = 0;
     while (down(u)) {
       turn(b);
@@ -334,6 +350,11 @@ describe('떡 찾는 호랑이', () => {
       turn(b);
     }
     expect(u.mem.gauge).toBe(3);
+  });
+  it('맨 나중에 움직여, 수비로 늦게 쉰 사람의 떡도 받는다', () => {
+    const b = meet('tolltiger');
+    turn(b, everyone(b, guard));
+    expect(foe(b).mem.gauge).toBe(1);
   });
   it('굳은 턴에는 받지도 덮치지도 않고 먹은 수가 그대로다', () => {
     const b = meet('tolltiger');
@@ -509,8 +530,28 @@ describe('떡 찧는 토끼', () => {
     expect(all(ev, 'mobskill').filter((e) => e.uid === u.uid)).toEqual([]);
   });
   it('찧는 힘은 자세로 덜 수 있다', () => {
-    const b = meet('moonhare', ['warrior']);
-    expect(MOB_SKILLS[d.misses].power).toBeLessThan(1);
-    expect(resolveRound(b, { warrior: guard }).length).toBeGreaterThan(0);
+    const hurt = (order: Order): number => {
+      const b = meet('moonhare', ['warrior']);
+      const u = foe(b);
+      Object.assign(u, { atk: 1_000, plan: { kind: 'idle' } });
+      Object.assign(u.mem, { score: 1, beats: 1, beatAt: b.round });
+      return sum(damage(turn(b, { warrior: order }), hero(b, 'warrior')));
+    };
+    expect(hurt(guard)).toBeGreaterThan(0);
+    expect(hurt(guard)).toBeLessThan(hurt(REST) * 0.8);
+  });
+  it('쓰러졌다 일어난 사람에게 남은 박자가 다음 사람의 힘을 가로채지 않는다', () => {
+    const b = meet('moonhare');
+    const u = foe(b);
+    turn(b, everyone(b, hit(u)));
+    const [r, m, t] = [hero(b, 'rogue'), hero(b, 'mage'), hero(b, 'taoist')];
+    Object.assign(r, { hp: 0, status: {} });
+    r.mem.beat = 2;
+    Object.assign(t, { spd: 400 });
+    Object.assign(m, { spd: 200 });
+    // 도사가 일으키는 것이 떡이고, 다음에 나선 주술사가 쿵이다
+    Object.assign(u.mem, { score: 0b110, beats: 3, beatAt: b.round });
+    turn(b, { taoist: cast(t, 'revive', r), mage: hit(u), warrior: hit(u) });
+    expect([m.mem.lift, r.mem.lift]).toEqual([b.round - 1, undefined]);
   });
 });

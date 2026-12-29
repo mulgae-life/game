@@ -1,4 +1,4 @@
-import { FULL, HUSH_MAX, LEANS, LUCKS, MAX_FOES, ORB_FULL, SURE, adjoins, aimable, around, asked, assailants, assails, bannedBy, beatOf, beater, beats, beatsOf, behind, benumbed, biterOf, blankIn, blockedBy, blowsOf, bluffing, boardOf, borne, borrowed, bossUnit, braced, brimming, called, callersOf, callOf, canAct, casts, catches, cloakOf, cursed, deafened, debtors, departs, dive, doing, dozes, drummers, ducks, elemOf, encore, exploits, extrasOf, eyed, fateOf, filled, folded, footing, forecast, givenTo, gluttons, handNo, handOf, hangs, has, healPower, heaves, hitched, hitters, holding, hopOf, hungBy, keeps, keptIn, kicks, knotted, lineup, living, loaded, looksIn, marchOf, mayHail, mayNumb, moveNo, mpCost, nextLit, ousted, palled, partAt, pierces, placed, plainDamage, played, poised, posture, pressed, proof, pullOf, pushed, rackets, ratio, reachable, readAs, readerOf, ready, readyLinks, rests, riddleOf, ruleUnder, runsLeft, scented, seatOf, seated, sentry, setStatus, settled, shifted, shines, skillNo, skillTargets, slips, snowBy, snowLeft, soaks, speakerOf, spentOn, springy, starOf, startled, stepOf, tallier, threaded, thrownBy, tiedTo, together, tooSoon, topplers, traitOf, turned, turnOf, unitOf, used, veiled, wanted, wastesHide, watched, weakest, windOf, wooed, wrapOf } from '../core/battle';
+import { FULL, HUSH_MAX, LEANS, LUCKS, MAX_FOES, ORB_FULL, SURE, adjoins, aimable, around, asked, assailants, assails, bannedBy, beatOf, beater, beats, beatsOf, behind, benumbed, biterOf, blankIn, blockedBy, blowsOf, bluffing, boardOf, borne, borrowed, bossUnit, braced, brimming, called, callersOf, callOf, canAct, casts, catches, cloakOf, cursed, deafened, debtors, departs, dive, doing, dozes, drummers, ducks, elemOf, encore, exploits, extrasOf, eyed, fateOf, filled, folded, footing, forecast, givenTo, gluttons, handNo, handOf, hangs, has, healPower, heaves, hitched, hitters, holding, hopOf, hungBy, keeps, keptIn, kicks, knotted, lineup, living, loaded, looksIn, marchOf, mayHail, mayNumb, moveNo, mpCost, nextLit, ousted, palled, partAt, pierces, placed, plainDamage, played, poised, posture, pressed, proof, pullOf, pushed, rackets, ratio, reachable, readAs, readerOf, ready, readyLinks, rests, riddleOf, ruleUnder, runsLeft, scented, seatOf, seated, sentry, setStatus, settled, shifted, shines, skillNo, skillTargets, slips, snowBy, snowLeft, soaks, soundest, speakerOf, spentOn, springy, starOf, startled, stepOf, tallier, taskOf, threaded, thrownBy, tiedTo, together, tooSoon, topplers, traitOf, turned, turnOf, unitOf, used, veiled, wanted, wastesHide, watched, weakest, windOf, wooed, wrapOf } from '../core/battle';
 import type { Orders } from '../core/ai/foresee';
 import { movers, strikers, waiters } from '../core/ai/kings';
 import { leftOf, pawable } from '../core/ai/view';
@@ -255,11 +255,13 @@ function condition(b: Battle, f: Unit, id: TraitId): string | null {
     case 'pound':
     case 'moonpick': {
       const to = b.units.find((x) => x.uid === f.tell?.target);
-      if (id === 'ram' && rests(b, f)) return '이마를 싸쥐고 쉰다. 지금 몰아친다';
+      if (id === 'ram' && rests(b, f)) return f.form === 1 ? '이마를 싸쥐고 쉰다. 지금 몰아친다' : '잠들어 이번 턴을 쉰다';
       if (!to) return null;
       if (id === 'whirl') return `지금은 ${josa(to.name, '을', '를')} 겨눈다. 칠 때마다 옆 사람에게로 넘어간다`;
+      // 워낭 소리를 들었으면 이마로 받지 않고 울린 사람을 그냥 친다
+      if (id === 'ram' && f.plan?.kind !== 'skill') return `${josa(to.name, '을', '를')} 그냥 친다. 이번에는 이마로 받지 않는다`;
       if (id === 'ram') return `${josa(to.name, '을', '를')} 받으려 한다. 그 사람이 맹공 자세면 이마를 찧고 무너진다`;
-      if (id === 'moonpick') return `지금은 ${josa(to.name, '을', '를')} 노린다. 가장 온전한 사람을 고른다`;
+      if (id === 'moonpick') return soundest(living(b, 'ally')).includes(to) ? `지금은 ${josa(to.name, '을', '를')} 노린다. 가장 온전한 사람을 고른다` : '노리던 사람이 다쳐 더 온전한 사람을 고른다';
       return f.plan?.kind === 'idle' ? `번쩍 들렸다. 다음 턴에 ${josa(to.name, '을', '를')} 내리찍는다` : `${josa(to.name, '을', '를')} 내리찍는다. 수비로 받으면 튕겨 나가 적이 다친다`;
     }
     case 'savory':
@@ -1083,8 +1085,8 @@ function deafSays(b: Battle, u: Unit, f: Unit, d: Deaf, given: Orders): string |
     const pose = STANCES[STANCE_IDS[f.mem.heardPose!]!].name;
     return heard.uid === u.uid ? `내 말에 귀를 세웠다. 받히더라도 ${pose} 자세를 한 번 더 잡으면 알아듣는다` : `${subject(heard.name)} ${pose} 자세를 한 번 더 잡으면 알아듣는다. 그 사람이 받힌다`;
   }
-  if (casts(f, d.sweeps)) return '아무도 말을 걸지 않아 뿔로 모두를 쓸어 친다. 수비로 받는다';
   const pose = asked(b, f);
+  if (casts(f, d.sweeps)) return `뿔로 모두를 쓸어 치니 수비로 받는다${pose ? `. 한 사람이 ${josa(STANCES[pose].name, '으로', '로')} 새로 바꿔 말을 걸어야 다음 턴에 그친다` : ''}`;
   if (!pose) return null;
   const how = `${josa(STANCES[pose].name, '으로', '로')} 새로 바꾼 사람의 말에 귀를 세운다`;
   return b.round <= EARLY ? `${how}. 다음 턴에도 그 자세면 알아듣는다` : `${how}. ${d.words - (f.mem.gauge ?? 0)}마디를 더 알아들으면 주저앉는다`;
@@ -1135,12 +1137,10 @@ export function rolesOf(b: Battle, u: Unit, given: Orders, order: Order): Record
   const orders: Orders = { ...given, [u.uid]: order };
   const mates = living(b, 'ally').filter(canAct);
   const each = (one: (x: Unit) => Role | null): Record<string, Role> => Object.fromEntries(mates.flatMap((x) => ((role) => (role ? [[x.uid, role]] : []))(one(x))));
-  /** 합격기의 짝은 고른 사람과 함께 나선다 */
-  const doing = (x: Unit): Order | undefined => Object.values(orders).find(({ cmd }) => cmd.kind === 'combo' && cmd.mate === x.uid) ?? orders[x.uid];
   switch (rule.kind) {
     case 'race':
       return each((x) => {
-        const o = doing(x);
+        const o = taskOf(orders, x.uid);
         if (x.mem.fore === 1) return { text: '앞', tone: 'plain' };
         return o && turnOf(b, x, o.stance, o.cmd) > turnOf(b, f, f.stance) ? { text: '제침', tone: 'good' } : { text: '뒤', tone: 'plain' };
       });
@@ -1161,7 +1161,7 @@ export function rolesOf(b: Battle, u: Unit, given: Orders, order: Order): Record
       const [beats, line] = [beatsOf(b, f), drummers(b, orders)];
       const sure = settledLine(b, orders);
       return each((x) => {
-        const [at, o] = [line.indexOf(x.uid), doing(x)];
+        const [at, o] = [line.indexOf(x.uid), taskOf(orders, x.uid)];
         const hit = beats[at];
         if (hit === undefined) return null;
         return { nth: at + 1, text: hit ? rule.names.hit : rule.names.rest, tone: !o || !sure ? 'plain' : keeps({ ...x, stance: o.stance }, o.cmd, hit) ? 'good' : 'bad' };
@@ -1177,7 +1177,7 @@ export function poseRole(b: Battle, u: Unit, given: Orders, stance: StanceId, or
   const rule = f && MOBS[f.mob!].rule;
   if (!f || f.mem.down || !poised(u)) return null;
   // 합격기의 짝은 고른 사람과 함께 나서, 자세로 앞뒤가 바뀌지 않는다
-  if (rule?.kind === 'race' && !Object.values(given).some(({ cmd }) => cmd.kind === 'combo' && cmd.mate === u.uid)) {
+  if (rule?.kind === 'race' && !led(given, u)) {
     const ahead = turnOf(b, u, stance, order.cmd) > turnOf(b, f, f.stance);
     return u.mem.fore === 1 ? (ahead ? null : '뒤로') : ahead ? '제침' : null;
   }
@@ -1237,7 +1237,7 @@ export function outcome(b: Battle, u: Unit, given: Orders, order: Order): string
   if (rule?.kind === 'race' && !f!.mem.down && poised(u)) {
     const ahead = turnOf(b, u, order.stance, order.cmd) > turnOf(b, f!, f!.stance);
     if (u.mem.fore === 1) return ahead ? '앞에 그대로 있어 제친 것이 아니다' : '뒤로 빠진다. 다음에 다시 제칠 수 있다';
-    return ahead ? `쥐를 제친다${assailants([{ uid: u.uid, cmd: order.cmd }]).length > 0 && order.cmd.kind !== 'combo' ? `. ${rule.passes}배로 들어간다` : ''}` : '뒤에 남는다';
+    return ahead ? `쥐를 제친다${assailants([{ uid: u.uid, cmd: order.cmd }]).length > 0 && order.cmd.kind !== 'combo' && !(order.cmd.kind === 'attack' && order.stance === 'counter') ? `. ${rule.passes}배로 들어간다` : ''}` : '뒤에 남는다';
   }
   if (rule?.kind === 'deaf' && !f!.mem.down && poised(u)) {
     const numb = deafened(b, f!, { ...given, [u.uid]: order });

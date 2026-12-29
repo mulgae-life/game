@@ -144,7 +144,7 @@ function happen(d: Deed): void {
   if (ahead) {
     revenge(d, hitBy(b, u, before));
     kicked(d);
-    habits(d, done, before);
+    habits(d, crew, done, before);
     weep(b, d.ev);
     bounce(d);
   }
@@ -208,7 +208,7 @@ function revenge({ b, u }: Deed, hit: string[]): void {
 }
 
 /** 덫에 물리고, 맞은 것들이 규칙 그대로 버릇을 부린다. 정해진 만큼 잃는 체력이라 운을 타지 않는다 */
-function habits(d: Deed, done: Command | null, before: number): void {
+function habits(d: Deed, crew: readonly Unit[], done: Command | null, before: number): void {
   const { now, b, u, stance, cmd, ev, onTurn, slip } = d;
   const foes = living(b, 'enemy').map((f) => ({ f, hp: f.hp, acted: f.mem.acted }));
   const { move } = u.mem;
@@ -222,12 +222,15 @@ function habits(d: Deed, done: Command | null, before: number): void {
     trap!.mem.bit = b.round;
     suffer(u, plainDamage(b, trap!, u, trap!.atk * MOB_SKILLS[trait.skill].power, { kind: 'skill' }));
   }
+  const passed = crew.map((x) => x.mem.passed);
+  for (const x of crew) x.mem.passed = b.round;
   aftermath(b, ev, u, before);
+  crew.forEach((x, i) => (x.mem.passed = passed[i]!));
   u.mem.move = move!;
   for (const { f, hp, acted } of foes) {
     f.mem.acted = acted!;
     if (f.hp !== hp) onTurn.set(f.uid, Math.max(0, (onTurn.get(f.uid) ?? hp) - (hp - f.hp)));
-    if (f.hp <= 0 && !slip.has(f.uid)) slip.set(f.uid, 1 - leads(now, u, stance, cmd, f));
+    if (f.hp <= 0) slip.set(f.uid, Math.max(slip.get(f.uid) ?? 0, 1 - leads(now, u, stance, cmd, f)));
   }
 }
 /** 먼저 움직인 조랑말을 가까이서 친 사람이 걷어차인다 */

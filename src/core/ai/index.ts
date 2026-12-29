@@ -89,7 +89,7 @@ const shakenOff = (v: View): number => v.acting.reduce((n, f) => n + (f.mem.latc
 /** 이 자세로 이 일을 할 때의 값어치 */
 function score(v: View, idea: Idea, stance: StanceId): number {
   // 반격 자세로는 기본 공격 대신 기다렸다가 되받아친다. 칼에 바른 독도 묻지 않고, 되받아 맞을 것도 없다
-  const i = stance === 'counter' && idea.cmd.kind === 'attack' ? { ...idea, hits: [], gain: 0, draws: 0 } : idea;
+  const i = stance === 'counter' && idea.cmd.kind === 'attack' ? { ...idea, hits: [], gain: 0, draws: 0, haste: [] } : idea;
   // 턴 끝에 떨어지는 것은 자세와 상관없이 들어간다
   const deal = i.later ? 1 : dealOf(v, stance, i.cmd);
   const aim = 'target' in i.cmd ? i.cmd.target : undefined;

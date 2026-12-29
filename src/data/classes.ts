@@ -176,7 +176,7 @@ export const SPIRITS = {
   bighand: A({ cls: 'taoist', icon: 'spirit_bighand', name: '큰손', by: 0.6, desc: '싸울 때 떡과 식혜를 꺼내면 모두에게 돌아간다. 한 사람 몫은 {by%}이고, 혼자면 온전히 듣는다.' }),
   longeye: A({ cls: 'warrior', icon: 'spirit_longeye', name: '잊지 않는 눈', by: 0.25, desc: '지난 턴에 나를 때린 적을 치면 {by%} 더 아프게 때린다. 합격기에는 실리지 않는다.' }),
   skipthree: A({ cls: 'rogue', icon: 'spirit_skipthree', name: '빼먹은 셋', by: 1, desc: '선공 자세로 적을 때린 턴이 끝나면, 기다리던 기술이 모두 {by}턴 더 빨리 돌아온다' }),
-  cudchew: A({ cls: 'mage', icon: 'spirit_cudchew', name: '되새김', by: 0.8, desc: '기술로 적을 때린 다음 턴에 쉬면, 맞았던 적이 그 피해의 {by%}를 한 번 더 입는다' }),
+  cudchew: A({ cls: 'mage', icon: 'spirit_cudchew', name: '되새김', by: 0.8, desc: '기술로 적을 때린 다음 턴에 쉬면, 맞았던 적이 그 피해의 {by%}를 한 번 더 입는다. 별똥별과 합격기는 되새기지 않는다.' }),
   offbeat: A({ cls: 'taoist', icon: 'spirit_offbeat', name: '한 박자 먼저', by: 0.2, desc: '치지 않는 일을 하면, 바로 다음에 나선 동료의 공격이 {by%} 더 아프다. 합격기에는 실리지 않는다.' }),
 } satisfies Record<SpiritId, SpiritDef>;
 export const SPIRIT_IDS = Object.keys(SPIRITS) as SpiritId[];

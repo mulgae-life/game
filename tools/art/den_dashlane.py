@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from boss_kit import Big, finish, plug, polar
-from den_ballalley import grow
+from den_ballalley import grow, inspect
 from den_trickfair import flow, tape
 from den_yarnyard import blob, cord, drop, look, over, part, slab, star, streak
 from mob_kit import WHITE, Pt, Ramp, paint, spline
@@ -343,7 +343,6 @@ def fishjerky(f: int) -> Big:
 
 # ================================================================ 쌀가마
 SACK = [PAPER[0], PAPER[1], PAPER[2], PAPER[3]]
-SACK_DARK = [DIRT[1], DIRT[2], PAPER[0], PAPER[1]]
 HEMP = [DIRT[0], DIRT[1], DIRT[2], DIRT[3]]
 RICE = [IV[2], IV[3], WHITE]
 SEYE = {
@@ -1105,7 +1104,7 @@ def rat_ear(a: Rig, x: float, y: float, deg: float, far: bool = False) -> None:
         a.fill(m & bowl(-1.6), PINK[3])
 
 
-def maw(a: Rig, drop_: float, tongue: Sequence[Pt] | None = None) -> None:
+def maw(a: Rig, drop_: float) -> None:
     """벌린 입. 머리보다 먼저 그려 아래턱만 드러난다"""
     k = drop_
     part(a, [(8, 9), (-2, 12 + k * 0.8), (-14, 14 + k), (-21, 12.6 + k)], [4.6, 4.4, 3.8, 3], MILK[:4])
@@ -1391,16 +1390,6 @@ def gallery(out: Path, mobs: Image.Image, big: Image.Image, icon: Image.Image) -
     dark = np.array(one)
     dark[dark[:, :, 3] > 0] = rgba(INK)
     preview(Image.fromarray(dark, "RGBA"), out / "silhouette.png", 1, IV[2])
-
-
-def inspect(name: str, cv: Cv, foot: int, hang: int = 0) -> None:
-    """반투명, 가장자리 잘림, 발바닥 높이를 본다. hang은 떠 있어도 되는 높이"""
-    px = np.array(cv.im)
-    assert set(np.unique(px[:, :, 3])) <= {0, 255}, f"{name}: 반투명"
-    edge = np.concatenate([px[0], px[-1], px[:, 0], px[:, -1]])
-    assert not ((edge[:, 3] > 0) & (edge != rgba(INK)).any(-1)).any(), f"{name}: 가장자리 잘림"
-    low = int(np.nonzero(px[:, :, 3])[0].max())
-    assert foot - hang <= low <= foot, f"{name}: 발바닥 {low}, 기대 {foot}"
 
 
 def main() -> None:

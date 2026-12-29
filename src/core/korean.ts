@@ -25,6 +25,10 @@ export const listed = (names: readonly string[]): string => (names.length === 2 
 /** 그 가운데 어느 것이든 된다는 뜻으로 잇는다 */
 export const either = (names: readonly string[]): string => (names.length === 2 ? `${josa(names[0]!, '이나', '나')} ${names[1]}` : names.join(', '));
 
+const COUNTS = ['한', '두', '세', '네', '다섯'];
+/** 개, 판, 마리처럼 세는 말 앞에 오는 수 */
+export const counted = (n: number): string => COUNTS[n - 1] ?? digits(n);
+
 /** 문장을 마침표로 맺는다 */
 export const ended = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 /** 짧은 설명을 맺는다. 한 문장이면 그대로 두고, 둘부터는 끝에도 마침표를 찍는다 */

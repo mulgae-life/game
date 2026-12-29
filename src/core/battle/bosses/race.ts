@@ -5,11 +5,12 @@ import type { Battle, Unit } from '../../types';
 import { stepped } from '../deeds';
 import { foeAct, shape, takeStance } from '../foes';
 import { has, living } from '../state';
+import { turnOf } from '../turn';
 import { casts, gauge, getsUp, improvise, intend, lieDown, slump, type BossRule } from './rule';
 
 /** 숨을 고르는 모습과 뻗은 모습 */
 const FORMS = { rest: 1, down: 2 };
-/** 같은 걸음을 잇달아 걷는 턴의 끝 */
+/** 같은 걸음은 이만큼의 턴까지만 이어진다 */
 const STRIDE = 2;
 
 /** 먼저 뛰는 왕. 뒤에 있던 사람이 먼저 움직여 제쳐야 따라잡는다. 앞에 나선 사람은 한 번 뒤처져야 다시 제칠 수 있다 */
@@ -19,6 +20,11 @@ export const race = (d: Race): BossRule => ({
 
   begin(_b, u) {
     u.mem.gauge = d.starts;
+  },
+
+  // 누가 도중에 얼려도 이번 턴의 차례는 그대로다. 예상 피해가 그것을 읽는다
+  opens(b, u) {
+    Object.assign(u.mem, { setOff: turnOf(b, u, u.stance), setOffAt: b.round });
   },
 
   plan(b, ev, u) {

@@ -674,22 +674,21 @@ def knot(a: Rig, tails: float) -> None:
     a.line([(24, -26), (26, -22)], APRON[0])
 
 
-def hood(a: Rig, slip: float = 0) -> None:
+def hood(a: Rig) -> None:
     """이마에 질끈 두른 흰 두건"""
-    m = slab(a, [(-27, -11 + slip), (-27, -19 + slip), (-19, -28), (-4, -33), (12, -31.6), (23, -25), (28, -15), (27, -11), (14, -15), (-2, -16.6), (-17, -15 + slip * 0.6)], APRON, 9, True, 0.16)
+    m = slab(a, [(-27, -11), (-27, -19), (-19, -28), (-4, -33), (12, -31.6), (23, -25), (28, -15), (27, -11), (14, -15), (-2, -16.6), (-17, -15)], APRON, 9, True, 0.16)
     # 이마를 조인 자리에서 정수리로 퍼지는 주름
     for q in ([(24, -17), (14, -22), (2, -24)], [(25, -19), (17, -26), (8, -29)], [(22, -14.6), (8, -18.6), (-8, -19.6)]):
         a.fold(q, m, APRON, 1.1)
-    for q in ([(-24, -15 + slip), (-16, -20), (-6, -22)],):
+    for q in ([(-24, -15), (-16, -20), (-6, -22)],):
         a.fold(q, m, APRON, 0.9)
     # 옥빛 단
-    lx, ly = local(a)
     low = m & ~np.roll(m, -2, 0)
     a.fill(low, TEAL[2])
     a.fill(low & np.roll(low, -1, 0), TEAL[3])
 
 
-def muzzle(a: Rig, mouth: str, puffed: float = 0) -> None:
+def muzzle(a: Rig, mouth: str) -> None:
     """주둥이. 볼록한 두 뺨과 분홍 코, 앞니 둘"""
     if mouth in ("shout", "wail", "gasp"):
         big = mouth != "gasp"
@@ -723,7 +722,7 @@ def muzzle(a: Rig, mouth: str, puffed: float = 0) -> None:
         a.line([(x0, y0), (x1, y1)], STEEL[2])
 
 
-def hare_head(a: Rig, x: float, y: float, rot: float, gaze: str, mouth: str, ears: tuple[float, float] | None = (0, 0), slip: float = 0, tails: float = 0, stuffed: float = 0, bend: float = 0) -> None:
+def hare_head(a: Rig, x: float, y: float, rot: float, gaze: str, mouth: str, ears: tuple[float, float] | None = (0, 0), tails: float = 0, stuffed: float = 0, bend: float = 0) -> None:
     """왕의 머리. (x, y)는 두 눈의 가운데. ears는 (먼 귀, 가까운 귀)가 들린 각도. 비우면 얼굴을 가린다.
     stuffed는 떡을 문 볼이 부푼 만큼"""
     a.push(rot, (0, 0), (x, y))
@@ -749,7 +748,7 @@ def hare_head(a: Rig, x: float, y: float, rot: float, gaze: str, mouth: str, ear
     if gaze != "brace":
         a.limb([(-22.6, -7.4 - up), (-18, -10.8 - up), (-13, -12.4 - up)], [0.9, 1.2, 0.8], [STEEL[1]])
         a.limb([(2, -13 - up), (8, -11.6 - up), (15, -7.4 - up)], [0.8, 1.2, 0.9], [STEEL[1]])
-    hood(a, slip)
+    hood(a)
     if ears:
         lop(a, 1, 23, -17, ears[1], bend)
     else:
@@ -841,7 +840,7 @@ def culotte(a: Rig, pts: Sequence[Pt], pleats: Sequence[Sequence[Pt]], far: bool
         a.fold(q, m, JADE, 1.4)
 
 
-def torso(a: Rig, puffed: float = 0) -> None:
+def torso(a: Rig) -> None:
     """옅은 노란 저고리와 옥빛 고름, 앞치마 끈"""
     m = slab(a, [(60, 92), (76, 88), (93, 91), (101, 100), (102, 114), (98, 123), (60, 123), (54, 112), (54, 100)], JOGORI, 13, True, 0.04)
     for q in ([(94, 102), (91, 112), (93, 121)], [(60, 106), (63, 114), (60, 121)]):

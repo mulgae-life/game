@@ -94,8 +94,8 @@ export const undrained = (b: Battle, f: Unit): boolean => isLordly(f.mob) || b.y
 export function tinge(b: Battle, who: readonly Unit[], cmd: Command): void {
   const elem = elemOf(cmd);
   if (elem && who.some((u) => !u.arts.includes('mimicry'))) b.hue = elem;
-  // 치지 않는 일로 다음 사람에게 박자를 넘긴다
-  for (const u of who) if (u.arts.includes('offbeat') && !assails(cmd)) u.mem.cue = b.round;
+  // 치지 않는 일로 다음 사람에게 박자를 넘긴다. 합격기의 짝이 넘기는 것도 먼저 나선 사람에게 적는다
+  if (!assails(cmd) && who.some((u) => u.arts.includes('offbeat'))) who[0]!.mem.cue = b.round;
 }
 /** 동료가 마지막으로 쓴 기술에서 흉내 낸 속성. 재주가 없거나 아직 아무도 속성을 쓰지 않았으면 없다 */
 export const borrowed = (b: Battle, u: Unit): Elem | undefined => (u.arts.includes('mimicry') && b.hue) || undefined;

@@ -245,7 +245,30 @@ describe('호랑나비의 팔랑팔랑', () => {
   });
 });
 
+describe('날려 가는 때와 돌아오는 때', () => {
+  it('모두를 때리는 합격기에도 날려 간다', () => {
+    const b = yard(['swallowtail', 'ricelog'], ['warrior', 'mage']);
+    b.momentum = 100;
+    const ev = turn(b, { warrior: does({ kind: 'combo', combo: 'flamesword', mate: 'mage', target: foe(b, 1).uid }) });
+    expect([sum(damage(ev, foe(b))), sum(damage(ev, foe(b, 1))) > 0]).toEqual([0, true]);
+  });
+  it('바로 돌아온 나비는 다음 턴을 쉬지 않는다', () => {
+    const b = yard(['swallowtail', 'ricelog'], ['mage']);
+    frail(foe(b, 1));
+    turn(b, { mage: cast(hero(b, 'mage'), 'thunder') });
+    expect([foe(b).status.under, foe(b).plan?.kind === 'idle']).toEqual([undefined, false]);
+  });
+});
+
 describe('가래떡의 늘어나기', () => {
+  it('늦게 떨어진 별이 마저 당겨도 끊어진다', () => {
+    const b = yard(['ricelog', 'crescent'], ['warrior', 'mage']);
+    const u = foe(b);
+    still(b, { mage: cast(hero(b, 'mage'), 'meteor') });
+    const ev = still(b, { warrior: hit(u) });
+    expect(damage(ev, u)).toContain(share(u, TRAITS.dough.by));
+    expect(u.mem.taut).toBe(0);
+  });
   it('가까이와 멀리서 함께 맞으면 뚝 끊어진다', () => {
     const b = yard(['ricelog'], ['warrior', 'mage']);
     const u = foe(b);
@@ -347,6 +370,33 @@ describe('모범생의 모두 따라 하기', () => {
   });
 });
 
+describe('모범생을 따라 하지 못하는 때', () => {
+  it('겁먹거나 무너진 적은 자세를 잡지 못한다', () => {
+    for (const s of ['fear', 'broken'] as const) {
+      const b = yard(['topstudent', 'ricelog'], ['warrior']);
+      foe(b, 1).status[s] = 9;
+      const seen = new Set<StanceId>();
+      for (let i = 0; i < 8; i++) {
+        turn(b);
+        seen.add(foe(b, 1).stance);
+      }
+      expect([...seen], s).toEqual(['normal']);
+    }
+  });
+  it('굳혀도 흐트러진다', () => {
+    const b = yard(['topstudent', 'ricelog'], ['mage']);
+    queue(hero(b, 'mage'));
+    expect(said(turn(b, { mage: cast(hero(b, 'mage'), 'shock', foe(b)) }))).toContain('흐트러졌다');
+  });
+  it('모두 반격을 들어도 어느 줄인지는 늘 알린다', () => each((seed) => {
+    const b = yard(['ricelog', 'skyrope', 'topstudent'], ['warrior'], seed);
+    for (let i = 0; i < 10; i++) {
+      expect(foe(b, 1).tell?.text).toBe(foe(b, 1).form === 1 ? '썩은 줄이다' : '튼튼한 줄이다');
+      turn(b);
+    }
+  }));
+});
+
 describe('떡메의 쿵더쿵', () => {
   /** 내리찍으려고 겨눈 사람 */
   const aimed = (b: Battle): ClassId => foe(b).tell!.target as ClassId;
@@ -433,6 +483,20 @@ describe('초승달의 이지러뜨리기', () => {
 });
 
 describe('토기의 조각', () => {
+  it('제 차례 전에 되받아쳐 깨뜨렸으면, 하려던 일은 마치고 다음 턴 하나만 쉰다', () => {
+    const b = yard(['claypot', 'stonemortar'], ['warrior', 'mage']);
+    const [u, x] = foes(b) as [Unit, Unit];
+    frail(u);
+    Object.assign(u, { stance: 'normal', plan: { kind: 'attack', target: 'warrior' }, tell: null });
+    Object.assign(x, { stance: 'normal', plan: { kind: 'idle' } });
+    const acts = [cast(hero(b, 'warrior'), 'pierce', x, 1, 'counter'), hit(x), hit(x)].map((o) => damage(turn(b, { warrior: o }), x).length > 0);
+    expect([u.hp, acts]).toEqual([0, [true, false, true]]);
+  });
+  it('마지막 적을 깨뜨려 이겼으면 주울 것이 없다', () => {
+    const b = yard(['claypot'], ['warrior']);
+    const ev = still(b, { warrior: hit(frail(foe(b))) });
+    expect([b.over, said(ev).includes('조각을 주워야')]).toEqual(['win', false]);
+  });
   it('깨뜨린 사람은 다음 턴에 나서지 못하고, 그다음 턴에는 나선다', () => {
     const b = yard(['claypot', 'stonemortar'], ['warrior', 'mage']);
     const [u, x] = foes(b) as [Unit, Unit];

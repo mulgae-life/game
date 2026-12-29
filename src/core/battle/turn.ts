@@ -34,6 +34,11 @@ export function turnOf(b: Battle, u: Unit, stance: StanceId, cmd?: Command): num
   return b.law?.id === 'slow' ? -n : n;
 }
 
+/** 이 사람이 맡은 일. 합격기의 짝은 고른 사람과 함께 나선다 */
+export const taskOf = (orders: Record<string, Order>, uid: string): Order | undefined => Object.values(orders).find(({ cmd }) => cmd.kind === 'combo' && cmd.mate === uid) ?? orders[uid];
+/** 맡은 일에 나설 때의 빠르기 */
+export const paceOf = (b: Battle, orders: Record<string, Order>, uid: string): number => ((o) => turnOf(b, unitOf(b, uid), o?.stance ?? 'normal', o?.cmd))(taskOf(orders, uid));
+
 /** 이 명령대로 움직이는 차례. 명령을 정하지 않은 사람은 보통 자세로 친다 */
 const speedOf = (b: Battle, orders: Record<string, Order>, u: Unit): number => turnOf(b, u, (poised(u) && orders[u.uid]?.stance) || 'normal', orders[u.uid]?.cmd);
 /** 이 명령대로면 우리가 움직일 차례 */
@@ -59,5 +64,5 @@ export function marchOf(b: Battle, orders: Record<string, Order>): Deed[] {
     return cmd.kind === 'combo' ? [{ uid, cmd }, { uid: cmd.mate, cmd }] : [{ uid, cmd }];
   });
 }
-/** 이 명령대로면 이 적보다 먼저 나설 일 */
-export const marchBefore = (b: Battle, orders: Record<string, Order>, f: Unit): Deed[] => marchOf(b, orders).filter(({ uid }) => speedOf(b, orders, unitOf(b, uid)) > turnOf(b, f, f.stance));
+/** 이 명령대로면 이 적보다 먼저 나설 일. 빠르기가 같으면 우리가 먼저다 */
+export const marchBefore = (b: Battle, orders: Record<string, Order>, f: Unit): Deed[] => marchOf(b, orders).filter(({ uid }) => speedOf(b, orders, unitOf(b, uid)) >= turnOf(b, f, f.stance));

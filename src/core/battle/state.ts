@@ -157,7 +157,7 @@ export function placed(b: Battle, f: Unit): Unit | undefined {
 /** 한 줄만 보는 적이 이번 턴에 보고 있는 줄의 사람들 */
 export const watchedRow = (u: Unit, list: Unit[]): Unit[] => list.filter((x) => x.row === u.mem.side);
 
-/** 적의 버릇이 닿는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노리고, 이름을 부르는 적은 뒷줄에 있어도 찾아간다. 달빛을 따라가는 왕과 한 사람하고만 겨루는 왕, 흉이던 사람을 노리는 왕, 끝장을 보려는 적은 그 사람이 뒷줄에 있어도 가서 친다. 바람개비는 보고 있는 줄만 친다 */
+/** 적의 버릇이 닿는 쪽. 앞을 못 보는 적은 숨은 사람도 제 편도 가리지 않고 가까이 있는 것을 문다. 뛰어넘는 적은 뒷줄부터 노리고, 이름을 부르는 적은 뒷줄에 있어도 찾아간다. 달빛을 따라가는 왕과 한 사람하고만 겨루는 왕, 흉이던 사람을 노리는 왕, 말을 건 사람을 들이받는 왕, 떡을 달라고 짚은 사람을 덮치는 왕, 끝장을 보려는 적, 가장 온전한 사람을 무는 적은 그 사람이 뒷줄에 있어도 가서 친다. 바람개비는 보고 있는 줄만 친다 */
 export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const trait = traitOf(u)?.id;
   const rule = u.mob && MOBS[u.mob].rule?.kind;

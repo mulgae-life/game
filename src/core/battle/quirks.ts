@@ -7,7 +7,7 @@ import type { Battle, BattleEvent, Command, SkillId, StanceId, TraitId, Unit } f
 import { fall, hurt, lose, shovers, tipped, topplers } from './damage';
 import { shape } from './foes';
 import { stun } from './heroes';
-import { buried, canAct, clearStatus, has, hitters, living, reachable, rests, seatOf, seated, setStatus, skillNo, traitOf, unitOf } from './state';
+import { buried, canAct, clearStatus, has, hitters, living, poised, reachable, rests, seatOf, seated, setStatus, skillNo, traitOf, unitOf } from './state';
 
 // 한 사람이 할 일을 다 마친 뒤와 턴이 끝날 때, 맞은 자리에서 벌어지는 성질들. 동료의 판단도 이 함수들로 앞날을 그려 본다
 
@@ -121,8 +121,7 @@ export const roused = (b: Battle, x: Unit): Unit[] => mates(b, x).filter((m) => 
 function ring(b: Battle, ev: BattleEvent[], x: Unit, by: Unit): void {
   rouseCrew(b, ev, x);
   const list = roused(b, x);
-  // 길동무는 싸움터에 자리가 없다
-  if (list.length === 0 || by.side !== 'ally' || seatOf(b, by) === 0) return;
+  if (list.length === 0) return;
   quirk(ev, x, 'clatter', `${josa(x.name, '이', '가')} 딸랑딸랑 울렸다! 모두 ${by.name}에게 덤빈다.`, 'bad');
   for (const m of living(b, 'ally')) if (m !== by && m.mem.rang === b.round) clearStatus(b, ev, m, 'marked');
   by.mem.rang = b.round;
@@ -218,7 +217,8 @@ export const trapFor = (b: Battle, u: Unit): Unit | undefined => (isBoss(u.mob) 
 /** 막 덤빈 것이 덫에 물린다 */
 export function trapped(b: Battle, ev: BattleEvent[], u: Unit, at: number, cmd: Command | null): void {
   if (u.hp <= 0 || u.gone || !(u.side === 'ally' ? lunges(cmd) : pounced(ev, at, u))) return;
-  const [trap, trait] = [trapFor(b, u), traitOf(trapFor(b, u) ?? u)];
+  const trap = trapFor(b, u);
+  const trait = trap && traitOf(trap);
   if (!trap || trait?.id !== 'snap') return;
   trap.mem.bit = b.round;
   shape(ev, trap, 1);
@@ -257,7 +257,7 @@ export function tidy(b: Battle, ev: BattleEvent[]): void {
 /** 자세를 들던 것이 쓰러지거나 굳으면 따라 하던 것들이 흐트러진다 */
 function slacken(b: Battle, ev: BattleEvent[]): void {
   const list = living(b, 'enemy').filter((x) => x.mem.drilled === b.round);
-  if (list.length === 0 || list.some((x) => traitOf(x)?.id === 'drill' && minds(x))) return;
+  if (list.length === 0 || living(b, 'enemy').some((x) => traitOf(x)?.id === 'drill' && minds(x))) return;
   for (const x of list) {
     delete x.mem.drilled;
     if (!minds(x) || x.mem.acted === b.round) continue;
@@ -266,11 +266,12 @@ function slacken(b: Battle, ev: BattleEvent[]): void {
   ev.push({ t: 'log', text: '따라 하던 자세가 흐트러졌다', tone: 'good' });
 }
 
-/** 깨뜨린 사람이 조각을 줍는다. 다음 턴까지다 */
+/** 깨뜨린 사람이 조각을 줍는다. 다음 턴까지다. 제 차례 전에 되받아쳐 깨뜨렸으면 이번 턴의 일은 마치고 줍는다 */
 function gatherUp(b: Battle, ev: BattleEvent[]): void {
+  if (living(b, 'enemy').length === 0) return;
   for (const x of b.units) {
     const who = seated(b, x.mem.broke);
-    if (!who) continue;
+    if (!who || who.mem.passed !== b.round) continue;
     delete x.mem.broke;
     if (who.hp <= 0 || has(who, 'vajra') || has(who, 'steady')) continue;
     who.mem.sweeps = b.round;
@@ -283,7 +284,10 @@ function gatherUp(b: Battle, ev: BattleEvent[]): void {
 function flutterBack(b: Battle, ev: BattleEvent[]): void {
   const all = living(b, 'enemy');
   if (all.length === 0 || !all.every((x) => traitOf(x)?.id === 'waft' && has(x, 'under'))) return;
-  for (const x of all) clearStatus(b, ev, x, 'under');
+  for (const x of all) {
+    delete x.mem.rests;
+    clearStatus(b, ev, x, 'under');
+  }
 }
 
 // ───────── 모두 할 일을 정한 뒤 ─────────
@@ -311,11 +315,11 @@ export function connive(b: Battle, ev: BattleEvent[]): void {
   const pose = pick(b.rng, POSES.filter((p) => POSES.indexOf(p) !== head.mem.held));
   head.mem.held = POSES.indexOf(pose);
   for (const x of foes) {
-    if (!minds(x) || isBoss(x.mob) || x.charging || !x.plan || x.plan.kind === 'idle' || x.plan.kind === 'charge' || x.plan.kind === 'flee') continue;
+    if (!minds(x) || !poised(x) || isBoss(x.mob) || x.charging || !x.plan || x.plan.kind === 'idle' || x.plan.kind === 'charge' || x.plan.kind === 'flee') continue;
     x.mem.drilled = b.round;
     x.stance = pose;
-    // 기다렸다 되받아치는 동안에는 기술을 쓰지 못한다
-    if (pose === 'counter' && x.plan.kind === 'skill') Object.assign(x, { plan: { kind: 'attack' }, tell: null });
+    // 기다렸다 되받아치는 동안에는 기술을 쓰지 못한다. 줄을 알리는 말은 남긴다
+    if (pose === 'counter' && x.plan.kind === 'skill') Object.assign(x, { plan: { kind: 'attack' }, tell: x.tell && (x.mem.hung || traitOf(x)?.id === 'hoist') ? { text: x.tell.text, tone: x.tell.tone } : null });
   }
   head.tell = { text: CALLS[pose]!, tone: 'warn' };
 }
@@ -332,6 +336,9 @@ export function windDown(b: Battle, ev: BattleEvent[]): void {
       lose(b, ev, x, x.maxHp * TRAITS.snap.at);
     }
     if (id === 'dough') {
+      // 늦게 떨어진 별이나 길동무가 마저 당겼을 수 있다
+      sever(b, ev, x);
+      if (x.hp <= 0) continue;
       x.mem.taut = Number(tugged(b, x) > 0 && tugged(b, x) !== BOTH && canAct(x));
       shape(ev, x, x.mem.taut);
     }
