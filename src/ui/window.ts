@@ -5,10 +5,12 @@ interface Options<T> {
   /** 창 안을 채운다. close를 부르면 창이 닫히고 그 값이 돌아온다 */
   fill: (close: (v: T) => void) => Child[];
   /** 귀퉁이의 단추, 창 바깥, Esc, 뒤로 가기로 닫을 때의 값. 없으면 닫을 수 없는 창이다 */
-  escape?: { value: T };
+  escape?: { value: T; /** 이 동안에는 닫지 않는다 */ held?: () => boolean };
   cls?: string;
   /** 여는 소리. 적지 않으면 창 여는 소리가 난다 */
   sound?: string | null;
+  /** 단추가 창을 닫기 전에 되돌리기 어려운 일을 벌인다. 연달아 누르던 것이 단추에 닿지 않게 한다 */
+  firm?: boolean;
   /** 이 창을 여는 글쇠들. 한 번 더 누르면 닫힌다 */
   keys?: readonly string[];
 }
@@ -44,7 +46,7 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       ok(v);
     };
     const leave = (): void => {
-      if (!o.escape) return;
+      if (!o.escape || o.escape.held?.()) return;
       uiSound('close');
       close(o.escape.value);
     };
@@ -70,6 +72,7 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
       e.stopPropagation();
       leave();
     });
+    if (o.firm) box.addEventListener('click', (e) => performance.now() - opened < GUARD && (e.preventDefault(), e.stopPropagation()), true);
     roam(box);
     // 초점이 글 안에 있으면 브라우저가 굴리지만, 닫는 단추처럼 글 밖에 있으면 아무 일도 하지 않는다
     box.addEventListener('keydown', (e) => {
@@ -85,7 +88,7 @@ export function openWindow<T>(o: Options<T>): Promise<T> {
     document.body.append(box);
     box.showModal();
     if (o.sound !== null) uiSound(o.sound ?? 'open');
-    (['[autofocus]', '.btn.main', '.window-shut'].map((q) => box.querySelector<HTMLElement>(q)).find((x) => x) ?? box).focus({ preventScroll: true });
+    ((o.firm ? [] : ['[autofocus]', '.btn.main', '.window-shut']).map((q) => box.querySelector<HTMLElement>(q)).find((x) => x) ?? box).focus({ preventScroll: true });
     // 권하는 단추가 아래쪽에 있어도 창은 맨 위부터 보인다. 브라우저는 autofocus가 붙은 단추까지 굴려 놓는다
     body.scrollTop = 0;
   });

@@ -14,25 +14,38 @@ import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { guideWindow } from '../ui/guideWindow';
 import { heroWindow } from '../ui/heroWindow';
 import { journalWindow } from '../ui/journalWindow';
-import { characterWindow, fetching, nameWindow, opening, slotWindow, type Loading, type NewHero } from '../ui/loginWindows';
+import { characterWindow, fetching, nameWindow, opening, slotWindow, type Loading, type NewHero, type SlotNote } from '../ui/loginWindows';
 import { menuWindow, tuneWindow, type Desk } from '../ui/menuWindow';
 import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
-import { TitleScreen, type TitlePick } from '../ui/titleScreen';
+import { TitleScreen, type TitlePick, type TitleView } from '../ui/titleScreen';
 import { receiveWindow, sendWindow } from '../ui/transferWindows';
 import { dress, onDensity } from '../ui/dress';
 import { snack } from '../ui/snack';
 import { dismissTop, haltWindow } from '../ui/window';
 import { Stage } from '../view/Stage';
+import { AccountDesk } from './AccountDesk';
 import { stayAwake } from './awake';
 import { guardBack } from './back';
+import { Cloud, type Met, type Moved } from './cloud';
 import { Ending } from './Ending';
 import { Fight } from './Fight';
 import type { Host } from './host';
-import { canSave, claim, clearRun, hasShelved, loadRuns, markRecent, saveRun, slotToResume, taken } from './storage';
+import { canSave, claim, clearRun, hasShelved, loadRun, loadRuns, markRecent, runText, saveRun, slotToResume, taken } from './storage';
 import { Story } from './Story';
 import { packRun, unpackRun } from './transfer';
 import { Walk } from './Walk';
+
+/** 이어서 하기 전에 서버와 맞추는 것을 기다리는 시간(ms). 넘으면 기기의 저장으로 한다 */
+const HOLD = 3000;
+/** 하던 칸을 서버에 묻지 못했을 때 다시 묻는 간격(ms)과 횟수. 깨어난 직후에는 첫 물음이 끊기기도 한다 */
+const [AGAIN, AGAINS] = [4000, 3];
+/** 다른 기기가 하던 칸을 바꿔 판을 멈출 때의 제목과 글 */
+const MOVED: Record<Moved, [string, string]> = {
+  ahead: ['다른 기기에서 이어서 했다', '이 캐릭터를 다른 기기에서 이어서 했다. 다시 열면 그 뒤부터 한다.'],
+  torn: ['두 기기에서 이어서 했다', '이 캐릭터를 다른 기기에서도 이어서 했다. 다시 열고 어느 쪽을 이을지 고른다.'],
+  gone: ['다른 기기에서 지웠다', '이 캐릭터를 다른 기기에서 지웠다. 다시 열면 남은 캐릭터가 나온다.'],
+};
 
 const KEY_DIR: Record<string, Dir> = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 
@@ -57,6 +70,18 @@ export class Game implements Host {
   private loaded: Loading = { share: 0, cut: false };
   /** 이 창의 표 */
   private readonly tab = Math.random().toString(36).slice(2);
+  private readonly cloud = new Cloud(this.tab);
+  private readonly accounts = new AccountDesk(this.cloud, { redraw: () => this.redraw(), wait: (what) => this.title?.wait(what) });
+  /** 첫 화면에서 서버와 맞추는 일 */
+  private meeting: Promise<Met> | null = null;
+  /** 칸을 고쳐도 되는 맞추기. 기다리다 그만두면 비워, 늦게 온 답이 칸을 바꾸지 않게 한다 */
+  private turn: object | null = null;
+  /** 첫 화면에서 고른 일을 하는 중. 다 할 때까지 다른 단추를 받지 않는다 */
+  private holding = false;
+  /** 첫 화면에 그려 둔 것이 낡았다 */
+  private stale = false;
+  /** 싸우는 동안 다른 기기가 이 칸을 이어서 한 것을 알았다 */
+  private stray = false;
   /** 다른 창에 자리를 내주었거나 화면을 잃어 더 이어 갈 수 없다 */
   private halted = false;
   private title: TitleScreen | null = null;
@@ -105,10 +130,15 @@ export class Game implements Host {
     const eye = window.visualViewport;
     eye?.addEventListener('resize', () => document.documentElement.classList.toggle('zoomed', eye.scale > 1.01));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && !this.fight.live) this.save();
+      if (!document.hidden) return this.back();
+      if (!this.fight.live) this.save();
+      // 닫히는 화면이 보낼 수 있는 양에는 끝이 있어 하던 칸부터 보낸다
+      for (const s of this.cloud.unsent.sort((a, b) => Number(b === this.slot) - Number(a === this.slot))) this.cloud.part(s);
     });
-    // 다른 창이 같은 칸을 이어서 하는 순간 알아챈다
-    window.addEventListener('storage', () => this.yields());
+    this.cloud.onStray = (slot) => {
+      if (this.now && slot === this.slot) void this.look();
+    };
+    window.addEventListener('storage', () => this.heed());
     window.setInterval(() => this.second(), 1000);
     onStill(() => this.settle());
     guardBack({ undo: () => dismissTop() || (this.fight.live && this.shell.battle.asking && this.shell.battle.stepBack()), warn: (ms) => this.warn(ms) });
@@ -124,35 +154,150 @@ export class Game implements Host {
     this.shell.setMode('title');
     this.shell.setDark(false);
     this.sound.music('title');
+    this.cloud.follow();
     this.title?.close();
-    this.title = new TitleScreen(isCalm(this.settings), (p) => void this.choose(p));
-    const saves = loadRuns();
+    this.title = new TitleScreen(isCalm(this.settings), (p) => void this.pick(p));
+    this.title.open(this.shell.root, this.view());
+    void this.meet();
+  }
+
+  /** 다시 보인다. 가려져 있던 동안 다른 기기에서 했을 수 있다 */
+  private back(): void {
+    if (this.now) return void this.look();
+    if (!this.title || this.title.root.inert) return;
+    // 창이 떠 있으면 닫힌 뒤에 맞춘다
+    this.turn = null;
+    if (!this.holding) void this.meet();
+  }
+
+  /** 다른 창이 칸이나 계정을 바꾸는 순간 알아챈다. 고른 일을 하는 중이면 다 한 뒤에 본다 */
+  private heed(): void {
+    if (this.now) {
+      this.cloud.renew();
+      this.yields();
+      return;
+    }
+    this.stale = true;
+    if (!this.holding && this.title && !this.title.root.inert) this.follow();
+  }
+  /** 다른 창에서 바꾼 것을 첫 화면에 옮긴다. 로그인이 달라졌으면 서버와도 맞춘다 */
+  private follow(): void {
+    if (this.cloud.follow()) void this.redraw();
+    else if (this.stale) this.paint();
+  }
+
+  /** 지금 열 수 있는 판. 새 판에서 한 저장이 있는 칸은 빼 둔다 */
+  private runs(): (Run | null)[] {
+    return loadRuns().map((run, slot) => (this.cloud.locked(slot) ? null : run));
+  }
+
+  private view(): TitleView {
+    const saves = this.runs();
+    const { standing } = this.accounts;
     const app = inApp();
     const warn = !canSave() ? '이 창에서는 저장이 되지 않는다. 이어서 하려면 보통 창으로 연다.'
       : hasShelved() ? '전에 하던 캐릭터는 지금 판과 맞지 않아 열 수 없다. 따로 보관해 두었다.'
       : app ? `${app} 안에서 열었다. 저장이 따로 남으니 브라우저로 여는 편이 낫다.`
-      : fleeting() && saves.some((s) => s !== null && s.beaten.length > 0) ? '이 기기는 7일 동안 열지 않은 저장을 지울 수 있다. 막는 법은 설정에 있다.'
+      : standing?.name && !standing.signed ? '로그인이 풀렸다. 설정에서 다시 로그인하면 계정에 이어서 보관한다.'
+      : fleeting() && !standing?.signed && saves.some((s) => s !== null && s.beaten.length > 0) ? '이 기기는 7일 동안 열지 않은 저장을 지울 수 있다. 막는 법은 설정에 있다.'
       : '';
-    this.title.open(this.shell.root, saves, slotToResume(saves), warn);
+    const some = saves.some((s) => s !== null) || saves.some((_, slot) => this.cloud.locked(slot));
+    return { saves, at: slotToResume(saves), warn, left: some ? 'slots' : standing?.name === null ? 'sign' : 'help' };
+  }
+
+  /** 첫 화면을 지금 칸에 맞게 다시 그린다. 창이 떠 있으면, 닫을 때 초점이 돌아갈 단추를 없애지 않게 닫힌 뒤로 미룬다 */
+  private paint(): void {
+    this.stale = document.querySelector('dialog[open]') !== null;
+    if (!this.stale) this.title?.show(this.view());
+  }
+  /** 첫 화면을 다시 그리고 서버와 맞춘다 */
+  private redraw(): Promise<Met> {
+    this.paint();
+    return this.meet();
+  }
+
+  /** 서버와 맞춘다. 첫 화면에 아무 창도 떠 있지 않을 때만 칸을 고친다 */
+  private async meet(): Promise<Met> {
+    const { title } = this;
+    if (!title || !this.cloud.signed) return 'missed';
+    const turn = (this.turn = {});
+    const free = (): boolean => this.turn === turn && this.title === title && !title.root.inert && !document.querySelector('dialog[open]');
+    const meeting = this.cloud.meet(free).then((got) => {
+      if (got === 'missed' && this.turn === turn) this.turn = null;
+      // 묻는 사이에 로그인이 풀린 것을 알았으면 그 말도 띄운다
+      if ((got === 'changed' || !this.cloud.signed) && this.title === title) this.paint();
+      return got;
+    }).finally(() => {
+      if (this.meeting === meeting) this.meeting = null;
+    });
+    this.meeting = meeting;
+    return meeting;
+  }
+
+  /** 고른 일을 한다. 칸을 여는 일이면 다른 기기에서 한 것을 먼저 받는다 */
+  private async pick(p: TitlePick): Promise<void> {
+    if (this.holding) return;
+    this.holding = true;
+    try {
+      const got = p.kind === 'new' || p.kind === 'slots' ? await this.fresh() : 'same';
+      // 맞추는 사이에 계정의 캐릭터가 왔으면 새로 만들지 않고 다시 고르게 한다
+      if (p.kind !== 'new' || got !== 'changed') await this.choose(p);
+    } finally {
+      this.holding = false;
+    }
+    if (!this.title || this.title.root.inert) return;
+    this.follow();
+    // 창을 여느라 맞추지 못했거나 기다리다 그만두었으면 다시 맞춘다
+    if (this.turn === null) void this.meet();
+  }
+
+  /** 서버와 맞추고 기다린다. 오래 걸리면 그 답은 쓰지 않는다 */
+  private async fresh(): Promise<Met> {
+    const { title } = this;
+    if (!this.cloud.signed) return 'same';
+    title?.wait('계정의 저장을 확인하는 중이다');
+    try {
+      // 그만 기다리기로 한 것은 답이 와도 쓰지 않으므로 새로 맞춘다
+      return await Promise.race([(this.turn && this.meeting) ?? this.meet(), new Promise<Met>((ok) => setTimeout(ok, HOLD, 'missed'))]);
+    } finally {
+      this.turn = null;
+      title?.wait(null);
+    }
+  }
+
+  /** 이 칸의 캐릭터를 잇는다. 서버와 맞추는 사이에 다른 캐릭터가 왔으면 다시 고르게 한다 */
+  private async resume(slot: number): Promise<void> {
+    const who = (): string | undefined => this.runs()[slot]?.party[0]!.name;
+    const was = who();
+    if ((await this.fresh()) === 'changed' && who() !== was) return;
+    return this.enter(slot, null);
   }
 
   private async choose(p: TitlePick): Promise<void> {
     switch (p.kind) {
       case 'resume':
-        return this.enter(p.slot, null);
+        return this.resume(p.slot);
       case 'settings': {
-        const free = loadRuns().indexOf(null);
-        if ((await menuWindow(this.settings, null, free >= 0, this.desk)) === 'receive') return this.receive(free);
+        const { free } = this.cloud;
+        const pick = await menuWindow(this.settings, null, free >= 0, this.desk);
+        if (pick === 'receive') return this.receive(free);
+        if (pick === 'account') return this.accounts.open();
         return;
       }
       case 'help':
         return this.guide();
+      case 'sign':
+        return this.accounts.sign('login');
       case 'new':
-        return this.create(Math.max(0, loadRuns().indexOf(null)));
+        // 세 칸이 모두 새 판의 저장으로 잠겨 있으면 만들 자리가 없다
+        return this.cloud.room ? this.create(this.cloud.free) : this.choose({ kind: 'slots' });
       case 'slots': {
-        const pick = await slotWindow(loadRuns());
+        const runs = loadRuns();
+        const shown = runs.map((_, slot) => runText(slot));
+        const pick = await slotWindow(runs, this.notes(), this.cloud.name !== null);
         if (!pick) return;
-        if (pick.kind === 'resume') return this.enter(pick.slot, null);
+        // 창을 열어 둔 사이에 다른 기기에서 했을 수 있다
+        if (pick.kind === 'resume') return this.resume(pick.slot);
         if (pick.kind === 'new') return this.create(pick.slot);
         if (pick.kind === 'send') {
           const run = loadRuns()[pick.slot]!;
@@ -160,16 +305,36 @@ export class Game implements Host {
           return this.choose(p);
         }
         if (pick.kind === 'receive') return this.receive(pick.slot);
+        // 지울지 묻는 사이에 다른 창이 이 칸을 바꿨으면 지우지 않고 지금 있는 것을 보여 준다
+        if (runText(pick.slot) !== shown[pick.slot]) return this.choose(p);
         clearRun(pick.slot);
+        this.cloud.erased(pick.slot);
         this.open();
         return;
       }
     }
   }
 
+  private notes(): SlotNote[] {
+    return loadRuns().map((_, slot) => (this.cloud.locked(slot) ? 'newer' : this.cloud.clash(slot) ? 'torn' : null));
+  }
+
+  /** 새 캐릭터를 둘 칸. 고르는 사이에 다른 창이 그 칸을 채우거나 계정을 바꿨으면 다른 빈 칸이다. 없으면 -1 */
+  private vacant(slot: number): number {
+    this.cloud.follow();
+    return loadRun(slot) || this.cloud.locked(slot) ? this.cloud.free : slot;
+  }
+
   /** 다른 기기에서 하던 판을 빈 칸에 데려온다 */
-  private async receive(slot: number): Promise<void> {
-    if (!(await receiveWindow(unpackRun, (run) => saveRun(slot, run)))) return;
+  private async receive(want: number): Promise<void> {
+    let slot = want;
+    const keep = (run: Run): string | null => {
+      slot = this.vacant(want);
+      if (slot < 0) return '빈 자리가 없다. 캐릭터를 하나 지우고 다시 한다.';
+      return saveRun(slot, run) ? null : '이 브라우저가 저장을 막고 있어 옮겨 올 수 없다.';
+    };
+    if (!(await receiveWindow(unpackRun, keep))) return;
+    this.cloud.saved(slot);
     markRecent(slot);
     this.open();
   }
@@ -185,12 +350,16 @@ export class Game implements Host {
     }
   }
 
-  private async enter(slot: number, hero: NewHero | null): Promise<void> {
+  private async enter(want: number, hero: NewHero | null): Promise<void> {
     // 앞이야기가 뜬 동안 첫 화면의 단추가 또 눌리면 판이 겹쳐 펼쳐진다
     if (!this.title || this.title.root.inert) return;
+    if (!hero && !(await this.accounts.settle(want))) return;
+    const slot = hero ? this.vacant(want) : want;
+    if (slot < 0) return this.choose({ kind: 'slots' });
+    const saved = hero ? null : (this.runs()[slot] ?? null);
+    // 다른 창이나 다른 기기에서 지운 캐릭터다
+    if (!hero && !saved) return this.paint();
     this.title.root.inert = true;
-    const saved = hero ? null : (loadRuns()[slot] ?? null);
-    if (!hero && !saved) throw new Error(`이어서 할 캐릭터가 없습니다: ${slot + 1}번 칸`);
     const run = saved ?? newRun(hero!.cls, (Math.random() * 0xffffffff) >>> 0, hero!.name, hero!.difficulty);
     // 저장한 뒤에 굴의 차례가 바뀌었을 수 있다. 그림을 받기 전에 맞춘다
     realign(run);
@@ -218,6 +387,7 @@ export class Game implements Host {
     this.shell.log.clear();
     this.shell.toasts.clear();
     this.warned = false;
+    this.stray = false;
     this.busy = false;
     this.save();
     this.during(async () => {
@@ -302,7 +472,12 @@ export class Game implements Host {
 
   save(): boolean {
     if (this.halted || !this.now || this.yields()) return true;
-    if (saveRun(this.slot, this.now)) return true;
+    if (saveRun(this.slot, this.now)) {
+      this.cloud.saved(this.slot);
+      if (this.stray) void this.look();
+      this.stray = false;
+      return true;
+    }
     if (!this.warned) this.shell.log.add('이 브라우저가 저장을 막고 있어 창을 닫으면 처음부터 해야 한다', 'bad');
     this.warned = true;
     return false;
@@ -313,6 +488,27 @@ export class Game implements Host {
     if (!this.now || !taken(this.slot, this.tab)) return false;
     this.halt('다른 창에서 하는 중', '이 캐릭터는 다른 창에서 이어서 하고 있다. 여기서 하려면 다시 연다.');
     return true;
+  }
+
+  /** 다른 기기가 이 캐릭터를 이어서 했는지 본다. 했으면 뒤처진 채로 더 하지 않게 멈춘다 */
+  private async look(again = 0): Promise<void> {
+    const run = this.now;
+    if (!run || this.halted || !this.cloud.signed) return;
+    const reached = await this.cloud.look(this.slot, { ready: () => this.pauses(run), halt: (how) => this.halt(...MOVED[how]) });
+    if (!reached && again < AGAINS) setTimeout(() => this.now === run && !document.hidden && void this.look(again + 1), AGAIN);
+  }
+  /** 판을 멈춰도 되면 하던 것을 칸에 적고 true */
+  private pauses(run: Run): boolean {
+    if (this.now !== run || this.halted) return false;
+    // 싸움은 끊지 않는다. 끝나고 저장할 때 다시 본다
+    if (this.fight.live) {
+      this.stray = true;
+      return false;
+    }
+    // 가게를 연 채로 산 것처럼 창이 닫혀야 적히는 것이 있다. 흐른 시간만 다르면 하지 않은 것과 같다
+    const did = (r: Run | null): string => JSON.stringify({ ...r, seconds: 0 });
+    if (this.busy && did(run) !== did(loadRun(this.slot))) this.save();
+    return !this.halted;
   }
 
   /** 여기서는 더 이어 갈 수 없다. 저장도 하지 않는다 */
@@ -345,7 +541,7 @@ export class Game implements Host {
 
   /** 첫 화면에서 펴면 이어서 할 판이 아는 만큼 보여 준다 */
   guide(at?: string): Promise<void> {
-    const saves = loadRuns();
+    const saves = this.runs();
     return guideWindow({ run: this.now ?? saves[slotToResume(saves) ?? 0] ?? null, inside: this.now !== null, at });
   }
 
@@ -359,7 +555,7 @@ export class Game implements Host {
   }
 
   private get desk(): Desk {
-    return { onChange: () => this.settle(), guide: () => void this.guide() };
+    return { onChange: () => this.settle(), guide: () => void this.guide(), account: this.accounts.standing };
   }
 
   private menu(): void {

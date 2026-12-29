@@ -6,7 +6,19 @@ import { button, el, roam } from './dom';
 import { TitleArt } from './TitleArt';
 import { TITLE } from './words';
 
-export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { kind: 'slots' } | { kind: 'settings' } | { kind: 'help' };
+export type TitlePick = { kind: 'resume'; slot: number } | { kind: 'new' } | { kind: 'slots' } | { kind: 'settings' } | { kind: 'help' } | { kind: 'sign' };
+
+/** 첫 화면에 놓을 것 */
+export interface TitleView {
+  saves: (Run | null)[];
+  /** 이어서 할 칸. 없으면 null */
+  at: number | null;
+  /** 저장에 관해 알릴 것 */
+  warn: string;
+  /** 왼쪽 아래의 단추. 저장된 것이 있으면 캐릭터, 없으면 로그인이나 설명서다 */
+  left: 'slots' | 'sign' | 'help';
+}
+const LEFT = { slots: '캐릭터', sign: '로그인', help: '설명서' } as const;
 
 /** 첫 화면. 고를 때마다 pick을 부르고, 게임으로 넘어가면 close로 걷는다 */
 export class TitleScreen {
@@ -17,6 +29,7 @@ export class TitleScreen {
   private readonly warn = el('p', 'title-warn');
   private readonly menu = el('nav', { class: 'title-menu', attrs: { 'aria-label': '시작' } });
   private readonly sizer: ResizeObserver;
+  private say = '';
 
   constructor(calm: boolean, private readonly pick: (p: TitlePick) => void) {
     this.art = new TitleArt(calm);
@@ -27,21 +40,36 @@ export class TitleScreen {
     this.sizer = new ResizeObserver(() => this.fit());
   }
 
-  /** 저장된 판에 맞춰 단추를 놓는다. at은 이어서 할 칸, warn은 저장에 관해 알릴 것 */
-  open(parent: HTMLElement, saves: (Run | null)[], at: number | null, warn: string): void {
-    this.warn.textContent = warn;
-    const run = at === null ? null : saves[at]!;
-    const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'new'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
-    const go = run
-      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at! }), 'btn main go')
-      : button('시작한다', () => this.pick({ kind: 'new' }), 'btn main go');
-    this.menu.replaceChildren(go, small(run ? '캐릭터' : '설명서', run ? 'slots' : 'help'), small('설정', 'settings'));
+  open(parent: HTMLElement, view: TitleView): void {
     parent.append(this.root);
+    this.show(view);
     this.sizer.observe(this.root);
     this.fit();
     this.art.start();
-    this.note.textContent = run ? `${placeOf(run)}, ${dayOf(run)}` : '섣달그믐이 백 일째 끝나지 않는다';
-    go.focus({ preventScroll: true });
+  }
+
+  /** 저장된 판에 맞춰 단추를 놓는다. 다시 놓을 때는 초점이 있던 자리에 그대로 둔다 */
+  show({ saves, at, warn, left }: TitleView): void {
+    this.warn.textContent = warn;
+    const held = [...this.menu.children].findIndex((b) => b === document.activeElement);
+    const fresh = this.menu.childElementCount === 0;
+    const run = at === null ? null : saves[at]!;
+    const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'sign'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
+    const go = run
+      ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at! }), 'btn main go')
+      : button('시작한다', () => this.pick({ kind: 'new' }), 'btn main go');
+    this.menu.replaceChildren(go, small(LEFT[left], left), small('설정', 'settings'));
+    this.say = run ? `${placeOf(run)}, ${dayOf(run)}` : '섣달그믐이 백 일째 끝나지 않는다';
+    this.note.textContent = this.say;
+    this.fit();
+    if (fresh || held >= 0) (this.menu.children[Math.max(0, held)] as HTMLElement).focus({ preventScroll: true });
+  }
+
+  /** 서버의 답을 기다리는 동안 무엇을 하는지 알린다. 다 기다렸으면 null */
+  wait(what: string | null): void {
+    // 첫 화면을 열 때 적는 글까지 낭독기가 따로 읽지 않게 기다리는 동안에만 켠다
+    this.note.ariaLive = what === null ? 'off' : 'polite';
+    this.note.textContent = what ?? this.say;
   }
 
   fit(): void {

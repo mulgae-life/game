@@ -158,20 +158,24 @@ export function nameWindow(cls: ClassId): Promise<Pick<NewHero, 'name' | 'diffic
 
 export type SlotPick = { kind: 'resume' | 'new' | 'erase' | 'send' | 'receive'; slot: number } | null;
 
-/** 캐릭터 칸 셋. 이어서 하거나, 빈 칸에 새로 만들거나, 다른 기기와 주고받거나, 지운다 */
-export function slotWindow(saves: (Run | null)[]): Promise<SlotPick> {
+/** 칸에 붙이는 말. newer는 새 판에서 한 것이라 다시 열어야 하는 칸, torn은 두 기기에서 따로 이어서 한 칸 */
+export type SlotNote = 'newer' | 'torn' | null;
+
+/** 캐릭터 칸 셋. 이어서 하거나, 빈 칸에 새로 만들거나, 다른 기기와 주고받거나, 지운다. shared면 계정의 칸이다 */
+export function slotWindow(saves: (Run | null)[], notes: readonly SlotNote[], shared: boolean): Promise<SlotPick> {
   return openWindow<SlotPick>({
     title: '캐릭터',
     cls: 'slots-window sides',
     escape: { value: null },
     fill: (close) => [
       ...saves.map((run, slot) => {
+        if (notes[slot] === 'newer') return el('div', 'save empty', el('p', 'save-line', '새 판에서 하던 캐릭터다. 다시 열면 이어서 한다.'), el('div', 'save-acts', button('다시 연다', () => location.reload())));
         if (!run) return el('div', 'save empty', el('p', 'save-line', '빈 자리'), el('div', 'save-acts', button('새로 만든다', () => close({ kind: 'new', slot })), button('옮겨 온다', () => close({ kind: 'receive', slot }), 'btn minor')));
         const h = run.party[0]!;
-        const erase = about(h.name, button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase'));
+        const erase = about(h.name, button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 ${shared ? '계정에서도 지워져 다른 기기에서도 사라진다. ' : ''}되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase'));
         return el('div', 'save',
           heroSprite(h.cls, 'idle', h.rank),
-          saveLine(run),
+          el('div', 'save-line', ...saveLine(run).childNodes, notes[slot] === 'torn' ? el('p', 'gear-sub bad', '두 기기에서 따로 이어서 했다') : null),
           el('div', 'save-acts', about(h.name, button('이어서', () => close({ kind: 'resume', slot }), 'btn main')), el('div', 'save-more', about(h.name, button('옮긴다', () => close({ kind: 'send', slot }), 'btn minor')), erase)));
       }),
     ],

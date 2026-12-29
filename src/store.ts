@@ -36,13 +36,18 @@ export function write(key: string, value: unknown): boolean {
   }
 }
 
-export function read(key: string): unknown {
+/** 적힌 글을 그대로 읽는다 */
+export function readText(key: string): string | null {
   try {
-    const text = store().getItem(key);
-    return text === null ? null : parse(text);
+    return store().getItem(key);
   } catch (e) {
     if (!(e instanceof DOMException)) throw e;
     console.warn('저장된 것을 읽지 못했습니다', e.name);
     return null;
   }
+}
+
+export function read(key: string): unknown {
+  const text = readText(key);
+  return text === null ? null : parse(text);
 }

@@ -10,13 +10,24 @@ import { ITEM_IDS } from '../data/items';
 import { BOSS_IDS, KING_IDS, MOBS } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { NOTES } from '../data/story/notes';
-import { read, write } from '../store';
+import { SAVE_SLOTS } from '../net';
+import { read, readText, write } from '../store';
 
+/** 보고 있는 칸의 임자. 계정마다 칸을 따로 두어 다른 계정이나 로그인하지 않고 하던 것과 섞이지 않게 한다 */
+let whose = '';
+export const lookAt = (mark: string | null): void => void (whose = mark === null ? '' : `${mark}:`);
 // 같은 주소에 다른 페이지도 함께 올라가므로 이름을 겹치지 않게 짓는다
-const SLOT_KEY = 'last-night:slot:';
-
-/** 캐릭터 칸 수 */
-export const SAVE_SLOTS = 3;
+export const keyFor = (kind: string, slot?: number): string => `last-night:${whose}${kind}${slot === undefined ? '' : `:${slot}`}`;
+/** 임자를 잠깐 바꿔 보고 되돌린다 */
+export function lookingAt<T>(mark: string | null, work: () => T): T {
+  const was = whose;
+  lookAt(mark);
+  try {
+    return work();
+  } finally {
+    whose = was;
+  }
+}
 
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -115,22 +126,23 @@ export function revive(x: unknown): Run | null {
   return isRun(x) ? renameGear(x) : null;
 }
 
-export const saveRun = (slot: number, run: Run): boolean => write(SLOT_KEY + slot, run);
-export const clearRun = (slot: number): boolean => write(SLOT_KEY + slot, null);
+export const saveRun = (slot: number, run: Run): boolean => write(keyFor('slot', slot), run);
+export const clearRun = (slot: number): boolean => write(keyFor('slot', slot), null);
+/** 칸에 적힌 글 그대로 */
+export const runText = (slot: number): string | null => readText(keyFor('slot', slot));
 
-const SHELF_KEY = 'last-night:old:';
 /** 이번에 열면서 치워 둔 저장본이 있는지 */
 let shelved = false;
 export const hasShelved = (): boolean => shelved;
 
 export function loadRun(slot: number): Run | null {
-  const data = read(SLOT_KEY + slot);
+  const data = read(keyFor('slot', slot));
   if (data === null) return null;
   const run = revive(data);
   if (run) return run;
   // 새 캐릭터가 이 칸을 덮어써도 잃지 않게 옮겨 둔다
   console.warn(`${slot + 1}번 칸의 저장본이 지금 판과 맞지 않아 따로 치워 둡니다`);
-  if (write(SHELF_KEY + slot, data)) write(SLOT_KEY + slot, null);
+  if (write(keyFor('old', slot), data)) clearRun(slot);
   shelved = true;
   return null;
 }
@@ -138,25 +150,21 @@ export function loadRun(slot: number): Run | null {
 /** 이 브라우저에 저장할 수 있는지. 사생활 보호 창이나 앱 안의 창은 막아 두기도 한다 */
 export const canSave = (): boolean => write('last-night:probe', 1);
 
-const OWNER_KEY = 'last-night:owner:';
-
 /** 이 칸을 지금 이 창에서 하고 있다고 적는다. 창마다 다른 표를 쓴다 */
-export const claim = (slot: number, tab: string): boolean => write(OWNER_KEY + slot, tab);
+export const claim = (slot: number, tab: string): boolean => write(keyFor('owner', slot), tab);
 
 /** 그 뒤에 다른 창이 이 칸을 이어서 하는지. 표를 읽을 수 없으면 아니라고 본다 */
 export function taken(slot: number, tab: string): boolean {
-  const owner = read(OWNER_KEY + slot);
+  const owner = read(keyFor('owner', slot));
   return owner !== null && owner !== tab;
 }
 
-const RECENT_KEY = 'last-night:recent';
-
 /** 마지막으로 하던 칸 */
-function recentSlot(): number | null {
-  const n = read(RECENT_KEY);
+export function recentSlot(): number | null {
+  const n = read(keyFor('recent'));
   return num(n) && Number.isInteger(n) && n >= 0 && n < SAVE_SLOTS ? n : null;
 }
-export const markRecent = (slot: number): boolean => write(RECENT_KEY, slot);
+export const markRecent = (slot: number): boolean => write(keyFor('recent'), slot);
 
 export const loadRuns = (): (Run | null)[] => Array.from({ length: SAVE_SLOTS }, (_, i) => loadRun(i));
 

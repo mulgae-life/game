@@ -2,6 +2,7 @@ import type { Run } from '../core/run';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../data/difficulty';
 import { isCalm, type Settings } from '../settings';
 import { fleeting } from '../store';
+import { keptWords, type Standing } from './accountWindows';
 import { button, el, hasMouse, keepFocus, uiSound } from './dom';
 import { inviteButton } from './invite';
 import { confirmWindow, openWindow } from './window';
@@ -73,7 +74,7 @@ function settingRows(s: Settings, onChange: () => void, redraw: () => void): HTM
   ].filter((x) => x !== null);
 }
 
-export type MenuPick = 'title' | 'receive' | null;
+export type MenuPick = 'title' | 'receive' | 'account' | null;
 
 /** 설정 창이 시키는 일 */
 export interface Desk {
@@ -81,12 +82,20 @@ export interface Desk {
   onChange(): void;
   /** 설명서를 편다 */
   guide(): void;
+  /** 계정이 지금 어떤지. 계정을 쓸 수 없는 화면이면 null */
+  readonly account: Standing | null;
 }
 const guideButton = (d: Desk): HTMLButtonElement => {
   const b = button('설명서', () => d.guide());
   b.dataset.sound = 'none';
   return b;
 };
+
+/** 첫 화면의 설정 맨 위에 놓는 계정 줄 */
+function accountRow(s: Standing, open: () => void): HTMLElement {
+  const sub = s.name === null ? '다른 기기에서도 이어서 한다' : !s.signed ? '로그인이 풀렸다' : s.sent ? '캐릭터가 계정에도 남아 있다' : '아직 계정에 보내지 못했다';
+  return el('div', 'set-row full', el('div', '', el('p', '', s.name ?? '계정'), el('p', 'gear-sub', sub)), button(s.name === null ? '로그인' : '연다', open));
+}
 
 /** 설정 창. saves는 이 브라우저에 저장할 수 있는지, 첫 화면(run이 없음)에서는 캐릭터를 데려올 빈 칸이 있는지 */
 export async function menuWindow(s: Settings, run: Run | null, saves: boolean, d: Desk): Promise<MenuPick> {
@@ -101,6 +110,7 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, d
       const bring = el('div', 'set-row', el('div', '', el('p', '', '다른 기기에서 하던 캐릭터'), el('p', 'gear-sub', saves ? '옮기기 글을 붙여 넣어 이어서 한다' : '빈 자리가 없다. 캐릭터 하나를 지워야 한다.')), come);
       const draw = (): void =>
         body.replaceChildren(
+          ...(!run && d.account ? [accountRow(d.account, () => close('account'))] : []),
           ...settingRows(s, () => d.onChange(), () => keepFocus(draw)),
           ...(run
             ? [
@@ -113,10 +123,10 @@ export async function menuWindow(s: Settings, run: Run | null, saves: boolean, d
                   b.setAttribute('aria-pressed', String(run.difficulty === id));
                   return b;
                 }))),
-                el('p', 'gear-sub', saves ? '저절로 저장된다. 이 기기의 이 브라우저에만 남는다. 첫 화면의 캐릭터 창에서 ‘옮긴다’를 누르면 다른 기기로 옮길 수 있다.' : '이 브라우저가 저장을 막고 있어 창을 닫으면 사라진다.'),
+                el('p', 'gear-sub', saves ? keptWords(d.account) ?? '저절로 저장된다. 이 기기의 이 브라우저에만 남는다. 첫 화면의 캐릭터 창에서 ‘옮긴다’를 누르면 다른 기기로 옮길 수 있다.' : '이 브라우저가 저장을 막고 있어 창을 닫으면 사라진다.'),
               ]
             : [bring]),
-          ...(fleeting() ? [el('p', 'gear-sub', '이 기기의 브라우저는 7일 동안 열지 않은 저장을 지울 수 있다. 공유 단추에서 ‘홈 화면에 추가’를 누르고 그 아이콘으로 열면 지우지 않고, 주소창도 사라진다. 하던 캐릭터는 ‘옮긴다’로 데려간다.')] : []),
+          ...(fleeting() && !d.account?.signed ? [el('p', 'gear-sub', '이 기기의 브라우저는 7일 동안 열지 않은 저장을 지울 수 있다. 공유 단추에서 ‘홈 화면에 추가’를 누르고 그 아이콘으로 열면 지우지 않고, 주소창도 사라진다. 하던 캐릭터는 ‘옮긴다’로 데려간다.')] : []),
           el('div', 'window-foot', guideButton(d), run ? button('첫 화면으로', () => close('title')) : inviteButton('친구를 부른다')),
           el('p', 'gear-sub center', `${__EDITION__} 판`),
         );

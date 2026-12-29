@@ -8,6 +8,7 @@ import { DAYS, FORGE_MAX, FORGE_STEP } from '../../data/gear';
 import { LOOP_LEVELS } from '../../data/mobs';
 import { MASTERY_NAMES, RIPE, SKILLS, masteryBoost, thrift, type SkillDef } from '../../data/skills';
 import { PLACES } from '../../data/town';
+import { SERVER } from '../../home';
 import { ended, josa, listed } from '../words';
 import { change, head, percent, say, type Block, type Chapter, type Reader } from './block';
 
@@ -99,7 +100,8 @@ const saving = (): Block[] => [
   {
     kind: 'terms',
     of: [
-      ['저장', '저절로 된다. 이 기기의 이 브라우저에만 남는다.'],
+      ['저장', `저절로 된다. ${SERVER ? '로그인하지 않으면 ' : ''}이 기기의 이 브라우저에만 남는다.`],
+      ...(SERVER ? [['계정', '첫 화면의 설정에서 로그인한다. 캐릭터가 계정에도 남아 다른 기기에서 로그인하면 이어서 한다. 서버에 닿지 않아도 게임은 그대로 할 수 있고, 닿으면 이어서 보낸다.'] as [string, string]] : []),
       ['싸우다 닫으면', '그 싸움을 시작하기 전으로 돌아간다. 잃는 것은 없다.'],
       ['다른 기기로', '첫 화면의 캐릭터 창에서 ‘옮긴다’를 누르면 글 한 덩이가 나온다. 다른 기기의 첫 화면에서 설정을 열어 ‘옮겨 온다’를 누르고 그 글을 붙여 넣는다.'],
     ],

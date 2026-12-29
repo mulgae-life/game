@@ -183,7 +183,9 @@
 .name-input .btn {
   flex: 1 0 auto;
 }
-input[type='text'] {
+input:is([type='text'], [type='password']) {
+  /* 브라우저가 비밀번호를 채운 칸도 밝은 바탕에 검은 글자로 둔다 */
+  color-scheme: only light;
   min-width: 0;
   min-height: var(--tap);
   padding: 0 calc(10 * var(--u));
@@ -274,7 +276,7 @@ input[type='text'] {
 }
 
 /* 글 칸의 테가 붉으면 잘못 적은 것처럼 보인다 */
-:is(.code, input[type='text']):focus-visible {
+:is(.code, input:is([type='text'], [type='password'])):focus-visible {
   outline-color: var(--letter);
 }
 /* 다른 기기로 옮기는 글 */
@@ -293,6 +295,46 @@ input[type='text'] {
   resize: none;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* ───────── 계정 ───────── */
+
+/* 이름표를 칸 옆에 두어, 글쇠판이 올라온 낮은 화면에도 두세 칸이 함께 보인다 */
+.form-row {
+  display: grid;
+  grid-template-columns: 6.4em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+.form-row > input:last-child {
+  grid-column: 2 / -1;
+}
+.form-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(14 * var(--u));
+}
+.signing .btn.minor {
+  min-height: var(--tap);
+}
+.signing [aria-disabled='true'] {
+  opacity: 0.55;
+}
+/* 글쇠판이 화면을 거의 다 가리면 단추 줄이 적는 칸을 덮지 않게 함께 굴러간다 */
+@media (max-height: 200px) {
+  .signing .window-body > .window-foot:last-child {
+    position: relative;
+    bottom: 0;
+  }
+  .signing .window-body > .window-foot:last-child::before {
+    display: none;
+  }
+}
+.spare {
+  text-align: center;
+}
+.save-line .bad {
+  color: var(--warn);
 }
 
 /* ───────── 앞이야기와 그림을 받는 동안 ───────── */

@@ -537,12 +537,19 @@ describe('다음 할 일', () => {
 
 describe('옛 이야기의 말', () => {
   /** 온라인 게임이 문을 닫는다던 이야기에서 쓰던 말. 화면에 나오는 자료에 남아 있으면 앞뒤가 맞지 않는다 */
-  const GONE = /서버|접속|이용자|운영자|로그인|공지|귓속말|비밀번호|26년|스물여섯|종료까지|자정까지 \d/;
-  const SOURCES = import.meta.glob<string>('../src/{data,ui,app,core,view}/**/*.ts', { eager: true, query: '?raw', import: 'default' });
+  const GONE = /접속|이용자|운영자|공지|귓속말|26년|스물여섯|종료까지|자정까지 \d/;
+  /** 계정 창에서는 쓰지만 이야기에는 없는 말 */
+  const ACCOUNT = /서버|로그인|비밀번호/;
+  const TALE = import.meta.glob<string>('../src/{data,core,view}/**/*.ts', { eager: true, query: '?raw', import: 'default' });
+  const DESK = import.meta.glob<string>('../src/{ui,app}/**/*.ts', { eager: true, query: '?raw', import: 'default' });
+  const left = (sources: Record<string, string>, word: RegExp): string[] => Object.entries(sources).flatMap(([path, text]) =>
+    text.split('\n').flatMap((line, i) => (/^\s*(\/\/|\*|\/\*)/.test(line) || !word.test(line.replace(/\/\/ .*$/, '')) ? [] : [`${path}:${i + 1}`])));
 
   it('화면에 나오는 글에 남아 있지 않다', () => {
-    const left = Object.entries(SOURCES).flatMap(([path, text]) =>
-      text.split('\n').flatMap((line, i) => (/^\s*(\/\/|\*|\/\*)/.test(line) || !GONE.test(line.replace(/\/\/ .*$/, '')) ? [] : [`${path}:${i + 1}`])));
-    expect(left).toEqual([]);
+    expect(left({ ...TALE, ...DESK }, GONE)).toEqual([]);
+  });
+
+  it('계정의 말은 이야기와 규칙과 지도에 나오지 않는다', () => {
+    expect(left(TALE, ACCOUNT)).toEqual([]);
   });
 });

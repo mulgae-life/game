@@ -13,6 +13,20 @@ export function saveLine(run: Run): HTMLElement {
   return el('div', 'save-line', el('p', '', el('b', '', h.name)), el('p', 'gear-sub', `${titleOf(h, run.flags)} ${h.level}레벨, ${placeOf(run)}`), el('p', 'gear-sub', `${run.loop > 0 ? `${run.loop + 1}일째, ` : ''}${playTime(run.seconds)}, ${TOGETHER[run.party.length - 1]}`));
 }
 
+/** 칸에 든 글을 복사하는 단추. 되고 안 된 것은 say에 적는다 */
+export function copyButton(box: HTMLInputElement | HTMLTextAreaElement, say: HTMLElement, done: string, cls = 'btn main'): HTMLButtonElement {
+  return button('복사한다', () => {
+    // 앱 안 브라우저 가운데는 복사가 막힌 것도 있다. 그때는 손으로 복사하게 골라 둔다
+    const hand = (): void => {
+      box.focus();
+      box.select();
+      say.textContent = '여기서는 저절로 복사되지 않는다. 위의 글을 길게 눌러 복사한다.';
+    };
+    if (!navigator.clipboard) return hand();
+    navigator.clipboard.writeText(box.value).then(() => (say.textContent = done), hand);
+  }, cls);
+}
+
 /** 판을 글로 바꾼 것을 보여 주고 복사하게 한다 */
 export function sendWindow(run: Run, code: string): Promise<void> {
   return openWindow<void>({
@@ -25,16 +39,7 @@ export function sendWindow(run: Run, code: string): Promise<void> {
       // 커서가 끝에 놓이면 브라우저가 글을 끝까지 굴려 놓는다
       box.setSelectionRange(0, 0);
       const say = el('p', { class: 'gear-sub why', attrs: { 'aria-live': 'polite' } });
-      const copy = button('복사한다', () => {
-        // 앱 안 브라우저 가운데는 복사가 막힌 것도 있다. 그때는 손으로 복사하게 골라 둔다
-        const hand = (): void => {
-          box.focus();
-          box.select();
-          say.textContent = '여기서는 저절로 복사되지 않는다. 위의 글을 길게 눌러 복사한다.';
-        };
-        if (!navigator.clipboard) return hand();
-        navigator.clipboard.writeText(code).then(() => (say.textContent = '복사했다. 나에게 보내 두고 다른 기기에서 붙여 넣는다.'), hand);
-      }, 'btn main');
+      const copy = copyButton(box, say, '복사했다. 나에게 보내 두고 다른 기기에서 붙여 넣는다.');
       const share = typeof navigator.share === 'function' && button('보낸다', () => {
         navigator.share({ text: code }).catch((e: unknown) => {
           // 보내기 창을 그냥 닫은 것은 잘못이 아니다
@@ -54,8 +59,8 @@ export function sendWindow(run: Run, code: string): Promise<void> {
   });
 }
 
-/** 옮기기 글을 붙여 넣게 한다. open은 글을 판으로 되돌리고 keep은 저장한다. 옮겨 왔으면 true */
-export function receiveWindow(open: (text: string) => Promise<Run | null>, keep: (run: Run) => boolean): Promise<boolean> {
+/** 옮기기 글을 붙여 넣게 한다. open은 글을 판으로 되돌리고, keep은 저장하고 하지 못했으면 까닭을 돌려준다. 옮겨 왔으면 true */
+export function receiveWindow(open: (text: string) => Promise<Run | null>, keep: (run: Run) => string | null): Promise<boolean> {
   return openWindow<boolean>({
     title: '옮겨 오기',
     cls: 'transfer sides',
@@ -66,9 +71,11 @@ export function receiveWindow(open: (text: string) => Promise<Run | null>, keep:
       const say = el('p', { class: 'gear-sub why', attrs: { 'aria-live': 'polite' } });
       const who = el('div', 'save');
       const go = button('옮겨 온다', () => {
-        if (got && keep(got)) return close(true);
+        // 글을 읽어야 단추가 켜진다
+        const no = keep(got!);
+        if (no === null) return close(true);
         say.classList.add('bad');
-        say.textContent = '이 브라우저가 저장을 막고 있어 옮겨 올 수 없다.';
+        say.textContent = no;
       }, 'btn main');
       const read = async (): Promise<void> => {
         const text = box.value;
