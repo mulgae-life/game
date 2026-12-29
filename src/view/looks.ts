@@ -2,7 +2,7 @@ import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, MOB_POSES, mobSheet } 
 import type { BossId, ClassId, Dir, MobId, Rank } from '../core/types';
 import type { Folk } from '../core/town';
 import { FIRST } from '../data/buddies';
-import { MOBS } from '../data/mobs';
+import { MOBS, isBoss } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { NOTE_LOOK } from '../data/story/notes';
 import type { Look } from './Actor';
@@ -35,7 +35,7 @@ export function beastLook(id: BossId | 'orb' | 'dragon', spread = 0.5, row = 0):
 
 /** 지고 나서 그 자리에 앉아 말할 때의 줄. 싸우다 바뀐 모습이 진 뒤의 말과 맞는 왕만 적는다 */
 export const BEATEN: Partial<Record<BossId | 'dragon', number>> = {
-  ratlord: 1, snailking: 1, housesnake: 1, centking: 2, flowerstag: 1, weaselking: 1, mantisking: 1, flametiger: 2, laughing: 1, cursetiger: 2, tyrant: 1, sandwhale: 1, papertiger: 2, sangun: 1, yarnsheep: 2, dawncock: 3, balldog: 2, lotpig: 1,
+  ratlord: 1, snailking: 1, housesnake: 1, centking: 2, flowerstag: 1, weaselking: 1, mantisking: 1, flametiger: 2, laughing: 1, cursetiger: 2, tyrant: 1, sandwhale: 1, papertiger: 2, sangun: 1, yarnsheep: 2, dawncock: 3, balldog: 2, lotpig: 1, dashrat: 2, deafox: 2, tolltiger: 2, moonhare: 1,
 };
 export function beatenLook(id: BossId | 'dragon'): { look: Look; tall: number } {
   const { tall, talls } = bossSheet(id);
@@ -72,6 +72,11 @@ export function folkLook(f: Folk): Guise {
   if (f.kind === 'settler') return pieceLook(f.look);
   if (f.kind === 'npc' || f.kind === 'clerk') return [personLook('npcs', ATLAS.npcs[f.id]!), TALL, NAME_COLOR.npc];
   if (f.kind === 'buddy') {
+    const { look, tall } = buddyLook(f.id);
+    return [look, tall, NAME_COLOR.user];
+  }
+  if (f.kind === 'honor') {
+    if (isBoss(f.id)) return lordLook(f.id);
     const { look, tall } = buddyLook(f.id);
     return [look, tall, NAME_COLOR.user];
   }

@@ -530,7 +530,7 @@ describe('한 사람에게 듣는 기운 하나', () => {
       expect(first, cls).toContain(old);
       expect(second, cls).toContain(young);
     }
-    expect([first!.length, second!.length, SPIRIT_IDS.length]).toEqual([4, 4, 8]);
+    expect([first!.length, second!.length, SPIRIT_IDS.length]).toEqual([4, 4, 12]);
   });
 
   it('고르지 않았으면 먼저 받은 것이 듣는다', () => {
@@ -668,7 +668,8 @@ describe('원숭이부터 돼지까지의 마을 장면', () => {
       expect(hear(goTown(run)), id).toEqual([]);
     }
     beat(run, EIGHT[3]!);
-    expect(hear(goTown(run))).toEqual(['zodiac-eight']);
+    // 돼지를 이기면 이어서 쥐의 마당이 열린 것도 안다
+    expect(hear(goTown(run))).toEqual(['zodiac-eight', 'zodiac-lane']);
     nextLoop(run);
     beat(run, EIGHT[3]!);
     expect(hear(goTown(run))).toEqual([]);
@@ -678,7 +679,7 @@ describe('원숭이부터 돼지까지의 마을 장면', () => {
     const run = stamped(5);
     expect(hear(run)).not.toContain('zodiac-fair');
     const done = stamped(8);
-    expect(hear(done).slice(-2)).toEqual(['zodiac-four', 'zodiac-eight']);
+    expect(hear(done).slice(-3)).toEqual(['zodiac-four', 'zodiac-eight', 'zodiac-lane']);
   });
 
   it('첫 바퀴에는 기록이 있어도 나오지 않는다', () => {

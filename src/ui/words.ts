@@ -3,7 +3,7 @@ import { ITEMS } from '../data/items';
 import { COMBOS, SKILLS } from '../data/skills';
 import type { ClassId, Gear, SlotId } from '../core/types';
 
-export { digits, ended, jeon, josa, listed, subject, tidy } from '../core/korean';
+export { digits, either, ended, jeon, josa, listed, subject, tidy } from '../core/korean';
 
 /** 게임의 이름. index.html과 매니페스트에도 같은 이름이 있다 */
 export const TITLE = '금수강산';

@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items';
 import { REGIONS } from '../data/floors';
 import { LOOP_LEVELS } from '../data/mobs';
 import { questOf } from '../data/quests';
-import { flagged, healAll, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
+import { flagged, healAll, honorOf, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
 import { keepShare, knownSkills, wayFlag, wornBuild, type Step, type Way } from './party';
 import type { Hero, ItemId, SlotId } from './types';
 
@@ -41,6 +41,7 @@ export function restAtInn(run: Run): number {
   const paid = Math.min(run.coins, roomPrice(run));
   run.coins -= paid;
   tally(run, 'inn');
+  if (honorOf(run)) tally(run, 'honor');
   healAll(run);
   return paid;
 }

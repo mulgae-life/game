@@ -15,6 +15,7 @@ function rush(b: Battle, u: Unit, cmd: Command | undefined): number {
   if (cmd?.kind === 'combo') return RUSH.combo;
   if (u.mem.looms) return RUSH.looms;
   if (has(u, 'frost')) return RUSH.frost;
+  if (u.mem.paceAt === b.round) return u.mem.pace!;
   if (u.mem.loot || u.mem.took) return RUSH.laden;
   if (u.mem.place) return RUSH.behind * u.mem.place;
   if (u.mem.hauled === b.round) return RUSH.hauled;
@@ -33,11 +34,19 @@ export function turnOf(b: Battle, u: Unit, stance: StanceId, cmd?: Command): num
   return b.law?.id === 'slow' ? -n : n;
 }
 
-/** 이 명령대로면 우리가 움직일 차례. 명령을 정하지 않은 사람은 보통 자세로 친다 */
+/** 이 명령대로 움직이는 차례. 명령을 정하지 않은 사람은 보통 자세로 친다 */
+const speedOf = (b: Battle, orders: Record<string, Order>, u: Unit): number => turnOf(b, u, (poised(u) && orders[u.uid]?.stance) || 'normal', orders[u.uid]?.cmd);
+/** 이 명령대로면 우리가 움직일 차례 */
 export const lineOf = (b: Battle, orders: Record<string, Order>): string[] => {
-  const speed = (u: Unit): number => turnOf(b, u, (poised(u) && orders[u.uid]?.stance) || 'normal', orders[u.uid]?.cmd);
+  const speed = (u: Unit): number => speedOf(b, orders, u);
   return living(b, 'ally').sort((a, c) => speed(c) - speed(a)).map((u) => u.uid);
 };
+
+/** 이 명령대로면 저마다 나서는 차례. 합격기의 짝은 고른 사람 바로 뒤에 선다 */
+export function lineup(b: Battle, orders: Record<string, Order>): string[] {
+  const mates = Object.values(orders).flatMap(({ cmd }) => (cmd.kind === 'combo' ? [cmd.mate] : []));
+  return lineOf(b, orders).filter((uid) => !mates.includes(uid)).flatMap((uid) => ((cmd) => (cmd?.kind === 'combo' ? [uid, cmd.mate] : [uid]))(orders[uid]?.cmd));
+}
 
 /** 이 명령대로면 우리가 나설 일을 나설 차례대로. 운이 흔드는 폭은 뺀 것이다. 아직 정하지 않은 사람과 되받아치려고 기다리는 사람은 없다 */
 export function marchOf(b: Battle, orders: Record<string, Order>): Deed[] {
@@ -50,3 +59,5 @@ export function marchOf(b: Battle, orders: Record<string, Order>): Deed[] {
     return cmd.kind === 'combo' ? [{ uid, cmd }, { uid: cmd.mate, cmd }] : [{ uid, cmd }];
   });
 }
+/** 이 명령대로면 이 적보다 먼저 나설 일 */
+export const marchBefore = (b: Battle, orders: Record<string, Order>, f: Unit): Deed[] => marchOf(b, orders).filter(({ uid }) => speedOf(b, orders, unitOf(b, uid)) > turnOf(b, f, f.stance));

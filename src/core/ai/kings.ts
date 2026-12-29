@@ -1,12 +1,12 @@
-import type { Avalanche, Blaze, Boast, Bout, Climb, Fetch, Guises, Hands, Hex, Kite, Lesson, Loan, Lure, Oracle, Patch, Program, Redlight, Riddle, Robber, Shove, Song, Stars, Thirst, Tie, Tilt, Turncoat, Wheel, Yarn, Yut } from '../../data/kings';
+import type { Avalanche, Beat, Blaze, Boast, Bout, Climb, Deaf, Fetch, Guises, Hands, Hex, Kite, Lesson, Loan, Lure, Oracle, Patch, Program, Race, Redlight, Riddle, Robber, Shove, Song, Stars, Thirst, Tie, Tilt, Toll, Turncoat, Wheel, Yarn, Yut } from '../../data/kings';
 import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { adjoins, answerers, around, assailants, assails, bannedBy, beatOf, beater, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, debtors, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, handOf, has, heaves, holding, holdsOn, looksIn, marchOf, mpSpend, partAt, plainDamage, played, poised, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, spentBy, spurns, starOf, stepOf, struckBack, surgeOf, takes, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed } from '../battle';
+import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
-import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, incoming, lifeWorth, menace, rateOf, shaky, sooner, spurtOf, type View } from './view';
+import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, incoming, lifeWorth, menace, pawable, rateOf, shaky, sooner, spurtOf, type View } from './view';
 
 // 저마다 다른 것을 겨루는 왕들. 때려서 깎는 값어치 말고, 왕의 규칙이 이 일에 매기는 값을 셈한다
 
@@ -227,6 +227,8 @@ function wheel(v: View, boss: Unit, d: Wheel, order: Order): number {
 
 /** 이 명령까지 정해진 대로면 우리가 나설 차례. 아직 정하지 않은 사람은 없다 */
 const marching = (v: View, order: Order): Deed[] => marchOf(v.now, { ...v.given, [v.me.uid]: order });
+/** 이 명령까지 정해진 대로면 왕이 굳는지. 앞사람이 굳힌 뒤의 왕은 벌써 버티고 있으므로 턴이 시작될 때의 왕으로 본다 */
+const numbed = (v: View, boss: Unit, order: Order): boolean => benumbed(marching(v, order), unitOf(v.now, boss.uid));
 
 /** 연을 날리는 왕. 모두의 자세가 줄을 당기고 늦춘다. 아직 정하지 않은 사람은 가장 나은 칸에 오게 맞출 것으로 본다 */
 function kite(v: View, boss: Unit, d: Kite, order: Order): number {
@@ -388,11 +390,100 @@ function oracle(v: View, boss: Unit, d: Oracle, { cmd: own }: Order): number {
 /** 나를 합격기에 데려가는 사람 */
 const partnerOf = (v: View): string => Object.entries(v.given).find(([, o]) => o.cmd.kind === 'combo')?.[0] ?? v.me.uid;
 
+/** 먼저 뛰는 왕. 뒤에 있던 사람이 절반은 제쳐야 따라잡는다. 다음 턴에 제칠 사람이 남도록 둘씩 번갈아 나선다. 아직 정하지 않은 사람은 가장 나은 쪽에 설 것으로 본다 */
+function race(v: View, boss: Unit, d: Race, order: Order): number {
+  if (boss.mem.down) return 0;
+  const crew = around(v.b, 'ally').filter((x) => canAct(unitOf(v.now, x.uid)) && !has(x, 'charm'));
+  const orders: Orders = { ...v.given, [v.me.uid]: order };
+  const pace = turnOf(v.now, unitOf(v.now, boss.uid), boss.stance);
+  const leads = (x: Unit): boolean => paceOf(v, orders, x.uid) > pace;
+  const free = undecided(v, order).filter((x) => poised(unitOf(v.now, x.uid)));
+  const set = crew.filter((x) => !free.includes(x) && taskOf(orders, x.uid));
+  const past = set.filter((x) => x.mem.fore !== 1 && leads(x)).length;
+  const trailing = set.filter((x) => !leads(x)).length;
+  const back = crew.length === 1 && crew[0]!.mem.fore === 1 && trailing === 1;
+  // 앞에 있던 사람은 뒤처져 줄 것으로, 뒤에 있던 사람은 제치거나 남을 것으로 본다
+  const ready = free.filter((x) => x.mem.fore !== 1).length;
+  const step = slumpWorth(v, boss, d.falls) / d.starts;
+  const laps = casts(boss, d.laps);
+  const worth = (more: number): number => {
+    const [n, behind] = [past + more, trailing + free.length - more];
+    const next = behind === 0 ? 1 : behind >= Math.ceil(crew.length * d.crew) ? -1 : 0;
+    const now = laps ? (n > 0 ? castWorth(v, boss, d.laps) : 0) : -strideOf(d, n, crew.length, back) * step - (n === 0 && boss.mem.gauge! + 1 >= d.far ? castWorth(v, boss, d.laps) / 2 : 0);
+    return now - next * step * NEARER;
+  };
+  return Math.max(...Array.from({ length: ready + 1 }, (_, i) => worth(i)));
+}
+
+/** 이 사람이 맡은 일. 합격기의 짝은 고른 사람과 함께 나선다 */
+const taskOf = (orders: Orders, uid: string): Order | undefined => Object.values(orders).find(({ cmd }) => cmd.kind === 'combo' && cmd.mate === uid) ?? orders[uid];
+/** 이 명령대로 나설 때의 빠르기 */
+const paceOf = (v: View, orders: Orders, uid: string): number => ((o) => turnOf(v.now, unitOf(v.now, uid), o?.stance ?? 'normal', o?.cmd))(taskOf(orders, uid));
+/** 말을 건 사람이 다음 턴에 받힐 몫. 말을 걸지 않아도 누군가는 맞으므로 얼마쯤만 친다 */
+const SCAPE = 0.15;
+/** 귀를 닫은 왕. 되묻는 자세로 새로 바꾼 첫 사람이 말을 건 것이고, 들이받히고도 같은 자세로 서 있어야 알아듣는다 */
+function deaf(v: View, boss: Unit, d: Deaf, order: Order): number {
+  const pose = asked(v.b, boss);
+  if (boss.mem.down) return 0;
+  const step = slumpWorth(v, boss, d.falls) / d.words;
+  const speaker = speakerOf(v.b, boss);
+  const orders: Orders = { ...v.given, [v.me.uid]: order };
+  // 소보다 먼저 굳혀야 듣던 말이 다음 턴으로 넘어간다. 들이받은 뒤에 굳히는 것은 상관없다
+  if (deafened(v.now, unitOf(v.now, boss.uid), orders)) return 0;
+  const kept = speaker?.uid === v.me.uid && order.stance === STANCE_IDS[boss.mem.heardPose!] ? step : 0;
+  if (!pose) return kept;
+  const says = (x: Unit, stance: StanceId): boolean => stance === pose && x.uid !== speaker?.uid && mayHail(v.b, boss, x, pose);
+  const mine = says(v.me, order.stance);
+  const others = v.mates.filter((x) => x.uid !== v.me.uid && v.given[x.uid] && says(x, v.given[x.uid]!.stance));
+  if (!mine && others.length === 0) return kept - (undecided(v, order).some((x) => says(x, pose)) ? 0 : castWorth(v, boss, d.sweeps));
+  // 여럿이 말을 걸면 맨 먼저 움직이는 한 사람만 듣는다. 다음 턴에 받혀도 버틸 사람이 거는 것이 낫다
+  const line = lineup(v.now, orders);
+  const heard = [...others, ...(mine ? [v.me] : [])].reduce((a, x) => (line.indexOf(x.uid) < line.indexOf(a.uid) ? x : a));
+  return kept + NEARER * step - SCAPE * wounds(v, boss, heard, d.answers, pose);
+}
+
+/** 떡을 찾는 왕. 짚이지 않은 사람들이 부른 만큼 치지 않아야 받아먹는다. 많이 먹인 뒤 모자라게 주면 그만큼 오래 주저앉는다 */
+function toll(v: View, boss: Unit, d: Toll, order: Order): number {
+  const calls = callOf(v.b, boss);
+  if (calls === 0 || numbed(v, boss, order)) return 0;
+  const paw = v.mates.find((x) => seatOf(v.b, x) === boss.mem.pawed);
+  const prone = pawable(v.b, boss, d.pounce);
+  const fed = boss.mem.gauge!;
+  const sure = givenTo(v.b, boss, marching(v, order)).length;
+  const more = undecided(v, order).filter((x) => x !== paw || boss.mem.own === 1).length;
+  // 덮칠 사람이 아직 자세를 정하지 않았으면 막을 것으로 본다. 내가 맞을 몫은 이미 타격(threats)에 있다
+  const hurt = prone.reduce((n, x) => n + (x.uid === v.me.uid ? 0 : wounds(v, boss, x, d.pounce)), 0) / Math.max(1, prone.length);
+  const refuse = slumpWorth(v, boss, fed) - hurt;
+  const feed = fed < d.most ? NEARER * slumpWorth(v, boss, fed + 1) : slumpWorth(v, boss, fed) * NEARER;
+  if (sure >= calls) return feed;
+  if (sure + more < calls) return refuse;
+  // 다 모일지는 뒤에 고를 사람에게 달렸다. 하나를 보탤 때마다 그만큼 가까워진다
+  return refuse + (Math.max(0, feed - refuse) * sure) / calls;
+}
+
+/** 떡을 찧는 왕. 나서는 차례에 돌아온 박자대로 치거나 치지 않아야 한다. 아직 정하지 않은 사람은 맞출 것으로 본다 */
+function beat(v: View, boss: Unit, d: Beat, order: Order): number {
+  const beats = beatsOf(v.b, boss);
+  if (beats.length === 0) return 0;
+  const orders: Orders = { ...v.given, [v.me.uid]: order };
+  const line = drummers(v.now, orders);
+  const off = line.filter((uid, i) => {
+    const o = taskOf(orders, uid);
+    return o && beats[i] !== undefined && !keeps({ ...unitOf(v.now, uid), stance: o.stance }, o.cmd, beats[i]!);
+  });
+  const hurt = off.reduce((n, uid) => n + wounds(v, boss, unitOf(v.b, uid), d.misses, orders[uid]?.stance), 0);
+  /** 내 일이 맡는 마지막 박자. 합격기는 짝의 것까지 맡는다 */
+  const mine = line.indexOf(order.cmd.kind === 'combo' ? order.cmd.mate : v.me.uid);
+  const heir = beats[mine] === false && beats[mine + 1] && !off.includes(line[mine]!) ? line[mine + 1] : undefined;
+  const lift = heir ? harmWorth(v, rateOf(v, unitOf(v.b, heir)) * (d.lifts - 1)) : 0;
+  return (off.length === 0 ? slumpWorth(v, boss, d.falls) / d.rounds : 0) + lift - (numbed(v, boss, order) ? 0 : hurt);
+}
+
 /** 되받아치려고 기다리지 않는 자세들 */
 const BRISK = STANCE_IDS.filter((s) => s !== 'counter');
 
 /** 왕의 규칙이 이 기술로 이 사람을 때릴 때의 피해. 자세는 빼고 셈한다 */
-const blowOf = (v: View, boss: Unit, x: Unit, skill: MobSkillId): number => (has(x, 'vajra') ? 0 : plainDamage(v.b, boss, { ...x, stance: 'normal' }, boss.atk * MOB_SKILLS[skill].power, { kind: 'skill', elem: MOB_SKILLS[skill].elem }));
+const blowOf = (v: View, boss: Unit, x: Unit, skill: MobSkillId): number => (has(x, 'vajra') ? 0 : plainDamage(v.b, boss, { ...x, stance: 'normal' }, boss.atk * powerOf(boss, skill), { kind: 'skill', elem: MOB_SKILLS[skill].elem }));
 /** 그것을 정해 둔 자세로 받은 사람이 잃는 값과 쓰러질 위험. 아직 정하지 않은 사람은 막을 것으로 본다 */
 function wounds(v: View, boss: Unit, x: Unit, skill: MobSkillId, stance: StanceId = poised(unitOf(v.now, x.uid)) ? (v.given[x.uid]?.stance ?? 'guard') : 'normal'): number {
   const n = blowOf(v, boss, x, skill) * braceOf(x, readAs(v.b, stance));
@@ -603,6 +694,14 @@ export function courtWorth(v: View, order: Order, dealt: number): number {
       return fetch(v, boss!, rule, order);
     case 'oracle':
       return oracle(v, boss!, rule, order);
+    case 'race':
+      return race(v, boss!, rule, order);
+    case 'deaf':
+      return deaf(v, boss!, rule, order);
+    case 'toll':
+      return toll(v, boss!, rule, order);
+    case 'beat':
+      return beat(v, boss!, rule, order);
     case 'program':
       return program(v, boss!, rule, dealt);
     case 'redlight':

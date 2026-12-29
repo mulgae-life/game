@@ -1,8 +1,8 @@
 import { Sound } from '../audio/Sound';
 import { realign } from '../core/cave';
 import { carve } from '../core/deeds';
-import { buddyOf, caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, raiseFlag, resettle, type Run } from '../core/run';
-import { blackout, dayOf, goalOf, headsOf, unheard } from '../core/story';
+import { buddyOf, caveOf, flagged, followPlans, landsHere, leader, newRun, placeOf, raiseFlag, resettle, sittersHere, type Run } from '../core/run';
+import { blackout, dayOf, goalOf, headsOf, todayOf, unheard } from '../core/story';
 import type { BossId, Dir, RegionId } from '../core/types';
 import { FEATS } from '../data/feats';
 import { PROLOGUE } from '../data/story/village';
@@ -200,7 +200,7 @@ export class Game implements Host {
     markRecent(slot);
     this.sound.music(null);
     const { name } = leader(run);
-    const ready = Promise.all([this.stage.prepare(landsHere(run)), fontsFor(name)]).then(() => undefined);
+    const ready = Promise.all([this.bring(run), fontsFor(name)]).then(() => undefined);
     // 자정의 검은 화면에서 닫은 판은 마을이 비치지 않게 먼저 덮는다
     if (blackout(run)) this.shell.setDark(true, 0);
     // 앞이야기를 듣다가 닫은 판에는 처음부터 다시 들려준다
@@ -245,6 +245,12 @@ export class Game implements Host {
     return fetching(this.shell.root, this.stage.prepare(regions, cast), () => this.loaded);
   }
 
+  settleIn(): Promise<void> {
+    return fetching(this.shell.root, this.bring(this.run), () => this.loaded);
+  }
+
+  private readonly bring = (run: Run): Promise<void> => this.stage.prepare(landsHere(run), [], sittersHere(run));
+
   /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */
   during(work: () => Promise<void>, onward = false): void {
     if (this.busy || !this.now) return;
@@ -269,7 +275,7 @@ export class Game implements Host {
     const { run, shell } = this;
     shell.party.set(run.party.map((h) => heroVital(h, run.flags)));
     shell.setPlace(placeOf(run));
-    shell.setDay(dayOf(run), headsOf(run));
+    shell.setDay(todayOf(run), headsOf(run));
     shell.setGoal(goalOf(run));
     shell.setPurse(run.coins, run.bag.acorn, run.wish);
     shell.setNews(flagged(run, 'skill-later'));

@@ -103,7 +103,7 @@ const longporch: DenDef<'longporch'> = {
   },
   king: 'riddlesnake',
   lord: {
-    name: '문제 내는 뱀', title: '답을 적어 둔 데를 잊은', level: 35, hp: 7, atk: 1.85, def: 8, spd: 14, exp: 53, gait: 'slide', strike: 'bite', stances: { normal: 5, guard: 1 }, bane: [{ ice: 1.2 }],
+    name: '문제 내는 뱀', title: '답을 적어 둔 데를 잊은', level: 35, hp: 7, atk: 1.7, def: 8, spd: 14, exp: 53, gait: 'slide', strike: 'bite', stances: { normal: 5, guard: 1 }, bane: [{ ice: 1.2 }],
     rule: {
       kind: 'riddle', marks: 3, soft: 1.35, falls: 2, says: { fresh: '수수께끼를 낸다', again: '한 번 더 묻는다', bites: '한 번 더 물려 한다', both: '한 번 더 묻고 더 문다' }, down: '답을 찾느라 허물을 뒤진다', seal: 'rightseal', moves: { grannybite: 0.35, sleeptale: 0.2 },
       quiz: [

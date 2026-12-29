@@ -1,0 +1,56 @@
+{
+ "moonmill_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 148
+ },
+ "moonmill_moontree": {
+  "x": 0,
+  "y": 149,
+  "w": 46,
+  "h": 64
+ },
+ "moonmill_lamp0": {
+  "x": 47,
+  "y": 149,
+  "w": 28,
+  "h": 50
+ },
+ "moonmill_lamp1": {
+  "x": 76,
+  "y": 149,
+  "w": 28,
+  "h": 50
+ },
+ "moonmill_ricecakes": {
+  "x": 105,
+  "y": 149,
+  "w": 48,
+  "h": 50
+ },
+ "moonmill_drying": {
+  "x": 0,
+  "y": 214,
+  "w": 54,
+  "h": 46
+ },
+ "moonmill_mortar": {
+  "x": 55,
+  "y": 214,
+  "w": 36,
+  "h": 44
+ },
+ "moonmill_sacks": {
+  "x": 92,
+  "y": 214,
+  "w": 46,
+  "h": 36
+ },
+ "moonmill_bucket": {
+  "x": 0,
+  "y": 261,
+  "w": 30,
+  "h": 27
+ }
+}

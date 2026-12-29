@@ -11,7 +11,7 @@ import { BUDDY_FOUND } from '../data/story/buddy';
 import { CAVE_ENTER, CAVE_FOUND, CAVE_PASSED } from '../data/story/cave';
 import * as summit from '../data/story/summit';
 import * as village from '../data/story/village';
-import { EIGHT, FAIR, FOUR, LEAP } from '../data/story/zodiac';
+import { EIGHT, FAIR, FOUR, LANE, LEAP, THIRTEEN, TWELVE, thirteenFlag, type Thirteen } from '../data/story/zodiac';
 import { CLASS_IDS } from '../data/classes';
 import { stageKey, type Stage, type Tale } from '../data/tales';
 import type { PlaceId } from '../data/town';
@@ -21,7 +21,7 @@ import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
 import { canRank } from './market';
 import { leftIn, slides } from './room';
-import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
+import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
 import type { BossId, ClassId, LordId } from './types';
 
@@ -100,6 +100,8 @@ const DAWNED: readonly (Scene & { when(run: Run): boolean })[] = [
   { id: 'zodiac-four', steps: FOUR, when: (run) => flagged(run, 'scene:zodiac') && count(run, 'kill:yarnsheep') > 0 },
   { id: 'zodiac-fair', steps: FAIR, when: (run) => flagged(run, 'scene:zodiac-four') && count(run, 'kill:rpsmonkey') === 0 },
   { id: 'zodiac-eight', steps: EIGHT, when: (run) => flagged(run, 'scene:zodiac-four') && count(run, 'kill:lotpig') > 0 },
+  { id: 'zodiac-lane', steps: LANE, when: (run) => flagged(run, 'scene:zodiac-eight') && count(run, 'kill:dashrat') === 0 },
+  { id: 'zodiac-twelve', steps: TWELVE, when: (run) => flagged(run, 'scene:zodiac-eight') && count(run, 'kill:moonhare') > 0 },
 ];
 
 function find(run: Run, m: Moment): Scene | null {
@@ -258,6 +260,14 @@ export const FIRST_DAY = '새해 첫날';
 export function dayOf(run: Run): string {
   if (run.loop > 0) return `새해 ${run.loop + 1}일째`;
   return dawned(run) ? FIRST_DAY : `그믐 ${EVES + Math.min(lordsDown(run), REGION_IDS.length - 1)}일째`;
+}
+
+/** 책력의 열셋째 칸에 적은 이름 */
+export const thirteenth = (run: Run): string => THIRTEEN[(Object.keys(THIRTEEN) as Thirteen[]).find((id) => flagged(run, thirteenFlag(id))) ?? 'neighbor'];
+/** 지도 옆에 적는 오늘. 끝 칸에 이름을 적은 뒤로는 날마다 방석에 앉은 이웃의 날이다 */
+export function todayOf(run: Run): string {
+  const honor = honorOf(run);
+  return honor ? `${MOBS[honor.id].name}의 날` : dayOf(run);
 }
 
 /** 어두운 정도. 묵은해가 날마다 흐려져 0은 해 질 녘, 1은 한밤이다. 새해가 뜨면 낮이다 */

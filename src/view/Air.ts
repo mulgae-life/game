@@ -99,6 +99,11 @@ const DENS: Partial<Record<DenId, Kind>> = {
   roostyard: { count: 14, colors: [0xf0e8d8, 0xc8a078, 0xa8c0e0], size: [2, 3], vx: [-6, 6], vy: [3, 9], sway: 18, blink: 0, alpha: 0.75 },
   ballalley: { count: 18, colors: [0xf0d078, 0xc89048], size: [1, 2], vx: [10, 26], vy: [-6, 5], sway: 8, blink: 0, alpha: 0.85 },
   fortuneyard: { count: 18, colors: [0xf8c878, 0xf0e8d8, 0xe89058], size: [1, 2], vx: [-4, 5], vy: [-13, -5], sway: 10, blink: 0.4, alpha: 0.85 },
+  // 달음질에 이는 흙먼지, 풀밭의 홀씨, 고개의 눈발, 달에 떠 있는 떡가루
+  dashlane: { count: 22, colors: [0xf0d8a0, 0xc89048], size: [1, 2], vx: [22, 44], vy: [-5, 4], sway: 6, blink: 0, alpha: 0.8 },
+  bellhill: { count: 16, colors: [0xf8f8e0, 0xf0d078], size: [1, 2], vx: [4, 14], vy: [-7, 3], sway: 14, blink: 0, alpha: 0.85 },
+  ricepass: { count: 26, colors: [0xf8f8ff, 0xa8c0e0], size: [1, 2], vx: [-10, -2], vy: [7, 17], sway: 12, blink: 0, alpha: 0.9 },
+  moonmill: { count: 22, colors: [0xf8f8ff, 0xf8e8b8], size: [1, 2], vx: [-5, 5], vy: [-4, 4], sway: 14, blink: 0.6, alpha: 0.9 },
 };
 
 /** 굴에는 흙먼지가 날리고, 나머지는 딸린 땅의 공기를 함께 쓴다 */

@@ -7,7 +7,7 @@ import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, r
 import { blackout, dayOf, errandOf, goalOf, headsOf, learning, lordAhead, markSeen, nightOf, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
-import { DENS } from '../src/data/dens';
+import { DENS, DEN_IDS, denOf } from '../src/data/dens';
 import { FLOORS, REGIONS, REGION_IDS, firstFloor } from '../src/data/floors';
 import { BOSS_IDS } from '../src/data/mobs';
 import { nickProblem } from '../src/data/nicks';
@@ -349,8 +349,12 @@ describe('대본에 적힌 이름과 길이', () => {
   it('산군이 지도와 싸움판에서 말할 때는 모습이 서 있다', () => {
     const speaks = (steps: Step[]): number => steps.findIndex((s) => s.t === 'say' && s.who === 'sangun');
     const scenes = Object.entries(STORIES).flatMap(([path, m]) => Object.entries(m).flatMap(([name, v]) => (isScript(v) && speaks(v) >= 0 ? [{ name: `${path.split('/').at(-1)!} ${name}`, steps: v }] : [])));
-    expect(scenes).toHaveLength(3);
+    expect(scenes).toHaveLength(4);
     expect(scenes.filter(({ steps }) => !steps.slice(0, speaks(steps)).some((s) => s.t === 'show' && ['unmask', 'perch'].includes(s.what))).map((x) => x.name)).toEqual([]);
+    // 곁 사냥터의 장면에서는 주인 곁에 앉아 말한다
+    const dens = DEN_IDS.flatMap((id) => [denOf(id).lord.before ?? [], denOf(id).lord.after ?? []]).filter((steps) => speaks(steps) >= 0);
+    expect(dens.length).toBeGreaterThan(0);
+    expect(dens.every((steps) => steps.slice(0, speaks(steps)).some((s) => s.t === 'show' && s.what === 'tend'))).toBe(true);
   });
 
   it('이야기 폴더의 대본을 빠짐없이 모은다', () => {

@@ -4,9 +4,9 @@ import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
 import { leftIn, prizeOf } from '../core/room';
 import {
-  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, heed, joinMate, landsHere, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
+  PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, heed, honorOf, joinMate, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
-import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf } from '../core/story';
+import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
 import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
@@ -17,6 +17,7 @@ import { CLASSES, SPIRITS, SPIRIT_IDS } from '../data/classes';
 import { REGIONS, ringOf } from '../data/floors';
 import { TALES, settlerOf } from '../data/tales';
 import { CHARMS } from '../data/gear';
+import type { HonorDef } from '../data/honors';
 import { MOBS, isLord } from '../data/mobs';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { MATE_CHATTER, TOWN_CHATTER } from '../data/lines';
@@ -26,7 +27,7 @@ import { guestOf } from '../data/story/guests';
 import { GM_NOTE, NOTES, noteOf } from '../data/story/notes';
 import type { Faced } from '../data/story/step';
 import { GM_TALK, LORD_TALK, NPC_TALK } from '../data/story/village';
-import { PLACES, type NpcId, type Place } from '../data/town';
+import { PLACES, TOWN_CUSHION, type NpcId, type Place } from '../data/town';
 import { boardWindow } from '../ui/boardWindow';
 import { buddyWindow, growth, newBuddyWindow } from '../ui/buddyWindow';
 import { caveWindow, pickWindow } from '../ui/caveWindow';
@@ -153,7 +154,9 @@ export class Walk implements FieldHooks {
     }
     const known = new Set(leadsOf(run).map((l) => l.tale.id));
     // 마을에서는 큰 장면 뒤에 돌아온 사람의 장면이 이어지기도 한다
+    const sat = honorOf(run);
     while (await story.play({ at: 'town' }));
+    await this.seat(sat);
     this.settle();
     this.hear(leadsOf(run).filter((l) => !known.has(l.tale.id)));
   }
@@ -173,7 +176,7 @@ export class Walk implements FieldHooks {
     await shell.cover(true, 260);
     await along?.();
     change(run);
-    await this.h.prepare(landsHere(run));
+    await this.h.settleIn();
     this.show();
     this.h.save();
     await shell.cover(false, 260);
@@ -387,7 +390,7 @@ export class Walk implements FieldHooks {
   async swapped(was: MobId | null): Promise<void> {
     const { run } = this.h;
     if (buddyOf(run) === was) return;
-    await this.h.prepare(landsHere(run));
+    await this.h.settleIn();
     if (run.place === 'field') return;
     resettle(run);
     this.show();
@@ -710,7 +713,7 @@ export class Walk implements FieldHooks {
         case 'gate':
           return this.gate();
         case 'inn':
-          return innWindow(run, this.greeting('jumo'), this.trade);
+          return this.inn();
         case 'smithy':
           return smithyWindow(run, this.greeting('smith'), this.trade);
         case 'school':
@@ -725,6 +728,28 @@ export class Walk implements FieldHooks {
           return this.willow();
       }
     });
+  }
+
+  /** 자고 나면 날이 바뀐다 */
+  private async inn(): Promise<void> {
+    const { run } = this.h;
+    const sat = honorOf(run);
+    await innWindow(run, this.greeting('jumo'), this.trade);
+    await this.seat(sat);
+  }
+
+  /** 열셋째 방석의 이웃이 바뀌었으면 새로 앉힌다 */
+  private async seat(was: HonorDef | null): Promise<void> {
+    const { run, shell, sound, stage } = this.h;
+    const now = honorOf(run);
+    if (!now || now === was) return;
+    await this.h.settleIn();
+    resettle(run);
+    this.lay();
+    this.h.refresh();
+    sound.play('login');
+    stage.field.fx('poof', TOWN_CUSHION.x * 24 + 12, TOWN_CUSHION.y * 24 + 6);
+    shell.log.add(`오늘은 ${MOBS[now.id].name}의 날이다. ${thirteenth(run)} 방석에 와서 앉았다.`, 'gold');
   }
 
   private async school(): Promise<void> {
@@ -826,6 +851,7 @@ export class Walk implements FieldHooks {
       }
       if (f.kind === 'user') return say(guestOf(f.id)?.lines ?? noteOf(f.id).back, null);
       if (f.kind === 'settler') return say(settlerOf(f.id).lines, null);
+      if (f.kind === 'honor') return say(honorOf(run)!.lines, f.id === 'sangun' ? f.id : null, 'warm');
       // 가게를 지키는 사람은 onPlace가 맡는다. 새로 생긴 사람을 빠뜨리면 타입 검사가 잡는다
       f.kind satisfies 'npc';
     });

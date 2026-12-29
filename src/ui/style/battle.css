@@ -667,6 +667,34 @@
   line-height: 1;
   text-shadow: var(--rimmed);
 }
+/* 쥐의 앞뒤나 토끼의 박자처럼 왕의 규칙에서 선 자리. 얼굴 위쪽 귀퉁이에 얹는다 */
+.mate-role {
+  position: absolute;
+  top: calc(2 * var(--u));
+  left: calc(2 * var(--u));
+  padding: 0 calc(3 * var(--u));
+  background: var(--ink);
+  color: var(--hanji-light);
+  font-family: var(--ff-s);
+  font-size: var(--fs-s);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mate-role[hidden] {
+  display: none;
+}
+/* 넷이 한 줄로 선 좁은 이름판에서는 번호까지 적으면 얼굴이 다 가려진다 */
+@media (max-width: 399.98px) {
+  .mate-nth {
+    display: none;
+  }
+}
+.mate-role[data-tone='good'] {
+  color: #f8e888;
+}
+.mate-role[data-tone='bad'] {
+  color: #ff9c78;
+}
 .board .mate.low .mate-hp {
   color: #ff9c80;
 }
@@ -819,6 +847,14 @@
 }
 .stance[aria-disabled='true'] {
   opacity: 0.4;
+}
+.stance-role {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 calc(2 * var(--u));
+  background: var(--ink);
+  color: #f8e888;
 }
 .actions {
   display: grid;

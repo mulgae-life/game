@@ -6,7 +6,7 @@ import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost,
 import { charmOf } from '../../data/gear';
 import { STATUSES, statusOf } from '../../data/status';
 import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { SURE, backOf, bounces, burning, critRate, dawned, ducks, flips, glimmers, lasting, mended, novelty, plainDamage, roomOf, skims, smart, soaks, spurns, swells, worn, type Hit, tickOf, gusted } from './damage';
+import { SURE, backOf, bounces, burning, critRate, dawned, ducks, flips, glimmers, lasting, mended, novelty, plainDamage, roomOf, skims, smart, soaks, spurns, swells, wafts, worn, type Hit, tickOf, gusted } from './damage';
 import { linksOn, timesOf } from './links';
 import { BAD, aimable, around, bearer, buried, canAct, dozes, fallen, foretold, has, living, moveNo, poised, reachable, seen, shaken, traitOf, unitOf, weakest } from './state';
 import { turnOf } from './turn';
@@ -90,10 +90,12 @@ export const feasted = (u: Unit, most: number, taken: number): number => Math.ro
 /** 흡기공으로 빨아들일 수 없는 적. 주인과 그 곁에 있는 것, 주인을 대신하는 허수아비다 */
 export const undrained = (b: Battle, f: Unit): boolean => isLordly(f.mob) || b.yard?.lordly === true;
 
-/** 이 사람들이 쓴 속성을 흉내 낼 수 있게 적어 둔다. 속성이 없는 일은 앞의 것을 지우지 않는다 */
+/** 이 사람들이 한 일이 뒤에 나설 사람에게 남기는 것. 쓴 속성을 흉내 낼 수 있게 적어 둔다. 속성이 없는 일은 앞의 것을 지우지 않는다 */
 export function tinge(b: Battle, who: readonly Unit[], cmd: Command): void {
   const elem = elemOf(cmd);
   if (elem && who.some((u) => !u.arts.includes('mimicry'))) b.hue = elem;
+  // 치지 않는 일로 다음 사람에게 박자를 넘긴다
+  for (const u of who) if (u.arts.includes('offbeat') && !assails(cmd)) u.mem.cue = b.round;
 }
 /** 동료가 마지막으로 쓴 기술에서 흉내 낸 속성. 재주가 없거나 아직 아무도 속성을 쓰지 않았으면 없다 */
 export const borrowed = (b: Battle, u: Unit): Elem | undefined => (u.arts.includes('mimicry') && b.hue) || undefined;
@@ -248,7 +250,7 @@ export const felt = (to: Unit, amount: number): number => (bounces(to, amount) |
 
 /** 여러 대를 이어 칠 때 한 대마다의 피해. 날쌘 적이 첫 대를 피하는 것과, 앞의 대가 껍데기를 깎고 깨뜨린 것까지 셈한다. 받아 주지 않거나 비껴 서거나 신기루뿐인 적에게는 한 대도 들어가지 않는다 */
 function flurry(b: Battle, u: Unit, to: Unit, powers: number[], how: Hit, pose: StanceId, cmd: Command): number[] {
-  if (spurns(b, u, to, how) || skims(u, to, pose) || (!how.wide && tooSoon(b, u, to, cmd, pose))) return powers.map(() => 0);
+  if (spurns(b, u, to, how) || wafts(b, u, to, how) || skims(u, to, pose) || (!how.wide && tooSoon(b, u, to, cmd, pose))) return powers.map(() => 0);
   const lost = !how.wide && ducks(b, u, to) ? 1 : 0;
   /** 앞의 대들을 맞은 뒤의 모습 */
   let now = to;

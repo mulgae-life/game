@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
+import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -91,7 +91,7 @@ export function markOf(b: Battle, f: Unit): Unit | undefined {
   const told = f.tell && f.plan && 'target' in f.plan ? f.plan.target : undefined;
   const open = reachable(b, f, 'any');
   const spot = placed(b, f);
-  return (spot && open.includes(spot) ? spot : drawn(b, f)) ?? open.find((m) => m.uid === told);
+  return (spot && open.includes(spot) ? spot : drawn(b, f)) ?? open.find((m) => m.uid === told && (traitOf(f)?.id !== 'moonpick' || soundest(open).includes(m))) ?? (traitOf(f)?.id === 'moonpick' ? soundest(open)[0] : undefined);
 }
 
 /** 이번 턴에 사람들이 움직이는 모습 */
@@ -159,7 +159,29 @@ function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number, turns = UN
   const rung = band.flatMap((x) => threatsOf(b, { ...x, stance: 'normal', plan: null, tell: null }, mates, chance, turns).map((t) => ({ ...t, from: f.uid, blow: t.blow * s!.rallies!, amount: t.amount * s!.rallies! })));
   return [...(hits ? blows(s, plan?.kind === 'skill' ? powerOf(f, plan.skill) : BLIND * volley(f)[0]) : []), ...more.flatMap((rate) => blows(null, rate)), ...back, ...rung];
 }
-/** 마력의 냄새를 맡는 왕이 턴이 끝날 때 덮칠 것 */
+/** 떡을 찾는 왕이 하려던 일 대신 짚은 사람을 덮칠 확률. 명령을 정한 사람이 준 떡만 세고, 남은 사람으로 채울 수 있으면 반반보다 조금 덜 본다 */
+function pounceOdds(b: Battle, boss: Unit, real: Battle, given: Orders): number {
+  const calls = callOf(b, boss);
+  if (calls === 0) return 0;
+  const sure = givenTo(b, boss, marchOf(real, given)).length;
+  const more = living(b, 'ally').filter((x) => !given[x.uid] && canAct(x) && (boss.mem.own === 1 || seatOf(b, x) !== boss.mem.pawed)).length;
+  return sure >= calls ? 0 : sure + more < calls ? 1 : 0.4;
+}
+/** 짚은 사람을 덮치기로 한 모습. 그 사람이 숨었거나 누가 호령했으면 여느 공격처럼 겨눌 사람이 달라진다 */
+const pouncing = (b: Battle, f: Unit, skill: MobSkillId): Unit => ({ ...f, plan: { kind: 'skill', skill, target: around(b, 'ally').find((x) => seatOf(b, x) === f.mem.pawed)?.uid }, tell: f.tell ?? { text: '', tone: 'warn' } });
+/** 떡을 찾는 왕이 덮칠 만한 사람들. 정해져 있으면 하나다 */
+export function pawable(b: Battle, f: Unit, skill: MobSkillId): Unit[] {
+  const to = markOf(b, pouncing(b, f, skill));
+  return to ? [to] : quarry(b, f, 'any');
+}
+/** 떡이 모자라면 덮치고, 차면 하려던 일을 한다. 어느 쪽일지 모르면 나눠서 본다 */
+function tolled(b: Battle, f: Unit, real: Battle, given: Orders, list: (f: Unit, chance: number) => Threat[], chance: number): Threat[] {
+  const rule = MOBS[f.mob!].rule;
+  const odds = rule?.kind === 'toll' ? pounceOdds(b, f, real, given) : 0;
+  if (rule?.kind !== 'toll' || odds === 0) return list(f, chance);
+  return [...(odds < 1 ? list(f, chance * (1 - odds)) : []), ...list(pouncing(b, f, rule.pounce), odds * chance)];
+}
+/** 마력의 냄새를 맡은 왕이 턴이 끝날 때 덮칠 것 */
 function gulpOf(b: Battle): Threat[] {
   const boss = bossUnit(b);
   const rule = boss && MOBS[boss.mob!].rule;
@@ -253,7 +275,7 @@ export function look(real: Battle, u: Unit, given: Orders, mine = PLAIN, free: r
   const left = foes.filter(main).reduce((n, f) => n + leftOf(f), 0);
   // 끝이 보이지 않게 단단한 상대라도 눈앞의 몇 턴을 기준으로 잰다
   const foeHp = Math.max(1, Math.min(pace * FAR, b.units.filter(main).reduce((n, f) => n + f.maxHp, 0)));
-  return { now: real, given, auto, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shared(b, shelled([...acting.flatMap((f) => (mute(f) ? [] : threatsOf(b, f, mates, chance(f), turns))), ...gulpOf(b)], mates)), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates, care: careOf(real, u, given, free, mine) };
+  return { now: real, given, auto, turn, b, onTurn, me: unitOf(turn, u.uid), foes, acting, mates, party: b.units.filter((x) => x.side === 'ally').length, threats: shared(b, shelled([...acting.flatMap((f) => (mute(f) ? [] : tolled(b, f, real, given, (x, n) => threatsOf(b, x, mates, n, turns), chance(f)))), ...gulpOf(b)], mates)), foeHp, pace, long: left / pace, zeal: 1 + Math.max(0, b.round - PATIENCE) / PATIENCE, rates, care: careOf(real, u, given, free, mine) };
 }
 /** 이 명령대로면 따라쟁이 바로 앞에 나설 사람의 일. 아무도 없으면 없다 */
 export function ahead(b: Battle, orders: Orders, f: Unit): Deed | undefined {

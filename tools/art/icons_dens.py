@@ -13,6 +13,7 @@ import den_badgerden
 import den_ballalley
 import den_bamboo
 import den_beehill
+import den_bellhill
 import den_belltower
 import den_blankfield
 import den_burntpass
@@ -24,6 +25,7 @@ import den_cicadavale
 import den_cliffnest
 import den_cloudsea
 import den_crocriver
+import den_dashlane
 import den_deerwood
 import den_dinovale
 import den_dunes
@@ -38,6 +40,7 @@ import den_kitehill
 import den_lanternyard
 import den_longporch
 import den_molehill
+import den_moonmill
 import den_mosquito
 import den_mudflat
 import den_mushroom
@@ -47,6 +50,7 @@ import den_owlwood
 import den_pinepass
 import den_reedbed
 import den_ricefield
+import den_ricepass
 import den_roostyard
 import den_shrine
 import den_silkhouse
@@ -83,7 +87,8 @@ CHARMS = {
     "pupbell": den_foldroom.charm, "tigerclaw": den_tigeryard.charm,
 }
 SPIRITS = {"gustcall": den_kitehill.charm, "snakebite": den_longporch.charm, "gallop": den_yutfield.charm, "fleece": den_yarnyard.charm,
-           "mimicry": den_trickfair.charm, "daybreak": den_roostyard.charm, "loyal": den_ballalley.charm, "bighand": den_fortuneyard.charm}
+           "mimicry": den_trickfair.charm, "daybreak": den_roostyard.charm, "loyal": den_ballalley.charm, "bighand": den_fortuneyard.charm,
+           "skipthree": den_dashlane.charm, "cudchew": den_bellhill.charm, "longeye": den_ricepass.charm, "offbeat": den_moonmill.charm}
 STATUS = {
     # 이마에 선 힘줄과 뜨거운 김
     "s_rage": ([

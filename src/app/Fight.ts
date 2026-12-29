@@ -1,8 +1,8 @@
-import { chooseOrders, soften } from '../core/ai';
+import { chooseOrders, followOrders, soften } from '../core/ai';
 import { questioned, riddleOf, BUDDY, bossUnit, buddyName, canAct, dueIn, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
-import { buddiesOf, buddyOf, caveOf, closeBattle, flagged, landsHere, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
+import { buddiesOf, buddyOf, caveOf, closeBattle, flagged, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
 import { rankOf } from '../core/party';
 import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
@@ -308,7 +308,7 @@ export class Fight {
       shell.log.add(held ? '누가 손을 잡아 일으켰다' : cave === 0 ? '서낭당 앞에서 눈을 떴다' : run.place === 'town' ? '굴 밖에서 눈을 떴다' : '같은 층에서 눈을 떴다');
     }
     if (run.place === 'town') {
-      await this.h.prepare(landsHere(run));
+      await this.h.settleIn();
       this.h.show();
     }
     else {
@@ -389,7 +389,7 @@ export class Fight {
     const stuck = Object.fromEntries(living(b, 'ally').filter((u) => !able.includes(u)).map((u) => [u.uid, REST]));
     // 자동일 때는 처음부터 모두 함께 정하고, 맨 앞사람이 가방과 합격기까지 맡는다
     if (this.switches.auto) return { ...stuck, ...chooseOrders(b, able, {}, able[0]) };
-    const own = chooseOrders(b, able.filter((u) => !orders[u.uid]), orders);
+    const own = followOrders(b, orders);
     return { ...stuck, ...orders, ...(!b.yard && learning(this.h.run) ? soften(b, own) : own) };
   }
 

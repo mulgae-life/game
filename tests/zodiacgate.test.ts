@@ -56,9 +56,9 @@ describe('열두 띠의 문', () => {
   const owed = (run: Run): SpiritId[] => SPIRIT_IDS.filter((id) => flagged(run, `owe:${id}`));
 
   describe('열리는 때', () => {
-    it('용부터 돼지까지의 마당이 차례대로 있고 층 번호는 앞서 있던 곳의 뒤에 붙는다', () => {
-      expect(COURTS).toEqual(['kitehill', 'longporch', 'yutfield', 'yarnyard', 'trickfair', 'roostyard', 'ballalley', 'fortuneyard']);
-      expect(COURTS.map(godOf)).toEqual(['kitedragon', 'riddlesnake', 'yuthorse', 'yarnsheep', 'rpsmonkey', 'dawncock', 'balldog', 'lotpig']);
+    it('용부터 토끼까지의 마당이 차례대로 있고 층 번호는 앞서 있던 곳의 뒤에 붙는다', () => {
+      expect(COURTS).toEqual(['kitehill', 'longporch', 'yutfield', 'yarnyard', 'trickfair', 'roostyard', 'ballalley', 'fortuneyard', 'dashlane', 'bellhill', 'ricepass', 'moonmill']);
+      expect(COURTS.map(godOf)).toEqual(['kitedragon', 'riddlesnake', 'yuthorse', 'yarnsheep', 'rpsmonkey', 'dawncock', 'balldog', 'lotpig', 'dashrat', 'deafox', 'tolltiger', 'moonhare']);
       const ids = ALL_FLOORS.map((f) => f.id);
       const last = ids.indexOf('tigeryard1') + 1;
       expect(ids.slice(last, last + COURTS.length)).toEqual(COURTS.map((id) => `${id}1`));
@@ -529,8 +529,8 @@ describe('열두 띠의 문', () => {
     });
   });
 
-  describe('처음부터 양까지', () => {
-    it.each(CLASS_IDS)('%s: 혼자 시작해 이야기를 마치고 네 도장을 모두 받는다', (cls) => {
+  describe('처음부터 토끼까지', () => {
+    it.each(CLASS_IDS)('%s: 혼자 시작해 이야기를 마치고 열두 도장을 모두 받는다', (cls) => {
       const run = newRun(cls, 5);
       const seen: string[] = hear(run);
       const visit = (depth: number): void => {
@@ -552,7 +552,7 @@ describe('열두 띠의 문', () => {
         seen.push(...hear(goTown(run)));
       }
       expect(new Set(seen).size).toBe(seen.length);
-      expect(seen.slice(-7)).toEqual(['day2', 'update', 'cave', 'zodiac', 'zodiac-four', 'zodiac-fair', 'zodiac-eight']);
+      expect(seen.slice(-9)).toEqual(['day2', 'update', 'cave', 'zodiac', 'zodiac-four', 'zodiac-fair', 'zodiac-eight', 'zodiac-lane', 'zodiac-twelve']);
       expect(spiritsIn(run)).toEqual(SPIRIT_IDS);
       expect(run.party.map((h) => heroUnit(h, run.flags).arts.filter((a) => a in SPIRITS).length)).toEqual([1, 1, 1, 1]);
       expect(isRun(copy(run))).toBe(true);

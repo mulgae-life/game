@@ -837,9 +837,10 @@ export class Replay {
   private submerge(v: Fighter): void {
     v.hidden = true;
     v.rest = 'idle';
-    this.board.tweens.add({ targets: v.sprite, alpha: 0, y: v.home.y + Math.min(40, Math.round(v.tall / 2)), duration: this.fx.ms(320) });
+    const { trace = 'mound', wafts } = flairOf(v);
+    this.board.tweens.add({ targets: v.sprite, alpha: 0, ...(wafts ? { x: v.home.x - 56, y: v.home.y - 44 } : { y: v.home.y + Math.min(40, Math.round(v.tall / 2)) }), duration: this.fx.ms(320) });
     v.shadow.setVisible(false);
-    v.leaveTrace(flairOf(v).trace ?? 'mound');
+    v.leaveTrace(wafts ? null : trace);
     v.drawBar();
   }
 
@@ -1045,11 +1046,14 @@ export class Replay {
     }
     if (s === 'under') {
       if (!on) this.surface(v);
+      // 저 스스로 숨은 것이 아니라 바람에 날려 간 것이다
+      else if (!v.hidden && flairOf(v).wafts) this.submerge(v);
       return;
     }
     if (s === 'aloft') {
       // 폭포나 장대에 오른 것은 그 높이가 그림에 들어 있어 날갯짓하지 않는다
       if (v.flies) v.rest = on ? 'fly' : 'idle';
+      else if (on ? this.board.battle.units.find((x) => x.uid === v.uid)?.mem.hung : v.body.hauled) v.haul(on);
       return;
     }
     if (s === 'gulped' || s === 'pinned' || s === 'wrapped') return on ? this.showHeld(v, s) : this.showFreed(v, s);
@@ -1490,7 +1494,9 @@ export class Replay {
   /** 모습이 바뀐다. 무엇이 바뀌는지에 따라 크게도 작게도 보여 준다 */
   private async showForm(v: Fighter, form: number, hooks: PlayHooks): Promise<void> {
     const u = this.board.battle.units.find((x) => x.uid === v.uid)!;
-    const next = this.board.bodyOf({ ...u, look: null, form });
+    // 줄에 매달렸는지는 싸움의 끝이 아니라 지금 보이는 대로다
+    const mem = { ...u.mem, hung: v.body.hauled ? 1 : 0 };
+    const next = this.board.bodyOf({ ...u, look: null, form, mem });
     const { fx, sfx, rate, shake, flash, night, reveal, wait } = changeOf(v, form, v.form);
     v.form = form;
     if (night !== undefined) this.fx.night(night);

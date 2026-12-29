@@ -2,7 +2,7 @@ import { charmOf } from '../../data/gear';
 import { COMBOS } from '../../data/skills';
 import { pick } from '../rng';
 import type { Battle, BattleEvent, ClassId, ComboId, Unit } from '../types';
-import { burning, hurt, mark, mend, raise } from './damage';
+import { airyFirst, burning, hurt, mark, mend, raise } from './damage';
 import { pall } from './foes';
 import { aim, interrupt, wash } from './heroes';
 import { comboForce, comboRate, emberTick, healPower } from './skills';
@@ -56,7 +56,7 @@ function strike(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id: ComboId, 
     pall(b, ev);
   }
   // 한꺼번에 덮치는 것이라, 모두 맞은 뒤에 남길 것을 남긴다
-  for (const x of (c.target === 'allies' ? around(b, 'ally') : targets).filter((x) => !blow || hit(x) > 0)) {
+  for (const x of (c.target === 'allies' ? around(b, 'ally') : airyFirst(targets)).filter((x) => !blow || hit(x) > 0)) {
     if (x.hp <= 0) continue;
     if (c.washes) wash(b, ev, x);
     if (c.heals) mend(ev, x, comboHeal(u, mate, id, x));

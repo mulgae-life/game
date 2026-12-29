@@ -103,6 +103,9 @@ const CROWN = 16;
 /** 잠긴 주인이 화면 밖으로 나가는 폭이 이보다 적으면 온몸이 보이게 당긴다. 이보다 많으면 적어도 TUCK만큼 내보내, 꼬리 끝만 잘린 것처럼 보이지 않게 한다 */
 const GRAZE = 14;
 const TUCK = 26;
+/** 좁은 화면에서 큰 주인의 머리가 앞줄 윗사람을 덮으면, 등 쪽을 몸 폭의 이만큼까지 화면 밖으로 내보낸다. FACE는 앞사람의 가운데에서 얼굴 끝까지 */
+const SPILL = 0.24;
+const FACE = 14;
 
 /** 주인이 설 자리 */
 export function throne(y: Yard, { right, height }: Ground, body: { wide: readonly [number, number]; tall: number; rooted: boolean }): Spot {
@@ -114,8 +117,10 @@ export function throne(y: Yard, { right, height }: Ground, body: { wide: readonl
   const want = y.mid + 58 * y.spread;
   /** 온몸이 보이는 맨 오른쪽 */
   const whole = right - wide[1];
+  /** 앞줄 윗사람의 얼굴이 드러나는 맨 왼쪽 */
+  const clear = y.mid - ROW[0] * y.spread + FACE + wide[0];
   // 몸이 큰 주인은 화면 오른쪽 끝에 조금 걸치게 세운다
-  const x = !rooted ? Math.min(want, whole + 8) : want - whole < GRAZE ? Math.min(want, whole) : Math.max(want, whole + TUCK);
+  const x = !rooted ? Math.min(want, Math.max(whole + 8, Math.min(clear, whole + (wide[0] + wide[1]) * SPILL))) : want - whole < GRAZE ? Math.min(want, whole) : Math.max(want, whole + TUCK);
   // 발이 곁의 적보다 낮게 내려서도 그 뒤에 그린다
   return { x: Math.round(x), y: Math.round(foot), z: Math.round(Math.min(foot, y.low - 1, y.bottom - 1)) };
 }

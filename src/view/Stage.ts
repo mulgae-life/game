@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { bossSheet, denSheets } from '../assets';
-import type { BossId, RegionId } from '../core/types';
+import { bodySheet, bossSheet, denSheets } from '../assets';
+import type { BossId, MobId, RegionId } from '../core/types';
 import { isDen } from '../data/floors';
 import { fitBattle, fitField, type Fit } from '../scale';
 import { BattleScene } from './BattleScene';
@@ -81,10 +81,10 @@ export class Stage {
     canvas.addEventListener('webglcontextrestored', () => clearTimeout(timer));
   }
 
-  /** 그 사냥터들을 그릴 그림이 모두 올 때까지 기다린다. 이야기에만 나오는 왕(cast)의 그림은 받아 보고, 오지 않으면 없이 간다 */
-  async prepare(regions: readonly RegionId[], cast: readonly BossId[] = []): Promise<void> {
+  /** 그 사냥터들과 서 있기만 하는 몹(sitters)을 그릴 그림이 모두 올 때까지 기다린다. 이야기에만 나오는 왕(cast)의 그림은 받아 보고, 오지 않으면 없이 간다 */
+  async prepare(regions: readonly RegionId[], cast: readonly BossId[] = [], sitters: readonly MobId[] = []): Promise<void> {
     await this.ready;
-    await this.boot.bring(regions.filter(isDen).flatMap(denSheets));
+    await this.boot.bring([...regions.filter(isDen).flatMap(denSheets), ...sitters.map(bodySheet)]);
     await this.boot.bring(cast.map((id) => bossSheet(id).sheet), true);
   }
 

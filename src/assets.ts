@@ -89,9 +89,9 @@ export const BACKDROP: Record<RegionId, string> = {
 /** 그 땅에 딸린 사냥터의 기술과 왕만 쓰는 효과 그림 */
 export const LAND_FX: Partial<Record<StoryRegion, string>> = { foxden: 'fx7', goblin: 'fx8', haunt: 'fx9', lake: 'fx10', void: 'fx11' };
 /** 따로 묶은 사냥터가 쓰는 효과 그림. 묶음 안에서도 함께 지은 마당끼리 나눠 쓴다 */
-const [KITES, FAIRS] = [['fx13'], ['fx14', 'fx15']];
+const [KITES, FAIRS, LANES] = [['fx13'], ['fx14', 'fx15'], ['fx17', 'fx18']];
 export const RING_FX: Record<RingId, Partial<Record<DenId, string[]>>> = {
-  zodiac: { kitehill: KITES, longporch: KITES, yutfield: KITES, yarnyard: KITES, trickfair: FAIRS, roostyard: FAIRS, ballalley: FAIRS, fortuneyard: FAIRS },
+  zodiac: { kitehill: KITES, longporch: KITES, yutfield: KITES, yarnyard: KITES, trickfair: FAIRS, roostyard: FAIRS, ballalley: FAIRS, fortuneyard: FAIRS, dashlane: LANES, bellhill: LANES, ricepass: LANES, moonmill: LANES },
 };
 /** 호랑이굴에만 있는 사냥터가 쓰는 효과 그림 */
 export const DEEP_FX = 'fx12';
@@ -107,6 +107,9 @@ export function mobSheet(mob: MobId): MobSheet {
   if (!m) throw new Error(`몹 그림이 없습니다: ${mob}`);
   return m;
 }
+
+/** 이 몹의 몸이 그려진 그림 */
+export const bodySheet = (mob: MobId): string => (mob in ATLAS.bosses ? bossSheet(mob).sheet : mobSheet(mob).sheet);
 
 export function bossSheet(id: string): BossSheet {
   const b = ATLAS.bosses[id];

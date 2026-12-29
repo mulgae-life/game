@@ -1,0 +1,56 @@
+{
+ "dashlane_seat": {
+  "x": 0,
+  "y": 0,
+  "w": 160,
+  "h": 155
+ },
+ "dashlane_flags": {
+  "x": 0,
+  "y": 156,
+  "w": 50,
+  "h": 74
+ },
+ "dashlane_barn": {
+  "x": 51,
+  "y": 156,
+  "w": 62,
+  "h": 62
+ },
+ "dashlane_lamp0": {
+  "x": 114,
+  "y": 156,
+  "w": 30,
+  "h": 60
+ },
+ "dashlane_lamp1": {
+  "x": 0,
+  "y": 231,
+  "w": 30,
+  "h": 60
+ },
+ "dashlane_drum": {
+  "x": 31,
+  "y": 231,
+  "w": 54,
+  "h": 58
+ },
+ "dashlane_cheese": {
+  "x": 86,
+  "y": 231,
+  "w": 52,
+  "h": 48
+ },
+ "dashlane_shoes": {
+  "x": 0,
+  "y": 292,
+  "w": 54,
+  "h": 46
+ },
+ "dashlane_hurdle": {
+  "x": 55,
+  "y": 292,
+  "w": 52,
+  "h": 38
+ }
+}

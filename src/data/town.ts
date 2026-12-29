@@ -134,6 +134,9 @@ export const BENCH: Pt[] = [
 /** 데려온 길동무들이 노는 자리. 많으면 정이 깊은 것부터 나와 있다 */
 export const TOWN_YARD: Pt[] = [{ x: 9, y: 20 }, { x: 17, y: 21 }, { x: 3, y: 16 }, { x: 2, y: 12 }, { x: 27, y: 11 }];
 
+/** 책력의 열셋째 칸에 이름을 적고 나면 놓이는 방석 */
+export const TOWN_CUSHION: Pt = { x: 13, y: 16 };
+
 /** 결말 뒤에 놀러 온 주인들이 서는 자리 */
 export const TOWN_LORDS: Record<LordId, Pt> = {
   tusk: { x: 25, y: 17 }, ratlord: { x: 13, y: 9 }, gumiho: { x: 20, y: 18 }, dokkaebi: { x: 7, y: 10 }, reaper: { x: 22, y: 12 }, imugi: { x: 24, y: 19 }, bulgasari: { x: 21, y: 9 },

@@ -36,6 +36,8 @@ export const seated = (b: Battle, n = 0): Unit | undefined => b.units[n - 1];
 export const bossUnit = (b: Battle): Unit | null => b.units.find((u) => u.mob !== undefined && u.mob === b.boss) ?? null;
 
 export const has = (u: Unit, s: StatusId): boolean => (u.status[s] ?? 0) > 0;
+/** 나동그라지거나 날려 가거나 잠들어 이번 턴을 쉬는 적인지 */
+export const rests = (b: Battle, u: Unit): boolean => (u.mem.rests ?? 0) >= b.round;
 export const canAct = (u: Unit): boolean => u.hp > 0 && !u.gone && !has(u, 'stun') && !has(u, 'sprawled') && !held(u);
 /** 몹이 지닌 성질. 아직 정해지지 않은 몹은 턴마다 다른 것을 빌려 지닌다 */
 export function traitOf(u: Unit): Trait | undefined {
@@ -65,6 +67,8 @@ export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { .
 /** 머리 위에 내건 자세. 거꾸로 움직이는 적은 반대로 내건다. 예상 피해는 이 말에 속지 않는다 */
 export const posture = (u: Unit): StanceId => (traitOf(u)?.id === 'bluff' ? MIRROR[u.stance] : seen(u).stance);
 export const ratio = (u: Unit): number => u.hp / u.maxHp;
+/** 체력이 가장 온전한 이들. 같은 비율이면 여럿이다 */
+export const soundest = (list: readonly Unit[]): Unit[] => list.filter((x) => list.every((y) => ratio(y) <= ratio(x)));
 /** 체력이 가장 적은 비율로 남은 쪽 */
 export const weakest = (list: readonly Unit[]): Unit | null => list.reduce<Unit | null>((a, x) => (a === null || ratio(x) < ratio(a) ? x : a), null);
 /** 붙잡은 사람과 자세로 겨루려는 적인지 */
@@ -157,8 +161,8 @@ export const watchedRow = (u: Unit, list: Unit[]): Unit[] => list.filter((x) => 
 export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
   const trait = traitOf(u)?.id;
   const rule = u.mob && MOBS[u.mob].rule?.kind;
-  if (rule === 'moon' || rule === 'bout' || rule === 'oracle' || trait === 'sworn') {
-    const want = trait === 'sworn' ? u.mem.sworn : rule === 'oracle' ? u.mem.aims : u.mem.rival;
+  if (rule === 'moon' || rule === 'bout' || rule === 'oracle' || rule === 'deaf' || rule === 'toll' || trait === 'sworn') {
+    const want = trait === 'sworn' ? u.mem.sworn : rule === 'oracle' ? u.mem.aims : rule === 'deaf' ? u.mem.heard : rule === 'toll' ? u.mem.pawed : u.mem.rival;
     const mark = reachable(b, u, 'any').filter((x) => (rule === 'moon' ? has(x, 'moonlit') : seatOf(b, x) === want));
     if (mark.length > 0) return mark;
   }
@@ -167,7 +171,7 @@ export function rangeOf(b: Battle, u: Unit, reach: 'near' | 'any'): Unit[] {
     const back = reachable(b, u, 'any').filter((x) => x.row === 1);
     if (back.length > 0) return back;
   }
-  if (trait !== 'blind') return reachable(b, u, trait === 'namecall' || trait === 'sidelong' ? 'any' : reach);
+  if (trait !== 'blind') return reachable(b, u, trait === 'namecall' || trait === 'sidelong' || trait === 'moonpick' ? 'any' : reach);
   const heroes = around(b, other(u.side));
   const front = inFront(heroes);
   return [...(front.length > 0 ? front : heroes), ...living(b, u.side).filter((x) => x.uid !== u.uid && !buried(x) && !has(x, 'aloft'))];
@@ -310,6 +314,7 @@ function primed(b: Battle, trait: Trait | undefined): Record<string, number> {
   // 여럿이 한꺼번에 숨지 않게 저마다 다른 때에 시작한다
   if (trait?.id === 'burrow') return { clock: int(b.rng, 0, 1) };
   if (trait?.id === 'vane') return { side: int(b.rng, 0, 1) };
+  if (trait?.id === 'hoist') return { rotten: int(b.rng, 0, 1) };
   if (trait?.id === 'todo') return { guise: int(b.rng, 0, trait.draws.length - 1) };
   return {};
 }

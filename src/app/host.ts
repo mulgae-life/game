@@ -21,6 +21,8 @@ export interface Host {
   save(): boolean;
   /** 이 사냥터들과 따로 불러온 왕(cast)을 그릴 그림이 올 때까지 기다린다 */
   prepare(regions: readonly RegionId[], cast?: readonly BossId[]): Promise<void>;
+  /** 지금 있는 곳을 그릴 그림이 모두 올 때까지 기다린다 */
+  settleIn(): Promise<void>;
   /** 지금 자리를 화면에 펼친다 */
   show(): void;
   /** 설명서를 편다. at은 곧장 펼 쪽이다 */

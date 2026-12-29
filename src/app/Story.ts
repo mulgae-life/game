@@ -179,12 +179,18 @@ export class Story implements TalkStage {
         return stage.battle.rival.leave(quick);
       case 'perch':
         return stage.field.perch(quick);
+      case 'tend':
+        return stage.field.tend(quick);
       case 'back':
         return stage.field.hop(null);
       case 'dragon':
         return stage.field.rise();
       case 'fly':
         return stage.field.fly();
+      case 'alight':
+        return stage.field.alight(quick);
+      case 'leave':
+        return stage.field.dismiss(true);
       case 'small':
         return stage.field.shrink();
       case 'crowd':

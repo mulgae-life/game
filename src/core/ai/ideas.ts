@@ -13,6 +13,7 @@ import {
 } from '../battle';
 import type { Battle, Command, Order, SkillId, StatusId, Unit } from '../types';
 import { karma } from './foresee';
+import { addTricks } from './tricks';
 import { W, ails, ambush, atTurn, awaits, bite, bloom, danger, hazy, wiped, wishWorth, finds, halted, harmWorth, hpWorth, hush, incoming, isCaster, lifeWorth, loosed, menace, mpWorth, output, peril, rateOf, type View } from './view';
 
 // 지금 고를 수 있는 일과 저마다의 값어치. 기술의 이름이 아니라 자료에 적힌 힘과 상태로 셈하므로 무엇을 끼워도 통한다
@@ -196,6 +197,7 @@ function addQuirks(v: View, i: Idea): void {
   addLight(v, i);
   addVow(v, i);
   addDrop(v, i);
+  addTricks(v, i);
 }
 /** 남은 체력에 견준 몫이 이만한 한 대에, 운까지 따져 쓰러질 확률 */
 const falling = (share: number): number => Math.max(0, Math.min(1, (share - SURE) / (2 * (1 - SURE))));

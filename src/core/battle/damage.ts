@@ -12,7 +12,8 @@ import { jeon, josa, subject } from '../korean';
 import { derive, knownSkills } from '../party';
 import { chance, int, next, pick } from '../rng';
 import type { Battle, BattleEvent, Edge, Elem, MobId, StanceId, StatusId, Tell, Unit, Wrap } from '../types';
-import { around, bearer, biterOf, buried, canAct, cleanse, clearStatus, dozes, foretold, freeLane, hangs, has, held, joins, living, mobUnit, proof, ratio, readAs, seatOf, setStatus, sings, skillNo, spend, sting, traitOf, weakest } from './state';
+import { around, bearer, biterOf, buried, canAct, cleanse, clearStatus, dozes, foretold, freeLane, hangs, has, held, hitters, joins, living, mobUnit, proof, ratio, readAs, seated, seatOf, setStatus, sings, skillNo, spend, sting, traitOf, unitOf, weakest } from './state';
+import { turnOf } from './turn';
 
 // 피해와 회복, 쓰러짐과 성장
 
@@ -224,14 +225,29 @@ export const handOf = (b: Battle, u: Unit): number => (u.mem.handAt === b.round 
 
 /** 공을 기다리는 왕이 이 사람의 기술을 받아 물고 있는지. 한 번 문 명령은 끝날 때까지 듣지 않는다 */
 const munched = (b: Battle, from: Unit, to: Unit): boolean => to.mem.ball === b.round && to.mem.thrower === seatOf(b, from);
-/** 물고 돌아온 왕을 나서서 치는 첫 공격인지. 되받아친 것과 덤으로 들어간 것은 아니다 */
-const pets = (b: Battle, to: Unit, h: Hit, pose: StanceId): boolean =>
-  to.mem.back === b.round && to.mem.petted !== b.round && !h.bonus && !(pose === 'counter' && h.kind === 'hit' && !h.follows);
+/** 되받아친 것도 덤으로 들어간 것도 아닌, 나서서 치는 공격인지 */
+const strides = (h: Hit, pose: StanceId): boolean => !h.bonus && !(pose === 'counter' && h.kind === 'hit' && !h.follows);
+/** 혼자 나서서 치는 공격인지 */
+const forward = (h: Hit, pose: StanceId): boolean => strides(h, pose) && !h.duo;
+/** 물고 돌아온 왕을 나서서 치는 첫 공격인지 */
+const pets = (b: Battle, to: Unit, h: Hit, pose: StanceId): boolean => to.mem.back === b.round && to.mem.petted !== b.round && strides(h, pose);
+/** 이번 턴에 from이 to보다 먼저 움직이는지. 이미 차례가 돌고 있으면 to의 차례가 지났는지만 본다 */
+const outpaces = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): boolean => {
+  if (from.mem.passed === b.round) return to.mem.passed !== b.round;
+  const skill = skillNo(h.move ?? 0);
+  return turnOf(b, from, pose, skill && { kind: 'skill', skill }) > turnOf(b, to, to.stance);
+};
+/** 앞서느냐 뒤서느냐에 따라, 곧 자세에 따라 피해가 달라지는 왕인지 */
+export const paced = (b: Battle, to: Unit): boolean => to.mob === b.boss && MOBS[to.mob!]?.rule?.kind === 'race' && !to.mem.down;
+/** 달리는 왕의 뒤에 있던 사람이 먼저 움직여 제치면서 치는지 */
+const overtakes = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): boolean => !to.mem.down && from.mem.fore !== 1 && forward(h, pose) && outpaces(b, from, to, h, pose);
 /** 왕의 규칙이 이 공격에 매기는 배율. 가위바위보를 이기거나 졌거나, 공을 물고 돌아온 때다 */
 function ruled(b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): number {
   const rule = to.mob && MOBS[to.mob].rule;
   if (!rule || from.side === to.side) return 1;
   if (rule.kind === 'fetch') return pets(b, to, h, pose) ? rule.soft : 1;
+  if (rule.kind === 'race') return overtakes(b, from, to, h, pose) ? rule.passes : 1;
+  if (rule.kind === 'beat') return from.mem.lift === b.round && forward(h, pose) ? rule.lifts : 1;
   if (rule.kind !== 'hands') return 1;
   const out = beats(rule, handNo(rule, pose), handOf(b, to));
   return out > 0 ? rule.wins : out < 0 ? rule.loses : 1;
@@ -243,6 +259,26 @@ const joined = (b: Battle, from: Unit, to: Unit): boolean => b.landed.some((x) =
 export function mark(b: Battle, from: Unit, to: Unit, bonus = false, mate = false): void {
   if (from.side !== to.side) b.landed.push({ by: from.uid, to: to.uid, bonus, ...(mate ? { mate } : {}) });
 }
+/** 몇 사람이 맹공으로 쳐야 돌절구가 엎어지는지. 서 있는 사람이 모자라면 그 수로 엎어진다 */
+export const topplers = (b: Battle): number => Math.max(1, Math.min(TRAITS.tipover.hits, living(b, 'ally').length));
+/** 이번 턴에 이 적을 맹공으로 친 사람들. 합격기는 자세와 상관없이 둘 다 센다 */
+export const shovers = (b: Battle, x: Unit): string[] => hitters(b, x, true).filter((uid) => unitOf(b, uid).stance === 'assault' || b.went.some((w) => w.uid === uid && w.cmd.kind === 'combo'));
+/** 엎어져 있는지 */
+export const tipped = (b: Battle, x: Unit): boolean => (x.mem.tipped ?? 0) >= b.round;
+/** 모두를 때리는 바람에 날려 가는 적인지. 날려 가지 않을 적이 곁에 있어야 한다 */
+export const wafts = (b: Battle, from: Unit, to: Unit, h: Pick<Hit, 'sweep' | 'duo' | 'wide'>): boolean =>
+  traitOf(to)?.id === 'waft' && from.side !== to.side && (h.sweep === true || (h.duo === true && h.wide === true)) && (has(to, 'under') || living(b, to.side).some((x) => traitOf(x)?.id !== 'waft' && !buried(x)));
+/** 모두를 때릴 때 때리는 차례. 날려 갈 것이 먼저 날려 가야, 곁의 적이 같은 공격에 쓰러져도 맞지 않는다 */
+export const airyFirst = (list: readonly Unit[]): Unit[] => [...list].sort((a, c) => Number(traitOf(c)?.id === 'waft') - Number(traitOf(a)?.id === 'waft'));
+/** 바람에 날려 가 하려던 일을 잊고, 다음 턴이 끝날 때까지 돌아오지 못한다 */
+export function blowAway(b: Battle, ev: BattleEvent[], u: Unit): void {
+  if (has(u, 'under')) return;
+  Object.assign(u, { charging: null, plan: { kind: 'idle' }, tell: null });
+  u.mem.rests = b.round + TRAITS.waft.turns;
+  ev.push({ t: 'miss', uid: u.uid }, { t: 'log', text: `${josa(u.name, '이', '가')} 바람에 날려 갔다`, tone: 'plain' });
+  setStatus(ev, u, 'under', TRAITS.waft.turns);
+}
+
 /** 이번 턴에 from 말고 이 적을 친 사람의 수. 합격기는 둘이 나서도 하나다 */
 export const kicks = (b: Battle, from: Unit | null, to: Unit): number => new Set(b.landed.filter((x) => x.to === to.uid && x.by !== from?.uid && !x.mate).map((x) => x.by)).size;
 
@@ -278,7 +314,7 @@ export function brighten(b: Battle, ev: BattleEvent[], from: Unit, elem: Elem | 
 }
 /** 우리의 자세나, 치는 폭이나, 이번 턴의 형편에 따라 더 듣거나 덜 듣는 몫. 연은 맹공인 사람마다, 긴 몸은 모두를 때리는 기술에, 딸꾹질하거나 헛디딘 것은 그 턴에, 제기는 먼저 친 사람이 많을수록, 바람개비는 등 뒤에서 더 다친다. 그늘에 숨은 것은 비추기 전에는 덜 다친다 */
 const tempted = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): number => {
-  const { tug, windguard, hiccup, long, dice, toss, juggle, dusky, vane } = TRAITS;
+  const { tug, windguard, hiccup, long, dice, toss, juggle, dusky, vane, leaky, tipover } = TRAITS;
   const shut = from.side === 'ally' && h.sweep && living(b, 'enemy').some((x) => traitOf(x)?.id === 'windguard' && canAct(x)) ? windguard.by : 1;
   const own = ((): number => {
     switch (traitOf(to)?.id) {
@@ -296,6 +332,10 @@ const tempted = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId): numbe
         return Math.min(juggle.most, 1 + juggle.by * kicks(b, from, to));
       case 'dusky':
         return to.mem.lit === b.round || bright(h.elem) ? 1 : dusky.by;
+      case 'leaky':
+        return leaky.by;
+      case 'tipover':
+        return (h.bonus || !(pose === 'assault' || h.duo)) && !tipped(b, to) ? tipover.by : 1;
       case 'vane':
         // 둘이 함께 치면 한 사람은 등 뒤로 돈다
         return h.duo || from.row !== to.mem.side ? vane.by : 1;
@@ -357,6 +397,11 @@ export const dawned = (from: Unit): number => (from.mem.dawn ? 1 + ARTS.daybreak
 /** 이번 턴에 이 적이 나 말고 다른 우리 편을 이미 때렸는지 */
 export const bullied = (b: Battle, me: Unit, f: Unit): boolean => b.landed.some((x) => x.by === f.uid && x.to !== me.uid);
 
+/** 지난 턴에 나를 때린 적인지. 잊지 않는 눈을 받은 사람만 새겨 둔다 */
+const wronged = (b: Battle, me: Unit, f: Unit): boolean => me.mem[`wrong:${seatOf(b, f)}`] === b.round - 1;
+/** 바로 앞에 나선 동료가 치지 않는 일로 박자를 넘겨주었는지 */
+const cued = (b: Battle, me: Unit): boolean => b.prior !== null && b.prior.uid !== me.uid && unitOf(b, b.prior.uid).mem.cue === b.round;
+
 /** 걸린 상태들이 바꾸는 배율. 주는 피해와 받는 피해 */
 const statusesOf = (u: Unit): StatusId[] => Object.keys(u.status) as StatusId[];
 const dealsOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * (statusOf(s).deals ?? 1), 1);
@@ -417,11 +462,14 @@ export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hi
   if (from.arts.includes('gallop') && pose === 'first' && from.mem.ran && !h.bonus && !h.duo) amount *= 1 + ARTS.gallop.by;
   if (from.arts.includes('loyal') && !h.bonus && !h.duo && bullied(b, from, to)) amount *= 1 + ARTS.loyal.by;
   if (h.kind === 'skill' && !h.bonus && !h.duo) amount *= dawned(from);
+  if (from.arts.includes('longeye') && !h.bonus && !h.duo && wronged(b, from, to)) amount *= 1 + ARTS.longeye.by;
+  if (from.side === 'ally' && forward(h, pose) && cued(b, from)) amount *= 1 + ARTS.offbeat.by;
   if (to.side === 'ally' && from.side !== to.side && living(b, 'ally').some((x) => x.uid !== to.uid && x.arts.includes('fleece') && x.stance === 'guard' && !held(x))) amount *= 1 - ARTS.fleece.by;
   if (charm?.spans && close(h) && to.row === 1 && living(b, to.side).some((x) => x.row === 0)) amount *= 1 - charm.spans;
   // 달이 떠 있는 동안에는 빛이 든 사람만 또렷이 보고 친다
   if (to.mem.dim) amount *= has(from, 'moonlit') || h.lit ? to.mem.bright! : to.mem.dim;
   if (traitOf(from)?.id === 'hunter' && ratio(to) < TRAITS.hunter.at) amount *= 1 + TRAITS.hunter.by;
+  if (traitOf(from)?.id === 'moonpick' && to.hp >= to.maxHp) amount *= TRAITS.moonpick.by;
   if (traitOf(from)?.id === 'probe' && to.stance === 'normal') amount *= TRAITS.probe.by;
   // 하는 일에 따라 빈틈이 커지거나 줄어드는 왕이 있다
   if (to.mem.soft) amount *= to.mem.soft;
@@ -501,6 +549,8 @@ export function flinch(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, dealt
   if (id === 'stubborn' && from.side !== to.side) to.mem.met = seatOf(b, from);
   if (id === 'adapt') to.mem.met = move;
   if (id === 'sworn' && from.side !== to.side) resolve(b, to, from);
+  if (id === 'savory' && elem === 'fire') to.mem.smells = b.round;
+  if (id === 'dough' && from.side !== to.side) Object.assign(to.mem, { tug: (to.mem.tugAt === b.round ? to.mem.tug! : 0) | (near ? 1 : 2), tugAt: b.round });
   if (id === 'boomerang' && to.mem.flown === b.round) {
     delete to.mem.flown;
     to.tell = null;
@@ -743,6 +793,10 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     ev.push({ t: 'block', uid: to.uid, read: true });
     return 0;
   }
+  if (wafts(b, from, to, h)) {
+    blowAway(b, ev, to);
+    return 0;
+  }
   face(b, from, to, h);
   if (!h.bonus && skims(from, to)) {
     ev.push({ t: 'miss', uid: to.uid }, { t: 'log', text: `${josa(to.name, '이', '가')} 물결에 밀려 비껴 섰다`, tone: 'plain' });
@@ -825,6 +879,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   mark(b, from, to, h.bonus);
   if (from.side === 'ally' && to.side === 'enemy') fold(b);
   if (unmasks(from, to)) to.mem.faced = (to.mem.faced ?? 0) + 1;
+  if (from.arts.includes('cudchew') && h.kind === 'skill' && !h.bonus && !h.duo) chew(b, from, to, dealt);
   if (from.side !== to.side) {
     rouse(b, from.side === 'ally' ? ROUSE.hit : ROUSE.hurt + (readAs(b, to.stance) === 'guard' ? ROUSE.brace : 0));
   }
@@ -840,6 +895,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (laid) sprawl(b, ev, to);
   else if (to.hp === 0) {
     fall(b, ev, to);
+    if (traitOf(to)?.id === 'shards' && from.side === 'ally') to.mem.broke = seatOf(b, from);
     if (close(h)) pop(b, ev, to, from);
     if (!h.wide) carry(b, ev, to, dealt - cut, from);
   } else {
@@ -866,6 +922,21 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (wears(to, 'tusk') && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) repel(b, ev, from, dealt * CHARMS.tusk.by, true, to);
   return dealt;
 }
+
+/** 되새김하려고, 이번 턴에 기술로 누구를 얼마나 때렸는지 적어 둔다 */
+function chew(b: Battle, from: Unit, to: Unit, dealt: number): void {
+  if (from.mem.cudAt !== b.round) for (const key of Object.keys(from.mem)) if (key.startsWith(CUD)) delete from.mem[key];
+  from.mem.cudAt = b.round;
+  const key = `${CUD}${seatOf(b, to)}`;
+  from.mem[key] = (from.mem[key] ?? 0) + dealt;
+}
+const CUD = 'cud:';
+/** 지난 턴에 기술로 때려 둔 것을 쉬면서 되새길 때, 저마다 한 번 더 다칠 만큼 */
+export const cudOf = (b: Battle, u: Unit): { to: Unit; n: number }[] =>
+  u.mem.cudAt !== b.round - 1 ? [] : Object.keys(u.mem).filter((key) => key.startsWith(CUD)).flatMap((key) => {
+    const to = seated(b, Number(key.slice(CUD.length)));
+    return to && to.hp > 0 && !to.gone && !buried(to) ? [{ to, n: u.mem[key]! * ARTS.cudchew.by }] : [];
+  });
 
 /** 이만큼 깎이면 곁의 적 하나하나에 울리는 피해. 다른 꽹과리는 함께 울리지 않는다 */
 export const rung = (b: Battle, u: Unit, cut: number): { to: Unit; n: number }[] =>

@@ -1,4 +1,4 @@
-import { BENCH, CLERK, NPCS, PLACES, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, TOWN_YARD, type NpcId, type Place } from '../data/town';
+import { BENCH, CLERK, NPCS, PLACES, TOWN_CUSHION, TOWN_H, TOWN_LORDS, TOWN_PROPS, TOWN_ROWS, TOWN_STALLS, TOWN_START, TOWN_VOID, TOWN_W, TOWN_YARD, type NpcId, type Place } from '../data/town';
 import { settlerOf } from '../data/tales';
 import type { Field } from './field';
 import type { LordId, MobId, Pt } from './types';
@@ -18,6 +18,8 @@ export type Folk = Pt & { name: string } & (
   | { kind: 'buddy'; id: MobId }
   /** 곁 이야기를 마치고 와서 사는 이. look은 소품 그림의 이름 */
   | { kind: 'settler'; id: string; look: string }
+  /** 열셋째 방석에 앉은 오늘의 이웃 */
+  | { kind: 'honor'; id: MobId }
 );
 
 /** 마을에 누가 있는지를 정하는 것 */
@@ -32,6 +34,8 @@ export interface Crowd {
   buddies: { id: MobId; name: string }[];
   /** 곁 이야기를 마치고 와서 사는 이 */
   settlers?: { id: string; name: string; look: string }[];
+  /** 열셋째 방석에 앉은 오늘의 이웃 */
+  honor?: { id: MobId; name: string } | null;
 }
 
 export const NOBODY: Crowd = { clerk: false, users: [], lords: [], buddies: [] };
@@ -44,6 +48,7 @@ export function townFolk(c: Crowd): Folk[] {
   for (const l of c.lords) out.push({ kind: 'lord', id: l.id, name: l.name, ...TOWN_LORDS[l.id === 'dragon' ? 'imugi' : l.id] });
   c.buddies.slice(0, TOWN_YARD.length).forEach((u, i) => out.push({ kind: 'buddy', id: u.id, name: u.name, ...TOWN_YARD[i]! }));
   for (const s of c.settlers ?? []) out.push({ kind: 'settler', id: s.id, name: s.name, look: s.look, ...settlerOf(s.id).at });
+  if (c.honor) out.push({ kind: 'honor', id: c.honor.id, name: c.honor.name, ...TOWN_CUSHION });
   return out;
 }
 
@@ -68,6 +73,7 @@ export function townField(crowd: Crowd = NOBODY): Field {
     const [x0, y0, w, h] = p.solid;
     for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) shut(x, y);
   }
+  if (crowd.honor) f.props.push({ kind: 'cushion', ...TOWN_CUSHION });
   for (const p of [...TOWN_VOID, ...townFolk(crowd)]) shut(p.x, p.y);
   return f;
 }

@@ -74,6 +74,14 @@ export function dialOf({ mob, mem }: Pick<Unit, 'mob' | 'mem'>): Dial | null {
       return { name: '공', now, most: rule.tires };
     case 'oracle':
       return { name: '주머니', now, most: rule.bags };
+    case 'race':
+      return { name: '거리', now, most: rule.far, hot: true };
+    case 'deaf':
+      return { name: '말', now, most: rule.words };
+    case 'toll':
+      return { name: '떡', now, most: rule.most };
+    case 'beat':
+      return { name: '판', now, most: rule.rounds };
     case 'lag':
       return { name: '오류', now, most: rule.errors };
     case 'program':

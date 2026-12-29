@@ -1,4 +1,4 @@
-import { loyalty, type Orders } from '../core/ai';
+import { followOrders, loyalty, type Orders } from '../core/ai';
 import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
 import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, borrowed, bossUnit, bullied, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, nested, oddsOf, poised, portions, proof, reachable, ready, readyLinks, seated, skillTargets, skims, stockOf, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
@@ -9,7 +9,7 @@ import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, ELEMS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, MobId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, belated, bolt, boon, breaks, chain, choosing, COWED, dueFoe, feedsOn, lures, outcome, pickedOff, poseSays, readNature, readStance, rebuff, revival, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
+import { advice, belated, bolt, boon, breaks, chain, choosing, chorus, COWED, dueFoe, feedsOn, lures, outcome, pickedOff, poseRole, poseSays, readNature, readStance, rebuff, revival, rolesOf, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -59,6 +59,8 @@ interface Turn {
   /** 합격기를 고를 수 있는지. 한 턴에 하나만 쓴다 */
   combo: boolean;
   answer: (a: Answer) => void;
+  /** 내 명령마다, 동료가 스스로 할 일까지 더한 명령들 */
+  crews: Map<string, Orders>;
 }
 
 const idOf = (a: Action): string => (a.kind === 'skill' ? a.skill : a.kind === 'item' ? a.item : a.kind === 'combo' ? a.combo : a.kind);
@@ -148,7 +150,7 @@ export class BattlePanel {
       this.page = 'skills';
       // 겁먹은 사람은 보통 자세밖에 잡지 못한다
       this.stance = poised(u) ? (this.lastStance.get(u.uid) ?? 'normal') : 'normal';
-      this.turn = { b, u, given, ...foreseen(b, u, given, this.stance), ...can, answer };
+      this.turn = { b, u, given, ...foreseen(b, u, given, this.stance), ...can, answer, crews: new Map() };
       this.root.dataset.state = 'ask';
       this.pointer.mark(u.uid);
       this.party.turn(u.uid);
@@ -190,6 +192,7 @@ export class BattlePanel {
     this.log.settle();
     this.party.turn(null);
     this.party.choose([], null);
+    this.party.roles({});
     this.momentum.offer(false);
     this.drawTools();
   }
@@ -213,7 +216,7 @@ export class BattlePanel {
   /** 파티 상태 칸을 누른 경우. 대상이 될 수 있으면 바로 실행한다 */
   tapMate(uid: string): void {
     if (!this.turn) return;
-    if (this.targets.includes(uid)) return this.commit(uid);
+    if (this.targets.includes(uid)) return this.settle(uid);
     const u = unitOf(this.turn.b, uid);
     if (u.hp <= 0) this.tell(u.name, revival(this.turn.b) ?? '싸움이 끝나면 털고 일어난다', '쓰러짐');
   }
@@ -313,10 +316,26 @@ export class BattlePanel {
 
   /** 싸움터의 대상을 눌렀다. 떡은 처음 누르면 겨누기만 해서, 따라올 확률부터 보게 한다. 저절로 겨눴거나 마우스를 올린 것은 누른 것이 아니다 */
   private press(uid: string): void {
-    if (uid === this.offered || !this.guest(this.action, uid)) return this.commit(uid);
+    if (uid === this.offered) return this.commit(uid);
+    if (!this.guest(this.action, uid)) return this.settle(uid);
     this.offered = uid;
     this.opening = false;
     this.offer(this.action, uid);
+  }
+
+  /** 고른 대상에게 쓴다. 대상을 바꾸면 동료가 다르게 움직여 왕 앞에서 내가 맡을 몫까지 달라질 때는, 겨누기만 해서 달라진 것부터 보게 한다 */
+  private settle(uid: string): void {
+    const t = this.turn!;
+    if (!this.aimed || uid === this.aimed || this.blocked(this.action) !== null || this.part(uid) === this.part(this.aimed)) return this.commit(uid);
+    this.opening = false;
+    this.offer(this.action, uid);
+    this.tell(`${unitOf(t.b, uid).name}에게`, [outcome(t.b, t.u, this.crew(), this.orderFor(uid)), '그대로 하려면 한 번 더 누른다'].filter(Boolean).join('. '));
+  }
+
+  /** 이 대상에게 쓰면 이름판에 적힐 내 몫 */
+  private part(target: string): string {
+    const t = this.turn!;
+    return JSON.stringify(rolesOf(t.b, t.u, this.crew(this.stance, target), this.orderFor(target))[t.u.uid] ?? null);
   }
 
   /** 길동무를 아는 판인지 */
@@ -335,7 +354,7 @@ export class BattlePanel {
     const { b, u } = this.turn!;
     const a = this.action;
     const foe = unitOf(b, uid);
-    if (has(foe, 'under')) return delves(foe) ? '땅속이다' : '물속이다';
+    if (has(foe, 'under')) return traitOf(foe)?.id === 'waft' ? '바람에 날려 갔다' : delves(foe) ? '땅속이다' : '물속이다';
     if (has(foe, 'sprawled')) return '뻗어 있다';
     if (foe.mem.lurk && !aimable(b, u, 'any').some((x) => x.uid === uid)) {
       this.describe(a, null, '숨어 있어 따로 겨눌 수 없다. 모두를 때리는 기술로 들춰내거나, 나올 때까지 막는다.');
@@ -354,7 +373,7 @@ export class BattlePanel {
       return '안 먹는다';
     }
     if (a.kind !== 'attack' && (a.kind !== 'skill' || SKILLS[a.skill].target !== 'enemy')) {
-      if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return has(foe, 'aloft') ? '하늘에 떠 있다' : hangs(foe) ? '너무 높다' : null;
+      if (!aimable(b, u, 'near').some((x) => x.uid === uid)) return foe.mem.hung ? '줄에 매달려 있다' : has(foe, 'aloft') ? '하늘에 떠 있다' : hangs(foe) ? '너무 높다' : null;
       this.lastTarget.set(u.uid, uid);
       this.page = 'skills';
       this.choose({ kind: 'attack' }, true);
@@ -369,7 +388,8 @@ export class BattlePanel {
     const front = living(b, 'enemy').filter((x) => x.row === 0);
     const husk = front.find((x) => traitOf(x)?.id === 'decoy');
     const wall = front.find((x) => traitOf(x)?.id === 'guard' && canAct(x));
-    const why = has(foe, 'aloft') ? '하늘에 떠 있다. 어디든 닿는 기술로 때린다'
+    const why = foe.mem.hung ? '줄에 끌려 올라가 있다. 어디든 닿는 기술로 때리거나, 썩은 줄일 때 줄을 친다'
+      : has(foe, 'aloft') ? '하늘에 떠 있다. 어디든 닿는 기술로 때린다'
       : hangs(foe) ? '높이 매달려 있다. 어디든 닿는 기술로 맞히면 떨어져 버둥거린다'
       : husk ? `${josa(husk.name, '이', '가')} 대신 맞는다. 먼저 치우거나, 모두를 때리는 기술을 쓴다`
       : wall && a.kind === 'skill' && SKILLS[a.skill].reach === 'any' ? `${josa(wall.name, '이', '가')} 앞을 막아선다. 먼저 쓰러뜨리거나 마비시킨다`
@@ -480,7 +500,7 @@ export class BattlePanel {
     this.lastStance.set(t.u.uid, id);
     Object.assign(t, foreseen(t.b, t.u, t.given, id));
     this.draw();
-    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain([outcome(t.b, t.u, t.given, this.orderFor(this.aimed ?? '')), poseSays(t.b, id, t.u)].filter(Boolean).join('. ')));
+    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain([outcome(t.b, t.u, this.crew(), this.orderFor(this.aimed ?? '')), poseSays(t.b, id, t.u)].filter(Boolean).join('. ')));
   }
 
   private commit(target: string): void {
@@ -495,10 +515,21 @@ export class BattlePanel {
     this.finish({ kind: 'order', order: this.orderFor(target) });
   }
 
-  private orderFor(target: string): Order {
+  /** 앞서 정한 명령과, 내가 이대로 하면 동료가 스스로 할 일. 지휘할 때는 이어서 물어보므로 정한 것만 안다 */
+  private crew(stance = this.stance, target = this.aimed): Orders {
+    const t = this.turn!;
+    if (this.switches.command || !target || !chorus(t.b)) return t.given;
+    const order = this.orderFor(target, stance);
+    const key = JSON.stringify(order);
+    const orders = t.crews.get(key) ?? { ...t.given, ...followOrders(t.b, { ...t.given, [t.u.uid]: order }) };
+    t.crews.set(key, orders);
+    return orders;
+  }
+
+  private orderFor(target: string, stance = this.stance): Order {
     const a = this.action;
     const cmd: Command = a.kind === 'rest' || a.kind === 'flee' ? a : this.guest(a, target) ? { kind: 'feed', target } : { ...a, target };
-    return { stance: this.stance, cmd };
+    return { stance, cmd };
   }
 
   private finish(a: Answer): void {
@@ -511,6 +542,7 @@ export class BattlePanel {
     this.pointer.cancelPick();
     this.pointer.mark(null);
     this.party.choose([], null);
+    this.party.roles({});
     this.momentum.offer(false);
     t.answer(a);
   }
@@ -556,6 +588,8 @@ export class BattlePanel {
     this.drawTools();
     if (key === 'auto' && this.switches.auto) this.finish({ kind: 'auto' });
     if (key === 'command' && this.turn) {
+      // 동료가 스스로 할 일을 알 때와 모를 때는 이름판의 표시가 다르다
+      this.draw();
       this.tell(this.switches.command ? '직접 지휘' : '동료는 알아서', this.switches.command ? '이어서 동료의 명령도 고른다' : '이제 동료가 스스로 싸운다');
     }
   }
@@ -569,9 +603,11 @@ export class BattlePanel {
 
   private draw(): void {
     const t = this.turn!;
+    const order = this.orderFor(this.aimed ?? '');
     this.stances.replaceChildren(
       ...STANCE_IDS.map((id, i) => {
-        const s = button([keycap('QWERT'[i]!), icon(STANCES[id].icon), el('span', '', STANCES[id].name)], () => this.setStance(id), 'stance');
+        const role = poseRole(t.b, t.u, t.given, id, order, () => this.crew(id));
+        const s = button([keycap('QWERT'[i]!), icon(STANCES[id].icon), el('span', '', STANCES[id].name), role && el('span', 'stance-role', role)], () => this.setStance(id), 'stance');
         s.dataset.sound = 'move';
         s.setAttribute('aria-pressed', String(id === this.stance));
         if (id !== 'normal' && !poised(t.u)) s.setAttribute('aria-disabled', 'true');
@@ -583,6 +619,7 @@ export class BattlePanel {
     this.actions.replaceChildren(...cells);
     const allies = this.targets.filter((id) => t.b.units.find((x) => x.uid === id)?.side === 'ally');
     this.party.choose(allies, this.aimed);
+    this.party.roles(rolesOf(t.b, t.u, this.crew(), order));
     this.momentum.offer(this.alone() === null, this.page === 'combo');
     this.describe(this.action, null);
     this.drawTools();
@@ -642,6 +679,9 @@ export class BattlePanel {
   /** 지금 고른 명령과 자세로 줄 피해나 회복의 예상치 */
   private sum(): HTMLElement | false {
     const a = this.action;
+    // 자세를 바꾸면 앞사람보다 늦어져 못 쓰게 되기도 한다
+    const why = this.blocked(a);
+    if (why) return el('span', 'info-why', why);
     const guest = this.guest(a, this.aimed);
     if (guest) return el('span', 'info-sum', `따라올 확률 ${percent(oddsOf(this.turn!.b, guest))}`);
     const sight = this.sight();
@@ -766,7 +806,7 @@ export class BattlePanel {
   private guide(): string | null {
     const { b, u, given, soon, links } = this.turn!;
     // 앞사람이 겁을 씻어 주기로 했어도 자세는 턴이 시작될 때 정해지므로, 나는 지금의 모습으로 본다
-    const urgent = advice(soon.b, u, this.switches.command, given, soon.turn, this.stance);
+    const urgent = advice(soon.b, u, this.switches.command, given, soon.turn, this.stance, b);
     if (urgent) return urgent;
     this.hint?.seen();
     return this.hint?.text ?? chain(b, u, links);

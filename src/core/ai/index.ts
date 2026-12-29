@@ -2,11 +2,12 @@ import { ARTS } from '../../data/classes';
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
 import type { Battle, Command, Order, StanceId, Unit } from '../types';
 import { again, biters, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
 import { courtWorth, foiled, forgone, strikes, stung } from './kings';
+import { giftWorth, lullWorth, poseWorth, shoveWorth } from './tricks';
 import { PLAIN, atTurn, bite, blowWorth, finds, harmWorth, hazy, hpWorth, incoming, leans, lifeWorth, look, markOf, meets, menace, morrow, mpWorth, onOthers, peril, rateOf, sooner, spared, taking, tollOf, type View, wooed } from './view';
 
 export type { Orders } from './foresee';
@@ -58,7 +59,7 @@ function sent(v: View, i: Idea, h: Idea['hits'][number], stance: StanceId): numb
 }
 function posed(v: View, { cmd }: Idea, h: Idea['hits'][number], stance: StanceId): number {
   const { id } = traitOf(h.to) ?? {};
-  if ((id !== 'thick' && id !== 'overflow' && id !== 'flip' && handOf(v.turn, h.to) < 0) || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
+  if ((id !== 'thick' && id !== 'tipover' && id !== 'overflow' && id !== 'flip' && handOf(v.turn, h.to) < 0 && !paced(v.turn, h.to)) || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
   const sum = (pose: StanceId): number => blowsOf(v.turn, v.me, { ...cmd, target: h.to.uid }, pose).reduce((n, x) => n + x, 0);
   const plain = sum('normal');
   // 보통 자세로 한 대도 들어가지 않으면 치명타가 보태는 평균만 얹는다
@@ -143,7 +144,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
     spare.set(foil.boss.uid, odds);
     swell += (foil.swells - 1) * (first - odds);
   }
-  n += courtWorth(v, order, struck) - dozeCost(v, order);
+  n += courtWorth(v, order, struck) - dozeCost(v, order) + lullWorth(v, i, stance) + shoveWorth(v, i, stance) + poseWorth(v, stance) + giftWorth(v, i, order);
   // 뱀의 기운은 맹공으로 칠 때 독을 남기거나, 남아 있던 독을 한 번 더 듣게 한다
   if (i.cmd.kind === 'attack' && mark && i.hits.some((h) => h.n > 0)) n += harmWorth(v, Math.min(mark.hp, fangOf(v.turn, v.me, atTurn(v, mark), stance)));
   for (const h of i.haste) n += h.worth * sooner(v, stance, i.cmd, h.than, h.plan);
@@ -352,3 +353,6 @@ export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: U
   for (const u of who) if (known.get(u.uid) !== others(u)) choose(u, []);
   return Object.fromEntries(who.map((u) => [u.uid, plan[u.uid]!]));
 }
+
+/** 지휘하지 않을 때, 이미 정한 명령을 보고 나머지 동료가 스스로 할 일 */
+export const followOrders = (b: Battle, given: Orders): Orders => chooseOrders(b, living(b, 'ally').filter((u) => canAct(u) && !has(u, 'charm') && !given[u.uid]), given);

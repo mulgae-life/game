@@ -22,6 +22,9 @@ export const subject = (name: string): string => (name === '나' ? '내가' : jo
 /** 이름을 이어 적는다. 둘이면 '와'로, 셋부터는 쉼표로 잇는다 */
 export const listed = (names: readonly string[]): string => (names.length === 2 ? `${josa(names[0]!, '과', '와')} ${names[1]}` : names.join(', '));
 
+/** 그 가운데 어느 것이든 된다는 뜻으로 잇는다 */
+export const either = (names: readonly string[]): string => (names.length === 2 ? `${josa(names[0]!, '이나', '나')} ${names[1]}` : names.join(', '));
+
 /** 문장을 마침표로 맺는다 */
 export const ended = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 /** 짧은 설명을 맺는다. 한 문장이면 그대로 두고, 둘부터는 끝에도 마침표를 찍는다 */

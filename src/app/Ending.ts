@@ -1,5 +1,5 @@
 import { carve } from '../core/deeds';
-import { cleared, flagged, goTown, landsHere, nextLoop, type Run } from '../core/run';
+import { cleared, flagged, goTown, nextLoop, type Run } from '../core/run';
 import { songOf } from '../core/story';
 import { TOWN_START } from '../data/town';
 import { isCalm } from '../settings';
@@ -32,7 +32,7 @@ export class Ending {
     shell.setDark(false);
     shell.setLast(false);
     // 마을에 선 길동무의 그림까지 받아 둔다
-    await this.h.prepare(landsHere(run));
+    await this.h.settleIn();
     this.h.show();
     await shell.cover(false, 600);
     shell.log.add(`새해 ${run.loop + 1}일째가 밝았다`, 'gold');

@@ -60,6 +60,10 @@ export interface Dens {
   roostyard: { mob: 'gamecock' | 'silkie' | 'vanecock' | 'gongpan'; king: 'dawncock'; charm: never; skill: 'twospur' | 'darkpeck' | 'vanewhirl' | 'gongshout' | 'beakdrop' | 'wingbuffet' | 'hoarsecall' | 'topple' };
   ballalley: { mob: 'yellowdog' | 'pillowling' | 'rubber' | 'pancake'; king: 'balldog'; charm: never; skill: 'gatebite' | 'huskdrop' | 'rubaway' | 'batterslap' | 'ballcatch' | 'pawpounce' | 'frontsweep' | 'boredbite' };
   fortuneyard: { mob: 'piggybank' | 'luckybag' | 'lotjar' | 'ricesieve'; king: 'lotpig'; charm: never; skill: 'coingulp' | 'bagswing' | 'lotthrow' | 'sifthit' | 'lotdraw' | 'spoonslam' | 'tableflip' };
+  dashlane: { mob: 'embercan' | 'fishjerky' | 'ricesack' | 'mousetrap'; king: 'dashrat'; charm: never; skill: 'whirlburn' | 'tailflap' | 'sackflop' | 'snapjump' | 'heelbite' | 'tailwhip' | 'laprush' };
+  bellhill: { mob: 'calf' | 'wicker' | 'cowbell' | 'primer'; king: 'deafox'; charm: never; skill: 'calfbutt' | 'scooptoss' | 'bellbump' | 'pageflap' | 'answerhorn' | 'hornsweep' | 'slowstomp' | 'tailswish' };
+  ricepass: { mob: 'swallowtail' | 'ricelog' | 'skyrope' | 'topstudent'; king: 'tolltiger'; charm: never; skill: 'scaledust' | 'doughlash' | 'ropewhip' | 'chalkshot' | 'pawdrop' | 'tailbrush' | 'cakepounce' };
+  moonmill: { mob: 'mallet' | 'stonemortar' | 'crescent' | 'claypot'; king: 'moonhare'; charm: never; skill: 'malletdrop' | 'mortarroll' | 'moonnip' | 'potbump' | 'malletswing' | 'flourtoss' | 'poundmiss' };
 }
 /** 이야기의 땅과 따로 묶어 보이는 사냥터의 묶음 */
 export type RingId = 'zodiac';
@@ -101,7 +105,8 @@ export type TraitId = 'swarm' | 'guard' | 'chief' | 'enrage' | 'hatch' | 'bluff'
   | 'mirage' | 'waterskin' | 'lookout' | 'rolling' | 'counting' | 'headwind' | 'rainy' | 'stray' | 'testrun' | 'adapt' | 'paste' | 'todo'
   | 'wish' | 'flip' | 'spring' | 'wired' | 'famine' | 'unstring' | 'namecall' | 'dread'
   | 'tug' | 'windguard' | 'reel' | 'hiccup' | 'sidelong' | 'long' | 'mellow' | 'dice' | 'kickback' | 'toss' | 'hitch' | 'harbor' | 'parted' | 'snarl' | 'peel' | 'aloof'
-  | 'ape' | 'boomerang' | 'juggle' | 'puppet' | 'sworn' | 'dusky' | 'vane' | 'clang' | 'beg' | 'cozy' | 'rub' | 'fry' | 'piggy' | 'lucky' | 'refute' | 'sieve';
+  | 'ape' | 'boomerang' | 'juggle' | 'puppet' | 'sworn' | 'dusky' | 'vane' | 'clang' | 'beg' | 'cozy' | 'rub' | 'fry' | 'piggy' | 'lucky' | 'refute' | 'sieve'
+  | 'whirl' | 'savory' | 'leaky' | 'snap' | 'ram' | 'scoop' | 'clatter' | 'lull' | 'waft' | 'dough' | 'hoist' | 'drill' | 'pound' | 'tipover' | 'moonpick' | 'shards';
 /** 기술의 성질. 몹마다 잘 듣는 것과 안 듣는 것이 다르다 */
 export type Elem = 'fire' | 'ice' | 'bolt' | 'venom';
 
@@ -142,7 +147,8 @@ export type HelpSkill =
   | 'barricade' | 'widengap' | 'nightmark' | 'wingscare' | 'packhowl' | 'summerchorus' | 'meadowtune' | 'sporepuff' | 'rashleaf' | 'sunshare' | 'fluffsneeze' | 'sipshare' | 'mudspray' | 'ladleshare' | 'watershare'
   | 'pennydrop' | 'icesplash' | 'sheepcount' | 'calmknock' | 'warding' | 'bushcover' | 'marchhorn' | 'foxlight' | 'darkblot' | 'wishfold' | 'giggle' | 'rewindtape' | 'rainrinse' | 'vshape' | 'wetgrip'
   | 'berryshare' | 'luckydice' | 'stickthrow' | 'doorgift' | 'eyesting'
-  | 'copycheer' | 'stringtie' | 'naptime' | 'smudgewipe' | 'oilsplash' | 'goodlot' | 'luckshare';
+  | 'copycheer' | 'stringtie' | 'naptime' | 'smudgewipe' | 'oilsplash' | 'goodlot' | 'luckshare'
+  | 'sparkspin' | 'jerkyshare' | 'riceshare' | 'anklesnap' | 'headnudge' | 'handback' | 'bellcheer' | 'studytime' | 'wingfan' | 'ricepiece' | 'ropelower' | 'answerkey' | 'poundbeat' | 'moonpeck' | 'potbroth';
 
 export type StanceId = 'normal' | 'assault' | 'guard' | 'first' | 'counter';
 
@@ -237,7 +243,7 @@ export type ArtId =
   | 'riposte' | 'laststand' | 'contagion' | 'vanish' | 'bloodink' | 'hail' | 'cower' | 'karma'
   | SpiritId;
 /** 띠의 신이 나눠 주는 기운. 재주처럼 몸에 밴다 */
-export type SpiritId = 'gustcall' | 'snakebite' | 'gallop' | 'fleece' | 'mimicry' | 'daybreak' | 'loyal' | 'bighand';
+export type SpiritId = 'gustcall' | 'snakebite' | 'gallop' | 'fleece' | 'mimicry' | 'daybreak' | 'loyal' | 'bighand' | 'skipthree' | 'cudchew' | 'longeye' | 'offbeat';
 
 /** 곁 이야기 */
 export type TaleId = 'squirrel' | 'eve' | 'hoe' | 'shoes' | 'exam' | 'debt' | 'plea' | 'face' | 'lamp' | 'bow' | 'match' | 'names';

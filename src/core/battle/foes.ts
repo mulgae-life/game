@@ -11,7 +11,7 @@ import type { Battle, BattleEvent, Command, ItemId, MobId, MobSkillId, StanceId,
 import { SCORCH, VOW, alight, enwrap, expose, fall, gulp, hurt, lose, mend, plainDamage, unclench, winded } from './damage';
 import { countered, stun } from './heroes';
 import { assails } from './skills';
-import { BAD, MAX_FOES, around, bearer, become, biterOf, buried, canAct, caught, cleanse, clearStatus, dozes, dragOut, flit, freeLane, hangs, has, held, hitters, joins, living, mobUnit, nested, placed, poised, proof, quarry, rangeOf, ratio, reachable, remains, seatOf, seated, setStatus, sings, skillNo, spend, sting, summon, traitOf, unitOf, watchedRow, weakest } from './state';
+import { BAD, MAX_FOES, around, bearer, become, biterOf, buried, canAct, caught, cleanse, clearStatus, dozes, dragOut, flit, freeLane, hangs, has, held, hitters, joins, living, mobUnit, nested, placed, poised, proof, quarry, rangeOf, ratio, reachable, remains, rests, seatOf, seated, setStatus, sings, skillNo, soundest, spend, sting, summon, traitOf, unitOf, watchedRow, weakest } from './state';
 
 // 적이 하려는 일을 정하고(예고) 실제로 움직인다
 
@@ -93,9 +93,16 @@ const OMENS: Partial<Record<TraitId, Tell>> = {
   rub: { text: '지울 것을 찾는다', tone: 'info' },
   refute: { text: '점괘를 고른다', tone: 'info' },
   sieve: { text: '복을 거른다', tone: 'info' },
+  savory: { text: '구수한 냄새가 난다', tone: 'info' },
+  clatter: { text: '울릴까 봐 숨을 참는다', tone: 'info' },
+  lull: { text: '소리 내어 읽는다', tone: 'warn' },
+  waft: { text: '바람을 살핀다', tone: 'info' },
+  shards: { text: '깨질까 조심한다', tone: 'info' },
 };
+/** 쉬는 턴에 머리 위에 띄우는 말. 적지 않은 것은 조는 것이다 */
+const RESTS: Partial<Record<TraitId, string>> = { ram: '이마를 싸쥐었다', tipover: '엎어져 버둥거린다', waft: '바람에 날려 갔다' };
 /** 기술을 쓰려는 턴에도 머리 위에 띄우는 말. 그 턴에 어떻게 맞설지가 이 말에 달렸다 */
-const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late', 'testrun', 'wish', 'famine', 'unstring', 'dread', 'hiccup', 'dice', 'mellow', 'peel', 'hitch', 'windguard', 'vane', 'lucky', 'dusky', 'fry'];
+const OPEN: TraitId[] = ['queue', 'probe', 'gale', 'mirage', 'counting', 'late', 'testrun', 'wish', 'famine', 'unstring', 'dread', 'hiccup', 'dice', 'mellow', 'peel', 'hitch', 'windguard', 'vane', 'lucky', 'dusky', 'fry', 'savory', 'leaky', 'scoop', 'clatter', 'lull', 'waft', 'tipover', 'moonpick', 'shards'];
 /** 복주머니의 그림마다 띄우는 말 */
 const POUCH = ['돈이 보인다', '떡이 보인다', '비어 보인다'];
 /** 양을 셀 때 하는 말과, 몇 번째인지 말할 때의 말 */
@@ -133,6 +140,10 @@ function omenOf(b: Battle, u: Unit, target: string | undefined): Tell | undefine
   if (trait?.id === 'lucky') return { text: POUCH[u.form]!, tone: 'info' };
   if (trait?.id === 'piggy') return { text: (u.mem.gulps ?? 0) >= TRAITS.piggy.hits ? '배가 부르다' : '돈 냄새를 맡는다', tone: 'info' };
   if (trait?.id === 'fry') return { text: u.form === 1 ? '한쪽이 익었다' : '아직 덜 익었다', tone: 'info' };
+  if (trait?.id === 'leaky') return { text: u.mem.holes ? `구멍이 ${COUNTS[u.mem.holes - 1]} 개다` : '배가 빵빵하다', tone: 'info' };
+  if (trait?.id === 'scoop') return { text: u.form === 1 ? '담아서 안고 있다' : '담을 것을 찾는다', tone: 'info' };
+  if (trait?.id === 'tipover') return { text: '묵직하게 버틴다', tone: 'info' };
+  if (trait?.id === 'moonpick') return { text: '온전한 사람을 노린다', tone: 'warn' };
   if (trait?.id === 'sworn') return target ? VOW : { text: '싸울 데를 찾는다', tone: 'info' };
   // 소리를 내지 못하면 부르지도 못한다
   if (trait?.id === 'namecall') return target ? { text: '이름을 부른다', tone: 'warn' } : undefined;
@@ -176,6 +187,24 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   }
   if (m.still) {
     u.plan = { kind: 'idle' };
+    return;
+  }
+  // 나동그라졌거나, 날려 갔거나, 글 읽는 소리에 잠들었다
+  if (rests(b, u)) {
+    Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: (u.form === 1 || has(u, 'under') ? RESTS[trait?.id ?? 'lull'] : undefined) ?? '꾸벅꾸벅 존다', tone: 'info' } });
+    return;
+  }
+  if (trait?.id === 'ram' || trait?.id === 'tipover' || trait?.id === 'snap') shape(ev, u, 0);
+  if (trait?.id === 'snap') {
+    Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: '턱을 벌리고 있다', tone: 'warn' } });
+    return;
+  }
+  // 처음에는 들린 채로 나타난다
+  if (trait?.id === 'pound' && u.form === 0 && b.round > 1) {
+    const to = foeTarget(b, u, 'any');
+    shape(ev, u, 1);
+    u.mem.aims = to ? seatOf(b, to) : 0;
+    Object.assign(u, { stance: 'normal', plan: { kind: 'idle' }, tell: { text: '번쩍 들렸다', tone: 'info', target: to?.uid } });
     return;
   }
   if ((trait?.id === 'lazy' || trait?.id === 'cook') && dozes(u)) {
@@ -264,7 +293,8 @@ export function planFoe(b: Battle, ev: BattleEvent[], u: Unit): void {
   }
   // 다친 사람을 쫓거나 한 사람에게 들러붙거나 이름을 부르거나 끝장을 보려는 적은 누구에게 갈지 미리 알린다
   const look = trait?.id === 'sidelong' ? glance(b, u) : null;
-  const target = look ? look.prey.uid : trait?.id === 'namecall' ? callee(b, u)?.uid : trait?.id === 'hunter' || u.mem.latch || (trait?.id === 'sworn' && reachable(b, u, 'any').some((x) => seatOf(b, x) === u.mem.sworn)) ? foeTarget(b, u, 'near', seated(b, u.mem.latch)?.uid)?.uid : undefined;
+  const target = look ? look.prey.uid : trait?.id === 'namecall' ? callee(b, u)?.uid : trait?.id === 'hunter' || trait?.id === 'moonpick' || u.mem.latch || (trait?.id === 'sworn' && reachable(b, u, 'any').some((x) => seatOf(b, x) === u.mem.sworn)) ? foeTarget(b, u, 'near', seated(b, u.mem.latch)?.uid)?.uid : undefined;
+  if (trait?.id === 'moonpick') shape(ev, u, Number(living(b, 'ally').some((x) => x.uid === target && x.hp >= x.maxHp)));
   const omen = omenOf(b, u, target);
   u.plan = { kind: 'attack', target };
   if (omen) u.tell = { ...omen, target };
@@ -488,6 +518,19 @@ function quirkOf(b: Battle, u: Unit, trait: Trait): { skill: MobSkillId; tell: T
       const to = pick(b.rng, inked);
       u.mem.rubs = to.mem.wrote!;
       return { skill: trait.skill, tell: { text: `'${SKILLS[skillNo(u.mem.rubs)!].name}' 지우기`, tone: 'warn', target: to.uid } };
+    }
+    case 'whirl':
+    case 'ram': {
+      const to = foeTarget(b, u, MOB_SKILLS[trait.skill].reach === 'any' ? 'any' : 'near');
+      return to && { skill: trait.skill, tell: { text: trait.id === 'whirl' ? '빙글빙글 돈다' : '이마를 들이민다', tone: 'warn', target: to.uid } };
+    }
+    case 'dough':
+      return u.mem.taut ? { skill: trait.skill, tell: { text: '길게 늘어났다', tone: 'warn' } } : null;
+    case 'pound': {
+      u.form = 1;
+      const seen = reachable(b, u, 'any');
+      const to = seen.find((x) => seatOf(b, x) === u.mem.aims) ?? foeTarget(b, u, 'any');
+      return to && { skill: trait.skill, tell: { text: '내리찍는다', tone: 'warn', target: to.uid } };
     }
     case 'rainy':
       return living(b, 'ally').some((x) => !has(x, 'wet')) ? { skill: trait.skill, tell: { text: '비를 뿌리려 한다', tone: 'info' } } : null;
@@ -1163,6 +1206,11 @@ export function foeTarget(b: Battle, u: Unit, reach: 'near' | 'any', want?: stri
   if (spot && reachable(b, u, 'any').includes(spot)) return spot;
   const loud = drawn(b, u);
   if (loud) return loud;
+  // 달은 물기 바로 앞에서 다시 고른다. 겨눈 사람이 여전히 가장 온전하면 바꾸지 않는다
+  if (traitOf(u)?.id === 'moonpick') {
+    const all = soundest(rangeOf(b, u, 'any'));
+    return all.find((x) => x.uid === want) ?? (all.length > 0 ? pick(b.rng, all) : null);
+  }
   // 이미 겨눈 사람은 그새 크게 다쳤어도 바꾸지 않는다
   const wanted = rangeOf(b, u, reach).find((x) => x.uid === want);
   if (wanted) return wanted;
@@ -1426,10 +1474,12 @@ export function skillAim(b: Battle, u: Unit, id: MobSkillId, want?: string): Uni
   }
 }
 
-/** 기술의 힘. 맞은 것을 담아 두었다가 게워 내는 왕은 담은 만큼 세게 게워 낸다 */
+/** 기술의 힘. 맞은 것을 담아 두었다가 게워 내는 왕은 담은 만큼, 떡을 찾는 왕은 받아먹은 만큼 세다 */
 export function powerOf(u: Unit, id: MobSkillId): number {
   const { rule } = MOBS[u.mob!];
-  return MOB_SKILLS[id].power * (rule?.kind === 'hoard' && rule.belch === id ? u.mem.surge! : 1);
+  const { power } = MOB_SKILLS[id];
+  if (rule?.kind === 'hoard' && rule.belch === id) return power * u.mem.surge!;
+  return rule?.kind === 'toll' && rule.pounce === id ? power + rule.swells * u.mem.gauge! : power;
 }
 
 /** 먹물 벼루를 단 사람은 전투마다 한 번, 처음 오는 적의 기술을 지운다. 지웠으면 true. 무적인 동안에는 아껴 둔다 */

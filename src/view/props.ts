@@ -41,6 +41,7 @@ export const PROP_LOOKS: Partial<Record<PropKind | 'spring' | 'note' | 'tale' | 
   note: { moves: { order: [0, 1], fps: 2 } },
   tale: { moves: { order: [0, 1], fps: 2 } },
   glint: { moves: { order: [0, 1, 2, 1], fps: 6, rest: 900 } },
+  cushion: { flat: true },
   lily0: { flat: true },
   lily1: { flat: true },
   lotus0: { flat: true },

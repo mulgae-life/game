@@ -1,4 +1,4 @@
-import { either, own, say, sfx, tell, type Step } from './step';
+import { ask, either, own, say, sfx, show, tell, type Choice, type Say, type Step } from './step';
 
 // 열두 띠의 마을 장면. 마당마다의 장면은 그 사냥터의 자료에 있다
 
@@ -56,4 +56,46 @@ export const EIGHT: Step[] = [
   tell('콩이가 문틈에 끼인 편지를 물고 온다. 글씨가 깨알만 하다.'),
   tell('“그날 일, 내 탓만은 아니오. 와서 들으시오. 쥐.”'),
   say('gm', '쥐요? 맨 앞자리 어른이세요. 마당을 다 쓸면 알려 드릴게요.', 'panic'),
+];
+
+/** 닭이 운 뒤에 이어진다. 앞의 여덟 마당을 먼저 끝내 둔 사람도 다음 문이 열린 것을 안다 */
+export const LANE: Step[] = [
+  tell('깨알만 한 발자국이 책력 위를 가로지른다. 벌써 저만치 갔다.'),
+  say('gm', '쥐 어른이에요! 마당을 다 쓸었나 봐요. 인사할 틈도 없네요.', 'smile'),
+  tell('성문의 지도에서 열두 띠를 고르면 줄달음 길이 보인다.'),
+];
+
+/** 열셋째 칸에 적은 이름의 깃발 */
+export const THIRTEEN = { neighbor: '이웃의 해', everyday: '매일의 해', kongi: '콩이의 해' } as const;
+export type Thirteen = keyof typeof THIRTEEN;
+export const thirteenFlag = (id: Thirteen): string => `thirteen:${id}`;
+const name = (id: Thirteen, ...lines: Say[]): Choice => ({ text: THIRTEEN[id], flag: thirteenFlag(id), then: [either(...lines)] });
+
+/** 토끼의 도장까지 다 받고 마을에 오면. 올해의 띠가 적히고, 빈 칸은 띠 없는 이웃들의 날이 된다 */
+export const TWELVE: Step[] = [
+  tell('버드나무 아래 온 마을이 모였다. 하늘에서 흰 그림자가 내려온다.'),
+  tell('토끼가 지게를 지고 해 아래를 지나간다.'),
+  show('alight'),
+  sfx('page'),
+  say('gm', '적혔어요! 첫 장에 또렷하게, 토끼해예요!', 'smile'),
+  { t: 'shout', name: '다람쥐세는중', text: '4,220번째도 4,221번째도 이제 온전한 토끼띠야!' },
+  say('moonhare', '사과 떡이에요. 한 점씩 드세요. ……늦어서 죄송해요.'),
+  either(say('taoist', '이번에는 간이 딱 맞습니다.', 'smile'), say('warrior', '맛있네! 내년에도 늦어 줘!', 'laugh')),
+  say('gm', '그런데 맨 끝 칸이 아직 비어 있어요.'),
+  tell('콩이가 아장아장 걸어가, 그 칸 위에 굽은 못을 내려놓는다.'),
+  say('gm', '빈자리는 띠 없는 이웃들 거래요. 뭐라고 적을까요?'),
+  ask(
+    name('neighbor', say('mage', '그럼 저도 띠가 생겼어요! 콩이도요!', 'smile'), say('warrior', '그럼 띠 없는 놈들이 다 한 식구네!', 'laugh')),
+    name('everyday', say('rogue', '이제 내 띠는 매일임. 늦을 일 없음.', 'smile'), say('taoist', '어느 날이든 제 날이 되었군요.', 'smile')),
+    name('kongi', say('warrior', '다들 콩이 띠야? 제일 센 띠네!', 'laugh'), say('mage', '콩이 띠래요! 콩이 꼬리 좀 보세요!', 'smile')),
+  ),
+  show('perch'),
+  tell('성벽 위에서 산군이 내려다보고 있다.'),
+  say('sangun', '내년 설에도 부르는지 두고 보마.'),
+  say('moonhare', '내년까지 왜 기다려요. 내일 부르면 되잖아요.', 'smile'),
+  say('sangun', '……떡이나 한 점 던져 보거라.', 'warm'),
+  tell('토끼가 성벽 위로 떡을 던진다. 콩이는 못 옆에 하나를 놓는다.'),
+  show('back'),
+  say('gm', '그럼 오늘은 누구 해로 할까요?', 'smile'),
+  show('leave'),
 ];

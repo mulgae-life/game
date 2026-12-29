@@ -6,7 +6,7 @@ import { SHARED } from '../../data/status';
 import { jeon, josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Buddy, MobId, MobSkillId, Unit } from '../types';
-import { enwrap, hurt, mend, part, raise, refill, rouse, spoil } from './damage';
+import { airyFirst, enwrap, hurt, mend, part, raise, refill, rouse, spoil } from './damage';
 import { inflict } from './foes';
 import { wash } from './heroes';
 import { tainted } from './skills';
@@ -104,7 +104,7 @@ function lend(b: Battle, ev: BattleEvent[], me: Unit, id: MobSkillId, prey: read
     const front = all.filter((x) => x.row === 0);
     const targets = s.reach === 'all' ? all : s.reach === 'front' ? (front.length > 0 ? front : all) : [weakest(quarry(s, prey))!];
     ev.push({ t: 'mobskill', uid: me.uid, skill: id, targets: targets.map((x) => x.uid) });
-    for (const x of targets) strikeWith(b, ev, me, id, x);
+    for (const x of airyFirst(targets)) strikeWith(b, ev, me, id, x);
     return;
   }
   const bare = s.wraps ? weakest(mates.filter((x) => !x.mem.shell)) : null;

@@ -46,6 +46,7 @@ interface Cell {
   mp: HTMLElement;
   exp: HTMLElement;
   marks: HTMLElement;
+  role: HTMLElement;
   v: Vital;
 }
 
@@ -111,6 +112,17 @@ export class PartyBar {
     }
   }
 
+  /** 왕의 규칙에서 저마다 선 자리. 명령을 고르는 동안에만 띄운다 */
+  roles(list: Record<string, { nth?: number; text: string; tone: string }>): void {
+    for (const [id, { role }] of this.cells) {
+      const now = list[id];
+      role.hidden = !now;
+      if (!now) continue;
+      role.replaceChildren(...(now.nth ? [el('span', 'mate-nth', `${now.nth} `)] : []), now.text);
+      role.dataset.tone = now.tone;
+    }
+  }
+
   private build(v: Vital): HTMLElement {
     const level = el('b', 'mate-lv');
     const pair = (): [HTMLElement, HTMLElement] => [el('span'), el('span', 'mate-max')];
@@ -120,6 +132,7 @@ export class PartyBar {
     const mp = el('i', 'fill');
     const exp = el('i', 'fill');
     const marks = el('span', 'marks');
+    const role = el('span', { class: 'mate-role', attrs: { hidden: '' } });
     const root = button(
       [
         face(v.cls, v.rank),
@@ -128,11 +141,12 @@ export class PartyBar {
         el('span', 'bar bar-mp', mp),
         el('span', 'bar bar-exp', exp),
         marks,
+        role,
       ],
       () => this.onTap(v.uid),
       'mate',
     );
-    this.cells.set(v.uid, { root, level, hpText, mpText, hp, mp, exp, marks, v: { ...v } });
+    this.cells.set(v.uid, { root, level, hpText, mpText, hp, mp, exp, marks, role, v: { ...v } });
     return root;
   }
 }

@@ -15,6 +15,7 @@ import { UPDATE } from './update';
 import { VALE } from './vale';
 import { ZODIAC } from './zodiac';
 import { ZODIAC2 } from './zodiac2';
+import { ZODIAC3 } from './zodiac3';
 
 export type { BeastDef, DenDef, DenProp, KingDef, Shade, ShapeId } from './def';
 export { denFloor } from './def';
@@ -23,7 +24,7 @@ export { denFloor } from './def';
  * 이야기 밖의 사냥터 모두. 층의 번호가 이 차례대로 매겨지고 저장본에 그 번호가 남는다.
  * 새 사냥터는 언제나 맨 뒤에 붙인다.
  */
-export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE, ...DEEP, ...ZODIAC, ...ZODIAC2 };
+export const DENS: { [D in DenId]: DenDef<D> } = { ...MEADOW, ...BARN, ...VALE, ...PASS, ...HAUNT, ...SWAMP, ...UPDATE, ...DEEP, ...ZODIAC, ...ZODIAC2, ...ZODIAC3 };
 export const denOf = (id: DenId): DenDef => DENS[id] as DenDef;
 export const ALL_DENS = Object.keys(DENS) as DenId[];
 /** 지도에서 들어가는 곁 사냥터 */

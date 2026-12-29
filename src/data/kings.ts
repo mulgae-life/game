@@ -811,4 +811,65 @@ export interface Oracle extends Rule {
   says: { fresh: string; aims: string; plain: string };
 }
 
-export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises | Kite | Riddle | Yut | Yarn | Hands | Tilt | Fetch | Oracle;
+/** 먼저 뛰는 왕. 사람마다 왕의 앞이나 뒤에 있고, 뒤에 있다가 먼저 움직이면 제친 것이다. 턴마다 내달리거나 숨을 골라 제 차례를 크게 당기거나 늦춘다 */
+export interface Race extends Rule {
+  kind: 'race';
+  /** 처음 벌어져 있는 칸과, 더 벌어지면 한 바퀴 도는 칸 */
+  starts: number;
+  far: number;
+  /** 내달리는 턴과 숨을 고르는 턴에 차례에 더하는 값. 자세가 벌리는 폭(STANCES의 order) 사이에 있어야 한다 */
+  dash: number;
+  rest: number;
+  /** 제치면서 친 공격에 곱하는 배율 */
+  passes: number;
+  /** 움직인 사람 가운데 이만큼이 제쳐야 따라잡는다 */
+  crew: number;
+  falls: number;
+  down: string;
+  /** 너무 벌어지면 한 바퀴 돌아 모두를 들이받는 기술 */
+  laps: MobSkillId;
+  says: { dash: string; rest: string; laps: string };
+}
+
+/** 귀를 닫은 왕. 턴마다 자세 하나를 되묻고, 그 자세로 새로 바꾼 첫 사람을 다음 턴에 들이받는다. 받히고도 같은 자세로 서 있으면 알아듣는다 */
+export interface Deaf extends Rule {
+  kind: 'deaf';
+  /** 이만큼 알아들으면 주저앉는다 */
+  words: number;
+  falls: number;
+  down: string;
+  /** 말을 건 사람을 들이받는 기술과, 아무도 말을 걸지 않으면 모두를 쓸어 치는 기술 */
+  answers: MobSkillId;
+  sweeps: MobSkillId;
+  /** 자세마다 되묻는 말 */
+  asks: Partial<Record<StanceId, string>>;
+}
+
+/** 떡을 찾는 왕. 한 사람을 짚고 떡을 부른 뒤 맨 나중에 움직인다. 나머지가 그만큼 쉬거나 물건을 쓰면 받아먹고, 모자라면 짚은 사람을 덮친 뒤 받아먹은 수만큼의 턴 동안 주저앉는다 */
+export interface Toll extends Rule {
+  kind: 'toll';
+  /** 한 번에 부르는 떡과, 주저앉는 턴의 끝 */
+  most: number;
+  pounce: MobSkillId;
+  /** 받아먹은 수마다 덮치는 힘에 더하는 값 */
+  swells: number;
+  down: string;
+}
+
+/** 떡을 찧는 왕. 턴마다 사람 수만큼 박자를 부른다. 나선 차례대로 쿵에는 치고 떡에는 치지 않아야 한 판이 맞는다 */
+export interface Beat extends Rule {
+  kind: 'beat';
+  /** 이만큼 맞추면 주저앉는다 */
+  rounds: number;
+  falls: number;
+  down: string;
+  /** 떡을 맞춘 바로 다음의 쿵에 곱하는 배율 */
+  lifts: number;
+  /** 떡을 하나도 안 넣을 몫, 하나 넣을 몫, 둘 넣을 몫 */
+  rests: number[];
+  /** 틀린 사람이 턴이 끝날 때 맞는 기술 */
+  misses: MobSkillId;
+  names: { hit: string; rest: string };
+}
+
+export type RuleDef = Brood | Swallow | Plates | Sky | Suitors | Molt | Segments | Regrow | Dark | Crowd | Pack | Web | Trio | Shuffle | Moon | Robber | Duel | Shove | Song | Blaze | Feast | Hoard | Tie | Turncoat | Queue | Hex | Loan | Lure | Lesson | Climb | Bout | Wheel | Lag | Program | Redlight | Avalanche | Thirst | Stars | Patch | Boast | Guises | Kite | Riddle | Yut | Yarn | Hands | Tilt | Fetch | Oracle | Race | Deaf | Toll | Beat;

@@ -36,8 +36,10 @@ export interface Body {
   dip?: Dip;
   /** 땅에서 떠 있는 높이. 그림자가 그만큼 아래에 진다 */
   hover: number;
-  /** 막대에 매달려 바닥에서 떨어진 높이. 서는 자리는 바닥 그대로고 그림만 올라간다 */
+  /** 막대나 줄에 매달려 바닥에서 떨어진 높이. 서는 자리는 바닥 그대로고 그림만 올라간다 */
   lift: number;
+  /** 남의 줄에 끌려 올라가 있는지 */
+  hauled?: boolean;
   /** 아래쪽을 잘라 내는 높이. 갈라진 반쪽은 윗몸만 땅 위로 나와 있다 */
   cut?: number;
 }
@@ -57,6 +59,8 @@ const MARKS = 16;
 const TELL = 14;
 /** 매달린 것이 떨어진 높이와, 바닥에서 막대의 아래 끝까지. 막대의 너비와 굵기, 줄을 맨 자리에서 막대 끝까지 */
 const PERCH = { lift: 18, up: 56, w: 30, h: 5, end: 4 };
+/** 줄에 끌려 올라간 높이와, 몸을 감은 줄의 굵기 */
+const HAUL = { lift: 26, w: 4 };
 /** 갈라진 반쪽이 땅 위로 내놓는 몸의 몫 */
 const HALF = 0.62;
 /** 그 자세가 없는 그림이 대신 쓰는 자세 */
@@ -99,11 +103,12 @@ function mobBody(u: Unit): Body {
   const { tall, box } = grown ?? m;
   const { sunk, hover = 0 } = MOBS[u.mob!];
   const cut = u.mem.half ? Math.round(tall * (1 - HALF)) : 0;
-  const lift = hangs(u) ? PERCH.lift : 0;
+  const hauled = !!u.mem.hung;
+  const lift = hangs(u) ? PERCH.lift : hauled ? HAUL.lift : 0;
   const base = (m.row + (grown ? u.form : 0)) * MOB_POSES;
   const pose = { ...MOB_POSE, ready: MOB_POSE.move, cast: MOB_POSE.move } as Partial<Record<Pose, number>>;
   const at = (p: Pose): number => pose[p] ?? (INSTEAD[p] ? at(INSTEAD[p]!) : 0);
-  return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, cut, frame: (p) => base + at(p) };
+  return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, hauled, cut, frame: (p) => base + at(p) };
 }
 
 export function bodyOf(scene: Phaser.Scene, u: Unit, rankBy: (cls: keyof typeof HERO_ROW) => Rank): Body {
@@ -142,7 +147,7 @@ export class Fighter {
   readonly tagIcon: Phaser.GameObjects.Image;
   private marks: Phaser.GameObjects.Image[] = [];
   /** 매달리는 것이 붙잡는 막대와 줄. 내려와 있는 동안에도 남아, 다시 오를 것을 알린다 */
-  private readonly perch: Phaser.GameObjects.Graphics | null;
+  private perch: Phaser.GameObjects.Graphics | null;
   /** 숨어 있는 자리를 알리는 그림 */
   private trace: Phaser.GameObjects.Sprite | null = null;
   status: StatusId[] = [];
@@ -243,6 +248,15 @@ export class Fighter {
   }
 
   /** 몸 그림을 바꾼다 */
+  /** 줄에 끌려 올라가거나 내려온다. 서는 자리는 그대로고 그림만 올라간다 */
+  haul(on: boolean): void {
+    if (on === !!this.body.hauled) return;
+    const { oy, tall, lift } = this.body;
+    const up = (on ? 1 : -1) * HAUL.lift;
+    this.wear({ ...this.body, oy: oy + up / this.sprite.frame.height, tall: tall + up, lift: lift + up, hauled: on });
+    this.drawBar();
+  }
+
   wear(body: Body): void {
     this.body = body;
     this.sprite.setTexture(body.sheet, body.frame(this.rest)).setFlipX(body.flip);
@@ -250,6 +264,8 @@ export class Fighter {
     // 누우면 오른쪽 옆구리가 바닥에 닿는다
     if (this.laid) this.sprite.setOrigin(body.ox + body.wide[1] / width, body.oy - body.tall / 2 / height).setAngle(90);
     else this.sprite.setOrigin(body.ox, body.oy).setAngle(0);
+    if (body.hauled) this.perch ??= this.scene.add.graphics();
+    this.drawPerch();
     if (body.cut) this.sprite.setCrop(0, 0, width, Math.round(height * body.oy));
     else this.sprite.setCrop();
     this.paint();
@@ -341,6 +357,17 @@ export class Fighter {
     const g = this.perch?.clear();
     if (!g || this.down) return;
     const { x } = this.home;
+    if (this.body.hauled) {
+      const chest = this.home.y - Math.round(this.tall * 0.55);
+      g.setDepth(this.depth - 0.5);
+      g.fillStyle(0x181010).fillRect(x - HAUL.w / 2 - 1, -SWAY, HAUL.w + 2, chest + SWAY);
+      g.fillStyle(0xa07c50).fillRect(x - HAUL.w / 2, -SWAY, HAUL.w, chest + SWAY);
+      // 꼬인 결
+      g.fillStyle(0xd8b888);
+      for (let y = chest - 4; y > -SWAY; y -= 6) g.fillRect(x - HAUL.w / 2, y, HAUL.w - 1, 2);
+      return;
+    }
+    if (MOBS[this.mob!].trait?.id !== 'cling') return;
     const left = x - PERCH.w / 2;
     const top = this.home.y - PERCH.up - PERCH.h;
     g.setDepth(this.depth - 0.5);

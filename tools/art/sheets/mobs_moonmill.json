@@ -1,0 +1,13 @@
+{
+ "fw": 48,
+ "fh": 48,
+ "rows": [
+  "mallet",
+  "mallet+1",
+  "stonemortar",
+  "stonemortar+1",
+  "crescent",
+  "crescent+1",
+  "claypot"
+ ]
+}

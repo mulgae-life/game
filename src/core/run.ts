@@ -5,6 +5,7 @@ import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf, denWith, rin
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
 import { charmOf } from '../data/gear';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
+import { HONORS, type HonorDef } from '../data/honors';
 import { BOSS_IDS, MOBS, escortOf, facesOf, isBoss, isLord, keeperOf } from '../data/mobs';
 import { SKILLS } from '../data/skills';
 import { GUESTS, guestOf } from '../data/story/guests';
@@ -97,6 +98,8 @@ export function landsHere(run: Run): RegionId[] {
   const mobs = town ? idle(run) : run.field.groups.flatMap((g) => g.mobs);
   return [...new Set([...(town ? [] : [regionOf(run).id]), ...landsOf(buddy ? [...mobs, buddy] : mobs)])];
 }
+/** 지금 있는 곳에 싸우지 않고 서 있기만 하는 몹. 몸 그림 한 장이면 된다 */
+export const sittersHere = (run: Run): MobId[] => (run.place === 'town' ? [honorOf(run)?.id ?? []].flat() : []);
 export const flagged = (run: Run, flag: string): boolean => run.flags.includes(flag);
 export const count = (run: Run, key: string): number => run.tally[key] ?? 0;
 
@@ -170,25 +173,30 @@ export const returned = (run: Run): string[] => run.replied.filter((id) => run.l
 
 /** 주인을 이만큼 이기면 서생원이 마을로 찾아온다 */
 const CONFESSED = 5;
+/** 열셋째 방석에 앉은 오늘의 이웃. 책력의 끝 칸에 이름을 적은 뒤부터 주막에서 잘 때마다 바뀐다 */
+export const honorOf = (run: Run): HonorDef | null => (flagged(run, 'scene:zodiac-twelve') ? HONORS[count(run, 'honor') % HONORS.length]! : null);
+
 /** 마을에 와 있는 사람들. 이야기가 끝나면 주인들도 놀러 온다 */
 function crowdOf(run: Run): Crowd {
   const dragon = flagged(run, 'dragon');
   const over = run.loop > 0 || cleared(run);
   // 이야기가 끝나면 마지막 싸움에 온 사람들도 마을에 있다. 자리가 모자라면 뒤쪽부터 빠진다
   const users = over ? [...new Set(['dad', 'son', ...LATE, ...returned(run), ...GUESTS.map((g) => g.id)])] : returned(run);
+  const honor = honorOf(run);
   // 서생원은 제 잘못을 털어놓으러 먼저 온다
-  // 결말의 밤에는 콩이가 주인공 곁에 붙어 있다
-  const lords = BOSS_IDS.filter((id) => run.loop > 0 || (cleared(run) ? id !== 'bulgasari' : id === 'ratlord' && lordsDown(run) >= CONFESSED));
+  // 결말의 밤에는 콩이가 주인공 곁에 붙어 있고, 제 날에는 방석에 가 있다
+  const lords = BOSS_IDS.filter((id) => !(id === 'bulgasari' && honor?.id === FIRST.mob) && (run.loop > 0 || (cleared(run) ? id !== 'bulgasari' : id === 'ratlord' && lordsDown(run) >= CONFESSED)));
   return {
     // 하늘문이 열리면 일터로 간다
     clerk: over || !lastNight(run),
     users: users.filter((id) => id !== GM_NOTE).map((id) => ({ id, name: guestOf(id)?.name ?? noteOf(id).who })),
     lords: lords.map((id) => (id === 'imugi' && dragon ? { id: 'dragon', name: '용' } : { id, name: MOBS[id].name })),
-    buddies: idle(run).map((id) => ({ id, name: MOBS[id].name })),
+    buddies: idle(run).filter((id) => id !== honor?.id).map((id) => ({ id, name: MOBS[id].name })),
     settlers: SETTLERS.flatMap((s) => {
       const as = s.as.find((a) => flagged(run, a.on));
       return as ? [{ id: s.id, name: as.name, look: as.look }] : [];
     }),
+    honor: honor && { id: honor.id, name: MOBS[honor.id].name },
   };
 }
 

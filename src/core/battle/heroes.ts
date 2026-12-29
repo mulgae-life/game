@@ -9,7 +9,7 @@ import { MOBS, isBoss } from '../../data/mobs';
 import { josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
-import { burning, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo } from './damage';
+import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst } from './damage';
 import { linksOn, timesOf } from './links';
 import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, mpCost, mpSpend, poisonTick, portions, skillTargets, stake, swings, waitOf } from './skills';
 import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
@@ -71,6 +71,7 @@ function perform(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { 
       // 숨을 고르는 김에 이마의 부적을 떼어 낸다
       clearStatus(b, ev, u, 'sealed');
       share(b, ev, u);
+      ruminate(b, ev, u);
       break;
   }
   return cmd;
@@ -80,6 +81,14 @@ function perform(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Command, { 
 function share(b: Battle, ev: BattleEvent[], u: Unit): void {
   const { resting } = charmOf(u) ?? {};
   if (resting) for (const x of around(b, u.side)) mend(ev, x, x.maxHp * resting, { by: u.uid });
+}
+
+/** 지난 턴에 기술로 때려 둔 것을 되새긴다 */
+function ruminate(b: Battle, ev: BattleEvent[], u: Unit): void {
+  const list = u.arts.includes('cudchew') ? cudOf(b, u) : [];
+  if (list.length === 0) return;
+  ev.push({ t: 'art', uid: u.uid, art: 'cudchew' }, { t: 'log', text: `${u.name}, 지난 턴의 주문을 되새긴다`, tone: 'good' });
+  for (const { to, n } of list) lose(b, ev, to, n, 'hit', true, u);
 }
 
 /** 쉬거나 불을 다룬 사람은 몸에 밴 한기가 녹는다 */
@@ -320,7 +329,7 @@ function strike(c: Cast, share = 1): void {
   };
   // 겨눈 적이 갈라지며 새로 나온 것까지 베지는 않는다
   const back = s.through && share === 1 ? behind(b, to) : [];
-  for (const x of targets) hit(x, c.base, s.target === 'foes');
+  for (const x of airyFirst(targets)) hit(x, c.base, s.target === 'foes');
   for (const x of back) hit(x, force(u, s.through!, c.hp), true);
 }
 

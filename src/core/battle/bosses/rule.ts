@@ -1,10 +1,9 @@
 import type { Moves } from '../../../data/kings';
-import { MOB_SKILLS } from '../../../data/skills';
 import { next } from '../../rng';
 import { josa } from '../../korean';
-import type { Battle, BattleEvent, Command, MobId, MobSkillId, Tell, Unit } from '../../types';
+import type { Battle, BattleEvent, Command, MobId, MobSkillId, Order, Tell, Unit } from '../../types';
 import { hurt, type Hit } from '../damage';
-import { blotted, foeTarget, lost, unleash } from '../foes';
+import { blotted, foeTarget, lost, powerOf, unleash } from '../foes';
 import { clearStatus, has, living, setStatus, unitOf } from '../state';
 
 /** 사냥터의 주인마다 다른 규칙. 턴 진행이 정해진 때에 부른다 */
@@ -15,6 +14,8 @@ export interface BossRule {
   begin?(b: Battle, u: Unit): void;
   /** 명령을 고르기 전에 자세와 행동을 정하고 예고한다 */
   plan(b: Battle, ev: BattleEvent[], u: Unit): void;
+  /** 우리의 명령이 모두 정해져 차례가 선 때. 아직 아무도 움직이지 않았다 */
+  opens?(b: Battle, u: Unit, orders: Record<string, Order>): void;
   /** 차례가 왔을 때 */
   act(b: Battle, ev: BattleEvent[], u: Unit): void;
   /** 제 차례에 뒤이어 더 때리는 힘을 차례대로 */
@@ -70,7 +71,7 @@ export function brew(u: Unit, skill: MobSkillId, target: string | undefined, tex
 
 /** 왕의 규칙이 한 사람을 기술로 직접 때린다. 먹물로 지웠으면 다치지 않는다 */
 export const smite = (b: Battle, ev: BattleEvent[], u: Unit, to: Unit, skill: MobSkillId, how: Partial<Hit> = {}): number =>
-  blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * MOB_SKILLS[skill].power, { kind: 'skill', ...how });
+  blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * powerOf(u, skill), { kind: 'skill', ...how });
 
 /** 모은 기를 한 사람에게 터뜨린다. braced는 수비하거나 무적이라 받아 냈는지, erased는 먹물로 지웠는지다. 겨눌 사람이 없으면 null */
 export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want, sure }: { want?: string; sure?: boolean }): { to: Unit; braced: boolean; erased: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {

@@ -1,4 +1,4 @@
-"""곁 이야기의 지도 소품(말풍선, 반짝이는 물건, 도토리 더미)과 새 이웃 여덟을 그린다.
+"""곁 이야기의 지도 소품(말풍선, 반짝이는 물건, 도토리 더미)과 새 이웃 여덟을 그린다. 버드나무 아래의 방석도 여기에 담는다.
 
 실행: python3 tools/art/props_tales.py [미리보기 폴더]
 - 출력: public/assets/props_tales.png와 sheets/props_tales.json
@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 from costumes import N
+from den_moonmill import cushion
 from icons_tales import acorn
 from mob_kit import Art, Pt, Ramp
 from mobs_eerie import egg
@@ -308,7 +309,7 @@ def props() -> dict[str, Cv]:
     return {
         **{f"tale{i}": tale(i) for i in range(2)}, **{f"glint{i}": glint(i) for i in range(3)}, "acornpile0": acornpile(),
         **{f"oneear{i}": oneear(i) for i in range(2)}, **{f"nocolor{i}": nocolor(i) for i in range(2)}, **{f"backview{i}": backview(i) for i in range(2)},
-        "eggsmile0": eggface("smile"), "eggcry0": eggface("cry"),
+        "eggsmile0": eggface("smile"), "eggcry0": eggface("cry"), "cushion": cushion(),
     }
 
 
