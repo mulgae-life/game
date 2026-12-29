@@ -104,7 +104,8 @@ game/
 | 상태 | `src/core/run.ts` | 한 판의 상태 `Run`, 층 들어가기, 보상, 쓰러짐, 다음 바퀴 | 골격 |
 | 상태 | `src/core/battle/round.ts` | 싸움 시작과 한 턴 진행 | 골격 |
 | 전투 규칙 | `src/core/battle/{state,turn,damage,skills,heroes,foes,combos,links}.ts` | 상태와 대상, 움직이는 차례, 피해, 기술 위력과 예상치, 아군 행동, 적의 예고와 행동, 합격기, 연계 | 영역 |
-| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`, `moon`, `robber`, `duel`, `shove`, `song`, `blaze`, `feast`, `hoard`, `tie`, `turncoat`, `queue`, `hex`, `loan`, `lure`, `lesson`, `climb`, `bout`, `wheel`, `lag`, `program`, `redlight`, `avalanche`, `thirst`, `stars`, `patch`, `boast`, `guises`, `kite`, `riddle`, `yut`, `yarn`, `hands`, `tilt`, `fetch`, `oracle`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/battle/bosses/` | 주인마다 다른 규칙과, 왕들이 자료를 넣어 쓰는 규칙(`brood`, `swallow`, `plates`, `sky`, `suitors`, `molt`, `segments`, `regrow`, `dark`, `crowd`, `pack`, `web`, `trio`, `shuffle`, `moon`, `robber`, `duel`, `shove`, `song`, `blaze`, `feast`, `hoard`, `tie`, `turncoat`, `queue`, `hex`, `loan`, `lure`, `lesson`, `climb`, `bout`, `wheel`, `lag`, `program`, `redlight`, `avalanche`, `thirst`, `stars`, `patch`, `boast`, `guises`, `kite`, `riddle`, `yut`, `yarn`, `hands`, `tilt`, `fetch`, `oracle`, `race`, `deaf`, `toll`, `beat`). 규칙의 모양은 `rule.ts`에 있고 `round.ts`가 때마다 부른다 | 영역 |
+| 전투 규칙 | `src/core/battle/quirks.ts`, `src/core/ai/tricks.ts` | 맞거나 움직인 뒤에 몹이 부리는 버릇과, 동료가 그 버릇과 기운을 헤아리는 값어치 | 영역 |
 | 전투 규칙 | `src/core/ai/{foresee,view,kings,ideas,index}.ts` | 동료와 자동 전투의 판단. 앞사람이 할 일을 그려 보기, 이번 턴의 전망, 왕의 규칙에 맞서기, 할 만한 일과 그 값어치, 일행이 서로 맞추어 고르기 | 영역 |
 | 전투 규칙 | `src/core/yard.ts`, `src/data/yard.ts`, `src/ui/yardWindow.ts` | 연습장. 기술과 갈래를 잃는 것 없이 시험하기 | 영역 |
 | 지도 | `src/core/{field,town}.ts` | 지도 만들기, 길 찾기, 몹의 움직임, 마을 사람 | 영역 |
@@ -126,6 +127,7 @@ game/
 | 저장 | `src/app/{storage,transfer}.ts`, `src/{store,settings}.ts` | 저장본 검사, 글로 옮기기, 브라우저 저장소, 설정 | 영역 |
 | 소리 | `src/audio/Sound.ts` | 곡과 효과음 | 영역 |
 | 자료 | `src/data/*.ts` | 직업과 갈래와 짜임, 기술, 상태, 연계, 몹, 층, 장비, 물건, 의뢰의 이름과 수치. `curve.ts`는 레벨에 따른 몹의 힘, `fill.ts`는 설명 글에 수치 채우기 | 영역 |
+| 자료 | `src/data/honors.ts` | 열두 띠를 마친 뒤 마을의 방석에 앉는 이웃의 차례와 말 | 영역 |
 | 자료 | `src/data/dens/`, `src/data/{traits,kings}.ts` | 곁 사냥터. `def.ts`가 자료의 모양, `index.ts`가 모으기, 나머지는 땅마다 한 파일. 성질과 왕의 규칙의 수치 | 영역 |
 | 바탕 | `src/{scale,assets,fonts}.ts`, `src/atlas.json` | 도트와 글자의 크기, 그림 좌표, 글꼴 | 영역 |
 
