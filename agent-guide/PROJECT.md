@@ -1,7 +1,7 @@
 ---
 name: project
 description: 금수강산 프로젝트 핵심 요약. 프로젝트 구조와 기술 스택 파악용.
-last-updated: 2026-12-28
+last-updated: 2026-12-29
 ---
 
 # 프로젝트 개요
@@ -41,7 +41,7 @@ game/
 │   ├── ui/             # 창과 단추(DOM), 설명서의 쪽(guide/), 모양(style/)
 │   ├── audio/          # 음악과 효과음
 │   └── fonts/          # 자주 쓰는 글자만 추린 글꼴
-├── public/             # 그림, 소리, 라이선스 원문, 웹 앱 매니페스트
+├── public/             # 그림, 소리, 라이선스 원문, 웹 앱 매니페스트, 결말 뒤부터 해 보는 판(try/)
 ├── tests/              # 규칙·자료·대본 검사, 난이도 측정, 옛 저장본(saves/)
 ├── tools/              # 그림(art), 소리(audio), 글꼴(font)을 만드는 Python 스크립트
 └── .github/            # 검사 → 빌드 → GitHub Pages 배포, README의 화면 사진
@@ -75,14 +75,14 @@ game/
 - 싸움은 `resolveRound`가 한 턴의 사건(`BattleEvent[]`)을 돌려주면 `view/battle/Replay.ts`가 화면으로 옮긴다
 - 창은 `ui`의 함수가 띄우고 고른 값을 Promise로 돌려준다
 - 기술, 상태, 연계, 물건, 갈래의 수치는 `data`의 표에 한 번만 적는다. 규칙, 예상 피해(`forecast`), 동료의 판단, 설명 글, 설명서가 모두 그 표를 읽는다. `tests/texts.test.ts`와 `tests/forecast.test.ts`가 어긋남을 잡는다
-- 곁 사냥터는 `data/dens/`에 땅마다 한 파일로 적는다. 몹과 그 기술, 왕, 노리개, 장면, 지형과 소품, 게시판의 부탁까지 한곳에 있고, 몹·층·장비·도감·부탁의 표가 거기서 읽어 간다
+- 곁 사냥터는 `data/dens/`에 땅마다 한 파일로 적는다. 굴에만 있는 것은 `deep.ts`, 열두 띠는 네 마당씩 `zodiac.ts`, `zodiac2.ts`, `zodiac3.ts`에 있다. 몹과 그 기술, 왕, 노리개, 장면, 지형과 소품, 게시판의 부탁까지 한곳에 있고, 몹·층·장비·도감·부탁의 표가 거기서 읽어 간다
 - 나중에 생기는 곁 사냥터에는 처음 생기는 바퀴를 `since`로 적는다. 그 바퀴부터 늘 열려 있고, 몹의 레벨과 장비의 단계도 그 바퀴부터 셈한다. 지금 생겨 있는 사냥터는 `core/run.ts`의 `madeRegions`와 `densAt`으로 묻는다
 - 어느 땅에도 딸리지 않은 묶음(열두 띠)은 자료에 `ring`을 적고, 앞의 왕을 이겨야 열리는 곳에는 `after`를 적는다. 층은 `void` 땅에 두지만 `densIn`에는 들지 않고 `ringDens`와 `core/run.ts`의 `ringAt`으로 읽는다
 - 몹의 성질과 왕의 규칙은 종류마다 코드가 하나씩 있고, 수치는 `data/traits.ts`와 `data/kings.ts`의 표에서 읽는다
 - 턴 끝에 왕이 사람을 때리거나 붙드는 일은 `BossRule.dusk`에 적는다. 걸린 상태가 줄기 전이라 마비와 무적이 그대로 듣는다. 이번 턴에 누가 누구를 때렸는지는 `Battle.landed`에, 우리가 실제로 나선 차례와 한 일은 `Battle.went`에 차례대로 남는다
-- 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
+- 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 지휘를 껐을 때 동료가 스스로 할 일은 `core/ai/index.ts`의 `followOrders`, 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
 - 띠의 신이 주는 기운은 `run.flags`의 `spirit:<기운>`에, 직업마다 고른 하나는 `heed:<기운>`에 적는다. 싸움을 열 때 고른 것만 승급의 재주와 함께 `Unit.arts`에 들어가고, 수치는 `data/classes.ts`의 `SPIRITS`에 있다
-- 곁 사냥터의 그림은 들어설 때 받는다. `Game.prepare`가 다 받을 때까지 기다린다
+- 곁 사냥터의 그림은 들어설 때 받는다. `Game.settleIn`이 다 받을 때까지 기다린다. 마을의 방석에 앉기만 하는 몹(`sittersHere`)은 몸 그림 한 장만 받는다
 - 호랑이굴의 층은 `run.depth`가 아니라 `run.tally`의 `cave`에 적는다. `run.depth`는 그 층이 빌린 사냥터이고, 바닥과 배경과 음악과 소품이 거기서 나온다. 적의 레벨과 세기는 층이 정해 `Battle.deep`으로 넘긴다
 - 굴에만 있는 사냥터는 자료에 `deep`(나오기 시작하는 층)을 적는다. 지도와 게시판에는 나오지 않는다
 - 둔갑하는 왕은 싸우는 동안 `Unit.mob`이 바뀐다. 싸움을 연 왕은 `Battle.self`에 그대로 있다
@@ -128,7 +128,7 @@ game/
 | 소리 | `src/audio/Sound.ts` | 곡과 효과음 | 영역 |
 | 자료 | `src/data/*.ts` | 직업과 갈래와 짜임, 기술, 상태, 연계, 몹, 층, 장비, 물건, 의뢰의 이름과 수치. `curve.ts`는 레벨에 따른 몹의 힘, `fill.ts`는 설명 글에 수치 채우기 | 영역 |
 | 자료 | `src/data/honors.ts` | 열두 띠를 마친 뒤 마을의 방석에 앉는 이웃의 차례와 말 | 영역 |
-| 자료 | `src/data/dens/`, `src/data/{traits,kings}.ts` | 곁 사냥터. `def.ts`가 자료의 모양, `index.ts`가 모으기, 나머지는 땅마다 한 파일. 성질과 왕의 규칙의 수치 | 영역 |
+| 자료 | `src/data/dens/`, `src/data/{traits,kings}.ts` | 곁 사냥터. `def.ts`가 자료의 모양, `index.ts`가 모으기, 나머지는 땅과 묶음마다 나눈 파일. 성질과 왕의 규칙의 수치 | 영역 |
 | 바탕 | `src/{scale,assets,fonts}.ts`, `src/atlas.json` | 도트와 글자의 크기, 그림 좌표, 글꼴 | 영역 |
 
 ---
