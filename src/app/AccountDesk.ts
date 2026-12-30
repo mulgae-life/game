@@ -16,6 +16,8 @@ interface Title {
 const UNHEARD = '답을 듣지 못했다. 바뀌었을 수도 있으니 새 비밀번호로 로그인해 본다.';
 /** 옮길 캐릭터에 관해 알리는 창의 제목 */
 const GUESTS = '하던 캐릭터';
+/** 서버와 맞추기를 기다리는 가장 긴 시간(ms). 더 걸리면 첫 화면을 돌려주고, 답은 아무 창도 떠 있지 않을 때 온 것만 쓴다 */
+const HOLD = 6000;
 const names = (runs: readonly Run[]): string => listed(runs.map((r) => r.party[0]!.name));
 
 /** 계정에 관한 창을 차례로 열고 서버에 묻는다. 첫 화면에서만 쓴다 */
@@ -61,11 +63,11 @@ export class AccountDesk {
   private no(r: Reply<unknown>, wrong: string): string | null {
     return r.ok ? null : refusal(r.why, wrong, r.after);
   }
-  /** 첫 화면을 다시 그리고, 서버와 맞출 때까지 기다린다. 맞췄으면 true */
+  /** 첫 화면을 다시 그리고, 서버와 맞출 때까지 기다린다. 제때 맞췄으면 true */
   private async refresh(): Promise<boolean> {
     const meeting = this.title.redraw();
     this.title.wait('계정의 저장을 확인하는 중이다');
-    const got = await meeting;
+    const got = await Promise.race([meeting, new Promise<Met>((ok) => setTimeout(ok, HOLD, 'missed'))]);
     this.title.wait(null);
     return got !== 'missed';
   }
@@ -80,13 +82,12 @@ export class AccountDesk {
       const now: SignKind = kind;
       let got: Welcome | null = null;
       const pick = await signWindow(now, who, async ({ id, pass, spare, next }) => {
-        // 다른 창으로 넘어가도 적은 아이디를 다시 적지 않게 한다
-        who = id;
         const r = await (now === 'login' ? cloud.login(id, pass) : now === 'join' ? cloud.join(id, pass) : cloud.regain(id, spare, next));
         if (r.ok) got = r.got;
         if (!r.ok && r.why === 'offline' && now === 'regain') return UNHEARD;
         return this.no(r, now === 'regain' ? '아이디나 되찾기 글이 다르다' : '아이디나 비밀번호가 다르다');
-      });
+        // 다른 창으로 넘어가도 적은 아이디를 다시 적지 않게 한다
+      }, (id) => (who = id));
       if (pick === 'done') {
         await this.spare(got);
         // 맞추지 못했으면 어느 칸이 비었는지 아직 모른다

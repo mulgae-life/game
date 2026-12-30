@@ -3,7 +3,7 @@ import { placeOf, type Run } from '../core/run';
 import { button, el } from './dom';
 import { playTime } from './journalWindow';
 import { heroSprite } from './sprite';
-import { openWindow } from './window';
+import { openWindow, tell } from './window';
 
 const TOGETHER = ['혼자', '둘이서', '셋이서', '넷이서'];
 
@@ -20,10 +20,10 @@ export function copyButton(box: HTMLInputElement | HTMLTextAreaElement, say: HTM
     const hand = (): void => {
       box.focus();
       box.select();
-      say.textContent = '여기서는 저절로 복사되지 않는다. 위의 글을 길게 눌러 복사한다.';
+      tell(say, '여기서는 저절로 복사되지 않는다. 위의 글을 길게 눌러 복사한다.', false);
     };
     if (!navigator.clipboard) return hand();
-    navigator.clipboard.writeText(box.value).then(() => (say.textContent = done), hand);
+    navigator.clipboard.writeText(box.value).then(() => tell(say, done, false), hand);
   }, cls);
 }
 
@@ -43,7 +43,7 @@ export function sendWindow(run: Run, code: string): Promise<void> {
       const share = typeof navigator.share === 'function' && button('보낸다', () => {
         navigator.share({ text: code }).catch((e: unknown) => {
           // 보내기 창을 그냥 닫은 것은 잘못이 아니다
-          if (!(e instanceof DOMException && e.name === 'AbortError')) say.textContent = '보내지 못했다. 복사해서 옮긴다.';
+          if (!(e instanceof DOMException && e.name === 'AbortError')) tell(say, '보내지 못했다. 복사해서 옮긴다.', false);
         });
       });
       const back = button('닫는다', () => close(undefined));
@@ -74,8 +74,7 @@ export function receiveWindow(open: (text: string) => Promise<Run | null>, keep:
         // 글을 읽어야 단추가 켜진다
         const no = keep(got!);
         if (no === null) return close(true);
-        say.classList.add('bad');
-        say.textContent = no;
+        tell(say, no, true);
       }, 'btn main');
       const read = async (): Promise<void> => {
         const text = box.value;
@@ -84,8 +83,7 @@ export function receiveWindow(open: (text: string) => Promise<Run | null>, keep:
         got = run;
         go.disabled = !run;
         who.hidden = !run;
-        say.classList.toggle('bad', !run && text.trim() !== '');
-        say.textContent = run || !text.trim() ? '' : '옮기기 글이 아니거나 글자가 빠졌다. 처음부터 끝까지 다시 복사한다.';
+        tell(say, run || !text.trim() ? '' : '옮기기 글이 아니거나 글자가 빠졌다. 처음부터 끝까지 다시 복사한다.', !run);
         if (run) who.replaceChildren(heroSprite(run.party[0]!.cls, 'idle', run.party[0]!.rank), saveLine(run));
       };
       box.addEventListener('input', () => void read());

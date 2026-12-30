@@ -4,7 +4,7 @@ import { about, button, el, hasMouse, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { copyButton, saveLine } from './transferWindows';
 import { listed } from './words';
-import { closeFoot, openWindow } from './window';
+import { closeFoot, openWindow, tell } from './window';
 
 /** 서버가 받지 않은 까닭을 화면의 말로 바꾼다. wrong은 무엇이 다른지 창마다 다르다 */
 export function refusal(why: string, wrong: string, after?: number): string {
@@ -54,8 +54,8 @@ const LEAVE: Form = { title: '계정 지우기', lead: '계정과 그 안의 캐
 
 let count = 0;
 
-/** 아이디와 비밀번호를 적는 창. send는 서버에 묻고, 안 되면 까닭을 돌려준다. 됐으면 done, 다른 창으로 가려면 그 갈래, 그만두면 null */
-function formWindow(f: Form, id: string, send: (a: Answers) => Promise<string | null>): Promise<'done' | SignKind | null> {
+/** 아이디와 비밀번호를 적는 창. send는 서버에 묻고, 안 되면 까닭을 돌려준다. 됐으면 done, 다른 창으로 가려면 그 갈래, 그만두면 null이다. 다른 창으로 갈 때는 적은 아이디를 left로 넘긴다 */
+function formWindow(f: Form, id: string, send: (a: Answers) => Promise<string | null>, left: (id: string) => void = () => {}): Promise<'done' | SignKind | null> {
   let busy = false;
   return openWindow<'done' | SignKind | null>({
     title: f.title,
@@ -136,7 +136,7 @@ function formWindow(f: Form, id: string, send: (a: Answers) => Promise<string | 
       back.dataset.sound = 'cancel';
       // 휴대폰에서는 창이 열리자마자 글쇠판이 올라와 설명을 가리지 않게 한다
       if (hasMouse()) (boxes.id && !id ? boxes.id : boxes[f.keys.find((k) => k !== 'id')!]!).autofocus = true;
-      const links = (f.links ?? []).map(([label, to]) => button(label, () => busy || close(to), 'btn minor'));
+      const links = (f.links ?? []).map(([label, to]) => button(label, () => busy || (left(boxes.id!.value), close(to)), 'btn minor'));
       return [form, el('div', 'stack', ...rows, why), el('div', 'stack', el('p', 'gear-sub', f.lead), links.length > 0 ? el('div', 'form-links', ...links) : null), el('div', 'window-foot', back, go)];
     },
   });
@@ -158,7 +158,7 @@ function peek(box: HTMLInputElement): HTMLButtonElement {
   return b;
 }
 
-export const signWindow = (kind: SignKind, id: string, send: (a: Answers) => Promise<string | null>): Promise<'done' | SignKind | null> => formWindow(SIGN[kind], id, send);
+export const signWindow = (kind: SignKind, id: string, send: (a: Answers) => Promise<string | null>, left: (id: string) => void): Promise<'done' | SignKind | null> => formWindow(SIGN[kind], id, send, left);
 export const changeWindow = async (id: string, send: (a: Answers) => Promise<string | null>): Promise<boolean> => (await formWindow(CHANGE, id, send)) === 'done';
 export const leaveWindow = async (id: string, send: (a: Answers) => Promise<string | null>): Promise<boolean> => (await formWindow(LEAVE, id, send)) === 'done';
 
@@ -178,13 +178,6 @@ export function spareWindow(id: string, spare: string): Promise<void> {
       ];
     },
   });
-}
-
-/** 서버에 물은 것을 적는다. 낮은 화면에서는 아래의 단추 줄에 가려 있으므로 보이는 데까지 굴린다 */
-function tell(line: HTMLElement, text: string, bad: boolean): void {
-  line.textContent = text;
-  line.classList.toggle('bad', bad);
-  if (text) line.scrollIntoView({ block: 'center' });
 }
 
 /** 계정이 지금 어떤지 */

@@ -46,6 +46,8 @@ const ACCOUNT_KEY = 'last-night:account';
 /** 답을 기다리는 시간과, 하는 동안 보내는 간격(ms) */
 const PATIENCE = 10_000;
 export const PACE = 15_000;
+/** 받는 사이에 칸이 또 바뀌었을 때 다시 받는 횟수 */
+const PULLS = 3;
 const SLOTS = Array.from({ length: SAVE_SLOTS }, (_, i) => i);
 
 const newMark = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -75,6 +77,8 @@ export class Cloud {
   /** 지난번에 닿지 않았다. 다시 보내기 전에 살아 있는지부터 본다 */
   down = false;
   private readonly clashes = new Map<number, Got>();
+  /** 지난번에 맞추며 빈 칸으로 비켜난 캐릭터. 있던 칸과 옮긴 칸 */
+  readonly shifts = new Map<number, number>();
   /** 보낸 것을 서버가 받지 않았을 때 알린다. 다른 기기가 먼저 저장했다 */
   onStray: (slot: number) => void = () => {};
 
@@ -97,6 +101,10 @@ export class Cloud {
   renew(): void {
     const kept = readAccount();
     if (kept !== null && kept.mark === this.account?.mark) this.account = kept;
+  }
+  /** 이 창이 보는 칸의 임자가 기기에 적힌 것과 같은지. 다른 창에서 로그인하거나 나갔으면 다르다 */
+  get settled(): boolean {
+    return (readAccount()?.mark ?? null) === (this.account?.mark ?? null);
   }
   /** 묻는 사이에 이 창이나 다른 창에서 계정이 바뀌지 않았는지 */
   private still(mark: string | undefined): boolean {
@@ -294,6 +302,16 @@ export class Cloud {
   /** 이 칸을 지금 보낸다 */
   push = (slot: number): Promise<void> => this.queue(() => this.send(slot));
 
+  /**
+   * 빈 칸에 캐릭터를 새로 놓는다. 이 칸에 있던 옛것의 지문을 지워, 글이 같아도 옛것의 삭제가 새로 놓은 것에 미치지 않게 한다.
+   * 지문을 지우지 못했으면 놓지 않는다.
+   */
+  place(slot: number, run: Run, at = Date.now()): boolean {
+    if (!saveRun(slot, run)) return false;
+    if (!this.account || this.setLink(slot, { at, hash: null, gone: false, torn: false })) return true;
+    clearRun(slot);
+    return false;
+  }
   /** 방금 이 칸을 기기에 저장했다. 너무 자주 보내지 않게 모아서 보낸다 */
   saved(slot: number): void {
     if (!this.account) return;
@@ -323,7 +341,8 @@ export class Cloud {
 
   // ───────── 맞추기 ─────────
 
-  private async pull(): Promise<Pulled | null> {
+  private async pull(left = PULLS): Promise<Pulled | null> {
+    if (left === 0) return null;
     const mark = this.account?.mark;
     const links = (): string => JSON.stringify(SLOTS.map((s) => this.link(s).id));
     const before = links();
@@ -336,7 +355,7 @@ export class Cloud {
     }));
     if (!this.still(mark)) return null;
     // 받는 사이에 다른 창이나 닫히던 화면이 보낸 것이 닿았으면 받은 것이 옛것일 수 있다
-    return links() === before ? { era: r.got.era, slots } : this.pull();
+    return links() === before ? { era: r.got.era, slots } : this.pull(left - 1);
   }
   /** 서버의 것을 이 칸에 놓는다 */
   private put(got: Got, era: string): boolean {
@@ -373,8 +392,8 @@ export class Cloud {
       if (!run || judge(this.here(slot), link, got, era) !== 'choose') continue;
       if (link.sent.some((s) => s.hash !== null) && got.run?.party[0]!.name === run.party[0]!.name) continue;
       const to = slots.find((s) => s.hash === null && this.here(s.slot) === null)?.slot;
-      if (to === undefined || !saveRun(to, run)) continue;
-      this.setLink(to, { at: link.at, gone: false });
+      if (to === undefined || !this.place(to, run, link.at)) continue;
+      this.shifts.set(slot, to);
       claim(slot, this.tab);
       clearRun(slot);
       if (recentSlot() === slot) markRecent(to);
@@ -391,6 +410,7 @@ export class Cloud {
       const got = await this.pull();
       if (!got || !free()) return 'missed';
       this.note({ era: got.era });
+      this.shifts.clear();
       this.sidestep(got.slots, got.era);
       const was = SLOTS.map((slot) => this.link(slot));
       const all = got.slots.map((s) => this.settle(s, got.era));
@@ -434,8 +454,12 @@ export class Cloud {
       const r = await this.ask('put', put);
       if (!r.ok) return r;
       if (!this.still(mark)) return stale;
-      if (side === 'here') this.agree(slot, era, next, hashOf(text));
-      else {
+      if (side === 'here') {
+        // 답을 기다리는 사이에 다른 창에서 지웠으면 그 뜻은 남겨 두고 이어서 보낸다
+        const gone = runText(slot) === null && this.link(slot).gone;
+        this.setLink(slot, { era, id: next, hash: hashOf(text), sent: [], torn: false, newer: false, gone });
+        if (gone) void this.push(slot);
+      } else {
         // 답을 기다리는 사이에 다른 창이 이 칸에 더 했다. 그것은 어디에도 없으므로 지우지 않는다
         if (runText(slot) !== text) return stale;
         const theirs = { ...got, id: next };
@@ -468,9 +492,8 @@ export class Cloud {
       const to = this.free;
       if (to < 0) break;
       const run = lookingAt(null, () => (claim(from, this.tab), loadRun(from)));
-      if (!run || !saveRun(to, run)) continue;
+      if (!run || !this.place(to, run)) continue;
       lookingAt(null, () => clearRun(from));
-      this.setLink(to, { at: Date.now(), gone: false });
       if (n === 0) markRecent(to);
       n += 1;
       void this.push(to);

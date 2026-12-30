@@ -127,6 +127,13 @@ export function closeFoot(close: () => void, label: string, main = true): HTMLEl
   return el('div', 'window-foot', b);
 }
 
+/** 창 안의 한 줄에 되었는지와 까닭을 적는다. 낮은 화면에서는 아래의 단추 줄에 가려 있으므로 보이는 데까지 굴린다 */
+export function tell(line: HTMLElement, text: string, bad: boolean): void {
+  line.textContent = text;
+  line.classList.toggle('bad', bad);
+  if (text) line.scrollIntoView({ block: 'center' });
+}
+
 /** 이 창에서는 더 이어 갈 수 없을 때. 다시 여는 것 말고는 닫을 길이 없다 */
 export function haltWindow(title: string, text: string): Promise<never> {
   return openWindow<never>({

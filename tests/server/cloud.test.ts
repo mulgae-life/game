@@ -137,6 +137,21 @@ async function pair(): Promise<[Device, Device]> {
 }
 
 describe('두 기기', () => {
+  it('받을 때마다 다른 창이 바꿔 놓아도 끝없이 다시 묻지 않는다', async () => {
+    const [a] = await pair();
+    play(a, 0, 'p:0');
+    await sync(a);
+    let asked = 0;
+    const { fetch } = world;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const r = await fetch(url, init);
+      if (url.endsWith('/saves') && ++asked < 50) a.do((_, s) => a.shelf.set(s.keyFor('link', 0), JSON.stringify({ ...(JSON.parse(a.shelf.get(s.keyFor('link', 0))!) as Link), id: `other-${asked}` })));
+      return r;
+    });
+    expect(await a.do((c) => c.meet(yes))).toBe('missed');
+    expect(asked).toBeLessThanOrEqual(3);
+    expect(marks(a.slot(0))).toEqual(['p:0']);
+  });
   it('번갈아 하면 묻지 않고 이어진다', async () => {
     const [a, b] = await pair();
     for (let i = 0; i < 6; i++) {
@@ -455,6 +470,27 @@ describe('고르는 창', () => {
     const again = b.do((c) => c.clash(0))!;
     expect([marks(again.here), marks(again.there)]).toEqual([['p:0', 'p:b', 'p:late'], ['p:0', 'p:a']]);
   });
+  it('이 기기의 것을 고른 답을 기다리는 사이에 다른 창에서 지웠으면, 지운 것이 되살아나지 않는다', async () => {
+    const [a, b] = await torn();
+    const tab = new Device('b', b.shelf);
+    const { fetch } = world;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const r = await fetch(url, init);
+      if (!url.endsWith('/put')) return r;
+      world.fate = () => 'lost';
+      vi.stubGlobal('fetch', fetch);
+      tab.do((c, s) => (s.clearRun(0), c.erased(0)));
+      await flush(tab);
+      return r;
+    });
+    expect((await b.do((c) => c.choose(0, 'here', c.clash(0)!))).ok).toBe(true);
+    await flush(b);
+    expect([b.slot(0), b.do((c) => c.unsent)]).toEqual([null, [0]]);
+    world.fate = () => 'ok';
+    await sync(b);
+    await sync(a);
+    expect([a.slot(0), b.slot(0)]).toEqual([null, null]);
+  });
   it('보여 준 뒤에 이 기기의 것이 바뀌었으면 그것으로 고르지 않는다', async () => {
     const [, b] = await torn();
     const shown = b.do((c) => c.clash(0))!;
@@ -630,6 +666,73 @@ describe('한 기기의 창 둘', () => {
     await other.do((c) => c.join('팥이네', PASS));
     a.do((c) => c.renew());
     expect(a.do((c) => c.name)).toBe('콩이네');
+  });
+});
+
+describe('지운 자리에 다시 놓은 캐릭터', () => {
+  /** 두 기기가 slot에 같은 캐릭터를 두고 있다가 a에서 지웠다. b는 그것을 모른 채 끊겨서 저도 지웠다. 옮기기 글은 남겨 두었다 */
+  async function dropped(slot: number): Promise<[Device, Device, Run]> {
+    const [a, b] = await pair();
+    play(a, slot, 'p:old');
+    await sync(a);
+    await sync(b);
+    const kept = b.slot(slot)!;
+    const drop = (d: Device): void => d.do((c, s) => (s.clearRun(slot), c.erased(slot)));
+    drop(a);
+    await sync(a);
+    world.fate = () => 'lost';
+    drop(b);
+    await flush(b);
+    return [a, b, kept];
+  }
+  const three = (d: Device): string[][] => [0, 1, 2].map((n) => marks(d.slot(n)));
+
+  it('비켜난 자리에 옛 삭제 기록이 있어도 사라지지 않는다', async () => {
+    const [a, b, kept] = await dropped(1);
+    play(a, 0, 'p:new');
+    world.fate = () => 'ok';
+    await sync(a);
+    b.do((c) => (c.place(0, kept), c.saved(0)));
+    await sync(b);
+    await sync(a);
+    for (const d of [a, b]) expect(three(d)).toEqual([['p:new'], ['p:old'], []]);
+    expect(b.do((c) => c.unsent)).toEqual([]);
+  });
+  it('지웠던 것을 옮기기 글로 다시 가져오면, 다른 기기에서 지운 것과 섞여 사라지지 않는다', async () => {
+    const [a, b, kept] = await dropped(0);
+    b.do((c) => (c.place(0, kept), c.saved(0)));
+    expect(b.do((c) => c.unsent)).toEqual([0]);
+    world.fate = () => 'ok';
+    await sync(b);
+    await sync(a);
+    for (const d of [a, b]) expect(three(d)).toEqual([['p:old'], [], []]);
+  });
+  it('로그인하지 않고 하던 것을 그 자리로 옮겨도 사라지지 않는다', async () => {
+    const [a, b, kept] = await dropped(0);
+    b.shelf.set('last-night:slot:0', JSON.stringify(kept));
+    expect(b.do((c) => c.adopt())).toBe(1);
+    await flush(b);
+    world.fate = () => 'ok';
+    await sync(b);
+    await sync(a);
+    for (const d of [a, b]) expect(three(d)).toEqual([['p:old'], [], []]);
+  });
+  it('적어 둘 자리가 없으면 놓지 않고 원래 자리에 그대로 둔다', async () => {
+    const [a, b, kept] = await dropped(1);
+    play(a, 0, 'p:new');
+    world.fate = () => 'ok';
+    await sync(a);
+    b.do((c) => (c.place(0, kept), c.saved(0)));
+    const set = b.shelf.set.bind(b.shelf);
+    b.shelf.set = (k, v) => {
+      if (k.includes(':link:1')) throw new DOMException('가득 참', 'QuotaExceededError');
+      return set(k, v);
+    };
+    await sync(b);
+    expect(three(b)).toEqual([['p:old'], [], []]);
+    b.shelf.set = set;
+    await sync(b);
+    expect(three(b)).toEqual([['p:new'], ['p:old'], []]);
   });
 });
 
@@ -840,7 +943,86 @@ async function storm(seed: number, devices: number, wild: boolean): Promise<{ as
   return { asked };
 }
 
+/** 세 칸에서 만들고, 옮기기 글로 떠 두었다가, 지우고, 다시 가져오는 것을 섞는다. 캐릭터마다 이름표를 달아 묻지 않고 사라진 것을 찾는다 */
+async function shuffle(seed: number): Promise<{ back: number }> {
+  const dice = makeRng(seed);
+  const rng = (): number => next(dice);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
+  world = new World();
+  vi.stubGlobal('fetch', world.fetch);
+  const all = [new Device('a'), new Device('b')];
+  await all[0]!.do((c) => c.join('콩이네', PASS));
+  await all[1]!.do((c) => c.login('콩이네', PASS));
+  for (const d of all) await sync(d);
+  const who = (run: Run | null): string | undefined => marks(run).find((m) => m.startsWith('p:c'));
+  /** 남아 있어야 하는 캐릭터. 어느 기기에서든 지웠거나 고르지 않은 것은 뺀다 */
+  const alive = new Set<string>();
+  const copies: Run[] = [];
+  let [n, back] = [0, 0];
+  const seat = (d: Device, run: Run): void => {
+    const slot = d.do((c) => c.free);
+    if (slot < 0) return;
+    expect(d.do((c) => c.place(slot, run))).toBe(true);
+    d.do((c) => c.saved(slot));
+    alive.add(who(run)!);
+  };
+  const solve = async (d: Device): Promise<void> => {
+    for (const slot of [0, 1, 2]) {
+      const clash = d.do((c) => c.clash(slot));
+      if (!clash) continue;
+      const side = pick(['here', 'there'] as const);
+      const [won, left] = side === 'here' ? [clash.here, clash.there] : [clash.there, clash.here];
+      if (who(won) !== who(left)) alive.delete(who(left)!);
+      await d.do((c) => c.choose(slot, side, clash));
+    }
+  };
+  for (let i = 0; i < 50; i++) {
+    const [d, slot, what] = [pick(all), Math.floor(rng() * 3), rng()];
+    world.fate = () => (rng() < 0.6 ? 'ok' : pick(['lost', 'mute', 'late', 'many'] as const));
+    const run = d.slot(slot);
+    if (what < 0.12) seat(d, step(newRun('mage', 7, pick(['콩이', '팥이'])), `p:c${++n}`));
+    else if (what < 0.24 && copies.length > 0) {
+      seat(d, pick(copies));
+      back += 1;
+    } else if (what < 0.4 && run) play(d, slot, `p:${++n}`);
+    else if (what < 0.5 && run) copies.push(run);
+    else if (what < 0.64 && run) {
+      alive.delete(who(run)!);
+      d.do((c, s) => (s.clearRun(slot), c.erased(slot)));
+    } else if (what < 0.72) d.do((c) => c.part(slot));
+    else if (what < 0.76) d.open();
+    else if (what < 0.82) for (const go of world.late.splice(0)) await go();
+    else {
+      const meeting = d.do((c) => c.meet(yes));
+      await Promise.race([meeting, flush()]);
+      await solve(d);
+    }
+    await flush();
+    vi.setSystemTime(Date.now() + rng() * 20_000);
+  }
+  world.fate = () => 'ok';
+  await flush(...all);
+  for (const go of world.late.splice(0)) await go();
+  for (let round = 0; round < 3; round++) {
+    for (const d of all) {
+      d.open();
+      await sync(d);
+      await solve(d);
+      await sync(d);
+    }
+  }
+  const last = all.map((d) => [0, 1, 2].map((slot) => marks(d.slot(slot))));
+  expect(last[1], `씨앗 ${seed}`).toEqual(last[0]);
+  expect([...alive].filter((id) => !last[0]!.flat().includes(id)), `씨앗 ${seed}에서 사라진 것. 남은 것 ${JSON.stringify(last[0])}`).toEqual([]);
+  return { back };
+}
+
 describe('아무렇게나 섞기', () => {
+  it('지웠던 것을 다시 가져와도, 묻지 않고 사라지는 캐릭터가 없다', { timeout: 120_000 }, async () => {
+    let back = 0;
+    for (let seed = 1; seed <= 60; seed++) back += (await shuffle(seed)).back;
+    expect(back).toBeGreaterThan(60);
+  });
   it('한 기기에서만 하면 한 번도 고르게 하지 않고, 잃는 것이 없다', { timeout: 120_000 }, async () => {
     for (let seed = 1; seed <= 40; seed++) expect((await storm(seed, 1, false)).asked, `씨앗 ${seed}`).toBe(0);
   });
