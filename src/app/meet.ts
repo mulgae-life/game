@@ -42,7 +42,8 @@ export function judge(here: string | null, link: Link, there: There, era: string
   const base = !close ? undefined : link.id === there.id ? link : link.sent.find((s) => s.id === there.id);
   const theirs = there.hash === undefined ? 'newer' : 'take';
   if (here === null) {
-    if (there.hash === null) return 'same';
+    // 보낸 저장이 아직 닿는 중일 수 있으면, 그 뒤에 지웠다고 알려 두어야 늦게 닿은 것이 되살아나지 않는다
+    if (there.hash === null) return link.gone && link.sent.some((s) => s.hash !== null) ? 'send' : 'same';
     return link.gone && base ? 'send' : theirs;
   }
   if (base) return here === base.hash ? 'same' : 'send';

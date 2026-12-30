@@ -756,6 +756,20 @@ describe('한 기기의 창 둘', () => {
 });
 
 describe('지운 자리에 다시 놓은 캐릭터', () => {
+  it('지운 뒤에 늦게 닿은 저장이 지운 것을 되살리지 않는다', async () => {
+    const [a, b] = await pair();
+    world.fate = () => 'late';
+    play(b, 0, 'p:old');
+    await b.do((c) => c.push(0));
+    world.fate = () => 'lost';
+    b.do((c, s) => (s.clearRun(0), c.erased(0)));
+    await flush(b);
+    world.fate = () => 'ok';
+    await sync(b);
+    for (const go of world.late.splice(0)) await go();
+    for (const d of [a, b, a]) await sync(d);
+    expect([a.slot(0), b.slot(0), b.do((c) => c.unsent)]).toEqual([null, null, []]);
+  });
   /** 두 기기가 slot에 같은 캐릭터를 두고 있다가 a에서 지웠다. b는 그것을 모른 채 끊겨서 저도 지웠다. 옮기기 글은 남겨 두었다 */
   async function dropped(slot: number): Promise<[Device, Device, Run]> {
     const [a, b] = await pair();
