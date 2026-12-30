@@ -367,6 +367,8 @@ describe('내달린 발굽을 단 전사가 고르는 자세', () => {
     const b = stage({ heroes: ['warrior', 'rogue'], mobs: ['silkpython'], level: 36, seed, more: { loop: 1, flags } });
     const [w, f] = [hero(b, 'warrior'), foe(b)];
     w.mem.ran = 1;
+    // 짝의 필살기가 합격기보다 나은 턴이 섞이지 않게 한다
+    hero(b, 'rogue').slots = ['backstab', 'hide'];
     Object.assign(f, { hp: 1e6, maxHp: 1e6, atk: Math.round(w.maxHp * 0.3), evade: 0, stance: 'normal', plan: { kind: 'attack' } });
     b.momentum = momentum;
     return { b, w };

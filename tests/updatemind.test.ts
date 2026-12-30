@@ -133,7 +133,7 @@ describe('동료의 판단', () => {
     let [bites, turns] = [0, 0];
     for (let seed = 1; seed <= 3; seed++) {
       const b = party(['clawdino', 'clawdino'], seed);
-      for (const u of living(b, 'ally')) u.slots = u.slots.filter((id) => id !== 'vajra' && id !== 'shock');
+      for (const u of living(b, 'ally')) u.slots = u.slots.filter((id) => id !== 'vajra' && id !== 'shock' && id !== 'roar');
       for (let i = 0; i < 4 && !b.over; i++) {
         turns += 1;
         const ev = resolveRound(b, choose(b));

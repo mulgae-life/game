@@ -3,6 +3,7 @@ import sfx from '../public/assets/audio/sfx.json';
 import { ATLAS, BACKDROP, DEEP_FX, LAND_FX, bossSheet, denSheets, mobSheet } from '../src/assets';
 import { revive as restore } from '../src/app/storage';
 import { enterCave, gatesOf, kingsFor, nextFloor, realign } from '../src/core/cave';
+import { suggest } from '../src/core/party';
 import { carve, posted } from '../src/core/deeds';
 import { at, covered, flood, walkable, type Field, type MobGroup } from '../src/core/field';
 import {
@@ -518,7 +519,9 @@ describe('굴의 깊은 층', () => {
       const run = open(NAMES[1]);
       expect(flagged(run, PICK)).toBe(true);
       expect(run.loot).toEqual(was.loot);
-      expect([run.party, run.coins, run.bag, run.charms]).toEqual([was.party, was.coins, was.bag, was.charms]);
+      // 손수 고르지 않은 동료의 기술만 지금 권하는 짜임을 따른다
+      const kept = was.party.map((h) => (h.uid === 'me' || h.picked ? h : { ...h, slots: suggest(h.cls, h.level, was.flags) }));
+      expect([run.party, run.coins, run.bag, run.charms]).toEqual([kept, was.coins, was.bag, was.charms]);
       // 문이 닫혀 있어, 이긴 뒤의 장면이 싸우기도 전에 나오지 않는다
       expect(run.field.exit).toBeNull();
       const want = run.loot[1]!;

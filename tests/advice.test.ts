@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
-import { LEANS, ORB_FULL, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets, unitOf } from '../src/core/battle';
-import { SEALED, advice, breaks, chain, choosing, dueFoe, hindsight, lures, outcome, poseSays, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
+import { LEANS, ORB_FULL, blockedBy, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets, unitOf } from '../src/core/battle';
+import { SEALED, advice, breaks, chain, choosing, dueFoe, foreseen, hindsight, lures, outcome, poseRole, poseSays, primed, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
 import { followable, helpsOf } from '../src/data/buddies';
 import { DEEP_DENS, DEN_IDS, denOf } from '../src/data/dens';
 import { REGIONS } from '../src/data/floors';
@@ -12,6 +12,24 @@ import { ITEMS } from '../src/data/items';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { COMBOS, ELEMS, MOB_SKILLS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
 import { calm, cast, does, foe, foes, hero, hit, rule, stage, turn } from './kit';
+
+it('도사가 먼저 채워 줄 마력으로 쓸 수 있는 기술을 가린다. 누구보다 먼저 나가는 기술에는 닿지 않고, 켜진 기술은 실제로도 나간다', () => {
+  for (const [cls, ids] of [['rogue', ['dance', 'hide', 'smoke', 'backstab']], ['warrior', ['roar', 'quake', 'double']]] as [ClassId, SkillId[]][]) for (const stance of ['normal', 'first'] as const) for (const id of ids) {
+    const b = stage({ heroes: ['taoist', cls], mobs: ['lostwarrior'], level: 23 });
+    // 첫 턴에는 날랜 발이 있어 둘째 턴으로 본다
+    b.round = 2;
+    const u = hero(b, cls);
+    u.slots = ids;
+    // 자세가 같으면 도사보다 틀림없이 먼저 움직이게 한다
+    u.spd = 500;
+    u.mp = id === 'dance' ? Math.round(u.maxMp * 0.4) : 0;
+    const given = { taoist: { ...cast(hero(b, 'taoist'), 'heal', u), stance: 'first' as const } };
+    const open = blockedBy(b, primed({ u, ...foreseen(b, u, given, stance) }, id), id) === null;
+    expect(open, `${id} ${stance}`).toBe(stance === 'normal' && !SKILLS[id].swift);
+    const ev = resolveRound(b, { ...given, [cls]: { ...cast(u, id, foe(b)), stance } });
+    expect(ev.some((e) => e.t === 'skill' && e.uid === u.uid), `실제 ${id} ${stance}`).toBe(open);
+  }
+});
 
 describe('이야기의 주인과 맞설 때', () => {
   /** 외엄니가 이 사람에게 돌진하려 한다. 도적은 앞줄, 도사는 뒷줄이다 */
@@ -333,6 +351,9 @@ describe('명령판의 귀띔', () => {
       foe(b).mem.lean = lean;
       for (const u of living(b, 'ally')) expect(advice(b, u, true), u.name).toContain(`${STANCES[beat].name} 자세로 맞붙으면 이긴다`);
       expect(advice(b, hero(b, 'mage'), true)).toContain(`${hero(b, 'warrior').name}의 샅바`);
+      // 붙잡힌 사람에게는 이기는 자세의 단추에도 적는다
+      const marked = (cls: ClassId): StanceId[] => STANCE_IDS.filter((s) => poseRole(b, hero(b, cls), {}, s, does({ kind: 'rest' })) !== null);
+      expect([marked('warrior'), marked('mage')]).toEqual([[beat], []]);
     }
   });
 

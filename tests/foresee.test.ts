@@ -190,6 +190,7 @@ describe('앞사람의 일을 미리 그린 것', () => {
     b.momentum = 100;
     const r = hero(b, 'rogue');
     r.slots = ['dance'];
+    r.mp = r.maxMp;
     const given = { warrior: does({ kind: 'combo', combo: 'bulwark', mate: 'taoist' }), taoist: cast(hero(b, 'taoist'), 'curse', foe(b)) };
     const v = look(b, r, given);
     expect([has(unitOf(v.b, foe(b).uid), 'curse'), readyLinks(v.b, v.me)]).toEqual([false, []]);
@@ -720,6 +721,49 @@ describe('앞사람의 일을 미리 그린 것', () => {
     expect(theirs).toBeGreaterThan(0);
     expect(near(mine, theirs, 0.08), `${mine}로 보았는데 ${theirs}`).toBe(true);
   });
+});
+
+it('앞사람이 마력을 채워 못 나가게 된 운기는 기본 공격으로 본다. 실제와 같다', () => {
+  for (const id of ['heal', 'might'] as const) for (const stance of ['normal', 'counter'] as const) {
+    const make = (): { b: Battle; orders: Record<string, Order> } => {
+      const b = stage({ heroes: ['taoist', 'mage', 'warrior'], mobs: ['lostwarrior'], level: 23 });
+      calm(b);
+      const m = hero(b, 'mage');
+      m.mp = Math.round(m.maxMp * 0.8);
+      return { b, orders: { taoist: { ...cast(hero(b, 'taoist'), id, m), stance: 'first' }, mage: { ...cast(m, 'mana', foe(b)), stance } } };
+    };
+    const [seen, real] = [make(), make()];
+    const v = look(seen.b, hero(seen.b, 'warrior'), seen.orders, does({ kind: 'rest' }, 'counter'));
+    resolveRound(real.b, { ...real.orders, warrior: does({ kind: 'rest' }, 'counter') });
+    const [guess, truth] = [unitOf(v.b, 'mage'), unitOf(real.b, 'mage')];
+    expect([guess.hp, has(guess, 'might')], `${id} ${stance}`).toEqual([guess.maxHp, id === 'might']);
+    expect([truth.hp, has(truth, 'might')], `${id} ${stance}`).toEqual([truth.maxHp, id === 'might']);
+    const [a, z] = [foe(v.b), foe(real.b)].map((f) => f.maxHp - f.hp) as [number, number];
+    expect(Math.abs(a - z), `${id} ${stance} 예상 ${a}, 실제 ${z}`).toBeLessThanOrEqual(z * 0.2);
+  }
+});
+
+it('뒷줄을 겨눈 운기가 못 나가면 앞줄에 하나뿐인 적을 치는 것으로 본다', () => {
+  const b = stage({ heroes: ['taoist', 'mage', 'warrior'], mobs: ['lostwarrior', 'lostmage'], level: 23 });
+  calm(b);
+  const m = hero(b, 'mage');
+  m.mp = Math.round(m.maxMp * 0.8);
+  const [front, back] = [foe(b, 0), foe(b, 1)];
+  expect([front.row, back.row]).toEqual([0, 1]);
+  const orders = { taoist: { ...cast(hero(b, 'taoist'), 'heal', m), stance: 'first' as const }, mage: cast(m, 'mana', back) };
+  const lost = (x: Battle): boolean[] => foes(x).map((f) => f.hp < f.maxHp);
+  expect(lost(look(b, hero(b, 'warrior'), orders).b)).toEqual([true, false]);
+  resolveRound(b, { ...orders, warrior: does({ kind: 'rest' }) });
+  expect(lost(b)).toEqual([true, false]);
+});
+
+it('이번 턴에 쓴 기술은 쉬는 것으로 본다', () => {
+  const b = stage({ heroes: ['mage', 'taoist'], mobs: ['lostwarrior'], level: 23 });
+  calm(b);
+  const v = look(b, hero(b, 'taoist'), { mage: { ...cast(hero(b, 'mage'), 'hell', foe(b)), stance: 'first' } });
+  resolveRound(b, { mage: { ...cast(hero(b, 'mage'), 'hell', foe(b)), stance: 'first' }, taoist: does({ kind: 'rest' }) });
+  // 실제의 싸움은 턴이 끝나며 한 턴이 줄었다
+  expect(unitOf(v.b, 'mage').cooldown.hell).toBe(hero(b, 'mage').cooldown.hell! + 1);
 });
 
 describe('내가 하려는 일에 따라 달라지는 차례', () => {

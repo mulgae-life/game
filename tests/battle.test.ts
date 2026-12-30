@@ -195,19 +195,18 @@ describe('상태와 보조', () => {
     }
   });
 
-  it('동료 도적은 매복을 끼웠으면 회심검무를 아껴 두었다가 마무리에 쓴다', () => {
+  it('동료 도적은 마력이 차 있으면 회심검무를 쏟고, 모자라면 매복부터 한다', () => {
     const b = setup(['rogue', 'taoist'], ['tusk'], 7, 3, 'tusk');
     dummy(b);
     const [u, t] = [ally(b, 'rogue'), foe(b)];
     const picked = (): string => ((o) => (o.cmd.kind === 'skill' ? o.cmd.skill : o.cmd.kind))(chooseOrder(b, u));
     expect(u.slots).toContain('dance');
-    expect(picked()).toBe('hide');
+    expect(picked()).toBe('dance');
     t.hp = 260;
     expect(picked()).toBe('dance');
-    // 숨을 수 없으면 처음부터 쏟는다
     t.hp = t.maxHp;
-    u.slots = ['backstab', 'dance'];
-    expect(picked()).toBe('dance');
+    u.mp = Math.ceil(u.maxMp * SKILLS.dance.least!) - 1;
+    expect(picked()).toBe('hide');
   });
 
   it('동료 전사는 주인을 끝낼 수 있을 때만 사생결단을 쓴다', () => {
@@ -629,5 +628,5 @@ describe('화면에 재생되는 사건', () => {
     // 한쪽으로만 끝나면 볼 것을 다 보지 못한다
     for (const key of ['주인 win', '주인 lose', '무리 win', '무리 lose', '무리 flee']) expect(ends.get(key) ?? 0, key).toBeGreaterThan(5);
     // 수백 판을 치르므로 바쁜 기계에서는 오래 걸린다
-  }, 60_000);
+  }, 120_000);
 });

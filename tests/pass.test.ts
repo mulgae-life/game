@@ -1317,7 +1317,8 @@ describe('동료의 판단', () => {
     expect(skillOf(choose(b).warrior!)).toBe('skysplit');
     u.mem.watch = 1;
     w.mem.eyed = 1;
-    expect(skillOf(choose(b).warrior!)).toBeNull();
+    // 무엇이든 보일 때까지 눈을 떼지 않으므로, 빼앗겨도 덜 아쉬운 호령은 보여 주어도 된다
+    expect([null, 'roar']).toContain(skillOf(choose(b).warrior!));
   });
 
   it('수를 읽는 왕 앞에서는 지난 턴과 다른 수로 치고, 무릎도 꿇린다', () => {

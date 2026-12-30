@@ -7,7 +7,7 @@ import type { LinkDef } from '../../data/links';
 import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aftermath, aimable, answer, borrowed, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, bestow, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts } from '../battle';
+import { aftermath, aimable, answer, borrowed, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
 // 앞사람이 정한 일이 벌어진 뒤를 그려 본다. 규칙의 함수를 규칙과 같은 차례로 불러, 그린 것이 실제와 어긋나지 않게 한다
@@ -93,7 +93,19 @@ export function foresee(now: Battle, me: Unit, given: Orders, mine: Order): Sket
   return { ...k, turn };
 }
 
-function happen(d: Deed): void {
+/** 고른 기술을 앞사람의 일로 못 쓰게 됐으면 규칙대로 기본 공격으로 바꾼다. 마력이 다 찬 주술사의 운기가 그렇다. 반격 자세여도 기다리지 않고 나서서 치므로 보통 자세로 셈한다 */
+function settle(d: Deed): Deed {
+  const { b, u, stance, cmd } = d;
+  if (cmd.kind !== 'skill' || blockedBy(b, u, cmd.skill) === null) return d;
+  const near = aimable(b, u, 'near');
+  const others = near.filter((x) => !letBe(b, x));
+  // 고른 적에게 닿지 않으면 다른 적을 친다. 여럿이면 누구일지 알 수 없어, 저를 겨눈 것으로 적어 아무도 다치지 않게 둔다
+  const to = near.find((x) => x.uid === cmd.target) ?? (others.length === 1 ? others[0]! : u);
+  return { ...d, stance: stance === 'counter' ? 'normal' : stance, cmd: { kind: 'attack', target: to.uid } };
+}
+
+function happen(deed: Deed): void {
+  const d = settle(deed);
   const { b, u, stance, cmd, ahead, ev } = d;
   // 어지러운 사람이 누구를 칠지는 알 수 없다
   if (strays(b, u, cmd)) return;
@@ -340,6 +352,8 @@ interface Blow {
   burst?: number;
   /** 준 피해에서 되찾을 것을 되찾는지 */
   back?: boolean;
+  /** 필살기로 친 것. 체력을 되찾지 못한다 */
+  finisher?: boolean;
   /** 다가가서 때리는 것 */
   near?: boolean;
   /** 이번 턴에 치는 수. 한 사람하고만 겨루는 왕의 맞수가 된다 */
@@ -351,7 +365,7 @@ interface Blow {
   elem?: Elem;
 }
 /** 적의 체력을 깎고, 그 피해에서 되찾을 것을 되찾는다. n이 0이고 burst만 있으면 곁에서 터진 것에 휩쓸린 것이다. 연계로 나눠 줄 수 있게, 들어간 만큼을 돌려준다 */
-function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst = 0, back = true, near = false, own = false, bonus = false, wide = false, elem }: Blow = {}): number {
+function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst = 0, back = true, finisher = false, near = false, own = false, bonus = false, wide = false, elem }: Blow = {}): number {
   const { now, b, u, stance, cmd, ahead, onTurn, slip } = d;
   const { id } = traitOf(to) ?? {};
   if (n + burst <= 0) {
@@ -381,9 +395,9 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   // 나보다 늦게 치더라도 그 사람이 맞수가 된다. 그 전에 내가 나서면 자리를 빼앗는 셈이다
   if (own && n > 0) face(b, u, to, { kind: 'hit' });
   if (ahead && back) {
-    lift(u, took * backOf(u));
+    if (!finisher) lift(u, took * backOf(u));
     const { pipes = 0 } = charmOf(u) ?? {};
-    const low = pipes > 0 ? weakest(around(b, u.side).filter((x) => x.uid !== u.uid)) : null;
+    const low = pipes > 0 ? weakest(besides(b, u)) : null;
     if (low) lift(low, took * pipes);
   }
   if (ahead && held && !lit) {
@@ -554,7 +568,8 @@ function sweepAway(d: Deed, list: readonly Unit[], how: Parameters<typeof wafts>
 /** 터진 연계로 걸어 둔 것이 풀리고, 가장 다친 사람이 낫는다 */
 function release(d: Deed, to: Unit, links: LinkDef[], dealt: number): void {
   for (const l of links) {
-    if (l.share) lift(weakest(around(d.b, d.u.side))!, dealt * l.share);
+    const low = l.share ? weakest(besides(d.b, d.u)) : null;
+    if (low) lift(low, dealt * l.share!);
     if (l.spent) clearStatus(d.b, d.ev, to, l.mark);
   }
 }
@@ -579,6 +594,8 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   const paid = Math.min(u.mp, mpSpend(u, id));
   u.mp -= paid;
   Object.assign(u.mem, { paid, paidAt: b.round });
+  const wait = waitOf(u, id);
+  if (wait > 0) u.cooldown[id] = wait + 1;
   // 땅속에 숨은 적은 놀라 튀어나온다. 내가 움직일 때 이미 나와 있는지는 차례에 달렸다
   if (s.shakes) for (const x of targets) {
     if (ahead) unearth(b, ev, x);
@@ -600,7 +617,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
     h.blows.forEach((n, i) => {
       // 분신은 한 번 더 따라 치지만, 이미 쓰러진 적에게서는 되찾을 것이 없다
       const back = h.to.hp > 0;
-      const took = land(d, h.to, n, { burst: i === 0 ? burst : 0, back, near: s.reach === 'near', own: true, wide: h.wide, elem });
+      const took = land(d, h.to, n, { burst: i === 0 ? burst : 0, back, finisher: s.finisher, near: s.reach === 'near', own: true, wide: h.wide, elem });
       if (n > 0 && elem === 'fire') blast(d, h.to);
       if (!ahead) return;
       // 튕긴 한 대에는 걸어 둔 것이 풀리지 않는다. 묻은 독만 탄다
@@ -631,6 +648,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
     const foe = karmaTo(b, u);
     if (foe) land(d, foe, karma(b, u, foe, healed, { stance, cmd }), { bonus: true });
   }
+  for (const x of poured(u, id, targets)) refill(ev, x, x.maxMp * s.pours!);
   if (s.raise) raise(ev, to, raisedAt(s, lv));
   if (s.sting && ahead && !missed.includes(to) && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * masteryBoost(lv));
   for (const x of targets) {

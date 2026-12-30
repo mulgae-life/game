@@ -4,17 +4,17 @@ import { CLASSES } from '../data/classes';
 import { LINKS_BY, LINKS_FROM } from '../data/links';
 import { SKILLS } from '../data/skills';
 import { el, icon } from './dom';
-import { ended, josa } from './words';
+import { ended, josa, percent } from './words';
 
 // 기술 하나를 풀어 쓴 글. 인물 창, 새 기술 창, 설명서가 함께 쓴다
 
 /** 드는 값. 사람을 주면 그 사람의 레벨과 숙련으로 셈한다 */
 export function costText(id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>): string {
-  const { mp, mpShare, wait } = SKILLS[id];
+  const { mp, mpShare, least, wait } = SKILLS[id];
   const cost = h ? mpCost(h, id) : mp;
   return [
     // 비율로 태우는 기술은 얼마가 드는지가 아니라 얼마가 있어야 하는지를 적는다
-    cost > 0 && (mpShare ? `마력 ${cost} 이상일 때` : `마력 ${cost}`),
+    cost > 0 && (least ? `마력 ${percent(least)} 이상일 때` : mpShare ? `마력 ${cost} 이상일 때` : `마력 ${cost}`),
     wait > 0 && `재사용 대기 ${wait}턴`,
   ].filter((x) => x !== false).join(', ');
 }

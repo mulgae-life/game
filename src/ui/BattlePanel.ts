@@ -9,7 +9,7 @@ import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, ELEMS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, MobId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, belated, bolt, boon, breaks, chain, choosing, chorus, COWED, dueFoe, feedsOn, lures, outcome, pickedOff, poseRole, poseSays, readNature, readStance, rebuff, revival, rolesOf, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
+import { advice, belated, bolt, boon, breaks, chain, choosing, chorus, COWED, dueFoe, feedsOn, foreseen, lures, outcome, pickedOff, poseRole, poseSays, primed, readNature, readStance, rebuff, revival, rolesOf, SKIMMED, startles, stunSays, thwarted, urge, wishes } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -51,6 +51,8 @@ interface Turn {
   given: Orders;
   /** 앞서 고른 명령이 벌어진 뒤로 그려 본 싸움. 귀띔은 이것으로 셈한다. 무엇을 고를 수 있는지는 지금의 싸움으로 가리되, 앞사람이 이미 하기로 한 것은 이것으로 뺀다 */
   soon: View;
+  /** 누구보다 먼저 나가는 기술을 쓸 때의 마력 */
+  early: number;
   /** 그때 터뜨릴 수 있는 연계 */
   links: ReturnType<typeof readyLinks>;
   undo: boolean;
@@ -67,11 +69,6 @@ const idOf = (a: Action): string => (a.kind === 'skill' ? a.skill : a.kind === '
 const same = (a: Action, c: Action): boolean => a.kind === c.kind && idOf(a) === idOf(c);
 /** 쓰러진 사람이 눈앞에 있어도 일으킬 수 없는 까닭 */
 const RAISED = '앞사람이 일으킨다';
-/** 앞사람들보다 먼저 움직이는지가 자세에 따라 달라지므로, 자세를 바꿀 때마다 다시 그린다 */
-function foreseen(b: Battle, u: Unit, given: Orders, stance: StanceId): Pick<Turn, 'soon' | 'links'> {
-  const soon = look(b, u, given, { stance, cmd: { kind: 'rest' } });
-  return { soon, links: called(b, u) ? [] : readyLinks(b, u, soon.b) };
-}
 /** 이름 아래에 풀어 쓴 글 */
 const explain = (text: string): HTMLElement => el('p', 'info-desc', tidy(text));
 
@@ -402,11 +399,10 @@ export class BattlePanel {
     const { b, u, soon } = this.turn!;
     if (a.kind === 'skill') {
       const { raise, refills } = SKILLS[a.skill];
-      const why = blockedBy(b, u, a.skill);
-      if (why) return why;
-      if (raise && skillTargets(soon.b, u, a.skill).length === 0) return RAISED;
-      // 내 차례가 오기 전에 마력이 차면 나가지 않는다. 내가 먼저면 나가서 때린다
-      return refills && blockedBy(b, { ...u, mp: soon.me.mp }, a.skill) ? '앞사람이 채워 준다' : null;
+      const why = blockedBy(b, primed(this.turn!, a.skill), a.skill);
+      // 마력을 채우는 기술은 내 차례가 오기 전에 차면 나가지 않는다. 내가 먼저면 나가서 때린다
+      if (why) return refills && blockedBy(b, u, a.skill) === null ? '앞사람이 채워 준다' : why;
+      return raise && skillTargets(soon.b, u, a.skill).length === 0 ? RAISED : null;
     }
     if (a.kind === 'item') {
       // 앞사람이 쓰기로 한 물건과 일으키기로 한 사람은 뺀다
@@ -655,7 +651,7 @@ export class BattlePanel {
       const s = SKILLS[id];
       const locked = s.learn > t.u.level;
       const wait = t.u.cooldown[id] ?? 0;
-      const cost = mpSpend(t.u, id);
+      const cost = mpSpend(primed(t, id), id);
       return this.cell({ icon: s.icon, name: locked ? `${s.learn}레벨` : s.name, a: { kind: 'skill', skill: id }, corner: locked || cost === 0 ? undefined : String(cost), cover: wait > 0 ? String(wait) : undefined });
     });
     return [this.cell({ icon: 'cmd_attack', name: '공격', a: { kind: 'attack' } }), ...skills];
@@ -764,7 +760,7 @@ export class BattlePanel {
         case 'attack':
           return { name: '공격', note: '', desc: this.attackDesc() };
         case 'skill': {
-          return { name: SKILLS[a.skill].name, note: MASTERY_NAMES[masteryLv(u, a.skill) as 1 | 2 | 3 | 4] ?? '', mp: mpSpend(u, a.skill), desc: this.skillDesc(a.skill) };
+          return { name: SKILLS[a.skill].name, note: MASTERY_NAMES[masteryLv(u, a.skill) as 1 | 2 | 3 | 4] ?? '', mp: mpSpend(primed(this.turn!, a.skill), a.skill), desc: this.skillDesc(a.skill) };
         }
         case 'combo':
           return { name: COMBOS[a.combo].name, note: `${josa(unitOf(b, a.mate).name, '과', '와')} 함께`, desc: this.comboDesc(a) };
@@ -788,7 +784,7 @@ export class BattlePanel {
     const shared = a.kind === 'item' && !this.guest(a, this.aimed) && portions(b, u, a.item, u).length > 1;
     const target = !why && this.aimed && !this.wide(a) && a.kind !== 'rest' && a.kind !== 'flee' ? (shared ? '모두' : unitOf(b, this.aimed).name) : null;
     this.info.replaceChildren(
-      el('p', 'info-head', el('b', '', text.name), target && el('span', 'aloud', `${target}에게`), text.note && el('span', 'info-note', text.note), !!text.mp && el('span', 'info-mp', `마력 ${text.mp}/${u.mp}`), why ? el('span', 'info-why', why) : same(a, this.action) && this.sum()),
+      el('p', 'info-head', el('b', '', text.name), target && el('span', 'aloud', `${target}에게`), text.note && el('span', 'info-note', text.note), !!text.mp && el('span', 'info-mp', `마력 ${text.mp}/${a.kind === 'skill' ? primed(this.turn!, a.skill).mp : u.mp}`), why ? el('span', 'info-why', why) : same(a, this.action) && this.sum()),
       // 가방과 합격기는 펼쳤을 때부터 무엇을 하는지 알아야 고른다. 못 쓰는 것은 스스로 눌러 본 것이다
       explain(desc ?? (this.opening && !why && this.page === 'skills' && a.kind !== 'attack' ? this.guide() : null) ?? text.desc),
     );

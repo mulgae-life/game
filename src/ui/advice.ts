@@ -1,7 +1,7 @@
 import { FULL, HUSH_MAX, LEANS, LUCKS, MAX_FOES, ORB_FULL, SURE, adjoins, aimable, around, asked, assailants, assails, bannedBy, beatOf, beater, beats, beatsOf, behind, benumbed, biterOf, blankIn, blockedBy, blowsOf, bluffing, boardOf, borne, borrowed, bossUnit, braced, brimming, called, callersOf, callOf, canAct, casts, catches, cloakOf, cursed, deafened, debtors, departs, dive, doing, dozes, drummers, ducks, elemOf, encore, exploits, extrasOf, eyed, fateOf, filled, folded, footing, forecast, givenTo, gluttons, handNo, handOf, hangs, has, healPower, heaves, hitched, hitters, holding, hopOf, hungBy, keeps, keptIn, kicks, knotted, lineup, living, loaded, looksIn, marchOf, mayHail, mayNumb, moveNo, mpCost, nextLit, ousted, palled, partAt, pierces, placed, plainDamage, played, poised, posture, pressed, proof, pullOf, pushed, rackets, ratio, reachable, readAs, readerOf, ready, readyLinks, rests, riddleOf, ruleUnder, runsLeft, scented, seatOf, seated, sentry, setStatus, settled, shifted, shines, skillNo, skillTargets, slips, snowBy, snowLeft, soaks, soundest, speakerOf, spentOn, springy, starOf, startled, stepOf, tallier, taskOf, threaded, thrownBy, tiedTo, together, tooSoon, topplers, traitOf, turned, turnOf, unitOf, used, veiled, wanted, wastesHide, watched, weakest, windOf, wooed, wrapOf } from '../core/battle';
 import type { Orders } from '../core/ai/foresee';
 import { movers, strikers, waiters } from '../core/ai/kings';
-import { leftOf, pawable } from '../core/ai/view';
+import { leftOf, look, pawable, type View } from '../core/ai/view';
 import { ARTS, CLASSES } from '../data/classes';
 import type { Battle, Command, Elem, Law, MobSkillId, NoteId, Order, SkillId, StanceId, StatusId, TraitId, Unit } from '../core/types';
 import { charmOf } from '../data/gear';
@@ -456,6 +456,18 @@ export function urge(b: Battle, u: Unit): SkillId | null {
   const worth = (cmd: Command): number => forecast(b, u, { stance: 'assault', cmd }) ?? 0;
   return best && worth({ kind: 'skill', skill: best, target: lord.uid }) > worth({ kind: 'attack', target: lord.uid }) ? best : null;
 }
+
+/** 앞사람이 고른 일까지 벌어진 뒤로 그려 본 내 차례. 앞사람들보다 먼저 움직이는지가 자세에 따라 달라지므로, 자세를 바꿀 때마다 다시 그린다 */
+export function foreseen(b: Battle, u: Unit, given: Orders, stance: StanceId): { soon: View; early: number; links: ReturnType<typeof readyLinks> } {
+  const soon = look(b, u, given, { stance, cmd: { kind: 'rest' } });
+  // 매복처럼 누구보다 먼저 나가는 기술은 도사가 마력을 채우기 전에 나간다
+  const swift = soon.me.mp !== u.mp ? u.slots.find((id) => SKILLS[id].swift) : undefined;
+  const early = swift ? look(b, u, given, { stance, cmd: { kind: 'skill', skill: swift } }).me.mp : soon.me.mp;
+  const links = called(b, u) ? [] : readyLinks(b, { ...u, mp: soon.me.mp }, soon.b).filter(({ skill }) => blockedBy(b, primed({ u, soon, early }, skill), skill) === null);
+  return { soon, early, links };
+}
+/** 이 기술을 쓸 차례의 마력을 지닌 나. 도사가 먼저 나서면 그 사이에 찬다 */
+export const primed = ({ u, soon, early }: { u: Unit; soon: View; early: number }, id: SkillId): Unit => ({ ...u, mp: SKILLS[id].swift ? early : soon.me.mp });
 
 /** 앞사람이 걸어 둔 것을 터뜨릴 수 있을 때 */
 export function chain(b: Battle, u: Unit, all = called(b, u) ? [] : readyLinks(b, u)): string | null {
@@ -1171,11 +1183,12 @@ export function rolesOf(b: Battle, u: Unit, given: Orders, order: Order): Record
       return {};
   }
 }
-/** 이 자세를 고르면 왕의 규칙에서 하게 되는 일. 자세 단추에 적는다. crew는 그 자세를 골랐을 때 동료가 할 일까지 더한 명령이다 */
+/** 이 자세를 고르면 주인이나 왕의 규칙에서 하게 되는 일. 자세 단추에 적는다. crew는 그 자세를 골랐을 때 동료가 할 일까지 더한 명령이다 */
 export function poseRole(b: Battle, u: Unit, given: Orders, stance: StanceId, order: Order, crew: () => Orders = () => given): string | null {
   const f = bossUnit(b);
   const rule = f && MOBS[f.mob!].rule;
   if (!f || f.mem.down || !poised(u)) return null;
+  if (f.plan?.kind === 'skill' && f.plan.skill === 'wrestle') return f.plan.target === u.uid && stance === LEANS[f.mem.lean ?? 1]!.beat ? '이김' : null;
   // 합격기의 짝은 고른 사람과 함께 나서, 자세로 앞뒤가 바뀌지 않는다
   if (rule?.kind === 'race' && !led(given, u)) {
     const ahead = turnOf(b, u, stance, order.cmd) > turnOf(b, f, f.stance);

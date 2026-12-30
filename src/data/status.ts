@@ -39,7 +39,7 @@ export const STATUSES = {
   hide: T('hide', { name: '매복', good: true, by: 5, desc: '적이 따로 노리지 못한다. 숨어 있다가 치는 기본 공격은 {by}배로 들어간다.' }),
   taunt: T('taunt', { name: '호령', good: true, own: true, takes: 0.8, desc: '적이 이 사람만 노린다. 받는 피해가 {takes%} 줄어든다.' }),
   dodge: T('dodge', { name: '연막', good: true, by: 0.35, desc: '적의 공격을 {by%} 더 피한다' }),
-  vamp: T('vamp', { name: '흡혈', good: true, by: 0.4, desc: '준 피해의 {by%}를 체력으로 되찾는다' }),
+  vamp: T('vamp', { name: '흡혈', good: true, by: 0.4, desc: '준 피해의 {by%}를 체력으로 되찾는다. 필살기로는 되찾지 못한다.' }),
   venom: T('venom', { name: '독칼', good: true, desc: '기본 공격과 월영보, 매복에 독이 묻는다' }),
   echo: T('echo', { name: '분신', good: true, by: 0.75, desc: '공격과 기술이 {by%} 힘으로 한 번 더 나간다' }),
   might: T('might', { name: '강신', good: true, deals: 1.4, desc: '주는 피해가 {deals%} 늘어난다' }),

@@ -9,6 +9,7 @@ import { openYard, rivalsOf } from '../src/core/yard';
 import type { BossId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { DEN_IDS, denOf } from '../src/data/dens';
+import { DIFFICULTIES } from '../src/data/difficulty';
 import { densIn, dwellers, firstFloor, FLOORS, REGION_IDS, REGIONS } from '../src/data/floors';
 import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
 import { GM_NOTE } from '../src/data/story/notes';
@@ -108,7 +109,8 @@ describe('이틀째부터 생기는 곳', () => {
       return [u.maxHp, u.atk, u.def, u.spd];
     };
     const { hp, atk, def, spd } = MOBS.finalking;
-    expect(might(1)).toEqual([hp, atk, def, spd]);
+    const hard = DIFFICULTIES.normal;
+    expect(might(1)).toEqual([Math.round(hp * hard.hp), Math.round(atk * hard.atk), def, spd]);
     expect([might(2), might(3)]).toEqual([alone(1), alone(2)]);
   });
 

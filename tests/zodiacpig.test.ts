@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { forecast, has, living, unitOf } from '../src/core/battle';
 import type { Battle, BattleEvent, ClassId, ComboId, MobId, Order, StatusId, Unit } from '../src/core/types';
+import { SKILLS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { all, blow, cast, damage, does, fell, foe, frail, hardy, hero, hit, near, PARTY, plan, prey, quick, REST, rule, stage, sum, tough, turn, until } from './kit';
 import { autoAll } from './play';
@@ -342,6 +343,8 @@ describe('점 보는 돼지', () => {
     let slumps = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const b = open(PARTY, seed);
+      // 체력을 크게 늘린 판이라 체력을 거는 필살기가 왕을 몇 번에 눕힌다
+      for (const u of living(b, 'ally')) u.slots = u.slots.filter((id) => !SKILLS[id].finisher);
       let [n, owed, down, last] = [0, '', 0, ''];
       for (let i = 1; i <= 40 && !b.over; i++) {
         const where = `씨앗 ${seed}, ${i}턴`;

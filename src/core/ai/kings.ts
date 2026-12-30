@@ -357,6 +357,8 @@ function peakOf(v: View, boss: Unit, x: Unit): number {
   v.rates.set(key, n);
   return n;
 }
+/** 물리지 않으면 이 기술이 왕에게 줄 피해 */
+const forced = (v: View, boss: Unit, x: Unit, skill: SkillId, stance: StanceId): number => forecast(sated(v.turn, boss), x, { stance, cmd: { kind: 'skill', skill, target: boss.uid } }) ?? 0;
 /** 공을 물어 오는 왕. 턴마다 가벼운 것을 하나 던져 주고, 물고 돌아온 턴에는 가장 세게 칠 사람이 먼저 친다 */
 function fetch(v: View, boss: Unit, d: Fetch, order: Order): number {
   if (boss.mem.down) return 0;
@@ -370,7 +372,11 @@ function fetch(v: View, boss: Unit, d: Fetch, order: Order): number {
   const to = atTurn(v, boss);
   if (cmd.kind !== 'skill' || !catches(v.turn, v.me, cmd.skill, to)) return 0;
   // 물려 버린 기술은 기다렸다가 다시 써야 한다. 아끼면 이번 턴에 이만큼 때렸다
-  const lost = SKILLS[cmd.skill].wait > 0 ? (forecast(sated(v.turn, boss), v.me, { stance: 'normal', cmd: { ...cmd, target: boss.uid } }) ?? 0) : 0;
+  const lost = SKILLS[cmd.skill].wait > 0 ? forced(v, boss, v.me, cmd.skill, 'normal') : 0;
+  // 뒤에 던질 사람이 있으면 개는 어차피 문다. 내가 먼저 던져 얻는 것은 그 사람의 기술이 살아나는 것뿐이다
+  const went = marching(v, order);
+  const spared = went.slice(went.findIndex((x) => x.uid === v.me.uid) + 1).flatMap(({ uid, cmd: c }) => (c.kind === 'skill' && catches(v.turn, unitOf(v.turn, uid), c.skill, to) ? [forced(v, boss, unitOf(v.turn, uid), c.skill, v.given[uid]?.stance ?? 'normal')] : []));
+  if (spared.length > 0) return harmWorth(v, spared[0]! - lost);
   const prize = Math.max(...v.mates.map((x) => peakOf(v, boss, x))) * (d.soft - 1);
   return slumpWorth(v, boss, d.falls) / d.tires + harmWorth(v, prize - lost) + castWorth(v, boss, d.bites) / d.bored;
 }

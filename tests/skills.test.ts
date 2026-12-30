@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { blockedBy, forecast, has, living, mpCost, mpSpend, turnOf } from '../src/core/battle';
+import { rollGear } from '../src/core/loot';
+import { makeRng } from '../src/core/rng';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
+import { FORGE_MAX } from '../src/data/gear';
 import { SKILLS, STANCE_IDS, givenTurns, type Blow, type SkillDef } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
-import type { Battle, BattleEvent, ClassId, MobSkillId, SkillId, StanceId, StatusId, Unit } from '../src/core/types';
+import type { Battle, BattleEvent, ClassId, Hero, MobSkillId, SkillId, StanceId, StatusId, Unit } from '../src/core/types';
 import { all, at, calm, cast, damage, does, foe, foes, hero, hit, near, stage, still, sum, turn } from './kit';
 
 const FRONT = 'lostwarrior';
@@ -371,6 +374,103 @@ it('매복은 느린 도적이 써도 빠른 적보다 먼저 숨는다', () => 
   const ev = turn(b, { rogue: cast(r, 'hide', f) });
   expect(at(ev, { t: 'skill', uid: r.uid })).toBeLessThan(at(ev, { t: 'melee', uid: f.uid }));
   expect(all(ev, 'melee').find((e) => e.uid === f.uid)!.target).toBe('warrior');
+});
+
+describe('필살기', () => {
+  const FINISHERS = Object.values(SKILLS).filter((s) => s.finisher);
+
+  it.each(FINISHERS.map((s) => [s.name, s] as const))('%s: 갖춘 것이 없을 때, 가득 차서 쓰면 같은 직업의 어느 한 방보다 세다. 숨어서 치는 것까지 견준다', (_, s) => {
+    for (const level of [9, 16, 19, 23, 30]) {
+      const b = stage({ heroes: [s.cls], mobs: [FRONT], level });
+      calm(b);
+      const u = hero(b, s.cls);
+      const power = (id: SkillId): number => forecast(b, u, cast(u, id, foe(b))) ?? 0;
+      const full = power(s.id);
+      u.status.hide = 2;
+      for (const id of CLASSES[s.cls].skills.filter((x) => x !== s.id && SKILLS[x].blow && SKILLS[x].learn <= level)) {
+        expect(full, `${level}레벨 ${SKILLS[id].name}`).toBeGreaterThan(power(id) * 1.2);
+      }
+    }
+  });
+
+  it('회심검무는 급소를 노리는 도적이 장비를 갖추고 끝까지 벼려도 가장 세다. 숨어서 치는 것은 숨는 턴까지 합쳐서 견준다', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const r = makeRng(seed);
+      const ready = (h: Hero): void => {
+        for (const slot of ['weapon', 'armor'] as const) h[slot] = rollGear(r, { tier: 4, loop: 0, classes: ['rogue'], from: 'boss', need: (_, s) => Number(s === slot) });
+        h.forge = { weapon: FORGE_MAX, armor: 0 };
+      };
+      const b = stage({ heroes: ['rogue'], mobs: [FRONT], level: 23, ready });
+      const u = hero(b, 'rogue');
+      const { crit } = u;
+      calm(b);
+      Object.assign(u, { arts: ['keeneye'], charm: 'eaglefeather', crit });
+      const power = (id: SkillId): number => forecast(b, u, cast(u, id, foe(b))) ?? 0;
+      const [full, hide] = [power('dance'), power('hide')];
+      u.status.hide = 2;
+      for (const id of ['backstab', 'vital'] as const) {
+        expect(full, `씨앗 ${seed}, 공격 ${u.atk}, ${SKILLS[id].name}`).toBeGreaterThan(((hide + power(id)) / 2) * 1.2);
+      }
+      expect(full, `씨앗 ${seed}, 공격 ${u.atk}`).toBeGreaterThan(power('backstab'));
+    }
+  });
+
+  it.each(FINISHERS.map((s) => [s.name, s] as const))('%s: 준 피해에서 체력을 되찾지 못한다', (_, s) => {
+    const b = yard([s.cls, 'taoist']);
+    const u = hero(b, s.cls);
+    u.leech = 20;
+    u.status.vamp = 3;
+    const ev = turn(b, { [s.cls]: cast(u, s.id, foe(b)) });
+    expect(damage(ev, foe(b))[0]).toBeGreaterThan(0);
+    expect(all(ev, 'heal').filter((e) => e.uid === u.uid)).toEqual([]);
+  });
+
+  it('회심검무는 마력이 절반은 있어야 나간다', () => {
+    const b = yard(['rogue']);
+    const u = hero(b, 'rogue');
+    u.slots = ['dance'];
+    const least = Math.ceil(u.maxMp * SKILLS.dance.least!);
+    u.mp = least - 1;
+    expect(blockedBy(b, u, 'dance')).toBe('마력 부족');
+    expect(mpSpend(u, 'dance')).toBe(least);
+    u.mp = least;
+    expect(blockedBy(b, u, 'dance')).toBeNull();
+    expect(mpSpend(u, 'dance')).toBe(least);
+  });
+
+  it('십시일반은 회심검무를 쓴 도적 말고 곁에서 가장 다친 사람을 고친다', () => {
+    const b = yard(['rogue', 'taoist', 'warrior']);
+    const [u, w] = [hero(b, 'rogue'), hero(b, 'warrior')];
+    w.hp = Math.round(w.maxHp * 0.8);
+    u.hp = Math.round(u.maxHp * 0.5);
+    foe(b).status.curse = 3;
+    const healed = all(turn(b, { rogue: cast(u, 'dance', foe(b)) }), 'heal').map((e) => e.uid);
+    expect(healed).toEqual([w.uid]);
+  });
+});
+
+describe('마력을 나누는 기술', () => {
+  const POURING = Object.values(SKILLS).filter((s) => s.pours);
+
+  it.each(POURING.map((s) => [s.name, s] as const))('%s: 다른 사람의 마력을 적힌 만큼 채운다. 넘치지는 않는다', (_, s) => {
+    for (const empty of [1, 0.1]) {
+      const b = yard([s.cls, 'rogue']);
+      const [u, mate] = [hero(b, s.cls), hero(b, 'rogue')];
+      mate.mp = Math.round(mate.maxMp * (1 - empty));
+      const ev = turn(b, { [s.cls]: { ...cast(u, s.id, mate), stance: 'first' } });
+      const got = all(ev.slice(at(ev, { t: 'skill', uid: u.uid })), 'mp').find((e) => e.uid === mate.uid)!;
+      expect(got.gain, `빈 몫 ${empty}`).toBe(Math.min(Math.round(mate.maxMp * s.pours!), Math.round(mate.maxMp * empty)));
+    }
+  });
+
+  it.each(POURING.map((s) => [s.name, s] as const))('%s: 저에게 쓰면 마력은 차지 않는다', (_, s) => {
+    const b = yard([s.cls, 'rogue']);
+    const u = hero(b, s.cls);
+    u.mp = Math.round(u.maxMp * 0.5);
+    const ev = turn(b, { [s.cls]: cast(u, s.id, u) });
+    // 턴이 끝날 때 저절로 도는 마력만 들어온다
+    expect(sum(all(ev, 'mp').filter((e) => e.uid === u.uid).map((e) => Math.max(0, e.gain)))).toBeLessThan(u.maxMp * 0.05);
+  });
 });
 
 describe('상태가 이어지는 턴', () => {

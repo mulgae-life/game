@@ -411,7 +411,8 @@ describe('깊은 층에서 동료의 판단', () => {
       Object.assign(u.mem, { gauge: 1, bluff: 0 });
       Object.assign(will(u, 'paperroar'), { atk: MIGHT, tell: { text: '', tone: 'warn' } });
       const orders = choose(b, { [m.uid]: cast(m, 'fire', u, 1, 'first') });
-      expect(Object.values(orders).filter(cowers), `씨앗 ${seed}`).toEqual([]);
+      // 고치는 사람은 때리지 않으므로 어느 자세여도 된다
+      expect(Object.values(orders).filter((o) => o.cmd.kind === 'rest' || (assails(o.cmd) && cowers(o))), `씨앗 ${seed}`).toEqual([]);
       resolveRound(b, orders);
       expect(has(u, 'broken')).toBe(true);
     }
@@ -599,7 +600,8 @@ describe('깊은 층에서 동료의 판단', () => {
     u.status.broken = 2;
     const orders = choose(b);
     expect(strikers(b, u, orders).length).toBeGreaterThanOrEqual(2);
-    expect(Object.values(orders).filter(cowers)).toEqual([]);
+    // 고치는 사람은 때리지 않으므로 어느 자세여도 된다
+    expect(Object.values(orders).filter((o) => o.cmd.kind === 'rest' || (assails(o.cmd) && cowers(o)))).toEqual([]);
   });
 
   // ───────── 멈추지 않는지 ─────────

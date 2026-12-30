@@ -21,6 +21,8 @@ export const fallen = (b: Battle, side: Unit['side']): Unit[] => b.units.filter(
 export const held = (u: Unit): boolean => has(u, 'gulped') || has(u, 'wrapped') || has(u, 'pinned');
 /** 손이 닿는 같은 편. 붙들린 사람은 뺀다 */
 export const around = (b: Battle, side: Unit['side']): Unit[] => living(b, side).filter((u) => !held(u));
+/** 이 사람 곁에 선 같은 편 */
+export const besides = (b: Battle, u: Unit): Unit[] => around(b, u.side).filter((x) => x.uid !== u.uid);
 
 export function unitOf(b: Battle, uid: string): Unit {
   const u = b.units.find((x) => x.uid === uid);

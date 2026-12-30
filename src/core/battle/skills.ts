@@ -33,10 +33,13 @@ export function mpCost(u: Trained, id: SkillId): number {
   return Math.round(mpShare ? mp : mp * (1 + MP_GROWTH * Math.max(0, u.level - learn)) * thrift(masteryLv(u, id)));
 }
 
+/** 이 기술을 쓰려면 있어야 하는 마력 */
+export const mpNeed = (u: Unit, id: SkillId): number => Math.max(mpCost(u, id), Math.ceil(u.maxMp * (SKILLS[id].least ?? 0)));
+
 /** 지금 쓰면 드는 마력. 비율로 태우는 기술은 남은 마력에 따라 다르고, 모자라면 있어야 하는 만큼이다 */
 export function mpSpend(u: Unit, id: SkillId): number {
   const { mpShare } = SKILLS[id];
-  const cost = mpCost(u, id);
+  const cost = mpNeed(u, id);
   return mpShare && u.mp >= cost ? u.mp - Math.round(u.mp * (1 - mpShare)) : cost;
 }
 
@@ -60,7 +63,7 @@ export function force(u: Unit, w: Blow, hp = u.hp, mp = u.mp): number {
 
 /** 모자란 마력을 메우느라 내는 체력. 메울 수 없으면 null */
 export function inkCost(u: Unit, id: SkillId): number | null {
-  const lack = mpCost(u, id) - u.mp;
+  const lack = mpNeed(u, id) - u.mp;
   if (lack <= 0) return 0;
   const by = u.arts.includes('bloodink') ? ARTS.bloodink.by : charmOf(u)?.dries;
   return by && !SKILLS[id].mpShare ? lack * by : null;
@@ -143,11 +146,14 @@ export function assails(cmd: Command): boolean {
   return cmd.kind === 'attack' || Boolean(blow || follows || feasts);
 }
 
+/** 이 기술로 준 피해에서 체력으로 되찾는 몫. 필살기로는 되찾지 못한다 */
+export const backWith = (u: Unit, id: SkillId): number => (SKILLS[id].finisher ? 0 : backOf(u, SKILLS[id].own === 'first' ? SKILLS[id].gives?.status : undefined));
+
 /** 이 일로 dealt만큼 때린 뒤의 나. 건 체력이 빠지고, 준 피해의 몫만큼 되찾고, 숨는 기술이면 숨어 있다 */
 export function spentOn(b: Battle, u: Unit, cmd: Command, to: Unit, dealt: number): Unit {
   const { own, gives } = cmd.kind === 'skill' ? SKILLS[cmd.skill] : {};
   const cost = cmd.kind === 'skill' ? hpSpend(b, u, cmd.skill, to) : 0;
-  const hp = Math.min(u.maxHp, Math.max(1, u.hp - cost) + mended(u, dealt * backOf(u, own === 'first' ? gives?.status : undefined)));
+  const hp = Math.min(u.maxHp, Math.max(1, u.hp - cost) + mended(u, dealt * (cmd.kind === 'skill' ? backWith(u, cmd.skill) : backOf(u))));
   return { ...u, hp, ...(own === 'last' && gives?.status === 'hide' ? { status: { ...u.status, hide: 1 } } : {}) };
 }
 
@@ -231,6 +237,9 @@ export function healPower(u: Unit, id: SkillId): number {
   const { mend } = SKILLS[id];
   return mend ? (mend.base + mend.level * u.level) * (1 + (u.arts.includes('warmth') ? ARTS.warmth.by : 0)) : 0;
 }
+
+/** 이 기술로 마력을 나눠 받을 사람. 저에게는 나누지 못하고, 쓰러진 사람은 받지 못한다 */
+export const poured = (u: Unit, id: SkillId, targets: readonly Unit[]): Unit[] => (SKILLS[id].pours ? targets.filter((x) => x.uid !== u.uid && x.hp > 0) : []);
 
 /** 기본 공격 한 번에 이어지는 타격마다의 배율. given은 막 걸려는 상태다 */
 export function swings(u: Unit, given?: StatusId): number[] {

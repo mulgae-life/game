@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueIn, has, unitOf } from '../src/core/battle';
+import { dueIn, has, living, unitOf } from '../src/core/battle';
 import type { Battle, BattleEvent, ClassId, MobId, Order, SkillId, Unit } from '../src/core/types';
 import { SKILL_IDS, SKILLS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
@@ -240,7 +240,8 @@ describe('공 무는 개', () => {
     const order = early(b, 'mage', 'mana');
     m.mp = 1;
     const ev = turn(b, { mage: order });
-    expect([caught(ev, b), damage(ev, dogOf(b)), m.mp, has(m, 'might'), damage(ev, m, 'cost').length]).toEqual([1, [], m.maxMp, true, 1]);
+    expect([caught(ev, b), damage(ev, dogOf(b)), has(m, 'might'), damage(ev, m, 'cost').length]).toEqual([1, [], true, 1]);
+    expect(Math.max(...all(ev, 'mp').filter((e) => e.uid === m.uid).map((e) => e.gain))).toBe(Math.round(m.maxMp * SKILLS.mana.refills!));
   });
 
   it('한 대에 쓰러질 개도 물면 쓰러지지 않는다', () => {
@@ -554,6 +555,8 @@ describe('공 무는 개', () => {
     const seen = { back: 0, down: 0 };
     for (let seed = 1; seed <= 6; seed++) {
       const b = open(['balldog'], seed);
+      // 체력을 크게 늘린 판이라 체력을 거는 필살기가 왕을 몇 번에 눕힌다
+      for (const u of living(b, 'ally')) u.slots = u.slots.filter((id) => !SKILLS[id].finisher);
       let [trip, empty] = [0, 0];
       for (let i = 1; i <= 40 && !b.over; i++) {
         const [text, was] = [dogOf(b).tell?.text, plan(dogOf(b))];

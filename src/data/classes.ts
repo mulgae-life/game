@@ -129,7 +129,7 @@ export const BUILDS: Record<ClassId, [BuildDef, BuildDef, BuildDef]> = {
     B('휩쓸기', '앞뒤로 선 적을 한꺼번에 벤다. 주술사가 얼린 적에게 더 세다.', 'quake', 'pierce', 'double', 'oath', 'roar', 'last', 'skysplit', 'taegeuk'),
   ],
   rogue: [
-    B('숨어 베기', '숨었다가 등 뒤에서 거듭 벤다. 가장 빨리 끝낸다.', 'backstab', 'hide', 'shadow', 'vital', 'dance', 'venom', 'smoke', 'drain'),
+    B('숨어 베기', '숨었다가 등 뒤에서 거듭 벤다. 가장 빨리 끝낸다.', 'backstab', 'hide', 'dance', 'vital', 'shadow', 'venom', 'smoke', 'drain'),
     B('독 바르기', '독을 묻히고 연막으로 버틴다. 주술사가 태우면 독이 터진다.', 'venom', 'backstab', 'shadow', 'smoke', 'dance', 'drain', 'hide', 'vital'),
     B('빨아들이기', '약해진 적을 빨아들여 체력을 불리고 앞에서 버틴다', 'drain', 'smoke', 'dance', 'backstab', 'vital', 'hide', 'venom', 'shadow'),
   ],

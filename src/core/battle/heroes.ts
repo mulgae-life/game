@@ -11,8 +11,8 @@ import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
 import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, mpCost, mpSpend, poisonTick, portions, skillTargets, stake, swings, waitOf } from './skills';
-import { aimable, around, bearer, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
+import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, mpCost, mpSpend, poisonTick, portions, poured, skillTargets, stake, swings, waitOf } from './skills';
+import { aimable, around, bearer, besides, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -108,20 +108,22 @@ export function struggle(b: Battle, ev: BattleEvent[], u: Unit): void {
 
 /** 고른 상대가 이미 쓰러졌거나, 어지러워서 적을 가려 치지 못하면 닿는 상대 가운데 하나로 바꾼다. 건드리지 않은 느긋한 적을 대신 깨우지는 않는다 */
 export function aim(b: Battle, u: Unit, target: string | undefined, pool: Unit[]): Unit | null {
-  const others = pool.filter((x) => !dozes(x));
+  const others = pool.filter((x) => !letBe(b, x));
   const to = pool.find((x) => x.uid === target && !(has(u, 'dizzy') && x.side !== u.side));
   return to ?? (others.length > 0 ? pick(b.rng, others) : null);
 }
-/** 칠 것이 없다. 느긋한 적만 남아 아끼는 것인지, 닿지 않는 것인지 알린다 */
+/** 고르지 않았으면 대신 치지도 않을 적. 느긋한 적과, 이번 턴에 떡을 받아먹은 적이다 */
+export const letBe = (b: Battle, x: Unit): boolean => dozes(x) || x.mem.treatAt === b.round;
+/** 칠 것이 없다. 아끼느라 치지 않는 것인지, 닿지 않는 것인지 알린다 */
 function spare(b: Battle, ev: BattleEvent[], u: Unit): void {
   u.mem.spared = b.round;
-  ev.push({ t: 'log', text: `${u.name}, ${living(b, 'enemy').every(dozes) ? '더 칠' : '닿는'} 적이 없다`, tone: 'plain' });
+  ev.push({ t: 'log', text: `${u.name}, ${living(b, 'enemy').every((x) => letBe(b, x)) ? '더 칠' : '닿는'} 적이 없다`, tone: 'plain' });
 }
 
 /** follows는 연타처럼 기본 공격을 잇는 기술로 치는 것인지다 */
 export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, follows = false): void {
   // 노리던 적이 먼저 숨거나 날아오를 수 있다
-  if (aimable(b, u, 'near').every((x) => dozes(x) && x.uid !== target)) return spare(b, ev, u);
+  if (aimable(b, u, 'near').every((x) => letBe(b, x) && x.uid !== target)) return spare(b, ev, u);
   const hidden = has(u, 'hide');
   // 흉내 낸 속성은 기본 공격에만 실린다
   const copied = follows ? undefined : borrowed(b, u);
@@ -277,6 +279,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (s.refills) refill(ev, u, u.maxMp * s.refills);
   if (s.washes) for (const x of targets) wash(b, ev, x);
   if (s.mend) nurse(c);
+  for (const x of poured(u, id, targets)) refill(ev, x, x.maxMp * s.pours!);
   if (s.raise) raise(ev, to, raisedAt(s, lv));
   const met = targets.filter((x) => !c.dodged.includes(x));
   if (s.sting && met.includes(to) && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * c.boost);
@@ -319,7 +322,7 @@ function strike(c: Cast, share = 1): void {
     const links = c.dodged.includes(x) ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
     const at = ev.length;
-    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes' });
+    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes', finisher: s.finisher });
     // 튕겨서 들어가지 않은 공격은 걸어 둔 것을 터뜨리지 못한다. 묻은 독은 몸속에 있어 그래도 탄다
     const lit = links.flatMap((l, i) => (dealt > 0 || l.burst ? [{ l, extra: extras[i]! }] : []));
     if (share === 1) ev.splice(at, 0, ...lit.map(({ l }): BattleEvent => ({ t: 'link', link: l.id, by: u.uid, uid: x.uid })));
@@ -337,7 +340,8 @@ function strike(c: Cast, share = 1): void {
 function release(c: Cast, link: LinkDef, x: Unit, dealt: number, extra: number): void {
   const { b, ev, u } = c;
   if (extra > 0) lose(b, ev, x, extra, 'hit', true, u);
-  if (link.share && dealt > 0) mend(ev, weakest(around(b, u.side))!, dealt * link.share);
+  const low = link.share && dealt > 0 ? weakest(besides(b, u)) : null;
+  if (low) mend(ev, low, dealt * link.share!);
   if (link.longer) c.longer = link.longer;
   if (link.spent && x.hp > 0) clearStatus(b, ev, x, link.mark);
 }

@@ -80,6 +80,11 @@ export const isCaster = (u: Unit): boolean => u.row === 1 || (u.cls !== undefine
 
 export const hpWorth = (v: View, u: Unit, from: number, to: number): number => ((worth(Math.max(0, to) / u.maxHp) - worth(Math.max(0, from) / u.maxHp)) * W.hp) / v.party;
 export const mpWorth = (v: View, u: Unit, mp: number): number => ((isCaster(u) ? W.mp.caster : W.mp.fighter) * mp) / u.maxMp / v.party;
+/** 채워 준 마력의 값어치. 마력을 태우는 필살기를 곧 다시 쓸 사람이면 그 마력이 피해로 바뀐다 */
+export function fillWorth(v: View, u: Unit, mp: number): number {
+  const burns = u.slots.filter((id) => (u.cooldown[id] ?? 0) < v.long).map((id) => (SKILLS[id].mpShare ?? 0) * (SKILLS[id].blow?.mp ?? 0) * masteryBoost(masteryLv(u, id)));
+  return mpWorth(v, u, mp) + harmWorth(v, mp * Math.max(0, ...burns)) * BURNS;
+}
 /** 한 사람이 서 있는 것 */
 export const lifeWorth = (v: View, r: number): number => (W.alive + W.hp * worth(r)) / v.party;
 /** 적에게 주는 피해 하나의 값어치 */
@@ -210,6 +215,8 @@ const shared = (b: Battle, list: Threat[]): Threat[] =>
   }));
 /** 때리는 줄만 알 때의 세기. 예고하지 않은 적은 기술을 쓸 수도 있어 기본 공격보다 조금 세게 본다 */
 const BLIND = 1.1;
+/** 채운 마력이 싸움이 끝나기 전에 필살기로 나갈 몫 */
+const BURNS = 0.5;
 
 /** 끼운 기술로 한 턴에 주는 피해의 어림. 기다리는 턴에는 기본 공격을 한다 */
 export function output(b: Battle, u: Unit): number {

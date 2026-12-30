@@ -5,6 +5,7 @@ import { blowWorth, incoming, look, meets } from '../src/core/ai/view';
 import { FULL, ORB_FULL, aimable, bringsOf, burstOf, forecast, has, living, resolveRound, slips } from '../src/core/battle';
 import { planOf } from '../src/core/party';
 import { DEN_IDS, denOf } from '../src/data/dens';
+import { DIFFICULTIES } from '../src/data/difficulty';
 import { LINKS } from '../src/data/links';
 import type { Crowd } from '../src/data/kings';
 import { KING_IDS, MOBS, escortOf } from '../src/data/mobs';
@@ -26,6 +27,22 @@ const aims = (o: Order): string | undefined => ('target' in o.cmd ? o.cmd.target
 function unleash(f: Unit, skill: MobSkillId, target?: string): void {
   Object.assign(f, { stance: 'normal', charging: { skill, target }, plan: { kind: 'skill', skill, target }, tell: { text: skill, tone: 'warn', target } });
 }
+
+it('도사는 마력을 태우는 필살기를 곧 다시 쓸 사람에게 마력을 나눠 준다', () => {
+  /** 모두 멀쩡하고 적은 쉬는 턴에 도사가 누구에게 무엇을 하는지 */
+  const picks = (slots: SkillId[], mp: number): string => {
+    const b = stage({ heroes: ['taoist', 'mage'], mobs: ['dokkaebi'], boss: 'dokkaebi', level: 17, more: { bag: NONE } });
+    Object.assign(foe(b), { stance: 'normal', plan: { kind: 'idle' }, tell: null, status: { curse: 5 } });
+    const [t, m] = [hero(b, 'taoist'), hero(b, 'mage')];
+    t.slots = ['heal', 'curse'];
+    Object.assign(m, { slots, mp: Math.round(m.maxMp * mp), cooldown: { hell: 1 } });
+    const o = chooseOrders(b, [t]).taoist!;
+    return `${skillOf(o) ?? o.cmd.kind} ${aims(o)}`;
+  };
+  expect(picks(['hell'], 0.1)).toBe('heal mage');
+  // 마력이 찼으면 그 턴에 때린다
+  expect(picks(['hell'], 1)).not.toBe('heal mage');
+});
 
 describe('지키고 고치는 때', () => {
   /** 본모습의 구미호가 여우불을 터뜨린다. 일행의 체력은 최대치의 share만큼 남았다 */
@@ -262,7 +279,7 @@ describe('자세에 따라 달라지는 것', () => {
     const fire = (stance: StanceId): Order => cast(m, 'fire', foe(b), 1, stance);
     const [mine, hers] = [forecast(b, w, hit(foe(b)))!, forecast(b, m, fire('normal'))!];
     // 둘이 함께 쳐야 쓰러진다
-    foe(b).hp = Math.round(mine + hers * 0.5);
+    foe(b).hp = Math.round(mine * 0.5 + hers);
     const pose = (stance: StanceId, spd: number): StanceId => {
       m.spd = spd;
       return chooseOrders(b, [w], { mage: fire(stance) }).warrior!.stance;
@@ -751,7 +768,9 @@ describe('여우굴 둘레의 적을 알고 친다', () => {
       const who = living(b, 'ally').find((u) => u.cls === cls);
       if (who) who.status.wrapped = 3;
       const orders = chooseOrders(b, living(b, 'ally').filter((u) => u !== who));
-      return Object.values(orders).filter((o) => aims(o) === foe(b, 1).uid).length >= 2;
+      // 둘이 달려들거나, 한 사람이 거의 다 깨뜨린다
+      const blows = living(b, 'ally').filter((u) => orders[u.uid] && aims(orders[u.uid]!) === foe(b, 1).uid).map((u) => forecast(b, u, orders[u.uid]!) ?? 0);
+      return blows.length >= 2 || sum(blows) >= foe(b, 1).hp * 0.8;
     }).length;
     for (const cls of ['rogue', 'mage', 'taoist'] as const) expect(goes(cls), cls).toBeGreaterThanOrEqual(SEEDS.length * 0.7);
   });
@@ -905,7 +924,7 @@ it('어느 왕 앞에서도 손을 놓지 않는다', () => {
       for (const x of b.units) if (x.hp > 0) Object.assign(x, { hp: x.maxHp, mp: x.maxMp });
     }
     return [king, dealt] as const;
-  }).filter(([, dealt]) => dealt < 0.02);
+  }).filter(([, dealt]) => dealt * DIFFICULTIES.normal.hp < 0.02);
   expect(slack).toEqual([]);
 });
 

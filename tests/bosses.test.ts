@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEANS, ORB_FULL, brimming, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
 import { CLASS_IDS } from '../src/data/classes';
+import { DIFFICULTIES } from '../src/data/difficulty';
 import { MOBS } from '../src/data/mobs';
 import { CLERK } from '../src/data/town';
 import type { Battle, BattleEvent, BossId, ClassId, Order, StanceId, Unit } from '../src/core/types';
@@ -503,13 +504,15 @@ describe('이무기', () => {
   });
 });
 
+/** 보통 난이도에서 만나는 불가살이의 체력 */
+const FULL_HP = Math.round(MOBS.bulgasari.hp * DIFFICULTIES.normal.hp);
 describe('불가살이', () => {
   const scenes = (ev: BattleEvent[]): string[] => all(ev, 'scene').map((e) => e.id);
   const real = (heroes?: ClassId[]): Battle => meet('bulgasari', heroes, 7, { mended: true });
 
   it('첫 판에는 체력에 0이 하나 더 붙어 있고, 상처가 턴마다 아문다', () => {
     const b = meet('bulgasari');
-    expect(foe(b).maxHp).toBe(MOBS.bulgasari.hp * 10);
+    expect(foe(b).maxHp).toBe(FULL_HP * 10);
     foe(b).hp -= 5000;
     const ev = turn(b);
     expect(all(ev, 'heal').at(-1)).toEqual({ t: 'heal', uid: foe(b).uid, amount: 5000, hp: foe(b).maxHp });
@@ -528,7 +531,7 @@ describe('불가살이', () => {
     const b = meet('bulgasari');
     let ev: BattleEvent[] = [];
     for (let i = 0; i < 5; i++) ev = turn(b);
-    const { hp } = MOBS.bulgasari;
+    const hp = FULL_HP;
     const order = [at(ev, { t: 'scene', id: 'void-fixed' }), at(ev, { t: 'maxhp', hp, maxHp: hp }), at(ev, { t: 'form', form: 1 }), at(ev, { t: 'scene', id: 'void-go' })];
     expect(order[0]).toBeGreaterThan(-1);
     expect(order).toEqual([...order].sort((a, c) => a - c));
@@ -555,7 +558,8 @@ describe('불가살이', () => {
     const healed = (helpers: number): number => {
       const b = meet('bulgasari', ['warrior'], 7, { helpers });
       turn(b);
-      hero(b, 'warrior').hp = 1000;
+      Object.assign(foe(b), { plan: { kind: 'idle' }, tell: null });
+      hero(b, 'warrior').hp = 1;
       return sum(all(turn(b), 'heal').filter((e) => e.uid === 'warrior').map((e) => e.amount));
     };
     expect(healed(21) / healed(0)).toBeCloseTo(2, 1);
@@ -563,7 +567,7 @@ describe('불가살이', () => {
 
   it('한 번 고친 뒤로는 곧바로 둘째 판이고 고백 장면이 없다', () => {
     const b = real();
-    expect(foe(b)).toMatchObject({ form: 1, maxHp: MOBS.bulgasari.hp });
+    expect(foe(b)).toMatchObject({ form: 1, maxHp: FULL_HP });
     expect(Array.from({ length: 6 }, () => scenes(turn(b))).flat()).toEqual([]);
   });
 

@@ -122,9 +122,9 @@ export const MOBS: Record<MobId, MobDef> = {
   tusk: M('tusk', { name: '외엄니', level: 8, hp: 2500, atk: 75, def: 5, spd: 10, exp: 120, coins: [60, 80], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bash', gear: 1 }),
   ratlord: M('ratlord', { name: '서생원', level: 11, hp: 9300, atk: 180, def: 5, spd: 14, exp: 120, coins: [120, 160], row: 0, stances: { normal: 4, first: 2, guard: 2 }, skills: {}, gear: 1 }),
   gumiho: M('gumiho', { name: '구미호', level: 14, hp: 18600, atk: 288, def: 8, spd: 15, exp: 130, coins: [220, 300], row: 0, stances: { normal: 4, assault: 3, first: 2, counter: 1 }, skills: {}, gear: 1 }),
-  dokkaebi: M('dokkaebi', { name: '반달 장사', level: 17, hp: 33000, atk: 730, def: 12, spd: 12, exp: 130, coins: [320, 420], row: 0, stances: { normal: 5, assault: 3 }, skills: {}, strike: 'bash', gear: 1 }),
-  reaper: M('reaper', { name: '저승 까마귀', level: 20, hp: 45600, atk: 780, def: 12, spd: 17, exp: 130, coins: [420, 540], row: 0, stances: { normal: 5, first: 2, guard: 1 }, skills: {}, strike: 'slash', gear: 1 }),
-  imugi: M('imugi', { name: '이무기', level: 23, hp: 51000, atk: 930, def: 16, spd: 13, exp: 140, coins: [540, 680], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bite', rooted: true, gear: 1 }),
+  dokkaebi: M('dokkaebi', { name: '반달 장사', level: 17, hp: 33000, atk: 570, def: 12, spd: 12, exp: 130, coins: [320, 420], row: 0, stances: { normal: 5, assault: 3 }, skills: {}, strike: 'bash', gear: 1 }),
+  reaper: M('reaper', { name: '저승 까마귀', level: 20, hp: 45600, atk: 730, def: 12, spd: 17, exp: 130, coins: [420, 540], row: 0, stances: { normal: 5, first: 2, guard: 1 }, skills: {}, strike: 'slash', gear: 1 }),
+  imugi: M('imugi', { name: '이무기', level: 23, hp: 41000, atk: 680, def: 16, spd: 13, exp: 140, coins: [540, 680], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, strike: 'bite', rooted: true, gear: 1 }),
   orb: M('orb', { name: '여의주', level: 23, hp: 8700, atk: 0, def: 0, spd: 1, evade: 0, exp: 0, coins: [0, 0], row: 1, stances: { normal: 1 }, skills: {}, still: true, gait: 'slide', hover: 40, gear: 0 }),
   bulgasari: M('bulgasari', { name: '불가살이', level: 26, hp: 99000, atk: 1560, def: 20, spd: 11, exp: 200, coins: [999, 999], row: 0, stances: { normal: 4, assault: 3 }, skills: {}, bane: [{}, { fire: 1.5 }], strike: 'bash', rooted: true, gear: 1 }),
 

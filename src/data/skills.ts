@@ -73,6 +73,10 @@ export interface SkillDef {
   hpCost?: number;
   /** 다시 쓸 때까지 기다리는 턴 */
   wait: number;
+  /** 필살기. 건 체력을 이 기술로는 되찾지 못해, 다시 쓰려면 누가 채워 주어야 한다 */
+  finisher?: boolean;
+  /** 마력이 최대치의 이만큼은 있어야 쓴다 */
+  least?: number;
   /** 누구보다 먼저 걸리는 기술 */
   swift?: boolean;
   blow?: Blow;
@@ -94,6 +98,8 @@ export interface SkillDef {
   raise?: number;
   /** 마력을 최대치의 이만큼 채운다 */
   refills?: number;
+  /** 다른 사람에게 쓰면 그 사람의 마력도 최대치의 이만큼 채운다. 제 마력을 불리는 고리가 되지 않게 저에게는 듣지 않는다 */
+  pours?: number;
   /** 나쁜 상태를 씻어 낸다 */
   washes?: boolean;
   /** 체력이 이 비율 이하인 적에게만 쓴다. 주인에게는 통하지 않는다 */
@@ -146,15 +152,15 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   taegeuk: S('taegeuk', { cls: 'warrior', name: '건곤일척', learn: 5, target: 'enemy', reach: 'near', mp: 6, hpCost: 0.5, wait: 2, blow: { hp: 1, raw: true }, fx: 'taegeuk', desc: '체력 {cost%}를 써서 지금 체력만큼 때린다' }),
   double: S('double', { cls: 'warrior', name: '연타', learn: 5, target: 'enemy', reach: 'near', mp: 8, wait: 5, gives: { status: 'double', turns: 3, each: 1 }, own: 'first', follows: true, fx: 'mpup', desc: '적을 {by}배 힘으로 {hits}번 이어 친다. {turns}턴 동안 기본 공격이 모두 이렇게 나간다.' }),
   pierce: S('pierce', { cls: 'warrior', name: '일도양단', learn: 7, target: 'enemy', reach: 'near', mp: 8, hpCost: 0.4, wait: 4, blow: { hp: 1, raw: true }, through: { hp: 0.6, raw: true }, fx: 'bigslash', desc: '체력 {cost%}를 써서 앞뒤로 선 적을 한칼에 가른다' }),
-  last: S('last', { cls: 'warrior', name: '사생결단', learn: 9, target: 'enemy', reach: 'near', mp: 12, hpCost: 1, wait: 6, blow: { hp: 2, raw: true }, fx: 'lastblow', desc: '체력을 조금만 남기고 모두 걸어 {hp}배로 때린다' }),
+  last: S('last', { cls: 'warrior', name: '사생결단', learn: 9, target: 'enemy', reach: 'near', mp: 12, hpCost: 1, wait: 6, finisher: true, blow: { hp: 3, raw: true }, fx: 'lastblow', desc: '체력을 조금만 남기고 모두 거는 필살기다. 지금 체력의 {hp}배로 때린다.' }),
   roar: S('roar', { cls: 'warrior', name: '호령', learn: 12, target: 'self', reach: 'any', mp: 14, wait: 5, swift: true, gives: { status: 'taunt', turns: 1 }, fx: 'roar', desc: '먼저 외쳐 {turns}턴 동안 적이 나만 노리게 한다. 그동안 {takes%} 덜 다친다.' }),
   quake: S('quake', { cls: 'warrior', name: '땅울림', learn: 15, target: 'foes', reach: 'any', mp: 16, wait: 3, blow: { atk: 3 }, cuts: true, shakes: true, fx: 'quake', desc: '땅을 내리쳐 적 모두를 때리고, 모으던 기를 끊는다. 땅속에 숨은 적은 튀어나온다.' }),
-  oath: S('oath', { cls: 'warrior', name: '피의맹세', learn: 19, target: 'enemy', reach: 'near', mp: 12, hpCost: 0.15, wait: 6, blow: { hp: 0.7, raw: true }, gives: { status: 'vamp', turns: 3, ripe: 1 }, own: 'first', fx: 'bigslash', desc: '체력 {cost%}를 써서 벤다. {turns}턴 동안 준 피해의 {by%}를 체력으로 되찾는다.' }),
+  oath: S('oath', { cls: 'warrior', name: '피의맹세', learn: 19, target: 'enemy', reach: 'near', mp: 12, hpCost: 0.15, wait: 6, blow: { hp: 0.7, raw: true }, gives: { status: 'vamp', turns: 3, ripe: 1 }, own: 'first', fx: 'bigslash', desc: '체력 {cost%}를 써서 벤다. {turns}턴 동안 준 피해의 {by%}를 체력으로 되찾는다. 필살기로는 되찾지 못한다.' }),
   skysplit: S('skysplit', { cls: 'warrior', name: '하늘베기', learn: 23, target: 'enemy', reach: 'near', mp: 28, wait: 6, blow: { maxHp: 1, atk: 2.5, raw: true }, fx: 'skysplit', desc: '체력을 깎지 않고 하늘을 가르듯 크게 벤다' }),
 
-  backstab: S('backstab', { cls: 'rogue', name: '월영보', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 1, blow: { atk: 1.8, hidden: 6 }, coats: true, shows: true, fx: 'slash', desc: '뒷줄까지 넘어가 등 뒤에서 {atk}배로 벤다. 숨어 있었으면 그 {hidden}배다.' }),
+  backstab: S('backstab', { cls: 'rogue', name: '월영보', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 1, blow: { atk: 1.8, hidden: 5 }, coats: true, shows: true, fx: 'slash', desc: '뒷줄까지 넘어가 등 뒤에서 {atk}배로 벤다. 숨어 있었으면 그 {hidden}배다.' }),
   hide: S('hide', { cls: 'rogue', name: '매복', learn: 5, target: 'enemy', reach: 'near', mp: 12, wait: 4, swift: true, blow: { atk: 2.5 }, gives: { status: 'hide', turns: 2 }, own: 'last', coats: true, fx: 'smoke', desc: '먼저 베고 {turns}턴 숨는다. 적이 따로 노리지 못하고, 다음 기본 공격과 월영보, 급소베기가 훨씬 세다.' }),
-  dance: S('dance', { cls: 'rogue', name: '회심검무', learn: 7, target: 'enemy', reach: 'near', mp: 20, mpShare: 0.5, hpCost: 0.3, wait: 4, blow: { hp: 1.3, mp: 1.3, raw: true }, shows: true, fx: 'dance', desc: '체력 {cost%}와 마력 {mpShare%}를 써서, 지금 체력과 마력을 더한 것의 {hp}배로 벤다' }),
+  dance: S('dance', { cls: 'rogue', name: '회심검무', learn: 7, target: 'enemy', reach: 'near', mp: 20, mpShare: 1, least: 0.5, hpCost: 0.5, wait: 5, finisher: true, blow: { hp: 2.6, mp: 2.6, raw: true }, shows: true, fx: 'dance', desc: '체력 {cost%}와 마력을 모두 거는 필살기다. 지금 체력과 마력을 더한 것의 {hp}배로 벤다.' }),
   drain: S('drain', { cls: 'rogue', name: '흡기공', learn: 9, target: 'enemy', reach: 'any', mp: 14, wait: 4, prey: 0.4, feasts: 2, fx: 'drain', desc: '체력 {prey%} 이하인 적을 빨아들여 내 체력을 {feasts}배까지 불린다. 주인과 왕에게는 통하지 않는다.' }),
   venom: S('venom', { cls: 'rogue', name: '독칼', learn: 12, target: 'enemy', reach: 'near', mp: 10, wait: 5, gives: { status: 'venom', turns: 3, ripe: 1 }, coat: { status: 'poison', turns: 3, blow: { atk: 1.8 } }, own: 'first', follows: true, fx: 'venom', desc: '독을 바른 칼로 벤다. {turns}턴 동안 기본 공격과 월영보, 매복에 독이 묻는다.' }),
   smoke: S('smoke', { cls: 'rogue', name: '연막', learn: 15, target: 'allies', reach: 'any', mp: 18, wait: 6, swift: true, gives: { status: 'dodge', turns: 1, ripe: 1 }, fx: 'smokescreen', desc: '먼저 터뜨려 {turns}턴 동안 모두가 공격을 {by%} 더 피한다' }),
@@ -163,20 +169,20 @@ export const SKILLS: Record<SkillId, SkillDef> = {
 
   fire: S('fire', { cls: 'mage', name: '화염부', learn: 5, target: 'enemy', reach: 'any', mp: 8, wait: 0, blow: { spell: 1.8, raw: true, elem: 'fire' }, fx: 'firebolt', desc: '어느 줄이든 적 하나를 태운다' }),
   shock: S('shock', { cls: 'mage', name: '마비', learn: 5, target: 'enemy', reach: 'any', mp: 16, wait: 5, gives: { status: 'stun', turns: 1 }, cuts: true, fx: 'shock', desc: '적 하나를 다음 턴까지 묶고, 모으던 기를 끊는다. 주인과 왕은 이번 턴만 묶인다.' }),
-  mana: S('mana', { cls: 'mage', name: '운기', learn: 7, target: 'enemy', reach: 'any', mp: 0, hpCost: 0.12, wait: 4, blow: { spell: 1.9, raw: true }, refills: 1, gives: { status: 'might', turns: 1 }, own: 'first', fx: 'foxfire', desc: '체력 {cost%}를 태워 마력을 가득 채우며 적을 친다. 다음 턴까지 {deals%} 더 세게 때린다.' }),
-  hell: S('hell', { cls: 'mage', name: '지옥업화', learn: 9, target: 'enemy', reach: 'any', mp: 40, mpShare: 1, wait: 3, blow: { mp: 1.3, raw: true, elem: 'fire' }, fx: 'hellfire', desc: '마력을 모두 태워 그 {mp}배로 때린다' }),
+  mana: S('mana', { cls: 'mage', name: '운기', learn: 7, target: 'enemy', reach: 'any', mp: 0, hpCost: 0.12, wait: 4, blow: { spell: 1.9, raw: true }, refills: 0.5, gives: { status: 'might', turns: 1 }, own: 'first', fx: 'foxfire', desc: '체력 {cost%}를 태워 마력을 {refills%} 채우며 적을 친다. 다음 턴까지 {deals%} 더 세게 때린다.' }),
+  hell: S('hell', { cls: 'mage', name: '지옥업화', learn: 9, target: 'enemy', reach: 'any', mp: 40, mpShare: 1, wait: 5, finisher: true, blow: { mp: 3, raw: true, elem: 'fire' }, fx: 'hellfire', desc: '마력을 모두 태우는 필살기다. 태운 마력의 {mp}배로 때린다.' }),
   thunder: S('thunder', { cls: 'mage', name: '벼락', learn: 12, target: 'foes', reach: 'any', mp: 26, wait: 2, blow: { spell: 1.6, raw: true, elem: 'bolt' }, fx: 'thunder', desc: '적 모두에게 벼락을 떨어뜨린다' }),
   frost: S('frost', { cls: 'mage', name: '서릿발', learn: 15, target: 'enemy', reach: 'any', mp: 16, wait: 2, blow: { spell: 2.3, raw: true, elem: 'ice' }, gives: { status: 'frost', turns: 2, ripe: 1 }, fx: 'frost', desc: '적을 얼려 {turns}턴 동안 맨 나중에 움직이고 피하지 못하게 한다' }),
   ember: S('ember', { cls: 'mage', name: '잔불', learn: 19, target: 'enemy', reach: 'any', mp: 14, wait: 1, blow: { spell: 1.2, raw: true, elem: 'fire' }, sting: { status: 'burn', turns: 3, blow: { spell: 1.5 } }, fx: 'ember', desc: '불덩이를 던져 {turns}턴 동안 꺼지지 않는 불을 붙인다' }),
   meteor: S('meteor', { cls: 'mage', name: '별똥별', learn: 23, target: 'foes', reach: 'any', mp: 45, wait: 5, blow: { spell: 3.2, raw: true, elem: 'fire' }, later: true, fx: 'meteor', desc: '다음 턴이 끝날 때 적 모두에게 별이 떨어진다' }),
 
-  heal: S('heal', { cls: 'taoist', name: '축원', learn: 5, target: 'ally', reach: 'any', mp: 15, wait: 0, mend: { base: 95, level: 20 }, fx: 'heal', desc: '한 사람의 체력을 크게 채운다' }),
+  heal: S('heal', { cls: 'taoist', name: '축원', learn: 5, target: 'ally', reach: 'any', mp: 15, wait: 0, mend: { base: 95, level: 20 }, pours: 0.25, fx: 'heal', desc: '한 사람의 체력을 크게 채운다. 다른 사람이면 마력도 {pours%} 채운다.' }),
   curse: S('curse', { cls: 'taoist', name: '쇠약부', learn: 5, target: 'enemy', reach: 'any', mp: 12, wait: 0, gives: { status: 'curse', turns: 5, each: 1 }, fx: 'curse', desc: '{turns}턴 동안 적 하나를 쇠약하게 만들어 {takes%} 더 아프게 맞게 한다' }),
   healall: S('healall', { cls: 'taoist', name: '대축원', learn: 7, target: 'allies', reach: 'any', mp: 38, wait: 2, mend: { base: 85, level: 18 }, fx: 'heal', desc: '모두의 체력을 채운다' }),
   vajra: S('vajra', { cls: 'taoist', name: '금강불괴', learn: 9, target: 'allies', reach: 'any', mp: 26, wait: 7, swift: true, gives: { status: 'vajra', turns: 0 }, fx: 'vajra', desc: '이번 턴 동안 모두가 다치지 않는다. 가장 먼저 걸린다.' }),
   purify: S('purify', { cls: 'taoist', name: '정화', learn: 12, target: 'allies', reach: 'any', mp: 22, wait: 1, mend: { base: 70, level: 13 }, washes: true, fx: 'purify', desc: '모두의 나쁜 상태를 씻어 내고 체력을 조금 채운다' }),
   revive: S('revive', { cls: 'taoist', name: '소생', learn: 15, target: 'fallen', reach: 'any', mp: 34, wait: 5, raise: 0.35, fx: 'revive', desc: '쓰러진 동료를 체력 {raise%}로 일으킨다' }),
-  might: S('might', { cls: 'taoist', name: '강신', learn: 19, target: 'ally', reach: 'any', mp: 18, wait: 3, mend: { base: 35, level: 7 }, gives: { status: 'might', turns: 3, ripe: 1 }, fx: 'might', desc: '한 사람에게 신을 내려 체력을 조금 채우고, {turns}턴 동안 {deals%} 더 세게 때리게 한다' }),
+  might: S('might', { cls: 'taoist', name: '강신', learn: 19, target: 'ally', reach: 'any', mp: 18, wait: 3, mend: { base: 35, level: 7 }, pours: 0.4, gives: { status: 'might', turns: 3, ripe: 1 }, fx: 'might', desc: '{turns}턴 동안 한 사람을 {deals%} 더 세게 만든다. 체력을 조금, 다른 사람이면 마력도 {pours%} 채운다.' }),
   judge: S('judge', { cls: 'taoist', name: '천벌', learn: 23, target: 'enemy', reach: 'any', mp: 36, wait: 4, blow: { spell: 3.6, raw: true, elem: 'bolt' }, gives: { status: 'broken', turns: 1 }, cuts: true, fx: 'judgement', desc: '하늘의 빛으로 때려 적의 자세를 무너뜨리고, 모으던 기를 끊는다' }),
 };
 

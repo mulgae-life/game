@@ -283,7 +283,9 @@ describe('공 무는 개 앞에서 동료의 판단', () => {
   const bareForce = (b: Battle, uid: string, o: Order): number => {
     const twin = structuredClone(b);
     Object.assign(foe(twin).mem, { waits: 0, back: 0 });
-    return forecast(twin, unitOf(twin, uid), o) ?? 0;
+    // 모두를 치는 기술은 겨눈 적이 적혀 있지 않다
+    const cmd = o.cmd.kind === 'skill' ? { ...o.cmd, target: foe(twin).uid } : o.cmd;
+    return forecast(twin, unitOf(twin, uid), { ...o, cmd }) ?? 0;
   };
   /** 개를 직접 치는 명령을 나서는 차례대로 */
   const blows = (b: Battle, o: Orders): { uid: string; order: Order; force: number }[] =>

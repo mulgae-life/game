@@ -12,7 +12,7 @@ import { jeon, josa, subject } from '../korean';
 import { derive, knownSkills } from '../party';
 import { chance, int, next, pick } from '../rng';
 import type { Battle, BattleEvent, Edge, Elem, MobId, StanceId, StatusId, Tell, Unit, Wrap } from '../types';
-import { around, bearer, biterOf, buried, canAct, cleanse, clearStatus, dozes, foretold, freeLane, hangs, has, held, hitters, joins, living, mobUnit, proof, ratio, readAs, seated, seatOf, setStatus, sings, skillNo, spend, sting, traitOf, unitOf, weakest } from './state';
+import { around, bearer, besides, biterOf, buried, canAct, cleanse, clearStatus, dozes, foretold, freeLane, hangs, has, held, hitters, joins, living, mobUnit, proof, ratio, readAs, seated, seatOf, setStatus, sings, skillNo, spend, sting, traitOf, unitOf, weakest } from './state';
 import { turnOf } from './turn';
 
 // 피해와 회복, 쓰러짐과 성장
@@ -48,6 +48,8 @@ export interface Hit {
   duo?: boolean;
   /** 연타처럼 기본 공격을 잇는 기술로 친 것 */
   follows?: boolean;
+  /** 필살기로 친 것. 준 피해에서 체력을 되찾지 못한다 */
+  finisher?: boolean;
   /** 몇 번째 수인지(moveNo). 실제로 때릴 때는 적지 않으면 이번 턴에 고른 수다 */
   move?: number;
 }
@@ -883,10 +885,10 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (from.side !== to.side) {
     rouse(b, from.side === 'ally' ? ROUSE.hit : ROUSE.hurt + (readAs(b, to.stance) === 'guard' ? ROUSE.brace : 0));
   }
-  const back = backOf(from);
+  const back = h.finisher ? 0 : backOf(from);
   if (back > 0 && from.hp > 0) mend(ev, from, dealt * back, { from: to.uid });
   const { pipes = 0 } = charmOf(from) ?? {};
-  const low = pipes > 0 ? weakest(around(b, from.side).filter((x) => x.uid !== from.uid)) : null;
+  const low = pipes > 0 ? weakest(besides(b, from)) : null;
   if (low) mend(ev, low, dealt * pipes, { by: from.uid });
   if (close(h) && from.side !== to.side) recoil(b, ev, from, to, cut);
   if (close(h) && from.side !== to.side) sniff(from, to);
