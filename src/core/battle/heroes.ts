@@ -192,11 +192,15 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
   if (to.side === 'ally') rouse(b, 2);
 }
 
+/** 새 기술은 이만큼 쓰면 첫 경지에 꼭 오른다. 갓 배운 것이 옛 기술보다 약해 도로 빼는 일을 줄인다 */
+const SURE_AT = 3;
+
 function practice(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId): { lv: number; up: boolean } {
   const m = (u.mastery[id] ??= { lv: 1, tries: 0 });
   if (b.yard) return { lv: m.lv, up: false };
   // 극의는 끝까지 갈고닦은 끝에 오른다. 앞의 두 단계는 금세 맛본다
-  if (m.lv < 4 && chance(b.rng, m.lv === 3 ? 0.04 + 0.02 * m.tries : 0.12 + 0.07 * m.tries)) {
+  const sure = m.lv === 1 && m.tries >= SURE_AT - 1;
+  if (m.lv < 4 && (sure || chance(b.rng, m.lv === 3 ? 0.04 + 0.02 * m.tries : 0.12 + 0.07 * m.tries))) {
     m.lv += 1;
     m.tries = 0;
     rouse(b, 5);

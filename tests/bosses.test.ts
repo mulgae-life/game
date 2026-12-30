@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { LEANS, ORB_FULL, brimming, called, has, living, resolveRound, skillTargets } from '../src/core/battle';
+import { autoOrders, followOrders } from '../src/core/ai';
 import { CLASS_IDS } from '../src/data/classes';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { MOBS } from '../src/data/mobs';
+import { MOB_SKILLS, STANCES } from '../src/data/skills';
 import { CLERK } from '../src/data/town';
 import type { Battle, BattleEvent, BossId, ClassId, Order, StanceId, Unit } from '../src/core/types';
 import { REST, all, at, cast, chooseOrder, damage, does, foe, foes, hero, hit, near, stage, sum, turn } from './kit';
@@ -28,6 +30,30 @@ function waitFor(b: Battle, done: (u: Unit) => boolean, orders: Partial<Record<C
   throw new Error('기다리던 때가 오지 않았습니다');
 }
 const planned = (skill: string) => (u: Unit): boolean => u.plan?.kind === 'skill' && u.plan.skill === skill;
+
+describe('모두에게 쏟아지는 큰 공격', () => {
+  it.each([['bulgasari', 'needles'], ['dokkaebi', 'gold']] as const)('%s의 %s는 머리 위에 미리 뜬다', (boss, skill) => {
+    const b = meet(boss);
+    waitFor(b, planned(skill));
+    expect(foe(b).tell).toMatchObject({ text: MOB_SKILLS[skill].name, tone: 'warn' });
+  });
+});
+
+describe('주황 예고와 수비', () => {
+  it.each([['haetae', 'hornrush', 24, 1, 1], ['xtusk', 'lagrush', 29, 7, 2]] as const)('%s의 %s도 수비로 받으면 온전한 사람이 한 대에 쓰러지지 않는다', (boss, skill, level, seed, round) => {
+    const b = stage({ heroes: ['mage'], mobs: [boss], boss, level, seed, more: { difficulty: 'normal' } });
+    for (let i = 1; i < round; i++) turn(b, { mage: guard });
+    const u = hero(b, 'mage');
+    expect(foe(b).tell?.tone).toBe('warn');
+    const open = structuredClone(b);
+    foe(open).tell = null;
+    // 예고가 없으면 같은 기술에 쓰러진다
+    expect(all(turn(open, { mage: guard }), 'down').map((e) => e.uid)).toContain(u.uid);
+    const ev = turn(b, { mage: guard });
+    expect(skills(ev)).toContain(skill);
+    expect(Math.max(...damage(ev, u))).toBeLessThanOrEqual(u.maxHp * STANCES.guard.holds!);
+  });
+});
 
 describe('외엄니', () => {
   const rushing = (heroes: ClassId[] = ['warrior']): Battle => {
@@ -290,10 +316,12 @@ describe('저승 까마귀', () => {
   };
   const counts = (ev: BattleEvent[]): number[] => all(ev, 'named').map((e) => e.count);
 
-  it('불린 사람의 이름을 머리 위에 알린다', () => {
+  it('불린 사람의 이름과 이번에 쓸 기술을 머리 위에 알린다', () => {
     const b = meet('reaper', ['warrior', 'rogue']);
     const who = living(b, 'ally').find((u) => u.mem.called === b.round)!;
-    expect(foe(b).tell).toMatchObject({ text: `"${who.name}"`, target: who.uid });
+    const { plan, tell } = foe(b);
+    expect(tell).toMatchObject({ text: `"${who.name}" ${MOB_SKILLS[plan?.kind === 'skill' ? plan.skill : 'rope'].name}`, tone: 'warn' });
+    expect(called(b, who)).toBe(true);
   });
 
   it('불린 사람이 때리거나 기술을 쓰면 한 획이 그어진다', () => {
@@ -312,6 +340,17 @@ describe('저승 까마귀', () => {
   it('금강불괴를 건 턴에는 움직여도 들키지 않는다', () => {
     const b = calledOut(['warrior', 'taoist']);
     expect(counts(turn(b, { warrior: hit(foe(b)), taoist: cast(hero(b, 'taoist'), 'vajra') }))).toEqual([]);
+  });
+
+  it('직접 모는 동안 맡긴 주인공은 조용히 넘기고, 자동으로 싸우는 주인공은 한 번 대답해 본다', () => {
+    const lent = (orders: (b: Battle) => Record<string, Order>): number[] => {
+      const b = stage({ heroes: ['warrior'], mobs: ['reaper'], boss: 'reaper' });
+      Object.assign(hero(b, 'warrior'), { uid: 'me', mem: { called: b.round } });
+      foe(b).plan = { kind: 'idle' };
+      return counts(resolveRound(b, orders(b)));
+    };
+    expect(lent((b) => followOrders(b, {}))).toEqual([]);
+    expect(lent((b) => autoOrders(b, living(b, 'ally')))).toEqual([1]);
   });
 
   it('불리지 않은 사람은 움직여도 괜찮다', () => {

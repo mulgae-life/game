@@ -375,15 +375,22 @@ export interface StanceDef {
   deal: number;
   /** 받는 피해 배율 */
   take: number;
+  /** 경고를 띄운 적의 기술을 이 자세로 받으면, 한 대가 최대 체력의 이만큼을 넘지 못한다 */
+  holds?: number;
+  /** 다른 글 뒤에 이어 적을 때의 짧은 설명 */
+  brief?: string;
   /** 행동 순서 보정 */
   order: number;
   desc: string;
 }
 
+/** 경고를 띄운 적의 기술을 수비로 받은 한 대가 넘지 못하는 몫. 온전한 사람은 예고를 보고 막으면 쓰러지지 않는다 */
+const HOLDS = 0.8;
+
 export const STANCES: Record<StanceId, StanceDef> = {
   normal: { id: 'normal', name: '보통', icon: 'st_normal', deal: 1, take: 1, order: 0, desc: '치우치지 않는다' },
   assault: { id: 'assault', name: '맹공', icon: 'st_assault', deal: 1.3, take: 1.3, order: 0, desc: '더 세게 때리고 더 아프게 맞는다' },
-  guard: { id: 'guard', name: '수비', icon: 'st_guard', deal: 0.55, take: 0.55, order: -1000, desc: '덜 맞는 대신 약하게 때리고 늦게 움직인다' },
+  guard: { id: 'guard', name: '수비', icon: 'st_guard', deal: 0.55, take: 0.55, holds: HOLDS, order: -1000, desc: fill('덜 맞는 대신 약하게 때리고 늦게 움직인다. 주황 예고의 기술에는 최대 체력의 {holds%}까지만 다친다.', { holds: HOLDS }), brief: fill('덜 맞는다. 주황 예고에는 체력의 {holds%}까지', { holds: HOLDS }) },
   first: { id: 'first', name: '선공', icon: 'st_first', deal: 0.9, take: 1.15, order: 1000, desc: '먼저 움직이고 빈틈을 보인다' },
   counter: { id: 'counter', name: '반격', icon: 'st_counter', deal: 0.85, take: 0.85, order: -2000, desc: '기다렸다가, 가까이서 맞으면 되받아친다' },
 };

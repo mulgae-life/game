@@ -1,12 +1,12 @@
 import { CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS } from '../data/items';
-import { REGIONS } from '../data/floors';
-import { LOOP_LEVELS } from '../data/mobs';
+import { REGIONS, REGION_IDS } from '../data/floors';
+import { LOOP_LEVELS, MOBS } from '../data/mobs';
 import { questOf } from '../data/quests';
 import { flagged, healAll, honorOf, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
 import { keepShare, knownSkills, wayFlag, wornBuild, type Step, type Way } from './party';
-import type { Hero, ItemId, SlotId } from './types';
+import type { Hero, ItemId, RegionId, SlotId } from './types';
 
 // 마을에서 돈으로 하는 일과 승급
 
@@ -98,18 +98,22 @@ const GEAR_SLOTS: SlotId[] = ['weapon', 'armor'];
 const untouched = (h: Hero): boolean =>
   h.slots.length === SLOTS && knownSkills(h.cls, h.level).length > SLOTS && CLASSES[h.cls].skills.slice(0, SLOTS).every((id) => h.slots.includes(id)) && wornBuild(h) < 0;
 
-/** 해 두면 세지는데 아직 하지 않은 일. 품이 덜 드는 것부터 */
+/** 해 두면 세지는데 아직 하지 않은 일. 더 세지는 것부터 */
 export function choresOf(run: Run): Chore[] {
   const spare = run.charms.some((c) => run.party.every((h) => h.charm !== c));
   const canForge = (h: Hero, slot: SlotId): boolean => h.forge[slot] < forgeLimit(run, slot) && (forgePrice(h, slot, forgeTop(run, slot)) ?? Infinity) <= run.coins;
   const left: Record<Chore, boolean> = {
-    skill: run.party.some(untouched),
-    charm: spare && run.party.some((h) => !h.charm),
     rank: run.party.some(canRank),
     forge: run.party.some((h) => GEAR_SLOTS.some((s) => canForge(h, s))),
+    charm: spare && run.party.some((h) => !h.charm),
+    skill: run.party.some(untouched),
   };
   return (Object.keys(left) as Chore[]).filter((c) => left[c]);
 }
+
+/** 주인 앞에 설 만한 레벨. 승급과 소생처럼 싸움을 바꾸는 것이 주인보다 한 레벨 위에 몰려 있다. 싸움을 익히는 첫 사냥터에서는 오래 붙들지 않는다 */
+export const lordAdvise = (run: Run, land: RegionId): number =>
+  MOBS[REGIONS[land].boss].level + (run.loop === 0 && land === REGION_IDS[0] ? -1 : 1) + loopIn(run, land) * LOOP_LEVELS;
 
 /** 사냥터를 고르는 화면에 적는 권장 레벨. 바퀴가 돌면 함께 오른다 */
 export const adviseOf = (run: Run, region: keyof typeof REGIONS): number => REGIONS[region].advise + loopIn(run, region) * LOOP_LEVELS;

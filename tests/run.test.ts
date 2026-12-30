@@ -6,7 +6,7 @@ import { stepMobs, type Spot } from '../src/core/field';
 import { gearStep, rollGear, stepOf } from '../src/core/loot';
 import { slotSkill, statsOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, knownRegions, leader, met, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, placeOf, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, useOnField, wakeMimic, wearCharm } from '../src/core/run';
+import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, knownRegions, leader, met, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, placeOf, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, TOLL, tollMost, useOnField, wakeMimic, wearCharm } from '../src/core/run';
 import { markSeen, sceneFor } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, denOf } from '../src/data/dens';
@@ -344,6 +344,10 @@ describe('지거나 달아났을 때', () => {
     expect(run.coins).toBe(80);
     expect(leader(run).hp).toBe(statsOf(leader(run)).maxHp);
     expect(run.pos).toEqual(run.field.start);
+    // 모아 둔 돈이 많아도 정해 둔 만큼만 잃는다
+    run.coins = 9000;
+    expect(revive(run)).toBe(tollMost(run));
+    expect(tollMost(run)).toBeLessThan(9000 * TOLL.share);
   });
 
   it('되살아난 자리에서 곧바로 다시 붙잡히지 않는다', () => {

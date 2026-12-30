@@ -62,7 +62,7 @@ export class Game implements Host {
   readonly fight: Fight;
   readonly walk: Walk;
   readonly ending: Ending;
-  private readonly switches: Switches = { command: this.settings.command, fast: this.settings.fast, auto: false };
+  private readonly switches: Switches = { command: this.settings.lead, fast: this.settings.fast, auto: false };
   private now: Run | null = null;
   private slot = 0;
   /** 전투나 창이 떠 있어 지도 입력을 받지 않는 동안 */
@@ -573,6 +573,11 @@ export class Game implements Host {
     return caveOf(this.run) > 0 ? this.guide('land/cave') : this.guide('land/map');
   }
 
+  lead(on: boolean): void {
+    this.settings.lead = on;
+    this.settle();
+  }
+
   tune(): Promise<void> {
     return tuneWindow(this.settings, this.desk);
   }
@@ -591,7 +596,7 @@ export class Game implements Host {
 
   /** 전투 명령판에서 켜고 끈 것을 설정에 옮긴다 */
   private apply(): void {
-    this.settings.command = this.switches.command;
+    this.settings.lead = this.switches.command;
     this.settings.fast = this.switches.fast;
     this.settle();
   }
@@ -599,7 +604,7 @@ export class Game implements Host {
   /** 바뀐 설정을 소리와 화면에 옮기고 저장한다 */
   private settle(): void {
     const s = this.settings;
-    this.switches.command = s.command;
+    this.switches.command = s.lead;
     this.switches.fast = s.fast;
     this.shell.battle.drawTools();
     this.sound.setVolume(s);

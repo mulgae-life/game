@@ -194,12 +194,12 @@ describe('아직 하지 않은 준비', () => {
     expect(choresOf(newRun('mage', 3))).toEqual([]);
   });
 
-  it('달지 않은 노리개, 승급, 벼리기를 차례로 짚고, 하고 나면 사라진다', () => {
+  it('더 세지는 승급, 벼리기, 노리개의 차례로 짚고, 하고 나면 사라진다', () => {
     const run = rich(forgePrice(leader(rich()), 'weapon')!);
     run.charms = ['tusk'];
     const h = leader(run);
     h.level = 12;
-    expect(choresOf(run)).toEqual(['charm', 'rank', 'forge']);
+    expect(choresOf(run)).toEqual(['rank', 'forge', 'charm']);
     h.charm = 'tusk';
     rankUp(run, h);
     forge(run, h, 'weapon');

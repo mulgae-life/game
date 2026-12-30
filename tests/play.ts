@@ -1,22 +1,30 @@
-import { chooseOrders, type Orders } from '../src/core/ai';
+import { autoOrders, chooseOrders, type Orders } from '../src/core/ai';
 import { blockedBy, called, canAct, forecast, has, living, questioned, ratio, reachable, ready, resolveRound, skillTargets } from '../src/core/battle';
+import { plainDamage } from '../src/core/battle/damage';
 import { tallyBattle, tallyRound } from '../src/core/deeds';
 import type { MobGroup } from '../src/core/field';
 import { gearGain, rollGear } from '../src/core/loot';
 import { buy, canRank, forge, rankUp, restAtInn, sellAcorns } from '../src/core/market';
 import { equip, makeHero, statsOf } from '../src/core/party';
 import { closeBattle, drinkSpring, goTown, joinMate, newRun, openBattle, openChest, pickNote, pray, raiseFlag, replyNote, revive, stackCairn, stepRegen, takeLoot, wakeMimic, wearCharm, wearer, type Run } from '../src/core/run';
-import type { Battle, ClassId, Command, Difficulty, MobId, Order, Unit } from '../src/core/types';
+import type { Battle, ClassId, Command, Difficulty, MobId, Order, SkillId, Unit } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { isBoss } from '../src/data/mobs';
-import { comboOf, SKILLS } from '../src/data/skills';
+import { comboOf, MOB_SKILLS, SKILLS } from '../src/data/skills';
+import { foreseen, urge } from '../src/ui/advice';
 
 // 여러 테스트가 함께 쓰는 놀이꾼. 화면 대신 규칙을 차례로 부른다
 
 export const copy = (run: Run): Run => JSON.parse(JSON.stringify(run)) as Run;
 
 export type Choose = (b: Battle, u: Unit) => Order;
-/** 자동 전투. 모두 함께 정하고 맨 앞사람이 가방과 합격기까지 맡는다 */
+/** 화면의 자동 전투. 주인과 왕 앞에서는 난이도에 따라 합격기와 가방을 남겨 둔다 */
+export const autoNow = (b: Battle): Orders => {
+  const team = living(b, 'ally');
+  const able = team.filter((u) => canAct(u) && !has(u, 'charm'));
+  return { ...Object.fromEntries(team.map((u) => [u.uid, { stance: 'normal' as const, cmd: { kind: 'rest' as const } }])), ...autoOrders(b, able) };
+};
+/** 가장 잘 싸우는 길. 모두 함께 정하고 맨 앞사람이 가방과 합격기까지 맡는다 */
 export const autoAll = (b: Battle): Orders => ((mates) => chooseOrders(b, mates, {}, mates[0]))(living(b, 'ally'));
 export const auto: Choose = (b, u) => autoAll(b)[u.uid]!;
 
@@ -55,6 +63,116 @@ export function noviceAll(b: Battle): Orders {
     if (cmd.kind === 'combo') partner = cmd.mate;
   }
   return { ...chooseOrders(b, team.filter((u) => !given[u.uid]), given), ...given };
+}
+
+/** 네 사람을 모두 초보가 몬다. 지휘를 켠 채 예고를 읽지 않는 사람이다 */
+export function crewAll(b: Battle): Orders {
+  const team = living(b, 'ally');
+  const given: Orders = {};
+  let partner: string | null = null;
+  for (const u of team.filter((x) => canAct(x) && !has(x, 'charm') && x.uid !== partner)) {
+    if (u.uid === partner) continue;
+    const cmd = blunt(b, u, partner === null);
+    given[u.uid] = { stance: 'normal', cmd };
+    if (cmd.kind === 'combo') partner = cmd.mate;
+  }
+  if (partner) given[partner] = { stance: 'normal', cmd: { kind: 'rest' } };
+  return { ...Object.fromEntries(team.filter((u) => !given[u.uid]).map((u) => [u.uid, { stance: 'normal' as const, cmd: { kind: 'rest' as const } }])), ...given };
+}
+
+/** 남은 체력에서 이만큼 넘게 깎일 것 같으면 막는다. 한두 번 맞아 본 사람이 아는 만큼이다 */
+const HEAVY = 0.45;
+/** 머리 위의 예고를 보고, 이번 턴에 이 사람에게 올 큰 한 방이 있는지 */
+const heavyOn = (b: Battle, u: Unit): boolean => living(b, 'enemy').some((f) => {
+  const p = f.plan;
+  // 화면에 뜨지 않은 일은 모른다
+  if (!canAct(f) || p?.kind !== 'skill' || f.tell === null) return false;
+  const m = MOB_SKILLS[p.skill];
+  return m.power !== undefined && (m.reach === 'all' || p.target === u.uid) && plainDamage(b, f, { ...u, stance: 'normal' }, f.atk * m.power, { kind: 'skill' }) > u.hp * HEAVY;
+});
+/** 때리지 않는 기술 가운데 지금 걸 만한 것. 주인 앞에서는 누구나 쓰고, 무리 앞에서는 때리는 힘이 약한 도사만 쓴다 */
+function backing(b: Battle, now: Battle, u: Unit, usable: readonly SkillId[], given: Orders, heavy: boolean): Command | null {
+  if (!b.boss && u.cls !== 'taoist') return null;
+  const lord = living(now, 'enemy').find((f) => f.mob === b.boss);
+  if (lord && has(lord, 'broken') && u.cls !== 'taoist') return null;
+  for (const id of usable) {
+    const s = SKILLS[id];
+    if (s.blow || s.raise || s.pours || !s.gives || s.gives.status === 'vajra') continue;
+    const on = s.gives.status;
+    // 앞으로 나서는 기술은 다른 사람이 큰 한 방을 맞게 생겼고 내가 튼튼할 때 쓴다
+    if (on === 'taunt' && (heavy || ratio(u) < 0.6 || !living(b, 'ally').some((x) => x.uid !== u.uid && heavyOn(b, x)))) continue;
+    const pool = skillTargets(b, u, id).filter((x) => !has(now.units.find((n) => n.uid === x.uid)!, on));
+    const to = s.target === 'enemy' ? (pool.find((x) => x.uid === lord?.uid) ?? pool.reduce<Unit | undefined>((a, c) => (!a || c.hp > a.hp ? c : a), undefined))
+      : pool.filter(() => !Object.values(given).some((o) => o.cmd.kind === 'skill' && o.cmd.skill === id)).reduce<Unit | undefined>((a, c) => (!a || c.atk > a.atk ? c : a), undefined);
+    if (to) return { kind: 'skill', skill: id, target: to.uid };
+  }
+  return null;
+}
+/** 화면의 귀띔과 예고를 따르는 사람의 명령. 반짝이는 기술을 쓰고, 큰 한 방은 수비로 받고, 필살기는 틈이 났을 때 쓴다 */
+function heed(b: Battle, u: Unit, given: Orders, duo: boolean): Order {
+  if (called(b, u)) return { stance: 'normal', cmd: { kind: 'rest' } };
+  const { soon: { b: now }, links } = foreseen(b, u, given, 'normal');
+  const heavy = heavyOn(b, u);
+  const lord = living(now, 'enemy').find((f) => f.mob === b.boss && has(f, 'broken'));
+  const stance = heavy ? 'guard' : lord ? 'assault' : 'normal';
+  const usable = u.slots.filter((id) => blockedBy(b, u, id) === null);
+  const low = living(now, 'ally').reduce((a, c) => (ratio(c) < ratio(a) ? c : a));
+  const down = b.units.find((x) => x.side === 'ally' && x.hp <= 0 && !x.gone && !Object.values(given).some((o) => 'target' in o.cmd && o.cmd.target === x.uid));
+  if (down) {
+    const raise = usable.find((id) => SKILLS[id].raise);
+    if (raise) return { stance, cmd: { kind: 'skill', skill: raise, target: down.uid } };
+    if (b.boss && b.bag.ginseng > Object.values(given).filter((o) => o.cmd.kind === 'item' && o.cmd.item === 'ginseng').length) return { stance, cmd: { kind: 'item', item: 'ginseng', target: down.uid } };
+  }
+  const tip = urge(now, u);
+  if (tip && usable.includes(tip)) {
+    const s = SKILLS[tip];
+    const pool = skillTargets(b, u, tip);
+    const to = s.mend ? pool.find((x) => x.uid === low.uid) : (s.cuts && pool.find((x) => x.charging !== null)) || (lord && pool.find((x) => x.uid === lord.uid)) || pool[0];
+    // 모은 기는 적보다 먼저 움직여야 끊긴다
+    if (to) return { stance: s.cuts && to.charging !== null && to.side === 'enemy' ? 'first' : stance, cmd: { kind: 'skill', skill: tip, target: to.uid } };
+  }
+  const shield = usable.find((id) => SKILLS[id].gives?.status === 'vajra');
+  const all = living(b, 'ally');
+  if (shield && all.length > 1 && all.filter((x) => heavyOn(b, x)).length === all.length) return { stance, cmd: { kind: 'skill', skill: shield, target: u.uid } };
+  const alive = (x: Unit): boolean => now.units.some((n) => n.uid === x.uid && n.hp > 0);
+  const weak = (list: Unit[]): Unit => ((left) => (left.find((x) => x.uid === lord?.uid) ?? left.reduce((a, c) => (c.hp < a.hp ? c : a))))(list.some(alive) ? list.filter(alive) : list);
+  const foes = reachable(b, u, 'any');
+  if (foes.length === 0) return { stance, cmd: { kind: 'rest' } };
+  const mate = duo && !heavy ? all.find((m) => !given[m.uid] && ready(b, u, m) && !called(b, m) && !heavyOn(b, m)) : undefined;
+  if (mate) return { stance, cmd: { kind: 'combo', combo: comboOf(u.cls!, mate.cls!).id, mate: mate.uid, target: weak(foes).uid } };
+  // 화면이 알려 주는 연계는 바로 터뜨린다
+  const tied = links.find((l) => usable.includes(l.skill) && !(SKILLS[l.skill].finisher && heavy));
+  if (tied) {
+    const pool = skillTargets(b, u, tied.skill);
+    const to = pool.find((x) => tied.link.on === 'foe' && x.uid === tied.to.uid) ?? (pool.length > 0 ? weak(pool) : undefined);
+    if (to) return { stance, cmd: { kind: 'skill', skill: tied.skill, target: to.uid } };
+  }
+  const aid = backing(b, now, u, usable, given, heavy);
+  if (aid) return { stance, cmd: aid };
+  const fill = usable.find((id) => SKILLS[id].refills);
+  if (fill && u.mp / u.maxMp < 0.4) return { stance, cmd: { kind: 'skill', skill: fill, target: weak(skillTargets(b, u, fill)).uid } };
+  const near = reachable(b, u, 'near');
+  const worth = (cmd: Command): number => forecast(b, u, { stance, cmd }) ?? 0;
+  const hits: Command[] = [
+    ...(near.length > 0 ? [{ kind: 'attack', target: weak(near).uid } as const] : []),
+    ...usable.filter((id) => SKILLS[id].blow && skillTargets(b, u, id).length > 0).map((id) => ({ kind: 'skill', skill: id, target: weak(skillTargets(b, u, id)).uid }) as const)
+      // 체력을 거는 필살기는 맞을 일이 없거나 이 한 번에 쓰러질 때 쓴다
+      .filter((cmd) => !SKILLS[cmd.skill].finisher || !heavy || worth(cmd) >= now.units.find((x) => x.uid === cmd.target)!.hp),
+  ];
+  return { stance, cmd: hits.length > 0 ? hits.reduce((a, c) => (worth(c) > worth(a) ? c : a)) : { kind: 'rest' } };
+}
+/** 네 사람을 모두, 화면의 귀띔과 예고를 따르는 사람이 몬다 */
+export function heedAll(b: Battle): Orders {
+  const team = living(b, 'ally');
+  const given: Orders = {};
+  let partner: string | null = null;
+  for (const u of team.filter((x) => canAct(x) && !has(x, 'charm'))) {
+    if (u.uid === partner) continue;
+    const order = heed(b, u, given, partner === null);
+    given[u.uid] = order;
+    if (order.cmd.kind === 'combo') partner = order.cmd.mate;
+  }
+  return { ...Object.fromEntries(team.filter((u) => !given[u.uid]).map((u) => [u.uid, { stance: 'normal' as const, cmd: { kind: 'rest' as const } }])), ...given };
 }
 
 /** 원하는 무리를 지금 층에 세운다 */

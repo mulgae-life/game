@@ -206,6 +206,14 @@ describe('명령판의 귀띔', () => {
     expect(advice(b, u, false)).toMatch(/이름이 불렸다.*합격기만 쓰지 않으면/);
   });
 
+  it('저승 바람을 알린 턴에는 불린 사람도 남은 사람도 수비로 받으라고 한다', () => {
+    const b = named();
+    const lord = b.units.find((x) => x.mob === 'reaper')!;
+    Object.assign(lord, { plan: { kind: 'skill', skill: 'deathwind' }, tell: { text: '저승 바람', tone: 'warn' } });
+    expect(advice(b, hero(b, 'warrior'), true)).toMatch(/저승 바람이 모두에게 오니 수비로 받는다/);
+    expect(advice(b, hero(b, 'mage'), true)).toMatch(/저승 바람이 오니 수비 자세로 쉰다/);
+  });
+
   it('이름이 불린 사람이 반격 자세로 쉬면 대답한 것이 되지 않는다', () => {
     const b = named();
     expect(advice(b, hero(b, 'mage'), false)).toContain('쉬거나 반격 자세로');
@@ -1117,13 +1125,13 @@ describe('곁 사냥터의 왕과 맞설 때', () => {
       const b = stage({ heroes: ['warrior', 'rogue', 'mage', 'taoist'], mobs: [king], boss: king, level: 9, seed: seed + 1, more: { buddy: { mob, stage: 1 } } });
       for (let i = 0; i < 14 && !b.over; i++) {
         for (const u of living(b, 'ally')) for (const id of STANCE_IDS) {
-          const [f, pose] = [living(b, 'enemy')[0]!, poseSays(b, id, u)];
+          const f = living(b, 'enemy')[0]!;
           const does: Order['cmd'][] = [{ kind: 'attack', target: f.uid }, { kind: 'rest' }, ...u.slots.map((skill): Order['cmd'] => ({ kind: 'skill', skill, target: f.uid }))];
           for (const gauge of MOBS[king].rule?.kind === 'tilt' ? [-5, -4, 0, 4, 5] : [f.mem.gauge]) {
             const k = structuredClone(b);
             const boss = living(k, 'enemy')[0]!;
             if (gauge !== undefined) boss.mem.gauge = gauge;
-            for (const cmd of does) said.add([outcome(k, unitOf(k, u.uid), {}, { stance: id, cmd }), pose].filter(Boolean).join('. '));
+            for (const cmd of does) said.add(poseSays(b, id, u, outcome(k, unitOf(k, u.uid), {}, { stance: id, cmd })));
           }
         }
         resolveRound(b, chooseOrders(b, living(b, 'ally')));

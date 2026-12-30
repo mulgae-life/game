@@ -15,7 +15,7 @@ import { amass, answer, arise, avenge, buck, chorus, clad, climb, conspire, drif
 import { alone, charmed, heroAct, instead, kindle, relish, struggle, stun, thaw } from './heroes';
 import { aftermath, connive, keptIn, trapped, unscoop, windDown } from './quirks';
 import { elemOf, rackets, tinge } from './skills';
-import { around, bearer, bossUnit, buried, canAct, caught, clearStatus, fallen, flit, freeLane, has, held, hitBy, living, mobUnit, moveNo, poised, seatOf, skillNo, spend, traitOf, unitOf, weakest } from './state';
+import { around, bearer, bossUnit, buried, canAct, caught, clearStatus, fallen, flit, freeLane, has, held, hitBy, living, mobUnit, moveNo, poised, seatOf, skillNo, spend, traitOf, unitOf, warns, weakest } from './state';
 import { turnOf } from './turn';
 
 // 싸움의 시작과 한 턴의 흐름
@@ -149,6 +149,8 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
     finish(b, ev, 'flee');
     return ev;
   }
+  // 예고는 싸우는 동안 바뀌므로, 명령을 고를 때 보이던 경고를 적어 둔다
+  for (const f of living(b, 'enemy')) if (warns(f)) f.mem.warned = b.round;
   const cmds = new Map<string, Command>();
   /** 합격기에 함께 나서느라 제 차례를 쓰는 사람 */
   let partner: string | null = null;

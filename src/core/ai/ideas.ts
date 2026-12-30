@@ -24,8 +24,8 @@ export interface Idea {
   hits: { to: Unit; n: number; burst?: number; burns?: boolean; last?: number; top?: number }[];
   /** 피해 말고 얻는 것에서 치르는 값을 뺀 것 */
   gain: number;
-  /** 그 사람보다 먼저 움직여야 얻는 것. plan은 그 사람이 이미 정한 일이라, 그 일의 차례와 견준다 */
-  haste: { than: Unit; worth: number; plan?: Order }[];
+  /** 그 사람보다 먼저 움직여야 얻는 것. plan은 그 사람이 이미 정한 일이라, 그 일의 차례와 견준다. halts는 그 적이 이번 턴에 때리지 못하게 되는지다 */
+  haste: { than: Unit; worth: number; plan?: Order; halts?: boolean }[];
   /** 거는 체력 */
   paid: number;
   /** 이 일 때문에 내가 더 맞게 되는 피해 */
@@ -496,7 +496,7 @@ const CUT = 0.15;
 function addCut(v: View, i: Idea, f: Unit): void {
   if (!loaded(f)) return;
   i.cut = true;
-  i.haste.push({ than: f, worth: CUT + menace(v, f) });
+  i.haste.push({ than: f, worth: CUT + menace(v, f), halts: true });
 }
 
 function skillIdeas(v: View, id: SkillId): Idea[] {

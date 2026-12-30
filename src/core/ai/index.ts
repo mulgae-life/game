@@ -2,7 +2,7 @@ import { ARTS } from '../../data/classes';
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest, mostOf } from '../battle';
 import type { Battle, Command, Order, StanceId, Unit } from '../types';
 import { again, biters, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
@@ -18,8 +18,8 @@ const REST: Order = { stance: 'guard', cmd: { kind: 'rest' } };
 
 // 적의 예고 가운데 셈으로 재지 않고 따로 챙기는 것
 
-/** 이름이 불렸고, 대답하면 위험한지. 동료는 언제나 조용히 넘긴다. 자동으로 싸우는 주인공은 한 번 대답해 본 뒤에야 안다 */
-const hushed = (b: Battle, u: Unit): boolean => called(b, u) && (u.uid !== 'me' || (u.mem.named ?? 0) >= NAMED_MAX - 2);
+/** 이름이 불렸고, 대답하면 위험한지. 맡긴 사람은 언제나 조용히 넘긴다. 자동으로 싸우는 주인공은 한 번 대답해 본 뒤에야 안다 */
+const hushed = (b: Battle, u: Unit, auto: boolean): boolean => called(b, u) && (!auto || u.uid !== 'me' || (u.mem.named ?? 0) >= NAMED_MAX - 2);
 
 /** 나와 씨름하려는 적이 있으면 잡을 자세. 몸이 쏠린 쪽은 두 번에 한 번만 알아본다. 사람이 보고 고르는 보람을 남긴다 */
 function leanOf(v: View): StanceId | null {
@@ -105,7 +105,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   let struck = 0;
   /** 가까이서 치느라 잃을 체력. 값어치는 blowWorth가 이미 뺐으므로 쓰러질 위험에만 넣는다 */
   let toll = 0;
-  /** 먼저 쓰러뜨려 이번 턴에 때리지 못하게 될 적과 그 확률 */
+  /** 먼저 쓰러뜨리거나 기를 끊어 이번 턴에 때리지 못하게 될 적과 그 확률 */
   const spare = new Map<string, number>();
   const felled = new Set<string>();
   if (stance === 'counter') {
@@ -147,7 +147,12 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   n += courtWorth(v, order, struck) - dozeCost(v, order) + lullWorth(v, i, stance) + shoveWorth(v, i, stance) + poseWorth(v, stance) + giftWorth(v, i, order);
   // 뱀의 기운은 맹공으로 칠 때 독을 남기거나, 남아 있던 독을 한 번 더 듣게 한다
   if (i.cmd.kind === 'attack' && mark && i.hits.some((h) => h.n > 0)) n += harmWorth(v, Math.min(mark.hp, fangOf(v.turn, v.me, atTurn(v, mark), stance)));
-  for (const h of i.haste) n += h.worth * sooner(v, stance, i.cmd, h.than, h.plan);
+  for (const h of i.haste) {
+    const odds = sooner(v, stance, i.cmd, h.than, h.plan);
+    n += h.worth * odds;
+    // 기를 끊긴 적은 이번 턴에 때리지 못하므로 쓰러질 위험에서도 뺀다
+    if (h.halts) spare.set(h.than.uid, Math.max(odds, spare.get(h.than.uid) ?? 0));
+  }
   // 버티는 것은 이번 턴에 받을 것까지 모두 받은 몸으로 셈한다
   const hp = unitOf(v.b, v.me.uid).hp - i.paid;
   if (dealt > 0 && i.back > 0) n += hpWorth(v, v.me, hp, Math.min(v.me.maxHp, hp + dealt * i.back));
@@ -158,7 +163,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   // 준 피해의 얼마를 뒤늦게 한 번 더 입히는 노리개가 있다
   n += harmWorth(v, dealt * (charmOf(v.me)?.lags ?? 0));
   const [brace, calm] = [braceOf(v.me, readAs(v.b, stance)), i.still ? 1 - (charmOf(v.me)?.still ?? 0) : 1];
-  const take = taking(brace, calm * swell);
+  const take = taking(brace, calm * swell, mostOf(v.b, v.me, stance));
   const draws = (i.draws + stung(v, order) + bucked(v, i, stance)) * brace * calm;
   // 불을 보고 달려드는 것이나 되받아치는 것에 곧바로 쓰러질 일은 하지 않는다
   if (draws >= hp) return -Infinity;
@@ -277,7 +282,7 @@ const before = (b: Battle, u: Unit, given: Orders, { stance, cmd }: Order): stri
   [...(living(b, 'enemy').some((f) => traitOf(f)?.id === 'probe') ? [stance === 'normal'] : []), ...Object.entries(given).filter(([uid, o]) => turnOf(b, unitOf(b, uid), o.stance, o.cmd) > turnOf(b, u, stance, cmd)).map(([uid]) => uid), ...living(b, 'enemy').filter((f) => traitOf(f)?.id === 'dart').map((f) => leads(b, u, stance, cmd, f).toFixed(1))].join();
 
 function decide(b: Battle, u: Unit, given: Orders, { lead, bag, auto }: { lead: boolean; bag: boolean; auto: boolean }, free: readonly Unit[]): Order {
-  if (hushed(b, u)) return quiet(b, u);
+  if (hushed(b, u, auto)) return quiet(b, u);
   if (!canAct(u) || has(u, 'charm') || living(b, 'enemy').length === 0) return REST;
   const v = survey(b, u, given, free, auto);
   // 합격기의 짝은 함께 나서므로 자세만 고른다. 명령은 쉬기로 채우지만 쉬는 것은 아니다
@@ -333,8 +338,8 @@ export function soften(b: Battle, orders: Orders): Orders {
   }));
 }
 
-/** 이미 정한 명령을 보고 나머지 사람의 명령을 함께 고른다. lead는 합격기까지 맡고, 가방은 손이 큰 사람이 있으면 그 사람이 맡는다 */
-export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: Unit | null = null): Orders {
+/** 이미 정한 명령을 보고 나머지 사람의 명령을 함께 고른다. 스스로 나서는 자동에서는 lead가 있다. full을 끄면 합격기와 가방은 사람이 쓰게 남겨 두고, 자세도 보통과 수비만 잡는다. lead는 합격기까지 맡고, 가방은 손이 큰 사람이 있으면 그 사람이 맡는다 */
+export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: Unit | null = null, full = true): Orders {
   const plan: Orders = { ...given };
   const others = (u: Unit): string => JSON.stringify(without(plan, u.uid));
   /** 저마다 고를 때 본 남의 명령 */
@@ -342,7 +347,7 @@ export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: U
   const keeper = lead && (who.find((u) => u.arts.includes('bighand') && canAct(u) && !has(u, 'charm')) ?? lead);
   const choose = (u: Unit, free: readonly Unit[]): void => {
     known.set(u.uid, others(u));
-    plan[u.uid] = decide(b, u, without(plan, u.uid), { lead: u === lead, bag: u === keeper, auto: lead !== null }, free);
+    plan[u.uid] = decide(b, u, without(plan, u.uid), { lead: full && u === lead, bag: full && u === keeper, auto: lead !== null }, free);
   };
   // 혼자 고를 때는 다시 볼 것이 없다
   for (let pass = who.length > 1 ? 0 : PASSES - 1; pass < PASSES; pass++) {
@@ -351,8 +356,12 @@ export function chooseOrders(b: Battle, who: Unit[], given: Orders = {}, lead: U
   }
   // 뒷사람이 명령을 고쳤으면, 옛 명령을 믿고 고른 사람은 다시 고른다
   for (const u of who) if (known.get(u.uid) !== others(u)) choose(u, []);
-  return Object.fromEntries(who.map((u) => [u.uid, plan[u.uid]!]));
+  const plain = (o: Order): Order => (full || o.stance === 'guard' ? o : { ...o, stance: 'normal' });
+  return Object.fromEntries(who.map((u) => [u.uid, plain(plan[u.uid]!)]));
 }
+
+/** 자동 전투의 명령. 주인과 왕 앞에서 합격기와 가방과 모든 자세까지 맡기는 것은 이야기 난이도뿐이다 */
+export const autoOrders = (b: Battle, able: Unit[]): Orders => chooseOrders(b, able, {}, able[0], b.boss === null || b.difficulty === 'story');
 
 /** 지휘하지 않을 때, 이미 정한 명령을 보고 나머지 동료가 스스로 할 일 */
 export const followOrders = (b: Battle, given: Orders): Orders => chooseOrders(b, living(b, 'ally').filter((u) => canAct(u) && !has(u, 'charm') && !given[u.uid]), given);

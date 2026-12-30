@@ -2,7 +2,7 @@ import { it } from 'vitest';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { FLOORS, REGIONS, REGION_IDS, densIn, firstFloor } from '../src/data/floors';
-import { autoAll, noviceAll } from './play';
+import { autoNow, noviceAll } from './play';
 import { living, resolveRound } from '../src/core/battle';
 import { gearGain } from '../src/core/loot';
 import { buy, canRank, forge, forgeLimit, forgePrice, rankUp, restAtInn, sellAcorns } from '../src/core/market';
@@ -31,7 +31,7 @@ const BUILD = Number(env.VITE_SIM_BUILD ?? 0);
 /** 하지 않고 넘어가는 준비. build, charm, forge, rank, goods, pray, note 가운데 쉼표로 이어 적는다. build를 적으면 주인공이 처음 배운 기술 넷을 끝까지 쓴다 */
 const SKIP = new Set((env.VITE_SIM_SKIP ?? '').split(',').filter(Boolean));
 /** 주인공을 모는 사람. novice는 예고를 읽지 않는다. 많이 다친 사람을 고치고, 그 밖에는 합격기와 센 기술만 쓴다 */
-const ordersOf = env.VITE_SIM_HERO === 'novice' ? noviceAll : autoAll;
+const ordersOf = env.VITE_SIM_HERO === 'novice' ? noviceAll : autoNow;
 
 interface Tally {
   fights: number;

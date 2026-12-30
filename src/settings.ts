@@ -7,8 +7,8 @@ export interface Settings {
   sfx: number;
   /** 한꺼번에 끄기. 크기는 그대로 둔다 */
   mute: boolean;
-  /** 동료에게도 직접 명령한다 */
-  command: boolean;
+  /** 동료에게도 직접 명령한다. 처음에는 꺼 둔 채 다른 이름으로 저장했다. 그 값은 이어받지 않는다 */
+  lead: boolean;
   /** 전투를 두 배 빠르게 */
   fast: boolean;
   /** 화면이 흔들릴 때 휴대폰도 떨게 한다 */
@@ -23,7 +23,7 @@ export interface Settings {
 
 const KEY = 'last-night:settings';
 
-const DEFAULTS: Settings = { music: 0.7, sfx: 0.8, mute: false, command: false, fast: false, buzz: true, calm: null, big: false, righty: false };
+const DEFAULTS: Settings = { music: 0.7, sfx: 0.8, mute: false, lead: true, fast: false, buzz: true, calm: null, big: false, righty: false };
 
 const share = (x: unknown, or: number): number => (typeof x === 'number' && x >= 0 && x <= 1 ? x : or);
 const flag = (x: unknown, or: boolean): boolean => (typeof x === 'boolean' ? x : or);
@@ -39,7 +39,7 @@ export function loadSettings(): Settings {
   const d = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   return {
     music: share(d.music, DEFAULTS.music), sfx: share(d.sfx, DEFAULTS.sfx), mute: flag(d.mute, DEFAULTS.mute),
-    command: flag(d.command, DEFAULTS.command), fast: flag(d.fast, DEFAULTS.fast), buzz: flag(d.buzz, DEFAULTS.buzz), calm: typeof d.calm === 'boolean' ? d.calm : DEFAULTS.calm,
+    lead: flag(d.lead, DEFAULTS.lead), fast: flag(d.fast, DEFAULTS.fast), buzz: flag(d.buzz, DEFAULTS.buzz), calm: typeof d.calm === 'boolean' ? d.calm : DEFAULTS.calm,
     big: flag(d.big, DEFAULTS.big), righty: flag(d.righty, DEFAULTS.righty),
   };
 }

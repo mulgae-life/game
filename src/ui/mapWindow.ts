@@ -1,5 +1,5 @@
 import { caveOpen, gatesOf } from '../core/cave';
-import { adviseOf } from '../core/market';
+import { adviseOf, lordAdvise } from '../core/market';
 import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, ringAt, type Run } from '../core/run';
 import { talesOn } from '../core/tales';
 import type { DenId, RegionId, RingId } from '../core/types';
@@ -145,7 +145,7 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
         const wild = lands.filter((id) => id !== here && densOf(id).some((d) => !beaten(run, d)));
         info.replaceChildren(
           el('p', 'map-name', el('b', '', r.name), el('span', '', `권장 ${adviseOf(run, here)}레벨`)),
-          el('p', 'gear-sub', `${beaten(run, here) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${MOBS[r.boss].name}`}. 쪽지 ${got}/${notes.length}`),
+          el('p', 'gear-sub', `${beaten(run, here) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${josa(MOBS[r.boss].name, '은', '는')} ${lordAdvise(run, here)}레벨에 맞설 만하다`}. 쪽지 ${got}/${notes.length}`),
           roads.length > 0 ? el('div', 'roads', ...roads) : el('p', 'gear-sub', `${REGIONS[REGION_IDS[r.tier - 1]!].name}의 주인을 이기면 문이 열린다.`),
           ...(dens.length > 0
             ? [el('h3', 'sub-title', '둘레의 사냥터', el('small', '', `이긴 왕 ${downs(dens)}`)), el('div', 'dens', ...dens.map(den))]

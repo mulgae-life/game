@@ -1,3 +1,4 @@
+import { MOB_SKILLS } from '../../../data/skills';
 import { shuffle, weighted } from '../../rng';
 import type { Battle, BattleEvent, Command, MobSkillId, StatusId, Unit } from '../../types';
 import { fall, rouse } from '../damage';
@@ -42,16 +43,17 @@ function write(b: Battle, ev: BattleEvent[], boss: Unit, u: Unit): void {
 export const reaper: BossRule = {
   plan(b, _ev, u) {
     takeStance(b, u);
-    const skill = weighted<MobSkillId>(b.rng, { rope: 5, deathwind: 3 });
+    // 붓을 놓은 동안에는 아무것도 하지 않는다. 두 번 참은 값이다
     if (has(u, 'broken')) {
-      intend(u, skill, undefined, { text: '붓을 놓았다', tone: 'info' });
+      Object.assign(u, { plan: { kind: 'idle' }, tell: { text: '붓을 놓았다', tone: 'info' } });
       return;
     }
+    const skill = weighted<MobSkillId>(b.rng, { rope: 5, deathwind: 3 });
     const names = ratio(u) <= 0.4 ? 2 : 1;
     // 같은 사람을 거듭 부르지 않는다. 혼자 남았으면 한 턴 걸러 부른다
     const pool = shuffle(b.rng, living(b, 'ally').filter((x) => x.mem.called !== b.round - 1)).slice(0, names);
     for (const x of pool) x.mem.called = b.round;
-    intend(u, skill, undefined, pool.length > 0 ? { text: `"${pool.map((x) => x.name).join(', ')}"`, tone: 'warn', target: pool[0]!.uid } : { text: '명부를 넘긴다', tone: 'info' });
+    intend(u, skill, undefined, pool.length > 0 ? { text: `"${pool.map((x) => x.name).join(', ')}" ${MOB_SKILLS[skill].name}`, tone: 'warn' } : { text: MOB_SKILLS[skill].name, tone: 'warn' });
   },
 
   act: foeAct,

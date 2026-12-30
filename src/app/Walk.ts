@@ -6,7 +6,7 @@ import { leftIn, prizeOf } from '../core/room';
 import {
   PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, heed, honorOf, joinMate, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
-import { apart, dawned, errandOf, foeAhead, headsOf, lordAhead, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
+import { apart, dawned, errandOf, foeAhead, headsOf, homeward, lordAhead, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
 import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
@@ -254,7 +254,7 @@ export class Walk implements FieldHooks {
     const { run, stage } = this.h;
     if (caveOf(run) > 0) return this.lead();
     if (run.place === 'field') {
-      const done = beaten(run, regionOf(run).id);
+      const done = homeward(run);
       const shrine = run.field.props.find((p) => p.kind === 'shrine0');
       if (done && shrine) return stage.field.head(shrine, true);
       const boss = done ? undefined : run.field.groups.find((g) => g.boss);
@@ -585,7 +585,8 @@ export class Walk implements FieldHooks {
       stage.field.sync();
       sound.jingle('join');
       this.h.refresh();
-      await mateWindow(run, mate);
+      const lead = await mateWindow(run, mate);
+      if (lead !== undefined) this.h.lead(lead);
       shell.log.add(`${josa(mate.name, '이', '가')} 함께 간다`, 'gold');
       if (run.party.length === 2) shell.log.add('작은 지도의 노란 점이 안쪽으로 가는 문이다. 왼쪽 위의 할 일을 눌러도 걸어간다.');
       this.settle();
@@ -635,7 +636,7 @@ export class Walk implements FieldHooks {
       const rested = pray(run);
       if (rested) stage.field.bless('heal');
       this.h.refresh();
-      if ((await shrineWindow(rested, caveOf(run) === 0 && beaten(run, regionOf(run).id))) === 'town') await this.home();
+      if ((await shrineWindow(rested, caveOf(run) === 0 && homeward(run))) === 'town') await this.home();
     });
   }
 

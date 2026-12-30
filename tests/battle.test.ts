@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTERS, blockedBy, counterPower, forecast, living, plainDamage, resolveRound, startBattle, unitOf } from '../src/core/battle';
-import { chooseOrders } from '../src/core/ai';
+import { autoOrders, chooseOrders } from '../src/core/ai';
 import { knownSkills, makeHero, suggest, wayFlag } from '../src/core/party';
 import { chance, int, makeRng, pick, shuffle, type Rng } from '../src/core/rng';
 import { CLASS_IDS, SLOTS } from '../src/data/classes';
 import { DIFFICULTY_IDS } from '../src/data/difficulty';
 import { FLOORS, REGIONS } from '../src/data/floors';
-import { CHARMS } from '../src/data/gear';
+import { CHARMS, type CharmDef } from '../src/data/gear';
 import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
 import { comboOf, SKILLS, STANCE_IDS, STANCES } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
@@ -27,6 +27,8 @@ function dummy(b: Battle, hp = 100000): void {
   for (const u of living(b, 'enemy')) Object.assign(u, { hp, maxHp: hp, atk: 0, evade: 0, stance: 'normal', plan: { kind: 'attack' }, def: 0 });
   for (const u of living(b, 'ally')) Object.assign(u, { crit: 0 });
 }
+/** 막아도 뚫는 몹 */
+const PIERCER = (Object.keys(MOBS) as MobId[]).find((id) => MOBS[id].trait?.id === 'pierce')!;
 const dealt = (ev: BattleEvent[], uid: string): number[] => ev.flatMap((e) => (e.t === 'damage' && e.uid === uid ? [e.amount] : []));
 
 describe('체력을 깎아 치는 기술', () => {
@@ -101,6 +103,38 @@ describe('줄과 자세', () => {
     const [front, back] = [dealt(ev, foe(b, 0).uid)[0]!, dealt(ev, foe(b, 1).uid)[0]!];
     expect(back).toBeGreaterThan(0);
     expect(front).toBeGreaterThan(back);
+  });
+
+  it('경고를 띄운 적의 기술을 수비로 받으면 한 대가 최대 체력의 정해진 몫을 넘지 못한다. 다른 자세, 경고가 없는 적, 뚫는 적에게는 듣지 않는다', () => {
+    const struck = (stance: StanceId, share: number, tone: 'warn' | 'info' = 'warn', mob: MobId = 'rat', charm: CharmId | null = null): { max: number; took: number; down: boolean } => {
+      const b = setup(['mage'], [mob]);
+      const u = ally(b, 'mage');
+      Object.assign(u, { hp: Math.round(u.maxHp * share), evade: 0, charm });
+      Object.assign(foe(b), { atk: u.maxHp * 50, stance: 'normal', plan: { kind: 'skill', skill: 'needles' }, tell: { text: '바늘', tone } });
+      const ev = resolveRound(b, { mage: order({ kind: 'rest' }, stance) });
+      return { max: u.maxHp, took: dealt(ev, 'mage')[0]!, down: ev.some((e) => e.t === 'down' && e.uid === 'mage') };
+    };
+    const held = struck('guard', 1);
+    expect(held.down).toBe(false);
+    expect(held.took).toBeLessThanOrEqual(held.max * STANCES.guard.holds!);
+    expect(struck('normal', 1).down).toBe(true);
+    expect(struck('guard', 1, 'info').down).toBe(true);
+    expect(struck('guard', 1, 'warn', PIERCER).down).toBe(true);
+    // 피해를 미루는 노리개를 달면 미룬 몫까지 더해서 그 한계다
+    const late = (Object.keys(CHARMS) as CharmId[]).find((id) => (CHARMS[id] as CharmDef).defers)!;
+    const put = struck('guard', 1, 'warn', 'rat', late);
+    expect(put.took).toBeLessThanOrEqual(put.max * STANCES.guard.holds! * (1 - (CHARMS[late] as CharmDef).defers!));
+    // 이미 다친 사람까지 살려 주지는 않는다
+    expect(struck('guard', STANCES.guard.holds! - 0.1).down).toBe(true);
+  });
+
+  it('막아야만 사는 주황 예고 앞에서는 동료가 수비를 잡는다', () => {
+    const b = setup(['mage'], ['rat']);
+    const u = ally(b, 'mage');
+    Object.assign(foe(b), { hp: 1_000_000, maxHp: 1_000_000, atk: u.maxHp * 50, stance: 'normal', plan: { kind: 'skill', skill: 'needles' }, tell: { text: '바늘', tone: 'warn' } });
+    const o = chooseOrders(b, [u]);
+    expect(o.mage!.stance).toBe('guard');
+    expect(resolveRound(b, o).some((e) => e.t === 'down' && e.uid === 'mage')).toBe(false);
   });
 
   it('맹공은 더 때리고 수비는 덜 맞는다', () => {
@@ -236,6 +270,22 @@ describe('상태와 보조', () => {
     expect(cmd.kind === 'skill' && SKILLS[cmd.skill].hpCost).toBeFalsy();
   });
 
+  it('새 기술은 늦어도 세 번째 쓸 때 첫 경지에 오르고, 그 뒤로는 정해진 때가 없다', () => {
+    const uses = (lv: number): number[] => Array.from({ length: 60 }, (_, seed) => {
+      const b = setup(['mage'], ['rat'], 9, seed + 1);
+      dummy(b);
+      const u = ally(b, 'mage');
+      u.mastery.fire = { lv, tries: 0 };
+      for (let n = 1; ; n++) {
+        Object.assign(u, { mp: u.maxMp, cooldown: {} });
+        resolveRound(b, { mage: order({ kind: 'skill', skill: 'fire', target: foe(b).uid }) });
+        if (u.mastery.fire!.lv > lv) return n;
+      }
+    });
+    expect(Math.max(...uses(1))).toBe(3);
+    expect(Math.max(...uses(2))).toBeGreaterThan(3);
+  });
+
   it('마력이 들지 않는 운기는 숙련될수록 체력을 덜 쓴다', () => {
     const cost = (lv: number): number => {
       const b = setup(['mage'], ['rat']);
@@ -307,6 +357,26 @@ describe('상태와 보조', () => {
     expect(blockedBy(walled, ally(walled, 'rogue'), 'drain')).toMatch(/닿는 적/);
     foe(walled).hp = 0;
     expect(blockedBy(walled, ally(walled, 'rogue'), 'drain')).toBeNull();
+  });
+});
+
+describe('자동 전투가 남겨 두는 것', () => {
+  it('주인과 왕 앞에서만 합격기와 가방을 쓰지 않고, 보통과 수비 자세만 잡는다', () => {
+    const seen = { story: new Set<string>(), pack: new Set<string>(), lord: new Set<string>() };
+    for (const kind of ['story', 'pack', 'lord'] as const) for (let seed = 1; seed <= 12; seed++) {
+      const b = setup(['warrior', 'rogue', 'mage', 'taoist'], ['tusk'], 9, seed, kind === 'pack' ? null : 'tusk');
+      Object.assign(b, { difficulty: kind === 'story' ? 'story' : 'normal' });
+      Object.assign(foe(b), { hp: 60000, maxHp: 60000 });
+      while (!b.over && b.round < 14) {
+        const team = living(b, 'ally');
+        const orders = autoOrders(b, team);
+        for (const o of Object.values(orders)) seen[kind].add(o.stance).add(o.cmd.kind);
+        resolveRound(b, orders);
+      }
+    }
+    expect([...seen.lord].filter((x) => ['combo', 'item', 'assault', 'first', 'counter'].includes(x))).toEqual([]);
+    expect([...seen.lord]).toEqual(expect.arrayContaining(['normal', 'guard', 'skill']));
+    for (const free of [seen.story, seen.pack]) expect([...free]).toEqual(expect.arrayContaining(['combo', 'item', 'assault']));
   });
 });
 

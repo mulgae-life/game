@@ -25,7 +25,8 @@ export interface Pointer {
   mark(uid: string | null): void;
 }
 
-export type Answer = { kind: 'order'; order: Order } | { kind: 'undo' } | { kind: 'auto' };
+/** leave는 이번 턴의 남은 사람을 스스로 하게 두는 것 */
+export type Answer = { kind: 'order'; order: Order } | { kind: 'undo' } | { kind: 'leave' } | { kind: 'auto' };
 
 export interface Switches {
   /** 동료에게도 직접 명령한다 */
@@ -89,7 +90,7 @@ export class BattlePanel {
   private readonly stances = el('div', { class: 'stances', attrs: { role: 'group', 'aria-label': '자세' } });
   private readonly actions = el('div', { class: 'actions', attrs: { role: 'group', 'aria-label': '명령' } });
   private readonly record = el('div', 'record');
-  private readonly keys: Record<'bag' | 'rest' | 'flee' | 'info' | keyof Switches, HTMLButtonElement>;
+  private readonly keys: Record<'leave' | 'bag' | 'rest' | 'flee' | 'info' | keyof Switches, HTMLButtonElement>;
   /** 도망 단추의 그림과 글. 동료 차례에는 무르기가 된다 */
   private readonly away = el('span', 'away');
   private readonly lastStance = new Map<string, StanceId>();
@@ -123,6 +124,7 @@ export class BattlePanel {
   ) {
     const tool = (key: string, face: Child[], go: () => void): HTMLButtonElement => button([keycap(key), ...face], go, 'tile');
     this.keys = {
+      leave: tool('G', [icon('cmd_leave'), '맡기기'], () => this.finish({ kind: 'leave' })),
       bag: tool('B', [icon('cmd_item'), '가방'], () => this.flipPage('bag')),
       rest: tool('Z', [icon('cmd_rest'), '쉬기'], () => this.choose({ kind: 'rest' })),
       flee: tool('X', [this.away], () => (this.turn?.undo ? this.finish({ kind: 'undo' }) : this.choose({ kind: 'flee' }))),
@@ -131,9 +133,9 @@ export class BattlePanel {
       fast: tool('F', [icon('cmd_fast'), '배속'], () => this.flip('fast')),
       info: tool('H', [icon('mn_guide'), '정보'], onInfo),
     };
-    const { bag, rest, flee, command, auto, fast, info } = this.keys;
+    const { leave, bag, rest, flee, command, auto, fast, info } = this.keys;
     info.dataset.sound = 'none';
-    this.tools = el('div', { class: 'tools', attrs: { role: 'group', 'aria-label': '다른 명령' } }, bag, rest, flee);
+    this.tools = el('div', { class: 'tools', attrs: { role: 'group', 'aria-label': '다른 명령' } }, leave, bag, rest, flee);
     this.modes = el('div', { class: 'modes', attrs: { role: 'group', 'aria-label': '싸우는 방식' } }, command, auto, fast, info);
     this.root = el('div', 'fight', this.info, this.stances, this.actions, this.record, this.tools);
     this.watch();
@@ -159,13 +161,16 @@ export class BattlePanel {
 
   /** 아무것도 고르지 않았을 때의 명령. 때릴 수 있는 적이 없으면 쉰다 */
   private usual(): Action {
-    const { b, u, soon } = this.turn!;
+    const { b, u, soon, links, undo } = this.turn!;
     // 이름이 불린 사람은 가만히 있어야 한다. 자세만 바꾸고 그대로 실행해도 대답이 되지 않게 한다
     if (called(b, u)) return { kind: 'rest' };
     // 도사는 위험한 동료부터 살리고, 주술사는 몸으로 때려서는 이길 수 없으므로 술법을 먼저 권한다
     const best = urge(soon.b, u);
     if (best && SKILLS[best].mend) return { kind: 'skill', skill: best };
     if (this.lured(u)) return { kind: 'rest' };
+    // 동료 차례에는 권하는 기술을 골라 두어 그대로 넘겨도 되게 한다. 모두 거는 필살기는 직접 고르게 둔다
+    const tip = undo ? [best, ...links.map((l) => l.skill)].find((id) => id && !SKILLS[id].finisher && this.blocked({ kind: 'skill', skill: id }) === null) : null;
+    if (tip) return { kind: 'skill', skill: tip };
     const first = u.cls === 'mage' ? bolt(b, u) : null;
     return first ? { kind: 'skill', skill: first } : this.plain();
   }
@@ -233,6 +238,7 @@ export class BattlePanel {
     else if (!this.turn) return false;
     else if (k === 'escape' || k === 'backspace') return this.stepBack();
     else if (k === 'z') this.choose({ kind: 'rest' });
+    else if (k === 'g' && !this.keys.leave.hidden) this.finish({ kind: 'leave' });
     else if (k === 'x') this.keys.flee.click();
     else if (k >= '1' && k <= '5') this.actions.querySelectorAll('button')[Number(k) - 1]?.click();
     else if ('qwert'.includes(k) && k.length === 1) this.setStance(STANCE_IDS['qwert'.indexOf(k)]!);
@@ -496,7 +502,7 @@ export class BattlePanel {
     this.lastStance.set(t.u.uid, id);
     Object.assign(t, foreseen(t.b, t.u, t.given, id));
     this.draw();
-    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain([outcome(t.b, t.u, this.crew(), this.orderFor(this.aimed ?? '')), poseSays(t.b, id, t.u)].filter(Boolean).join('. ')));
+    this.info.replaceChildren(el('p', 'info-head', el('b', '', STANCES[id].name), this.sum()), explain(poseSays(t.b, id, t.u, outcome(t.b, t.u, this.crew(), this.orderFor(this.aimed ?? '')))));
   }
 
   private commit(target: string): void {
@@ -835,7 +841,8 @@ export class BattlePanel {
   drawTools(): void {
     const on = this.turn !== null;
     const t = this.keys;
-    for (const b of [t.bag, t.rest, t.flee]) b.disabled = !on;
+    for (const b of [t.leave, t.bag, t.rest, t.flee]) b.disabled = !on;
+    t.leave.hidden = !this.switches.command;
     this.away.replaceChildren(...(this.turn?.undo ? [icon('cmd_undo'), '무르기'] : [icon('cmd_flee'), this.yard ? '그만' : '도망']));
     t.bag.setAttribute('aria-pressed', String(on && this.page === 'bag'));
     t.rest.setAttribute('aria-pressed', String(on && this.action.kind === 'rest'));

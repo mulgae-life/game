@@ -1,6 +1,7 @@
 import { CHEERS, HELP_LINES } from '../../../data/lines';
 import { guestOf } from '../../../data/story/guests';
 import { AID_FROM, NOTES, noteOf } from '../../../data/story/notes';
+import { MOB_SKILLS } from '../../../data/skills';
 import { CLERK } from '../../../data/town';
 import { int, pick, weighted } from '../../rng';
 import type { Battle, BattleEvent, MobSkillId, Unit } from '../../types';
@@ -92,6 +93,10 @@ function answered(b: Battle, u: Unit): boolean {
   return all.some((x) => x.uid === p.target && braced(x));
 }
 
+/** 여느 턴에 할 일. 모두에게 쏟아지는 바늘은 미리 보여 막을 틈을 준다 */
+const foretell = (u: Unit, skill: MobSkillId): void =>
+  intend(u, skill, undefined, skill === 'devour' ? { text: '쇠 냄새를 맡는다', tone: 'info' } : skill === 'needles' ? { text: MOB_SKILLS.needles.name, tone: 'warn' } : null);
+
 /**
  * 불가살이. 두 판으로 싸운다.
  * 첫 판은 상처가 턴마다 아물어 이길 수 없고, 쇠껍질이 떨어져 나간 뒤에 진짜 싸움이 시작된다.
@@ -117,7 +122,7 @@ export const bulgasari: BossRule = {
     if (!mended(u)) {
       if (b.round === HEAT) brew(u, 'inferno', undefined, '몸이 달아오른다');
       else if (b.round > CONFESS) aim(b, u);
-      else intend(u, weighted<MobSkillId>(b.rng, { trample: 4, needles: 3, devour: 3 }));
+      else foretell(u, weighted<MobSkillId>(b.rng, { trample: 4, needles: 3, devour: 3 }));
       return;
     }
     if (tick(u) >= (u.mem.last ? 3 : 4)) {
@@ -127,7 +132,7 @@ export const bulgasari: BossRule = {
     }
     const skill = weighted<MobSkillId>(b.rng, { trample: 4, needles: 3, devour: 2 });
     if (skill === 'trample') aim(b, u);
-    else intend(u, skill, undefined, skill === 'devour' ? { text: '쇠 냄새를 맡는다', tone: 'info' } : null);
+    else foretell(u, skill);
   },
 
   act(b, ev, u) {

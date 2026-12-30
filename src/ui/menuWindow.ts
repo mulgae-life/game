@@ -60,11 +60,12 @@ function settingRows(s: Settings, onChange: () => void, redraw: () => void): HTM
     onChange();
     redraw();
   };
-  const flip = (key: 'mute' | 'big' | 'righty' | 'buzz') => put(() => (s[key] = !s[key]));
+  const flip = (key: 'mute' | 'lead' | 'big' | 'righty' | 'buzz') => put(() => (s[key] = !s[key]));
   return [
     slider('음악', s.music, (v) => { s.music = v; onChange(); }, () => {}),
     slider('효과음', s.sfx, (v) => { s.sfx = v; onChange(); }, () => uiSound('coin')),
     toggle('소리 모두 끄기', '크기는 그대로 두고 잠깐 끈다', s.mute, flip('mute')),
+    toggle('동료를 직접 지휘', '끄면 동료는 스스로 싸운다', s.lead, flip('lead')),
     toggle('글자 크게', '그림은 두고 글자만 키운다', s.big, flip('big')),
     toggle('차분한 화면', '흔들림과 번쩍임을 줄인다', isCalm(s), put(() => (s.calm = !isCalm(s)))),
     // 차분한 화면에서는 흔들리지 않으므로 떨지도 않는다

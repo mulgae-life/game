@@ -1,6 +1,6 @@
 import { caveOpen, kingsFor } from '../../core/cave';
 import { PEDDLER_MARKUP } from '../../core/market';
-import { TOLL, beaten, count, knownRegions } from '../../core/run';
+import { beaten, count, knownRegions } from '../../core/run';
 import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
 import { RINGS } from '../../data/dens';
@@ -12,6 +12,7 @@ import { NOTES } from '../../data/story/notes';
 import { WISH } from '../../data/wishes';
 import { MARKS } from '../Minimap';
 import { josa } from '../words';
+import { tollSays } from './basics';
 import { head, percent, say, type Block, type Chapter, type Entry, type Reader } from './block';
 import { around, crowdOf, lure, ringed } from './beasts';
 
@@ -92,7 +93,7 @@ const cave = ({ run }: Reader): Block[] | null => {
         ['쉬는 층', `${CAVE.rest}층, ${CAVE.stretch + CAVE.rest}층처럼 ${CAVE.stretch}층마다 하나씩 있다. 적이 없고 서낭당과 돌탑, 떠돌이 장수가 있다. 여기까지 내려가면 다음에는 이 층부터 내려간다.`],
         ['호랑이', `${CAVE.stretch}층마다 기다린다. 이기면 ${josa(ITEMS.ginseng.name, '을', '를')} 얻고 ${RARITY[3].name} 장비 셋 가운데 하나를 고른다. 다음부터 그 아래층에서 시작한다.${run.difficulty === 'spicy' ? '' : ' 거듭 지면 호랑이도 조금씩 지친다.'}`],
         ['동아줄', '층마다 내려와 있다. 잡으면 잃는 것 없이 마을로 올라간다.'],
-        ['쓰러지면', `${run.difficulty === 'story' ? '같은 층' : '굴 밖'}에서 눈을 뜬다. 가진 돈의 ${percent(TOLL)}를 잃고, 장비와 경험은 그대로다.`],
+        ['쓰러지면', `${run.difficulty === 'story' ? '같은 층' : '굴 밖'}에서 눈을 뜬다. ${tollSays(run)}, 장비와 경험은 그대로다.`],
       ],
     },
   ];

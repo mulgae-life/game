@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest } from '../battle';
+import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest, mostOf, warns } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -43,6 +43,8 @@ interface Threat {
   near: boolean;
   /** 자세를 뚫는다. 막아도 덜 다치지 않는다 */
   pierces: boolean;
+  /** 주황 예고를 띄운 적의 기술이다. 수비로 받으면 한 대가 넘지 못하는 몫이 있다 */
+  warned: boolean;
   /** 정해진 만큼 잃는다. 자세를 타지 않고, 그것으로 쓰러지지도 않는다 */
   flat?: boolean;
 }
@@ -112,8 +114,10 @@ export const wiped = (to: Unit): boolean => charmOf(to)?.blots === true && !to.s
 /** 이 적이 이 사람을 이 힘으로 때리는 타격 하나. s가 없으면 기본 공격이고, odds는 이 사람을 때릴 확률이다 */
 function blowAt(b: Battle, f: Unit, to: Unit, s: MobSkillDef | null, power: number, odds: number, wide: boolean): Threat {
   const lands = has(to, 'vajra') || (s !== null && wiped(to)) ? 0 : 1 - missOf(f, to);
-  const n = plainDamage(b, seen(f), { ...to, mem: { ...to.mem, shell: 0 } }, f.atk * power, { kind: s ? 'skill' : 'hit', elem: s?.elem }) * critMean(f);
-  return { from: f.uid, to: to.uid, odds, lands, blow: n, amount: n * odds * lands, wide, near: !s || s.reach === 'near', pierces: pierces(f) };
+  const warned = s !== null && warns(f);
+  const plain = plainDamage(b, seen(f), { ...to, mem: { ...to.mem, shell: 0 } }, f.atk * power, { kind: s ? 'skill' : 'hit', elem: s?.elem }) * critMean(f);
+  const n = warned && !pierces(f) ? Math.min(plain, mostOf(b, to)) : plain;
+  return { from: f.uid, to: to.uid, odds, lands, blow: n, amount: n * odds * lands, wide, near: !s || s.reach === 'near', pierces: pierces(f), warned };
 }
 /** 이 적이 이번 턴에 누구를 얼마나 때릴지. chance는 쓰러지기 전에 움직일 확률이다. 껍데기를 두른 사람은 shelled로 따로 깎는다 */
 function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number, turns = UNKNOWN): Threat[] {
@@ -121,7 +125,7 @@ function threatsOf(b: Battle, f: Unit, mates: Unit[], chance: number, turns = UN
   const { rule } = MOBS[f.mob!];
   if (rule?.kind === 'loan' && casts(f, rule.collect)) return debtors(b).map((m) => {
     const [n, lands] = [Math.min(m.hp - 1, m.mem.debt! * rule.interest), has(m, 'vajra') || wiped(m) ? 0 : 1];
-    return { from: f.uid, to: m.uid, odds: chance, lands, blow: n, amount: n * chance * lands, wide: true, near: false, pierces: false, flat: true };
+    return { from: f.uid, to: m.uid, odds: chance, lands, blow: n, amount: n * chance * lands, wide: true, near: false, pierces: false, warned: false, flat: true };
   });
   const dim = veiled(f);
   // 기를 끊긴 적은 예고가 지워지지만 이번 턴을 쉰다
@@ -327,8 +331,12 @@ const counts = (b: Battle, f: Unit): boolean => (b.boss ? f.mob === b.boss || tr
 
 /** 타격마다 받는 배율 */
 type Take = (t: Threat) => number;
-/** 이 자세로 받는 배율. 뚫는 적 앞에서는 막아도 덜 다치지 않는다. calm은 자세와 상관없이 덜 다치는 몫이다 */
-export const taking = (brace: number, calm = 1): Take => (t) => (t.flat ? 1 : (t.pierces ? Math.max(1, brace) : brace) * calm);
+/** 이 자세로 받는 배율. 뚫는 적 앞에서는 막아도 덜 다치지 않는다. calm은 자세와 상관없이 덜 다치는 몫, most는 예고한 기술 한 대가 넘지 못하는 피해다 */
+export const taking = (brace: number, calm = 1, most = Infinity): Take => (t) => {
+  if (t.flat) return 1;
+  if (t.pierces) return Math.max(1, brace) * calm;
+  return t.warned && t.blow > 0 ? Math.min(brace * calm, most / t.blow) : brace * calm;
+};
 const PLAINLY: Take = () => 1;
 
 /** 이번 턴에 이 사람이 맞을 것으로 보이는 피해 */

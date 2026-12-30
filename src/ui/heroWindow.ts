@@ -1,6 +1,6 @@
 import { EXP_PER_LEVEL } from '../core/battle';
 import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
-import { artsOf, awaited, heededOf, knownSkills, slotSkill, spiritsOf, statsOf, titleOf, wornBuild } from '../core/party';
+import { artsOf, awaited, heededOf, knownSkills, linksOf, slotSkill, spiritsOf, statsOf, titleOf, wornBuild } from '../core/party';
 import { forgeTop } from '../core/market';
 import { befriending, buddyOf, caveOf, heed, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
@@ -108,6 +108,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
       const buildRow = (h: Hero): HTMLElement | null => {
         if (knownSkills(h.cls, h.level).length <= SLOTS) return null;
         const now = wornBuild(h);
+        const joint = linksOf(run.party, run.flags).filter((l) => l.pair.includes(h.cls)).map((l) => l.name);
         const yet = now < 0 ? [] : awaited(h.cls, h.level, now).map((id) => `${SKILLS[id].name} ${SKILLS[id].learn}레벨`);
         return el('div', 'set-row wide',
           el('p', '', '권하는 짜임'),
@@ -122,7 +123,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
             b.setAttribute('aria-pressed', String(i === now));
             return b;
           })),
-          el('div', '', el('p', 'gear-sub', BUILDS[h.cls][now]?.desc ?? '지금은 손수 고른 짜임이다'), yet.length > 0 && el('p', 'gear-sub', `아직 배우지 않은 기술: ${yet.join(', ')}`)));
+          el('div', '', el('p', 'gear-sub', BUILDS[h.cls][now]?.desc ?? '지금은 손수 고른 짜임이다'), yet.length > 0 && el('p', 'gear-sub', `아직 배우지 않은 기술: ${yet.join(', ')}`), run.party.length > 1 && el('p', 'gear-sub', joint.length > 0 ? `지금 일행과 이어지는 연계: ${joint.join(', ')}` : '지금 일행과 이어지는 연계가 없다')));
       };
 
       /** 왼쪽에 둘 기술 자리와 짜임, 오른쪽에 둘 기술 목록. 두 덩이로 나뉘면 목록을 굴리는 동안에도 자리가 보인다 */

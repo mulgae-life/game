@@ -1,4 +1,4 @@
-import { chooseOrders, followOrders, soften } from '../core/ai';
+import { autoOrders, followOrders, soften } from '../core/ai';
 import { questioned, riddleOf, BUDDY, bossUnit, buddyName, canAct, dueIn, FULL, has, living, masteryLv, posture, ratio, ready, resolveRound, skillTargets, unitOf, veiled } from '../core/battle';
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
@@ -30,7 +30,8 @@ const HURT = 0.7;
 const CLOSE = 0.3;
 
 /** 싸우는 법을 하나씩, 그 일이 처음 눈앞에 벌어졌을 때 알려 준다 */
-const LESSONS: { id: string; text(b: Battle, me: Unit): string | null }[] = [
+const LESSONS: { id: string; text(b: Battle, me: Unit, lead: boolean): string | null }[] = [
+  { id: 'lead', text: (b, _, lead) => (lead && living(b, 'ally').length > 1 ? '동료의 명령도 차례로 고른다. ‘맡기기’를 누르면 이번 턴은 스스로 싸운다' : null) },
   { id: 'fallen', text: (b) => (b.units.some((u) => u.side === 'ally' && u.hp <= 0) ? revival(b) : null) },
   {
     id: 'strike',
@@ -251,7 +252,7 @@ export class Fight {
     const me = living(b, 'ally').find((u) => u.uid === leader(run).uid);
     if (run.loop > 0 || this.switches.auto || !me) return;
     for (const l of LESSONS) {
-      const text = flagged(run, `lesson:${l.id}`) ? null : l.text(b, me);
+      const text = flagged(run, `lesson:${l.id}`) ? null : l.text(b, me, this.switches.command);
       if (!text) continue;
       shell.battle.teach(text, () => raiseFlag(run, `lesson:${l.id}`));
       return;
@@ -375,7 +376,7 @@ export class Fight {
       const u = able.find((x) => !orders[x.uid] && x.uid !== pair?.mate && (asked.length === 0 || this.switches.command || held.includes(x.uid)));
       if (!u) break;
       const a = await this.h.shell.battle.ask(b, u, orders, { undo: asked.length > 0, combo: pair === null, buddies });
-      if (a.kind === 'auto') break;
+      if (a.kind === 'auto' || a.kind === 'leave') break;
       if (a.kind === 'undo') {
         const last = asked.pop()!;
         delete orders[last.uid];
@@ -389,8 +390,8 @@ export class Fight {
       if (a.order.cmd.kind === 'combo') pair = { by: u.uid, mate: a.order.cmd.mate };
     }
     const stuck = Object.fromEntries(living(b, 'ally').filter((u) => !able.includes(u)).map((u) => [u.uid, REST]));
-    // 자동일 때는 처음부터 모두 함께 정하고, 맨 앞사람이 가방과 합격기까지 맡는다
-    if (this.switches.auto) return { ...stuck, ...chooseOrders(b, able, {}, able[0]) };
+    // 자동일 때는 처음부터 모두 함께 정한다
+    if (this.switches.auto) return { ...stuck, ...autoOrders(b, able) };
     const own = followOrders(b, orders);
     return { ...stuck, ...orders, ...(!b.yard && learning(this.h.run) ? soften(b, own) : own) };
   }

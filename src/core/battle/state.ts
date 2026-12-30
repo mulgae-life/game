@@ -64,6 +64,8 @@ export const readAs = (b: Battle, pose: StanceId): StanceId => (b.law?.id !== 's
 export const poised = (u: Unit): boolean => !(Object.keys(u.status) as StatusId[]).some((s) => has(u, s) && statusOf(s).pose);
 /** 얼굴을 가렸거나 어둠에 숨어, 자세와 하려는 일이 화면에 보이지 않는 적 */
 export const veiled = (u: Unit): boolean => u.mob !== undefined && (MOBS[u.mob].faceless === true || u.mem.gloom === 1) && u.mem.bared !== 1 && !has(u, 'stun');
+/** 머리 위에 주황 예고를 띄웠는지 */
+export const warns = (u: Unit): boolean => u.tell?.tone === 'warn' && !veiled(u);
 /** 화면에 보이는 대로의 모습. 보이지 않는 자세는 보통으로 친다 */
 export const seen = (u: Unit): Unit => (veiled(u) && u.stance !== 'normal' ? { ...u, stance: 'normal' } : u);
 /** 머리 위에 내건 자세. 거꾸로 움직이는 적은 반대로 내건다. 예상 피해는 이 말에 속지 않는다 */

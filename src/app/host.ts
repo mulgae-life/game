@@ -27,6 +27,8 @@ export interface Host {
   show(): void;
   /** 설명서를 편다. at은 곧장 펼 쪽이다 */
   guide(at?: string): Promise<void>;
+  /** 싸울 때 동료의 명령도 직접 고를지를 바꾼다 */
+  lead(on: boolean): void;
   /** 싸우는 동안의 설정 창을 연다 */
   tune(): Promise<void>;
 }

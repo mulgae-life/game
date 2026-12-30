@@ -33,7 +33,7 @@ export function cairnWindow(run: Run): Promise<WishKind | null> {
   });
 }
 
-/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다. done은 이곳의 주인을 이겨 돌아갈 때가 되었는지다 */
+/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다. done은 마을에 다녀올 때가 되었는지다 */
 export function shrineWindow(rested: boolean, done: boolean): Promise<'town' | 'stay'> {
   return openWindow<'town' | 'stay'>({
     title: '서낭당',
@@ -105,21 +105,21 @@ export const featList = (run: Run): HTMLElement =>
 
 const hintOf = (f: FeatDef): string => (f.secret ? '아직은 아무도 모르는 이야기다' : `“${f.name}”`);
 
-/** 동료가 막 합류했을 때 무엇을 잘하는지. 첫 동료 때는 아직 싸워 보지 않았으므로 합격기만 알린다 */
-export function mateWindow(run: Run, h: Hero): Promise<void> {
+/** 동료가 막 합류했을 때 무엇을 잘하는지. 첫 동료 때는 아직 싸워 보지 않았으므로 합격기만 알리고, 싸울 때 직접 몰지를 묻는다. 고르지 않고 닫으면 undefined */
+export function mateWindow(run: Run, h: Hero): Promise<boolean | undefined> {
   const c = comboOf(leader(run).cls, h.cls);
   const first = run.party.length === 2;
-  return openWindow<void>({
+  return openWindow<boolean | undefined>({
     title: '새 동료',
     cls: 'sides',
     sound: null,
     fill: (close) => [
       el('div', 'stack',
         el('div', 'meet', heroSprite(h.cls, 'win', h.rank), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
-        el('p', 'gear-sub', first ? '싸움은 알아서 한다. 기세가 가득 차면 둘이 함께 합격기를 쓴다.' : '명령판의 ‘지휘’를 켜면 동료의 명령도 직접 고른다.')),
+        el('p', 'gear-sub', first ? '싸울 때 동료의 명령까지 직접 고를지 정한다. 명령판의 ‘지휘’로 언제든 바꾼다.' : '명령판의 ‘지휘’를 끄면 동료는 스스로 싸운다')),
       el('ul', 'skills', ...h.slots.slice(0, first ? 0 : 2).map((id) => el('li', '', icon(SKILLS[id].icon), el('div', '', el('p', '', el('b', '', SKILLS[id].name)), el('p', 'gear-sub', SKILLS[id].desc)))),
         el('li', '', icon(c.icon), el('div', '', el('p', '', el('b', '', c.name), el('span', 'info-note', '둘의 합격기')), el('p', 'gear-sub', c.desc)))),
-      closeFoot(() => close(undefined), '같이 간다'),
+      first ? el('div', 'window-foot', button('동료에게 맡긴다', () => close(false)), button('직접 지휘한다', () => close(true), 'btn main')) : closeFoot(() => close(undefined), '같이 간다'),
     ],
   });
 }

@@ -19,7 +19,7 @@ import { fulfilled, underway } from './deeds';
 import { caveOpen } from './cave';
 import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
-import { canRank } from './market';
+import { canRank, lordAdvise } from './market';
 import { leftIn, slides } from './room';
 import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
@@ -302,7 +302,10 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
 }
 
 /** 이 층에서 이만큼은 자라고 지나가는 편이 좋다 */
-const ripeAt = (run: Run): number => (floorOf(run).last ? MOBS[regionOf(run).boss].level - 1 : regionOf(run).advise + 1);
+function ripeAt(run: Run): number {
+  const land = regionOf(run);
+  return floorOf(run).last ? lordAdvise(run, land.id) : land.advise + (learning(run) ? 1 : 2);
+}
 
 /** 처음 하는 사람이 싸움을 익히는 곳인지. 여기서는 동료가 싸움을 먼저 끝내 버리지 않는다 */
 export const learning = (run: Run): boolean => run.loop === 0 && regionOf(run).id === REGION_IDS[0];
@@ -344,6 +347,10 @@ function caveGoal(run: Run): string {
   return foe ? `${packName(foe)}에게 덤빈다` : '길을 하나 고른다';
 }
 
+/** 마을에 다녀올 때인지. 주인을 이겼거나, 다 자랐는데 승급하지 않은 채 주인 앞에 섰을 때다 */
+export const homeward = (run: Run): boolean =>
+  beaten(run, regionOf(run).id) || (run.loop === 0 && floorOf(run).last && !run.field.mate && run.party.some(canRank) && quarryOf(run) === null);
+
 /** 화면 위에 한 줄로 적는 다음 할 일 */
 export function goalOf(run: Run): string {
   if (run.place === 'town') return errandOf(run)?.text ?? '';
@@ -354,6 +361,7 @@ export function goalOf(run: Run): string {
   if (run.field.mate) return '근처에 누가 있다';
   const prey = quarryOf(run);
   if (prey) return run.depth === 0 && count(run, 'kill') === 0 ? `${MOBS[prey.mobs[0]!].name}부터 잡아 본다` : '무리를 잡아 힘을 기른다';
+  if (homeward(run)) return '서낭당에서 마을로 가 승급한다';
   if (lordAhead(run)) return `${boss}에게 덤빈다`;
   return floorOf(run).last ? `${josa(boss, '을', '를')} 찾는다` : '안쪽으로 가는 문을 찾는다';
 }

@@ -3,7 +3,7 @@ import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, paceOf, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, taskOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup } from '../battle';
+import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, paceOf, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, taskOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup, mostOf, warns } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
 import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, incoming, lifeWorth, menace, pawable, rateOf, shaky, sooner, spurtOf, type View } from './view';
@@ -491,7 +491,7 @@ const BRISK = STANCE_IDS.filter((s) => s !== 'counter');
 const blowOf = (v: View, boss: Unit, x: Unit, skill: MobSkillId): number => (has(x, 'vajra') ? 0 : plainDamage(v.b, boss, { ...x, stance: 'normal' }, boss.atk * powerOf(boss, skill), { kind: 'skill', elem: MOB_SKILLS[skill].elem }));
 /** 그것을 정해 둔 자세로 받은 사람이 잃는 값과 쓰러질 위험. 아직 정하지 않은 사람은 막을 것으로 본다 */
 function wounds(v: View, boss: Unit, x: Unit, skill: MobSkillId, stance: StanceId = poised(unitOf(v.now, x.uid)) ? (v.given[x.uid]?.stance ?? 'guard') : 'normal'): number {
-  const n = blowOf(v, boss, x, skill) * braceOf(x, readAs(v.b, stance));
+  const n = Math.min(blowOf(v, boss, x, skill) * braceOf(x, readAs(v.b, stance)), warns(boss) ? mostOf(v.b, x, stance) : Infinity);
   return hpWorth(v, x, x.hp - n, x.hp) + lifeWorth(v, 0.3) * shaky(x.hp, n);
 }
 /** 금강불괴처럼, 이번 턴에 아무것도 닿지 않게 하는 일인지 */

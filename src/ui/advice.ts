@@ -665,8 +665,12 @@ const BENT: Partial<Record<NoteId, Partial<Record<StanceId, string>>>> = {
 };
 /** 선공 자세의 빈틈을 메우는 노리개를 달았을 때 */
 const firmly = (b: Battle): string => `${b.law?.id === 'slow' ? '차례가 거꾸로라 늦게' : '먼저'} 움직인다. 빈틈은 보이지 않는다`;
-/** 자세가 하는 일. 세상이 바뀐 동안에는 바뀐 대로, 노리개가 고치는 것은 고친 대로 말한다 */
-export const poseSays = (b: Battle, id: StanceId, u: Unit): string => (id === 'first' && hitched(b) ? `고삐를 잡혀 먼저 움직이지 못한다. 빈틈은 ${charmOf(u)?.firm ? '보이지 않는다' : '그대로 보인다'}` : id === 'first' && charmOf(u)?.firm ? firmly(b) : ((b.law && BENT[b.law.id]?.[id]) ?? STANCES[id].desc));
+/** 자세가 하는 일. 세상이 바뀐 동안에는 바뀐 대로, 노리개가 고치는 것은 고친 대로 말한다. after는 이 명령으로 벌어질 일처럼 앞에 붙일 글이다. 이어 적으면 짧은 설명을 써서 두 줄 안에 담는다 */
+export function poseSays(b: Battle, id: StanceId, u: Unit, after: string | null = null): string {
+  const { desc, brief = desc } = STANCES[id];
+  const does = id === 'first' && hitched(b) ? `고삐를 잡혀 먼저 움직이지 못한다. 빈틈은 ${charmOf(u)?.firm ? '보이지 않는다' : '그대로 보인다'}` : id === 'first' && charmOf(u)?.firm ? firmly(b) : ((b.law && BENT[b.law.id]?.[id]) ?? (after ? brief : desc));
+  return after ? `${after}. ${does}` : does;
+}
 /** 왕은 걸린 턴에만 묶인다. 먼저 움직이는 자세를 일러 준다 */
 export const stunSays = (b: Battle, to: Unit): string => `${josa(to.name, '은', '는')} 이번 턴만 묶인다. ${b.law?.id === 'slow' ? '수비로' : '선공으로'} 먼저 걸어야 덕을 본다`;
 /** 먼저 걸리는 기술도 차례가 거꾸로인 동안에는 맨 나중에 걸린다 */
@@ -1350,11 +1354,18 @@ function urgent(b: Battle, u: Unit, f: Unit): string | null {
 
 /** 천벌로 무너져도 멈추지 않아, 세게 때리라는 말만 따르면 해를 입는 규칙 */
 const STERN: readonly (RuleDef['kind'] | undefined)[] = ['song', 'hex', 'lesson', 'climb', 'wheel', 'redlight', 'avalanche', 'thirst', 'patch', 'boast', 'guises', 'kite', 'riddle', 'yut', 'yarn', 'hands', 'tilt', 'fetch', 'oracle', 'race', 'deaf', 'toll', 'beat'];
+/** 머리 위에 알린, 모두에게 오는 기술의 이름 */
+const sweeping = (b: Battle): string | null => {
+  const f = living(b, 'enemy').find((x) => canAct(x) && x.tell?.tone === 'warn' && x.plan?.kind === 'skill' && MOB_SKILLS[x.plan.skill].reach === 'all');
+  return f?.plan?.kind === 'skill' ? MOB_SKILLS[f.plan.skill].name : null;
+};
+
 /** 지금 가장 먼저 알아야 할 것. 특별한 것이 없으면 null. command는 동료에게도 직접 명령하는지, turn은 내 차례가 왔을 때의 싸움, now는 턴이 시작될 때의 싸움, stance는 지금 골라 둔 자세다 */
 export function advice(b: Battle, u: Unit, command: boolean, given: Orders = {}, turn = b, stance: StanceId = 'normal', now = b): string | null {
   if (called(b, u)) {
+    const wide = sweeping(b);
     const last = (bossUnit(b)?.mem.hush ?? 0) >= HUSH_MAX - 1;
-    return `이름이 불렸다. ${last ? '이번에도 대답이 없으면 붓을 놓는다' : '공격하거나 기술을 쓰면 대답한 것이 된다'}. 쉬거나 반격 자세로 기다린다`;
+    return `이름이 불렸다. ${last ? '이번에도 대답이 없으면 붓을 놓는다' : '공격하거나 기술을 쓰면 대답한 것이 된다'}. ${wide ? `${josa(wide, '이', '가')} 오니 수비 자세로 쉰다` : '쉬거나 반격 자세로 기다린다'}`;
   }
   if (has(u, 'fear')) return COWED;
   if (has(u, 'sealed')) return SEALED;
@@ -1369,7 +1380,11 @@ export function advice(b: Battle, u: Unit, command: boolean, given: Orders = {},
   const biter = biterOf(b, u);
   if (biter) return `${biter.name}에게 물려 그것만 겨눌 수 있다. 잡거나 ${josa(WASHERS, '으로', '로')} 씻으면 풀려난다`;
   const other = living(b, 'ally').find((x) => called(b, x));
-  if (other) return `${other.name}의 이름이 불렸다. ${command ? '그 사람은 쉬게 한다' : '대답하지 않고 넘길 것이다'}. ${b.momentum >= FULL && ready(b, u, other) ? '둘이 합격기만 쓰지 않으면 된다' : '나는 쳐도 된다'}`;
+  if (other) {
+    const wide = sweeping(b);
+    const mine = wide ? `${josa(wide, '이', '가')} 모두에게 오니 수비로 받는다` : b.momentum >= FULL && ready(b, u, other) ? '둘이 합격기만 쓰지 않으면 된다' : '나는 쳐도 된다';
+    return `${other.name}의 이름이 불렸다. ${command ? '그 사람은 쉬게 한다' : '대답하지 않고 넘길 것이다'}. ${mine}`;
+  }
   const best = urge(b, u);
   /** 이 적이 모은 기를 끊을 기술의 이름. 다친 사람을 살리는 것이 먼저면 없다 */
   const cutOf = (f: Unit): string | null => {
@@ -1450,7 +1465,7 @@ export function advice(b: Battle, u: Unit, command: boolean, given: Orders = {},
   const { rule } = MOBS[lord.mob!];
   // 벽에 끼어 덜 듣는 턴에도 세게 때려 봐야 헛되다
   const stern = rule?.kind === 'lag' ? (doing(lord, rule)?.takes ?? 1) < 1 : STERN.includes(rule?.kind) && (lord.plan?.kind !== 'idle' || bluffing(b, lord));
-  if (has(lord, 'broken') && !stern) return `${subject(lord.name)} ${lord.mob === 'reaper' ? '붓을 놓았다. 아무도 부르지 않는다' : '무너졌다'}. ${best && !SKILLS[best].blow ? `${josa(SKILLS[best].name, '을', '를')} 걸면 모두의 한 방이 커진다` : best ? `맹공 자세로 ${josa(SKILLS[best].name, '을', '를')} 먹인다` : '맹공 자세로 크게 때린다'}`;
+  if (has(lord, 'broken') && !stern) return `${subject(lord.name)} ${lord.mob === 'reaper' ? '붓을 놓고 쉰다' : '무너졌다'}. ${best && !SKILLS[best].blow ? `${josa(SKILLS[best].name, '을', '를')} 걸면 모두의 한 방이 커진다` : best ? `맹공 자세로 ${josa(SKILLS[best].name, '을', '를')} 먹인다` : '맹공 자세로 크게 때린다'}`;
   if (lord.mob === 'bulgasari') return lord.mem.fixed ? rally(b, u, lord) : HOPELESS[Math.min(b.round, HOPELESS.length) - 1]!;
   if (lord.mem.turned === b.round) return '앞사람이 치면 둔갑한다. 하려던 일도 그만둔다';
   return court(b, u, lord, command, given, turn, stance, now);

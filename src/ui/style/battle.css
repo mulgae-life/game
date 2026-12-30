@@ -1062,6 +1062,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-direction: column;
     min-height: var(--tap-s);
     padding: 0 calc(3 * var(--u));
   }

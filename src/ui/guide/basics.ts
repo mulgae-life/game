@@ -1,6 +1,6 @@
 import { caveOpen } from '../../core/cave';
 import { forgeTop } from '../../core/market';
-import { AFTER, TIRED, TOLL, type Run } from '../../core/run';
+import { AFTER, TIRED, TOLL, tollMost, type Run } from '../../core/run';
 import { CAVE } from '../../data/cave';
 import { RANK_LEVELS, SLOTS } from '../../data/classes';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '../../data/difficulty';
@@ -9,7 +9,7 @@ import { LOOP_LEVELS } from '../../data/mobs';
 import { MASTERY_NAMES, RIPE, SKILLS, masteryBoost, thrift, type SkillDef } from '../../data/skills';
 import { PLACES } from '../../data/town';
 import { SERVER } from '../../home';
-import { ended, josa, listed } from '../words';
+import { ended, jeon, josa, listed } from '../words';
 import { change, head, percent, say, type Block, type Chapter, type Reader } from './block';
 
 // 설명서의 첫째 장: 조작, 성장, 마을, 승패와 난이도, 저장
@@ -17,7 +17,7 @@ import { change, head, percent, say, type Block, type Chapter, type Reader } fro
 /** 언제 어떤 글쇠가 무엇을 하는지 */
 const KEYS: [when: string, keys: [key: string, does: string][]][] = [
   ['걸을 때', [['I', '인물'], ['K', '기술'], ['J', '일지'], ['M', '지도'], ['H', '설명서'], ['Enter', '들르기'], ['Esc', '설정']]],
-  ['싸울 때', [['1~5', '명령'], ['QWERT', '자세'], ['방향키', '대상'], ['Enter', '실행'], ['C', '합격기'], ['B', '가방'], ['Z', '쉬기'], ['X', '도망, 동료 차례에는 무르기'], ['V', '지휘'], ['A', '자동'], ['F', '배속'], ['H', '정보'], ['Esc', '무르기와 설정']]],
+  ['싸울 때', [['1~5', '명령'], ['QWERT', '자세'], ['방향키', '대상'], ['Enter', '실행'], ['C', '합격기'], ['B', '가방'], ['Z', '쉬기'], ['X', '도망, 동료 차례에는 무르기'], ['G', '맡기기'], ['V', '지휘'], ['A', '자동'], ['F', '배속'], ['H', '정보'], ['Esc', '무르기와 설정']]],
   ['이야기', [['Enter', '다음'], ['Esc', '건너뛰기']]],
 ];
 
@@ -31,8 +31,8 @@ const hands = ({ mouse }: Reader): Block[] => [
       ['지도 옆의 날', '이야기 속의 날이다. 그믐에는 큰 사냥터의 주인을 이길 때마다 하루가 간다. 아래의 수는 버들골에 모인 사람이다.'],
       ['싸움 걸기', '몹에게 부딪히면 싸운다. 들키지 않고 등 뒤에서 부딪히면 적은 첫 턴을 쉰다.'],
       ['명령', '적을 누르면 때린다. 기술은 한 번 눌러 고르고, 대상을 누르거나 한 번 더 누르면 쓴다.'],
-      ['동료', '동료는 스스로 싸운다. ‘지휘’를 켜면 동료의 명령도 직접 고른다.'],
-      ['빨리 보기', '싸우는 모습이 나올 때 화면을 누르면 빨리 지나간다. ‘배속’은 늘 빠르게 보여 주고, ‘자동’은 나까지 알아서 싸운다.'],
+      ['동료', '네 사람의 명령을 차례로 고른다. ‘맡기기’를 누르면 이번 턴의 남은 사람은 스스로 싸운다. ‘지휘’를 끄면 늘 스스로 싸운다.'],
+      ['빨리 보기', '싸우는 모습이 나올 때 화면을 누르면 빨리 지나간다. ‘배속’은 늘 빠르게 보여 주고, ‘자동’은 나까지 알아서 싸운다. 이야기 난이도가 아니면 주인과 왕 앞에서는 합격기와 가방을 쓰지 않고, 자세도 보통과 수비만 잡는다.'],
     ],
   },
   ...(mouse
@@ -56,6 +56,9 @@ const odd = (): string => [
   `마력을 비율로 태우는 ${josa(named((s) => s.mpShare !== undefined), '은', '는')} 드는 마력이 그대로다.`,
   `마력이 들지 않는 ${josa(named((s) => s.mp === 0), '은', '는')} 대신 거는 체력이 줄어든다.`,
 ].join(' ');
+
+/** 쓰러지면 잃는 돈 */
+export const tollSays = (run: Run | null): string => `가진 돈의 ${percent(TOLL.share)}${run ? `, 많아도 ${jeon(tollMost(run))}을` : '를'} 잃고`;
 
 /** 호랑이굴에서 달라지는 것은 굴이 열린 사람에게만 알린다 */
 const inCave = (run: Run | null, text: string): string => (run && caveOpen(run) ? ` ${CAVE.name}에서는 ${text}` : '');
@@ -88,7 +91,7 @@ const falling = ({ run }: Reader): Block[] => [
     kind: 'terms',
     of: [
       ['이겼을 때', `모두 체력 ${percent(AFTER.hp)}와 마력 ${percent(AFTER.mp)}를 되찾는다. 쓰러졌던 사람도 체력 ${percent(AFTER.up)}로 일어난다.`],
-      ['모두 쓰러지면', `서낭당에서 일어난다. 가진 돈의 ${percent(TOLL)}를 잃고, 레벨과 장비는 그대로다.${inCave(run, run?.difficulty === 'story' ? '쓰러진 층에서 일어난다.' : '굴 밖에서 일어난다.')}`],
+      ['모두 쓰러지면', `서낭당에서 일어난다. ${tollSays(run)}, 레벨과 장비는 그대로다.${inCave(run, run?.difficulty === 'story' ? '쓰러진 층에서 일어난다.' : '굴 밖에서 일어난다.')}`],
       ['거듭 지면', `주인이나 왕에게 질 때마다 그쪽도 ${percent(TIRED.step)}씩 지친다. ${percent(TIRED.most)}까지 약해진다. ${DIFFICULTIES.spicy.name}에서는 지치지 않는다.${inCave(run, '아직 이기지 못한 호랑이만 지친다.')}`],
     ],
   },

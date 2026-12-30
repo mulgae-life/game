@@ -1,3 +1,4 @@
+import { MOB_SKILLS } from '../../../data/skills';
 import { int, weighted } from '../../rng';
 import type { MobId, MobSkillId, StanceId } from '../../types';
 import { rouse } from '../damage';
@@ -35,7 +36,7 @@ export const dokkaebi: BossRule = {
       return;
     }
     const skill = weighted<MobSkillId>(b.rng, { club: 5, gold: 3 });
-    intend(u, skill);
+    intend(u, skill, undefined, skill === 'gold' ? { text: MOB_SKILLS.gold.name, tone: 'warn' } : null);
   },
 
   brings: (u) => (casts(u, 'calldokbul') ? FIRES : []),

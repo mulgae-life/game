@@ -308,8 +308,10 @@ export const helpers = (run: Run): number => run.replied.length;
 export const TIRED = { step: 0.06, most: 0.3 };
 /** 이긴 뒤에 저절로 돌아오는 몫. 쓰러졌던 사람은 up만큼의 체력으로 일어난다 */
 export const AFTER = { hp: 0.05, mp: 0.1, up: 0.3 };
-/** 모두 쓰러졌을 때 잃는 돈의 몫 */
-export const TOLL = 0.2;
+/** 모두 쓰러졌을 때 잃는 돈의 몫. 열린 땅과 바퀴마다 정해 둔 만큼을 넘지 않아, 모아 둔 돈이 한꺼번에 사라지지 않는다 */
+export const TOLL = { share: 0.2, land: 30, loop: 200 };
+/** 지금 쓰러지면 많아도 이만큼만 잃는다 */
+export const tollMost = (run: Run): number => TOLL.land * openRegions(run).length + TOLL.loop * run.loop;
 
 /** 이 주인이나 왕에게 거듭 진 횟수를 세는 칸. 굴의 호랑이는 밖에서 만난 호랑이와 다르다. 길을 막은 왕과 이미 이긴 호랑이는 비켜 갈 수 있어 세지 않는다 */
 function losses(run: Run, boss: BossId): string | null {
@@ -715,7 +717,7 @@ export function takeBuild(run: Run, h: Hero, i: number): void {
 
 /** 모두 쓰러졌을 때. 서낭당에서 되살아나고 돈을 조금 잃는다. 굴에서는 밖에서 깨어난다. stay면 잃는 것 없이 쓰러진 자리에서 일어난다 */
 export function revive(run: Run, stay = false): number {
-  const lost = stay ? 0 : Math.floor(run.coins * TOLL);
+  const lost = stay ? 0 : Math.min(tollMost(run), Math.floor(run.coins * TOLL.share));
   run.coins -= lost;
   tally(run, 'fall');
   // 이야기 난이도에서는 굴에서도 쓰러진 층에서 다시 한다

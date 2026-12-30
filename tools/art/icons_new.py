@@ -1394,6 +1394,24 @@ def _() -> Cv:
     return c.outline()
 
 
+@icon("cmd_leave")
+def _() -> Cv:
+    """말아서 묶어 둔 깃발. 이번에는 지휘하지 않는다"""
+    c = Cv(24, 24)
+    r, br, d = P["red"], P["brass"], P["dirt"]
+    for i in range(19):
+        c.rect(3 + i, 20 - i, 2, 2, d[2]).px(3 + i, 20 - i, d[4])
+    for i in range(12):
+        wide = 3 if i in (0, 11) else 4
+        for k in range(-wide, wide + 1):
+            c.px(8 + i + (k + 1) // 2, 15 - i + k // 2, r[3] if k < -1 else r[2] if k < 2 else r[1])
+    for at in (3, 8):
+        for k in range(-4, 5):
+            c.px(8 + at + (k + 1) // 2, 15 - at + k // 2, br[3] if k < 0 else br[2])
+    c.rect(20, 1, 3, 3, br[2]).rect(20, 1, 2, 1, br[3])
+    return c.outline()
+
+
 @icon("cmd_undo")
 def _() -> Cv:
     """되돌아가는 화살표"""
@@ -1779,7 +1797,7 @@ NAMES24 = (
     + [f"cb_{n}" for n in "cross flamesword bulwark firedance lifeline stormcall".split()]
     + [f"ch_{n}" for n in "tusk gat foxbead gamtu deathcoin pearl ironscale".split()]
     + "ginseng talisman note letter hammer scroll map book crown stone spring".split()
-    + "mn_hero mn_skill mn_gear mn_guide cmd_rest cmd_fast cmd_lead cmd_undo".split()
+    + "mn_hero mn_skill mn_gear mn_guide cmd_rest cmd_fast cmd_lead cmd_undo cmd_leave".split()
 )
 NAMES12 = (
     [f"s_{n}" for n in "frost taunt dodge vamp venom echo might fear dragged eaten ward broken grit named1 named2".split()]

@@ -431,7 +431,14 @@ export const inStep = (b: Battle, u: Unit, pose: StanceId): boolean => {
   return pack.length > 0 && pack.every((x) => x.stance === pose);
 };
 
-/** 운(±7%)과 치명타를 뺀 피해량. pose는 아직 잡지 않은 자세로 미리 셈할 때 준다 */
+/** 이 자세로 받으면 경고를 띄운 적의 기술 한 대가 넘지 못하는 피해. 그런 자세가 아니면 끝이 없다 */
+export const mostOf = (b: Battle, to: Unit, pose: StanceId = to.stance): number => Math.floor(to.maxHp * (STANCES[readAs(b, pose)].holds ?? Infinity));
+/** 이번 한 대에 걸리는 한계. 미룬 몫까지 더한 값이 넘지 않게 한다. 막는 것을 뚫는 적에게는 듣지 않는다 */
+const holdOf = (b: Battle, from: Unit, to: Unit, h: Hit): number =>
+  from.mem.warned === b.round && to.side === 'ally' && h.kind === 'skill' && !h.bonus && !pierces(from)
+    ? mostOf(b, to) * (1 - (charmOf(to)?.defers ?? 0))
+    : Infinity;
+/** 운(±7%)과 치명타를 뺀 피해량. pose는 아직 잡지 않은 자세로 미리 셈할 때 준다. 수비의 한계는 치기 바로 앞에 씌운다 */
 export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hit, pose: StanceId = from.stance): number {
   const charm = charmOf(from);
   let amount = base * STANCES[readAs(b, pose)].deal * guarded(b, from, to, h) * lawful(b, from, h);
@@ -819,7 +826,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   const crit = h.crit ?? chance(b.rng, from.crit / 100);
   const luck = SURE + 0.14 * next(b.rng);
   const sharp = crit ? critRate(from) : 1;
-  let dealt = h.drain ? to.hp : Math.min(roomOf(to), clump(to, h), Math.max(1, Math.round(plainDamage(b, from, to, base, h) * luck * sharp)));
+  let dealt = h.drain ? to.hp : Math.min(roomOf(to), clump(to, h), Math.floor(holdOf(b, from, to, h)), Math.max(1, Math.round(plainDamage(b, from, to, base, h) * luck * sharp)));
   if (bounces(to, dealt, h)) {
     ev.push({ t: 'block', uid: to.uid, thick: true });
     return 0;
@@ -872,7 +879,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   const { defers = 0 } = charmOf(to) ?? {};
   const { lags = 0 } = charmOf(from) ?? {};
   // 다음 턴이 끝날 때 돌아올 몫
-  const put = (late ? dealt : 0) + (from.side !== to.side ? dealt * lags : 0) + (dealt * defers) / (1 - defers);
+  const put = (late ? dealt : 0) + (from.side !== to.side ? dealt * lags : 0) + Math.floor((dealt * defers) / (1 - defers));
   if (put > 0) to.mem.put = (to.mem.put ?? 0) + put;
   // 1만 남은 채 또 버티면 깎인 것이 없다
   ev.push(dealt === 0 ? { t: 'block', uid: to.uid } : { t: 'damage', uid: to.uid, amount: dealt, hp: to.hp, crit, kind: h.kind, ...(lit ? { edge: 'lit' } : late ? { edge: 'late' } : edge ? { edge } : {}) }, ...bore);

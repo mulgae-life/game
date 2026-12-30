@@ -4,9 +4,10 @@ import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
 import { pathTo, type MobGroup } from '../src/core/field';
 import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, returned, type Run } from '../src/core/run';
-import { blackout, dayOf, errandOf, goalOf, headsOf, learning, lordAhead, markSeen, nightOf, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
+import { lordAdvise, rankUp } from '../src/core/market';
+import { blackout, dayOf, errandOf, goalOf, headsOf, homeward, learning, lordAhead, markSeen, nightOf, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
 import type { ClassId } from '../src/core/types';
-import { CLASS_IDS, CLASSES } from '../src/data/classes';
+import { CLASS_IDS, CLASSES, RANK_LEVELS } from '../src/data/classes';
 import { DENS, DEN_IDS, denOf } from '../src/data/dens';
 import { FLOORS, REGIONS, REGION_IDS, firstFloor } from '../src/data/floors';
 import { BOSS_IDS } from '../src/data/mobs';
@@ -478,6 +479,18 @@ describe('다음 할 일', () => {
     expect(next).not.toBe(fled);
     run.field.groups = run.field.groups.filter((g) => g.boss || g === fled);
     expect(quarryOf(run)).toBe(fled);
+  });
+
+  it('승급할 수 있으면 다 자란 뒤 주인을 찾기 전에 마을로 이끌고, 승급하면 다시 주인을 찾게 한다', () => {
+    const run = enter(newRun('warrior', 3), FLOORS.findIndex((f) => f.region === 'foxden' && f.last));
+    run.field.mate = null;
+    const h = leader(run);
+    h.level = RANK_LEVELS[0];
+    expect([quarryOf(run) !== null, homeward(run)]).toEqual([true, false]);
+    h.level = lordAdvise(run, 'foxden');
+    expect([quarryOf(run), homeward(run), goalOf(run)]).toEqual([null, true, '서낭당에서 마을로 가 승급한다']);
+    rankUp(run, h);
+    expect([homeward(run), goalOf(run)]).toEqual([false, '구미호를 찾는다']);
   });
 
   it('싸움을 익히는 곳은 첫 바퀴의 첫 사냥터뿐이다', () => {

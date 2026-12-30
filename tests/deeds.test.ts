@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockedBy, called, feedable, FULL, has, LEANS, living, ready, readyLinks, skillTargets } from '../src/core/battle';
+import { blockedBy, called, feedable, FULL, has, LEANS, living, ready, readyLinks, skillTargets, ratio } from '../src/core/battle';
 import { enterCave } from '../src/core/cave';
 import { accept, carve, finish, finished, fulfilled, posted, progress, underway } from '../src/core/deeds';
 import type { Spot } from '../src/core/field';
@@ -53,6 +53,14 @@ function delve(run: Run, floor: number): void {
 
 /** 수비가 아니라 반격으로 버틴다 */
 const parry: Choose = (b, u) => (u.cls === 'taoist' ? auto(b, u) : { stance: 'counter', cmd: { kind: 'attack', target: living(b, 'enemy')[0]!.uid } });
+
+/** 얼굴을 훔칠 틈을 주고, 얼굴을 뺏긴 사람만 가짜를 때린다 */
+const mirror: Choose = (b, u) => {
+  const lord = living(b, 'enemy').find((x) => x.mob === 'ratlord');
+  if (!lord || lord.form === 1 || (lord.mem.faced ?? 0) >= 3 || ratio(lord) > 0.85) return auto(b, u);
+  const mine = lord.look ? u.cls === lord.look : u.uid === 'me';
+  return mine ? { stance: 'normal', cmd: { kind: 'attack', target: lord.uid } } : { stance: 'guard', cmd: { kind: 'rest' } };
+};
 
 /** 기세가 차는 대로 아직 펼치지 않은 합격기를 쓴다 */
 const pairUp = (run: Run): Choose => (b, u) => {
@@ -196,7 +204,7 @@ describe('의뢰', () => {
 const HOW: Record<FeatId, { tier: number; spicy?: boolean; act: (run: Run) => void }> = {
   first: { tier: 0, act: (r) => hunt(r, ['squirrel']) },
   stuck: { tier: 0, act: (r) => hunt(r, ['tusk'], brace) },
-  face: { tier: 1, act: (r) => hunt(r, ['ratlord']) },
+  face: { tier: 1, act: (r) => hunt(r, ['ratlord'], mirror) },
   foxform: { tier: 2, act: (r) => hunt(r, ['gumiho']) },
   wrestle: { tier: 3, act: (r) => hunt(r, ['dokkaebi'], wrestler) },
   silent: { tier: 4, act: (r) => hunt(r, ['reaper'], hush) },
