@@ -83,7 +83,7 @@ game/
 - 어느 땅에도 딸리지 않은 묶음(열두 띠)은 자료에 `ring`을 적고, 앞의 왕을 이겨야 열리는 곳에는 `after`를 적는다. 층은 `void` 땅에 두지만 `densIn`에는 들지 않고 `ringDens`와 `core/run.ts`의 `ringAt`으로 읽는다
 - 몹의 성질과 왕의 규칙은 종류마다 코드가 하나씩 있고, 수치는 `data/traits.ts`와 `data/kings.ts`의 표에서 읽는다
 - 턴 끝에 왕이 사람을 때리거나 붙드는 일은 `BossRule.dusk`에 적는다. 걸린 상태가 줄기 전이라 마비와 무적이 그대로 듣는다. 이번 턴에 누가 누구를 때렸는지는 `Battle.landed`에, 우리가 실제로 나선 차례와 한 일은 `Battle.went`에 차례대로 남는다
-- 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 지휘를 껐을 때 동료가 스스로 할 일은 `core/ai/index.ts`의 `followOrders`, 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
+- 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 지휘를 껐을 때 동료가 스스로 할 일은 `core/ai/index.ts`의 `followOrders`, 자동 전투의 명령은 같은 파일의 `autoOrders`(화면, `npm run sim`, 시험이 함께 쓴다), 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
 - 띠의 신이 주는 기운은 `run.flags`의 `spirit:<기운>`에, 직업마다 고른 하나는 `heed:<기운>`에 적는다. 싸움을 열 때 고른 것만 승급의 재주와 함께 `Unit.arts`에 들어가고, 수치는 `data/classes.ts`의 `SPIRITS`에 있다
 - 곁 사냥터의 그림은 들어설 때 받는다. `Game.settleIn`이 다 받을 때까지 기다린다. 마을의 방석에 앉기만 하는 몹(`sittersHere`)은 몸 그림 한 장만 받는다
 - 호랑이굴의 층은 `run.depth`가 아니라 `run.tally`의 `cave`에 적는다. `run.depth`는 그 층이 빌린 사냥터이고, 바닥과 배경과 음악과 소품이 거기서 나온다. 적의 레벨과 세기는 층이 정해 `Battle.deep`으로 넘긴다
