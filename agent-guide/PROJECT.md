@@ -163,7 +163,7 @@ VITE_SIM_N=60 VITE_SIM_DIFFICULTY=spicy npm run sim
 
 - 난이도를 재는 조건은 환경 변수로 바꾼다. 이름과 뜻은 `tests/balance.sim.ts`의 맨 위에 있다
 - `main`에 푸시하면 검사를 거쳐 https://mulgae-life.github.io/game/ 에 배포된다
-- 서버는 `~/.local/share/geumsu/`에 놓고 `app/run.sh game`으로 켠다. 바깥으로 여는 통로는 `app/run.sh net`, 백업과 되돌리기는 `app/run.sh tool`이다. 설정은 환경 변수로 넣고 이름은 `server/config.ts`에 있다
+- 서버는 `~/.local/share/geumsu/`에 놓고 `app/run.sh game`으로 켠다. 바깥으로 여는 통로는 `app/run.sh net`(Tailscale Funnel)이고, 한 번 연 것은 다시 켜도 이어진다. 백업과 되돌리기는 `app/run.sh tool`이다. 설정은 환경 변수로 넣고 이름은 `server/config.ts`에 있다
 - 끄는 법은 `run.sh game`에서 Ctrl-C다. 되돌리기(`app/run.sh tool restore <날짜>`)는 끈 뒤에만 된다. 저장만 되돌리고, 비밀번호와 새로 가입하거나 지운 계정은 지금 것을 따른다. 쓰던 자료가 사라졌으면 빈 자료로 켜지 않고 멈춘다
 - `data/log.txt`에 한 시간마다 거절한 까닭과 횟수가 남는다. `login wrong`이 갑자기 늘면 누가 비밀번호를 찍어 보는 것이다
 - 서버와 게임을 함께 바꿀 때는 서버를 먼저 올린다
