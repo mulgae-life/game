@@ -198,6 +198,12 @@ export function keptWords(s: Standing | null): string | null {
   return s.down ? '서버에 닿지 않아 이 기기에만 저장한다. 닿으면 계정에도 보낸다.' : '저절로 저장되고 곧 계정에도 보낸다.';
 }
 
+/** 하던 캐릭터가 있을 때 첫 화면에 적는 말. 로그인이 풀렸거나 서버가 없으면 빈 글이다 */
+export function whereWords(s: Standing | null): string {
+  if (s?.name === null) return '이 기기에만 저장된다';
+  return s?.signed ? `${s.name} 계정에도 저장된다` : '';
+}
+
 export type AccountPick = 'move' | 'change' | 'logout' | 'leave' | 'login' | null;
 
 /** 계정 창. guests는 로그인하지 않고 이 기기에서 하던 캐릭터, room은 계정에 빈 칸이 있는지 */

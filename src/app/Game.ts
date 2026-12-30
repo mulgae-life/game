@@ -9,7 +9,7 @@ import { PROLOGUE } from '../data/story/village';
 import { fontsFor } from '../fonts';
 import { isCalm, loadSettings, onStill, saveSettings } from '../settings';
 import { fleeting, inApp } from '../store';
-import { tellWindow } from '../ui/accountWindows';
+import { tellWindow, whereWords } from '../ui/accountWindows';
 import type { Switches } from '../ui/BattlePanel';
 import { hasMouse, keyOf, onUiSound } from '../ui/dom';
 import { guideWindow } from '../ui/guideWindow';
@@ -207,7 +207,8 @@ export class Game implements Host {
       : fleeting() && !standing?.signed && saves.some((s) => s !== null && s.beaten.length > 0) ? '이 기기는 7일 동안 열지 않은 저장을 지울 수 있다. 막는 법은 설정에 있다.'
       : '';
     const some = saves.some((s) => s !== null) || saves.some((_, slot) => this.cloud.locked(slot));
-    return { saves, at: slotToResume(saves), warn, left: some ? 'slots' : standing?.name === null ? 'sign' : 'help' };
+    const first = some ? 'slots' : 'help';
+    return { saves, at: slotToResume(saves), warn, kept: some ? whereWords(standing) : '', small: standing?.name !== null ? [first, 'settings'] : some ? [first, 'sign', 'settings'] : ['sign', 'settings'] };
   }
 
   /** 첫 화면을 지금 칸에 맞게 다시 그린다. 창이 떠 있으면, 닫을 때 초점이 돌아갈 단추를 없애지 않게 닫힌 뒤로 미룬다 */

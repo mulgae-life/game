@@ -13,12 +13,15 @@ export interface TitleView {
   saves: (Run | null)[];
   /** 이어서 할 칸. 없으면 null */
   at: number | null;
-  /** 저장에 관해 알릴 것 */
+  /** 저장에 관해 조심할 것 */
   warn: string;
-  /** 왼쪽 아래의 단추. 저장된 것이 있으면 캐릭터, 없으면 로그인이나 설명서다 */
-  left: 'slots' | 'sign' | 'help';
+  /** 조심할 것이 없을 때 적는, 저장이 어디에 남는지 */
+  kept: string;
+  /** 큰 단추 아래나 곁에 차례대로 놓는 작은 단추 */
+  small: Small[];
 }
-const LEFT = { slots: '캐릭터', sign: '로그인', help: '설명서' } as const;
+const SMALL = { slots: '캐릭터', sign: '로그인', help: '설명서', settings: '설정' } as const;
+type Small = keyof typeof SMALL;
 
 /** 첫 화면. 고를 때마다 pick을 부르고, 게임으로 넘어가면 close로 걷는다 */
 export class TitleScreen {
@@ -49,16 +52,17 @@ export class TitleScreen {
   }
 
   /** 저장된 판에 맞춰 단추를 놓는다. 다시 놓을 때는 초점이 있던 자리에 그대로 둔다 */
-  show({ saves, at, warn, left }: TitleView): void {
-    this.warn.textContent = warn;
+  show({ saves, at, warn, kept, small }: TitleView): void {
+    this.warn.textContent = warn || kept;
+    this.warn.classList.toggle('calm', !warn);
     const held = [...this.menu.children].findIndex((b) => b === document.activeElement);
     const fresh = this.menu.childElementCount === 0;
     const run = at === null ? null : saves[at]!;
-    const small = (label: string, kind: 'slots' | 'settings' | 'help' | 'sign'): HTMLButtonElement => button(label, () => this.pick({ kind }), 'btn');
     const go = run
       ? button([el('span', '', '이어서 한다'), el('small', '', `${run.party[0]!.name}, ${titleOf(run.party[0]!, run.flags)} ${run.party[0]!.level}레벨`)], () => this.pick({ kind: 'resume', slot: at! }), 'btn main go')
       : button('시작한다', () => this.pick({ kind: 'new' }), 'btn main go');
-    this.menu.replaceChildren(go, small(LEFT[left], left), small('설정', 'settings'));
+    this.menu.replaceChildren(go, ...small.map((kind) => button(SMALL[kind], () => this.pick({ kind }), 'btn')));
+    this.menu.style.setProperty('--small', String(small.length));
     this.say = run ? `${placeOf(run)}, ${dayOf(run)}` : '섣달그믐이 백 일째 끝나지 않는다';
     this.note.textContent = this.say;
     this.fit();
