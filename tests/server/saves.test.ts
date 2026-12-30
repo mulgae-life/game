@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hashed } from '../../server/accounts';
 import { eraOf, newEra, openDb } from '../../server/db';
 import { readPut, Saves } from '../../server/saves';
 import type { Put } from '../../src/net';
@@ -55,6 +56,22 @@ describe('저장을 받는 규칙', () => {
     put({ after: [''], text: 'SJz1other' }, 2);
     put({ after: [''], slot: 2, text: 'SJz1third' });
     expect([at(0)?.text, at(0, 2)?.text, at(2)?.text, at(2, 2)]).toEqual(['SJz1mine', 'SJz1other', 'SJz1third', undefined]);
+  });
+  it('기기마다 마지막으로 보내 서버가 받은 것을 알려 주고, 다른 기기의 것과 섞지 않는다', () => {
+    const { db, saves } = desk();
+    const [phone, pc] = ['phone', 'pc'].map(hashed) as [Buffer, Buffer];
+    for (const s of [phone, pc]) db.prepare('INSERT INTO sessions(mark, account, made, seen) VALUES (?, 1, 0, 0)').run(s);
+    const put = (by: Uint8Array | null, after: string, id: string, text: string | null = 'SJz1x') => saves.put(1, { slot: 0, era: eraOf(db), after: [after], id, text }, false, by);
+    const mine = (by?: Uint8Array): unknown => saves.shelf(1, by).saves[0]!.mine;
+    put(pc, '', 'pc-first');
+    put(pc, 'pc-first', 'pc-second');
+    put(phone, 'pc-second', 'phone-one');
+    // 받지 않은 것은 적지 않는다
+    expect(() => put(pc, 'pc-second', 'pc-third')).toThrow('stale');
+    put(phone, 'phone-one', 'phone-two', null);
+    expect([mine(pc), mine(phone), mine()]).toEqual(['pc-second', 'phone-two', null]);
+    db.prepare('DELETE FROM sessions WHERE mark = ?').run(pc);
+    expect(mine(pc)).toBeNull();
   });
   it('자료의 이름표가 바뀌면 옛 이름표로 보낸 것을 받지 않는다', () => {
     const { db, put } = desk();

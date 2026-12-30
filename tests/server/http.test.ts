@@ -1,5 +1,6 @@
 import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { sizeOf } from '../../server/db';
 import { fromOf } from '../../server/http';
 import type { Shelf } from '../../src/net';
 import { openDesk, ORIGIN, PASS } from './desk';
@@ -178,6 +179,24 @@ describe('횟수', () => {
     expect((await desk.call('join', { id: '두리', pass: PASS }, { from: '2.2.2.2' })).got.why).toBe('full');
     await desk.call('leave', { token, pass: PASS }, { from: '1.1.1.1' });
     expect((await desk.call('join', { id: '두리', pass: PASS }, { from: '2.2.2.2' })).code).toBe(200);
+  });
+  it('자리가 한도의 두 배를 넘으면 고르지 않은 것을 더 쌓지 않되, 보통 저장과 지우기는 받는다', async () => {
+    const room = 300_000;
+    desk = await openDesk({ room });
+    const { token } = await join('하나', '1.1.1.1');
+    const { era } = (await desk.call('saves', { token })).got as unknown as Shelf;
+    let last = '';
+    const put = async (id: string, more: object) => {
+      const r = await desk.call('put', { token, slot: 0, era, after: [last], id, text: `SJz1${id}${'y'.repeat(50_000)}`, ...more });
+      if (r.code === 200) last = id;
+      return r;
+    };
+    const codes = new Set<number>();
+    for (let i = 0; i < 20; i++) codes.add((await put(`mark-${1000 + i}`, { aside: `SJz1${i}${'x'.repeat(50_000)}` })).code);
+    expect([...codes]).toEqual([200, 507]);
+    expect(sizeOf(desk.db)).toBeLessThan(3 * room);
+    expect((await put('mark-more', {})).code).toBe(200);
+    expect((await put('mark-gone', { text: null })).code).toBe(200);
   });
 });
 

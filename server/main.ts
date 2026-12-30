@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, renameSync, statSync, writeFileSync } from 
 import { join } from 'node:path';
 import { Accounts } from './accounts';
 import { readConfig, type Config } from './config';
-import { dbPath, openDb } from './db';
+import { dbPath, openDb, sizeOf, TooNew } from './db';
 import { serve } from './http';
 import { daily, noteGone, present } from './keep';
 import { Saves } from './saves';
@@ -54,6 +54,8 @@ function run(config: Config): void {
     gone();
     if (refused.size > 0) log(`거절 ${[...refused].map(([what, n]) => `${what} ${n}`).join(', ')}`);
     refused.clear();
+    const size = sizeOf(db);
+    if (size > config.room) log(`자료가 한도를 넘었다. ${Math.round(size / 1024 ** 2)}MB`);
     void daily(db, home).then((done) => done && log('백업을 떴다'), (e: unknown) => log(`백업을 뜨지 못했다. ${wordsOf(e)}`));
   };
   const timer = setInterval(tick, HOUR);
@@ -96,5 +98,5 @@ try {
 } catch (e) {
   console.error(wordsOf(e));
   // 켜다가 난 잘못은 디스크가 잠깐 꽉 찬 것일 수 있어 되살리게 둔다
-  process.exit(running ? 1 : HOPELESS);
+  process.exit(running && !(e instanceof TooNew) ? 1 : HOPELESS);
 }

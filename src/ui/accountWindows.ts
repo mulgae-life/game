@@ -17,7 +17,6 @@ export function refusal(why: string, wrong: string, after?: number): string {
     busy: '서버가 바쁘다. 잠시 뒤에 다시 한다.',
     full: '지금은 새 계정을 받지 않는다',
     login: '로그인이 풀렸다. 다시 로그인한다.',
-    stale: '그사이에 다른 기기에서 더 했다. 다시 고른다.',
     room: '이 기기에 저장할 자리가 없어 받지 못했다',
   };
   return words[why] ?? '서버에 탈이 났다. 잠시 뒤에 다시 한다.';
@@ -238,8 +237,8 @@ export interface Sides {
   there: Run;
   thereAt: number;
 }
-/** 두 기기에서 따로 이어서 한 캐릭터 가운데 하나를 고른다. send가 서버에 알리고, 안 되면 까닭을 돌려준다 */
-export function sidesWindow(c: Sides, send: (side: 'here' | 'there') => Promise<string | null>): Promise<boolean> {
+/** 두 기기에서 따로 이어서 한 캐릭터 가운데 하나를 고른다. again은 고르는 사이에 바뀌어 다시 고르는 것인지. send가 서버에 알리고, 안 되면 까닭을 돌려준다 */
+export function sidesWindow(c: Sides, again: boolean, send: (side: 'here' | 'there') => Promise<string | null>): Promise<boolean> {
   let busy = false;
   return openWindow<boolean>({
     title: '어느 쪽을 이을까',
@@ -268,7 +267,7 @@ export function sidesWindow(c: Sides, send: (side: 'here' | 'there') => Promise<
         line.prepend(el('p', 'gear-sub', `${where}${at > 0 ? `, ${DAY.format(at)}` : ''}`));
         return el('div', 'save', heroSprite(h.cls, 'idle', h.rank), line, el('div', 'save-acts', b));
       };
-      return [el('p', 'full', '두 기기에서 따로 이어서 했다. 고르지 않은 쪽은 이어서 할 수 없다.'), card('이 기기', c.here, c.hereAt, 'here'), card('계정', c.there, c.thereAt, 'there'), why];
+      return [el('p', 'full', `${again ? '고르는 사이에 또 바뀌었다.' : '두 기기에서 따로 이어서 했다.'} 고르지 않은 쪽은 이어서 할 수 없다.`), card('이 기기', c.here, c.hereAt, 'here'), card('계정', c.there, c.thereAt, 'there'), why];
     },
   });
 }

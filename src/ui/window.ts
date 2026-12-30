@@ -127,7 +127,7 @@ export function closeFoot(close: () => void, label: string, main = true): HTMLEl
   return el('div', 'window-foot', b);
 }
 
-/** 창 안의 한 줄에 되었는지와 까닭을 적는다. 낮은 화면에서는 아래의 단추 줄에 가려 있으므로 보이는 데까지 굴린다 */
+/** 창 안의 한 줄에 결과나 안 되는 까닭을 적는다. 낮은 화면에서는 아래의 단추 줄에 가려 있으므로 보이는 데까지 굴린다 */
 export function tell(line: HTMLElement, text: string, bad: boolean): void {
   line.textContent = text;
   line.classList.toggle('bad', bad);

@@ -25,7 +25,8 @@ export const DEVICES = 10;
 const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const newSpare = (): string => Array.from({ length: 4 }, () => Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join('')).join(' ');
 
-const hashed = (text: string): Buffer => createHash('sha256').update(text).digest();
+/** 로그인 글과 되찾기 글은 이것만 적어 둔다. 세션을 찾는 표이기도 하다 */
+export const hashed = (text: string): Buffer => createHash('sha256').update(text).digest();
 
 let working = 0;
 const line: (() => void)[] = [];

@@ -40,7 +40,17 @@ const STEPS = [
    ) STRICT;
    CREATE INDEX past_slot ON past(account, slot);
    CREATE TABLE gone (mark TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;`,
+  // 기기마다 칸에 마지막으로 보내 서버가 받은 저장. 로그인이 풀리면 함께 지워진다
+  `CREATE TABLE lasts (
+     session BLOB NOT NULL REFERENCES sessions(mark) ON DELETE CASCADE,
+     slot INTEGER NOT NULL,
+     id TEXT NOT NULL,
+     PRIMARY KEY (session, slot)
+   ) STRICT, WITHOUT ROWID;`,
 ];
+
+/** 자료가 이 서버보다 새 판이다. 다시 켜도 나아지지 않는다 */
+export class TooNew extends Error {}
 
 /** 자료 파일을 연다. path가 ':memory:'이면 시험에 쓰는 빈 자료다 */
 export function openDb(path: string): Db {
@@ -48,7 +58,7 @@ export function openDb(path: string): Db {
   // 전기가 나가도 받았다고 답한 저장은 남아 있게 한다
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 3000');
   const at = db.prepare('PRAGMA user_version').get()!.user_version as number;
-  if (at > STEPS.length) throw new Error(`자료가 이 서버보다 새 판입니다: ${at} > ${STEPS.length}`);
+  if (at > STEPS.length) throw new TooNew(`자료가 이 서버보다 새 판입니다: ${at} > ${STEPS.length}`);
   for (let i = at; i < STEPS.length; i++) within(db, () => db.exec(`${STEPS[i]!}; PRAGMA user_version = ${i + 1}`));
   if (!db.prepare('SELECT era FROM about').get()) newEra(db);
   return db;

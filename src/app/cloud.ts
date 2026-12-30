@@ -2,7 +2,7 @@ import type { Run } from '../core/run';
 import { SERVER } from '../home';
 import { SAVE_MAX, SAVE_SLOTS, SENT_MAX, type Kept, type Put, type Refusal, type Shelf, type Welcome, type Why } from '../net';
 import { read, write } from '../store';
-import { hashOf, judge, type Link, type Verdict } from './meet';
+import { hashOf, judge, type Link, type Sent, type Verdict } from './meet';
 import { canSave, claim, clearRun, keyFor, loadRun, loadRuns, lookAt, lookingAt, markRecent, recentSlot, runText, saveRun } from './storage';
 import { canZip, packNow, packText, unpackRun } from './transfer';
 
@@ -46,7 +46,7 @@ const ACCOUNT_KEY = 'last-night:account';
 /** 답을 기다리는 시간과, 하는 동안 보내는 간격(ms) */
 const PATIENCE = 10_000;
 export const PACE = 15_000;
-/** 받는 사이에 칸이 또 바뀌었을 때 다시 받는 횟수 */
+/** 받는 사이에 칸이 바뀌면 다시 받는다. 처음 것까지 합친 횟수 */
 const PULLS = 3;
 const SLOTS = Array.from({ length: SAVE_SLOTS }, (_, i) => i);
 
@@ -55,7 +55,7 @@ const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' 
 
 const isWelcome = (x: unknown): boolean => obj(x) && [x.id, x.mark, x.token].every((s) => typeof s === 'string');
 const isShelf = (x: unknown): boolean =>
-  obj(x) && typeof x.era === 'string' && Array.isArray(x.saves) && x.saves.every((k) => obj(k) && SLOTS.includes(k.slot as number) && typeof k.id === 'string' && typeof k.at === 'number' && (k.text === null || typeof k.text === 'string'));
+  obj(x) && typeof x.era === 'string' && Array.isArray(x.saves) && x.saves.every((k) => obj(k) && SLOTS.includes(k.slot as number) && typeof k.id === 'string' && typeof k.at === 'number' && (k.text === null || typeof k.text === 'string') && (k.mine == null || typeof k.mine === 'string'));
 /** 부르는 말마다 받을 답의 꼴. 적지 않은 것은 답을 읽지 않는다 */
 const SHAPE: Partial<Record<string, (x: unknown) => boolean>> = { join: isWelcome, login: isWelcome, regain: isWelcome, change: isWelcome, saves: isShelf };
 
@@ -227,15 +227,15 @@ export class Cloud {
 
   private link(slot: number): Link {
     const x = read(keyFor('link', slot));
-    const l: Link = { era: this.account?.era ?? '', id: '', hash: null, sent: [], gone: false, torn: false, newer: false, at: 0 };
+    const l: Link = { era: this.account?.era ?? '', id: '', hash: null, fresh: false, sent: [], gone: false, torn: false, newer: false, at: 0 };
     return obj(x) && typeof x.id === 'string' && Array.isArray(x.sent) ? { ...l, ...(x as Partial<Link>) } : l;
   }
   private setLink(slot: number, change: Partial<Link>): boolean {
     return write(keyFor('link', slot), { ...this.link(slot), ...change });
   }
   /** 서버의 것과 같아졌다 */
-  private agree(slot: number, era: string, id: string, hash: string | null): boolean {
-    return this.setLink(slot, { era, id, hash, sent: [], gone: false, torn: false, newer: false });
+  private agree(slot: number, era: string, id: string, hash: string | null, sent: Sent[] = []): boolean {
+    return this.setLink(slot, { era, id, hash, fresh: false, sent, gone: false, torn: false, newer: false });
   }
   private here(slot: number): string | null {
     const text = runText(slot);
@@ -243,7 +243,7 @@ export class Cloud {
   }
   private dirty(slot: number): boolean {
     const [here, link] = [this.here(slot), this.link(slot)];
-    return here === null ? link.gone : here !== link.hash;
+    return here === null ? link.gone : link.fresh || here !== link.hash;
   }
   /** 서버에 캐릭터가 있지만 이 화면에서는 열 수 없는 칸. 새 판에서 한 저장이거나, 읽지 못해 치워 두고 아직 다시 받지 못했다 */
   locked(slot: number): boolean {
@@ -256,6 +256,11 @@ export class Cloud {
     const got = this.clashes.get(slot);
     const here = got?.run ? loadRun(slot) : null;
     return here ? { id: got!.id, hash: this.here(slot)!, here, hereAt: this.link(slot).at, there: got!.run!, thereAt: got!.at } : null;
+  }
+
+  /** 고를 때 보여 준 이 기기의 것이 칸에 그대로 있는지 */
+  holds(slot: number, hash: string): boolean {
+    return this.here(slot) === hash;
   }
 
   // ───────── 보내기 ─────────
@@ -271,12 +276,12 @@ export class Cloud {
     if (!this.setLink(slot, { sent: [...others, { id, hash, ...(id === again?.id ? { again: true } : {}) }].slice(-SENT_MAX) })) return null;
     return { slot, era, after: [last, ...others.map((s) => s.id)].slice(-SENT_MAX - 1), id, text };
   }
-  private heard(slot: number, { id }: Put, hash: string | null, r: Reply<unknown>): void {
+  private heard(slot: number, { id }: Pick<Put, 'id'>, hash: string | null, r: Reply<unknown>): void {
     const link = this.link(slot);
     const i = link.sent.findIndex((s) => s.id === id);
     if (r.ok) {
       // 뒤에 보낸 것의 답을 먼저 들었으면 이미 지나간 것이다
-      if (i >= 0) this.setLink(slot, { id, sent: link.sent.slice(i + 1), ...(link.sent[i]!.old ? { hash: null } : { hash, ...(hash === null ? { gone: false } : {}) }) });
+      if (i >= 0) this.setLink(slot, { id, sent: link.sent.slice(i + 1), ...(link.sent[i]!.old ? { hash: null } : { hash, fresh: false, ...(hash === null ? { gone: false } : {}) }) });
       return;
     }
     if (r.after) this.next = Date.now() + r.after * 1000;
@@ -287,6 +292,7 @@ export class Cloud {
   private async send(slot: number): Promise<void> {
     const mark = this.account?.mark;
     if (!this.signed || !this.dirty(slot) || (this.down && !(await this.alive()))) return;
+    if (this.link(slot).sent.length >= SENT_MAX && !(await this.trim(slot))) return;
     const text = runText(slot);
     const packed = text === null ? null : await packText(text);
     if (!this.still(mark)) return;
@@ -300,17 +306,25 @@ export class Cloud {
     const r = await this.ask('put', put);
     if (this.still(mark)) this.heard(slot, put, hash, r);
   }
+  /** 답을 듣지 못한 것이 가득 찼다. 더 보내면 서버에 닿은 것의 이름표가 밀려나므로 어디까지 닿았는지부터 본다 */
+  private async trim(slot: number): Promise<boolean> {
+    const got = await this.pull();
+    const { era, sent } = this.link(slot);
+    const last = got?.era === era ? sent.find((s) => s.id === got.slots[slot]!.id) : undefined;
+    if (last) this.heard(slot, last, last.hash, { ok: true, got: null });
+    return got !== null;
+  }
   /** 이 칸을 지금 보낸다 */
   push = (slot: number): Promise<void> => this.queue(() => this.send(slot));
 
   /**
-   * 빈 칸에 캐릭터를 새로 놓는다. 이 칸에 있던 옛것의 지문을 지우고 보낸 것에도 표시해, 글이 같아도 옛것의 삭제가 새로 놓은 것에 미치지 않게 한다.
+   * 빈 칸에 캐릭터를 새로 놓는다. 이 칸에 있던 옛것의 지문을 지우고 보낸 것에도 표시해, 글이 같아도 옛것의 답이나 삭제가 새로 놓은 것에 미치지 않게 한다.
    * 적지 못했으면 놓지 않는다.
    */
   place(slot: number, run: Run, at = Date.now()): boolean {
     if (!saveRun(slot, run)) return false;
     const sent = this.link(slot).sent.map((s) => ({ ...s, old: true }));
-    if (!this.account || this.setLink(slot, { at, hash: null, sent, gone: false, torn: false })) return true;
+    if (!this.account || this.setLink(slot, { at, hash: null, fresh: true, sent, gone: false, torn: false })) return true;
     clearRun(slot);
     return false;
   }
@@ -335,6 +349,8 @@ export class Cloud {
   part(slot: number): void {
     const mark = this.account?.mark;
     if (!this.signed || !this.dirty(slot)) return;
+    // 가득 찼으면 어디까지 닿았는지 볼 새가 없으므로 다음에 보낸다
+    if (this.link(slot).sent.length >= SENT_MAX) return;
     const text = runText(slot);
     const hash = text === null ? null : hashOf(text);
     const put = this.letter(slot, hash, text === null ? null : packNow(text));
@@ -377,7 +393,7 @@ export class Cloud {
     const known = link.era === era && link.id === id;
     const heard = link.era === era ? link.sent.findIndex((s) => s.id === id) : -1;
     const sent = known ? link.sent : heard < 0 ? [] : link.sent.slice(heard + 1);
-    if (v === 'same') this.setLink(slot, { era, id, hash: here, sent, gone: false, torn: false, newer: false });
+    if (v === 'same') this.agree(slot, era, id, here, sent);
     // 기기에 쓰지 못했으면 옛것이 그대로 있다. 맞췄다고 적지 않아 다음에 다시 받는다
     if ((v === 'take' || v === 'clear') && !this.put(got, era)) return 'same';
     if (v === 'send') this.setLink(slot, { torn: false, newer: false, ...(known ? {} : { era, id, hash: hash ?? null, sent }) });

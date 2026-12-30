@@ -15,6 +15,8 @@ export interface Link {
   /** 서버에 있다고 아는 저장의 이름표와 그 글의 지문. 한 번도 보내지 않았으면 빈 글과 null이다 */
   id: string;
   hash: string | null;
+  /** 새로 놓고 아직 서버가 받지 않았다. 서버의 것과 글이 같아도 보내야, 앞서 지운 것이 늦게 닿아도 지워지지 않는다 */
+  fresh: boolean;
   sent: Sent[];
   /** 이용자가 지웠다. 저장이 없다는 것만으로는 지운 것인지 알 수 없다 */
   gone: boolean;
@@ -30,6 +32,8 @@ export interface Link {
 export interface There {
   id: string;
   hash: string | null | undefined;
+  /** 이 기기가 마지막으로 보내 서버가 받은 저장의 이름표 */
+  mine?: string | null;
 }
 
 /** same 그대로 둔다, send 보낸다, take 받는다, clear 이 기기에서도 비운다, choose 고르게 한다, newer 새 판을 기다린다 */
@@ -39,18 +43,20 @@ export type Verdict = 'same' | 'send' | 'take' | 'clear' | 'choose' | 'newer';
 export function judge(here: string | null, link: Link, there: There, era: string): Verdict {
   const close = link.era === era;
   // 서버에 있는 것이 내가 아는 저장이면 그 뒤로 다른 기기가 손대지 않았다
-  const base = !close ? undefined : link.id === there.id ? link : link.sent.find((s) => s.id === there.id);
+  const base: Pick<Sent, 'hash' | 'old'> | undefined = !close ? undefined : link.id === there.id ? { hash: link.hash, old: link.fresh } : link.sent.find((s) => s.id === there.id);
   const theirs = there.hash === undefined ? 'newer' : 'take';
   if (here === null) {
     // 보낸 저장이 아직 닿는 중일 수 있으면, 그 뒤에 지웠다고 알려 두어야 늦게 닿은 것이 되살아나지 않는다
     if (there.hash === null) return link.gone && link.sent.some((s) => s.hash !== null) ? 'send' : 'same';
     return link.gone && base ? 'send' : theirs;
   }
-  if (base) return here === base.hash ? 'same' : 'send';
-  if (here === there.hash) return 'same';
+  if (base) return here === base.hash && !base.old ? 'same' : 'send';
+  if (here === there.hash) return link.fresh ? 'send' : 'same';
+  // 닫히며 보낸 것은 답을 듣지 못해도 닿았을 수 있다
+  const landed = link.sent.some((s) => s.id === there.mine && s.hash === here && !s.old);
   // 되돌린 자료라면 이 기기의 것이 더 새것일 수 있어, 그 뒤로 하지 않았어도 넘겨주지 않는다
-  const idle = close && here === link.hash;
-  if (there.hash === null) return idle ? 'clear' : 'send';
+  const idle = close && (here === link.hash || landed);
+  if (there.hash === null) return idle && (landed || !link.fresh) ? 'clear' : 'send';
   if (there.hash === undefined) return 'newer';
   return idle ? 'take' : 'choose';
 }

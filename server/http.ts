@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
 import { SAVE_MAX, tidyId, type Refusal, type Why } from '../src/net';
-import type { Accounts } from './accounts';
+import { hashed, type Accounts } from './accounts';
 import type { Config } from './config';
 import { sizeOf, type Db } from './db';
 import { Limiter } from './limit';
@@ -168,12 +168,15 @@ function calls({ config, db, accounts, saves, gone }: Parts): Record<string, (c:
     },
     saves: (c) => {
       const me = mine(c);
-      return { name: accounts.nameOf(me), ...saves.shelf(me) };
+      return { name: accounts.nameOf(me), ...saves.shelf(me, hashed(text(c.body, 'token'))) };
     },
     put: (c) => {
       const me = mine(c);
       spend(quota.put, String(me));
-      return saves.put(me, readPut(c.body), sizeOf(db) > config.room);
+      const [put, size] = [readPut(c.body), sizeOf(db)];
+      // 한도의 두 배를 넘으면 고르지 않은 것까지 남기는 저장은 받지 않는다. 보통 저장과 지우기는 받는다
+      if (put.aside !== undefined && size > 2 * config.room) throw refuse('full');
+      return saves.put(me, put, size > config.room, hashed(text(c.body, 'token')));
     },
   };
 }

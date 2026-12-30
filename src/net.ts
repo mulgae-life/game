@@ -43,6 +43,8 @@ export interface Kept {
   at: number;
   /** 옮기기 글. 지운 칸이면 null이다 */
   text: string | null;
+  /** 묻는 기기가 이 칸에 마지막으로 보내 서버가 받은 저장의 이름표. 창을 닫으며 보낸 것은 답을 들을 화면이 없어, 닿았는지를 이것으로 안다 */
+  mine?: string | null;
 }
 export interface Shelf {
   /** 아이디 */

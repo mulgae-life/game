@@ -45,12 +45,13 @@ export class Saves {
     this.now = now;
   }
 
-  shelf(account: number): Omit<Shelf, 'name'> {
-    return { era: eraOf(this.db), saves: this.db.prepare('SELECT slot, id, at, text FROM saves WHERE account = ? ORDER BY slot').all(account) as unknown as Kept[] };
+  /** by는 묻는 기기의 세션이다 */
+  shelf(account: number, by: Uint8Array | null = null): Omit<Shelf, 'name'> {
+    return { era: eraOf(this.db), saves: this.db.prepare('SELECT s.slot, s.id, s.at, s.text, l.id AS mine FROM saves s LEFT JOIN lasts l ON l.session = ? AND l.slot = s.slot WHERE s.account = ? ORDER BY s.slot').all(by, account) as unknown as Kept[] };
   }
 
-  /** 서버에 있는 것이 보낸 쪽이 아는 저장일 때만 받는다. 지울 때는 text가 null이다. tight면 자리가 모자라 덮어쓴 것을 남기지 않는다 */
-  put(account: number, { slot, era, after, id, text, aside }: Put, tight = false): Pick<Kept, 'id' | 'at'> {
+  /** 서버에 있는 것이 보낸 쪽이 아는 저장일 때만 받는다. 지울 때는 text가 null이다. tight면 자리가 모자라 덮어쓴 것을 남기지 않는다. by는 보낸 기기의 세션이다 */
+  put(account: number, { slot, era, after, id, text, aside }: Put, tight = false, by: Uint8Array | null = null): Pick<Kept, 'id' | 'at'> {
     return within(this.db, () => {
       const old = this.db.prepare('SELECT slot, id, at, text FROM saves WHERE account = ? AND slot = ?').get(account, slot) as unknown as Kept | undefined;
       // 답을 받지 못해 다시 보낸 것이다
@@ -62,6 +63,7 @@ export class Saves {
       if (aside !== undefined && aside !== old?.text) this.retire(account, slot, at, aside, true);
       this.thin(account, slot);
       this.db.prepare('INSERT INTO saves(account, slot, id, at, text) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account, slot) DO UPDATE SET id = excluded.id, at = excluded.at, text = excluded.text').run(account, slot, id, at, text);
+      if (by) this.db.prepare('INSERT INTO lasts(session, slot, id) VALUES (?, ?, ?) ON CONFLICT(session, slot) DO UPDATE SET id = excluded.id').run(by, slot, id);
       return { id, at };
     });
   }

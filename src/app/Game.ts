@@ -47,6 +47,8 @@ const MOVED: Record<Moved, [string, string]> = {
   torn: ['두 기기에서 이어서 했다', '이 캐릭터를 다른 기기에서도 이어서 했다. 다시 열고 어느 쪽을 이을지 고른다.'],
   gone: ['다른 기기에서 지웠다', '이 캐릭터를 다른 기기에서 지웠다. 다시 열면 남은 캐릭터가 나온다.'],
 };
+/** 이으려는 사이에 그 칸이 바뀌어 열지 않을 때 */
+const LOST = ['이어서 한다', '그사이에 다른 곳에서 이 캐릭터를 지웠거나 바꿨다. 첫 화면에서 다시 고른다.'] as const;
 
 const KEY_DIR: Record<string, Dir> = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 
@@ -279,7 +281,7 @@ export class Game implements Host {
     };
     const got = await this.fresh();
     const moved = got === 'missed' ? undefined : this.cloud.shifts.get(slot);
-    if (moved === undefined && got === 'changed' && !same()) return;
+    if (moved === undefined && got === 'changed' && !same()) return tellWindow(...LOST);
     return this.enter(moved ?? slot, null);
   }
 
@@ -362,14 +364,18 @@ export class Game implements Host {
   private async enter(want: number, hero: NewHero | null): Promise<void> {
     // 앞이야기가 뜬 동안 첫 화면의 단추가 또 눌리면 판이 겹쳐 펼쳐진다
     if (!this.title || this.title.root.inert) return;
-    if (!hero && !(await this.accounts.settle(want))) return;
+    const at = hero ? want : await this.accounts.settle(want);
+    if (at === null) return;
     // 짓는 사이에 다른 창에서 로그인하거나 나갔으면 어느 쪽에 둘지 알 수 없다
     if (hero && !this.cloud.settled) return tellWindow('새 캐릭터', '다른 창에서 계정이 바뀌어 만들지 않았다. 첫 화면에서 다시 시작한다.');
-    const slot = hero ? this.vacant(want) : want;
+    const slot = hero ? this.vacant(at) : at;
     if (slot < 0) return this.choose({ kind: 'slots' });
     const saved = hero ? null : (this.runs()[slot] ?? null);
     // 다른 창이나 다른 기기에서 지운 캐릭터다
-    if (!hero && !saved) return this.paint();
+    if (!hero && !saved) {
+      this.paint();
+      return tellWindow(...LOST);
+    }
     this.title.root.inert = true;
     const run = saved ?? newRun(hero!.cls, (Math.random() * 0xffffffff) >>> 0, hero!.name, hero!.difficulty);
     // 저장한 뒤에 굴의 차례가 바뀌었을 수 있다. 그림을 받기 전에 맞춘다
@@ -537,8 +543,8 @@ export class Game implements Host {
 
   /** 기기가 화면 자료를 거둬 가고 돌려주지 않았다. 싸움 중의 판은 저장할 수 없다 */
   private blackout(): void {
-    if (this.now && !this.fight.live) this.save();
-    this.halt('화면이 꺼졌다', this.fight.live ? '기기가 그림을 거둬 갔다. 다시 열면 이 싸움을 시작하기 전으로 돌아간다.' : '기기가 그림을 거둬 갔다. 하던 곳은 저장해 두었다.');
+    const words = !this.now ? '다시 연다.' : this.fight.live ? '다시 열면 이 싸움을 시작하기 전으로 돌아간다.' : this.save() ? '하던 곳은 저장해 두었다.' : '이 브라우저가 저장을 막고 있어 하던 곳은 저장하지 못했다.';
+    this.halt('화면이 꺼졌다', `기기가 그림을 거둬 갔다. ${words}`);
   }
 
   /** 뒤로 가기를 눌렀다. 나가더라도 잃는 것이 없게 저장해 둔다 */

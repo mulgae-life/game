@@ -1,14 +1,20 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Accounts } from '../../server/accounts';
+import { Accounts, hashed } from '../../server/accounts';
 import { eraOf, newEra, openDb } from '../../server/db';
 import { Refused } from '../../server/refuse';
 import { readPut, Saves } from '../../server/saves';
+import { AccountDesk } from '../../src/app/AccountDesk';
 import { hashOf, judge, type Link } from '../../src/app/meet';
 import { newRun, type Run } from '../../src/core/run';
 import { makeRng, next } from '../../src/core/rng';
 import place from '../../src/server.json';
 import { LIGHT, PASS } from './desk';
+
+/** 계정 창은 띄우지 않고, 시험이 대신 고르고 적힌 글을 본다 */
+const ui = vi.hoisted(() => ({ accountWindow: vi.fn(), sidesWindow: vi.fn(), tellWindow: vi.fn() }));
+vi.mock('../../src/ui/accountWindows', () => ui);
+vi.mock('../../src/ui/window', () => ({}));
 
 /** 줄에 선 일이 모두 끝날 때까지 기다린다 */
 async function flush(...devices: Device[]): Promise<void> {
@@ -36,9 +42,9 @@ class World {
     const me = this.accounts.who(body.token as string);
     if (name === 'leave') return this.accounts.leave(me, body.pass as string).then(() => ({}));
     if (name === 'change') return this.accounts.change(me, body.pass as string, body.next as string);
-    if (name === 'saves') return { name: this.accounts.nameOf(me), ...this.saves.shelf(me) };
+    if (name === 'saves') return { name: this.accounts.nameOf(me), ...this.saves.shelf(me, hashed(body.token as string)) };
     this.puts += 1;
-    return this.saves.put(me, readPut(body));
+    return this.saves.put(me, readPut(body), false, hashed(body.token as string));
   }
   private async reply(url: string, init?: RequestInit): Promise<Response> {
     if (url.endsWith('/health')) return Response.json({ ok: true });
@@ -701,7 +707,7 @@ describe('서로 다른 캐릭터가 한 칸에 있으면', () => {
       if (why !== 'stale') play(a, 0, 'p:more');
       await sync(a);
       const kept = [0, 1, 2].map((n) => marks(a.slot(n)));
-      expect([why, a.do((c) => c.clash(0)) !== null, kept]).toEqual([why, why === 'stale', [why === 'stale' ? ['p:a'] : ['p:a', 'p:more'], [], []]]);
+      expect([why, a.do((c) => c.clash(0)), kept]).toEqual([why, null, [why === 'stale' ? ['p:a', 'p:b'] : ['p:a', 'p:more'], [], []]]);
       world = new World();
       vi.stubGlobal('fetch', world.fetch);
     }
@@ -714,6 +720,119 @@ describe('서로 다른 캐릭터가 한 칸에 있으면', () => {
     await sync(b);
     expect(b.do((c) => c.clash(0))).not.toBeNull();
     expect(marks(b.slot(0))).toEqual(['p:b']);
+  });
+});
+
+describe('계정 창의 차례', () => {
+  type Send = (side: 'here' | 'there') => Promise<string | null>;
+  const named = (d: Device, slot: number, name: string): void => d.do((c) => (c.place(slot, newRun('mage', 7, name)), c.saved(slot)));
+  const names = (d: Device): (string | undefined)[] => [0, 1, 2].map((n) => d.slot(n)?.party[0]!.name);
+  const desk = (d: Device): AccountDesk => new AccountDesk(d.cloud, { redraw: () => d.do((c) => c.meet(yes)), wait: () => undefined });
+  /** b의 세 칸이 찬 계정. a는 아직 로그인하지 않았다 */
+  async function full(): Promise<[Device, Device]> {
+    const [a, b] = [new Device('a'), new Device('b')];
+    await b.do((c) => c.join('콩이네', PASS));
+    await sync(b);
+    for (const [slot, name] of ['나무', '다람', '라온'].entries()) {
+      named(b, slot, name);
+      await b.do((c) => c.push(slot));
+    }
+    return [a, b];
+  }
+  beforeEach(() => Object.values(ui).forEach((f) => f.mockReset()));
+
+  it('고르는 사이에 이 기기의 것이 빈 칸으로 비켜나면, 고른 쪽이 있는 칸을 잇는다', async () => {
+    for (const side of ['here', 'there'] as const) {
+      world = new World();
+      vi.stubGlobal('fetch', world.fetch);
+      const [a, b] = await full();
+      await a.do((c) => c.login('콩이네', PASS));
+      named(a, 0, '가람');
+      await sync(a);
+      b.do((c, s) => (s.clearRun(1), c.erased(1)));
+      await flush(b);
+      ui.sidesWindow.mockImplementation(async (_: unknown, __: boolean, send: Send) => {
+        play(b, 0, 'p:more');
+        await b.do((c) => c.push(0));
+        return (await a.do(() => send(side))) === null;
+      });
+      const slot = await a.do(() => desk(a).settle(0));
+      expect([side, names(a)[slot!]]).toEqual([side, side === 'here' ? '가람' : '나무']);
+    }
+  });
+  it('고르는 사이에 바뀌었으면 까닭을 알리고 다시 고르게 하고, 새로 받지 못하면 되풀이하지 않는다', async () => {
+    for (const reach of [true, false]) {
+      world = new World();
+      vi.stubGlobal('fetch', world.fetch);
+      const [a, b] = await pair();
+      play(a, 0, 'p:0');
+      await sync(a);
+      await sync(b);
+      play(a, 0, 'p:a');
+      await sync(a);
+      play(b, 0, 'p:b');
+      await sync(b);
+      const opened: boolean[] = [];
+      ui.sidesWindow.mockImplementation(async (_: unknown, again: boolean, send: Send) => {
+        opened.push(again);
+        if (opened.length === 1) {
+          play(a, 0, 'p:more');
+          await a.do((c) => c.push(0));
+        }
+        const no = await b.do(() => send('here'));
+        if (!reach) world.fate = () => 'lost';
+        return no === null;
+      });
+      const slot = await b.do(() => desk(b).settle(0));
+      expect([reach, slot, opened, ui.tellWindow.mock.calls.length]).toEqual(reach ? [true, 0, [false, true], 0] : [false, null, [false], 1]);
+      expect(marks(b.slot(0))).toEqual(['p:0', 'p:b']);
+    }
+  });
+  it('계정의 것을 고르는 사이에 다른 기기가 지웠으면, 고르지 않은 이 기기의 것을 말없이 열지 않는다', async () => {
+    const [a, b] = await pair();
+    play(a, 0, 'p:0');
+    await sync(a);
+    await sync(b);
+    play(a, 0, 'p:a');
+    await sync(a);
+    play(b, 0, 'p:b');
+    await sync(b);
+    ui.sidesWindow.mockImplementation(async (_: unknown, __: boolean, send: Send) => {
+      a.do((c, s) => (s.clearRun(0), c.erased(0)));
+      await flush(a);
+      return (await b.do(() => send('there'))) === null;
+    });
+    expect(await b.do(() => desk(b).settle(0))).toBeNull();
+    expect(ui.tellWindow.mock.lastCall![1]).toContain('사라졌다');
+    expect(marks(b.slot(0))).toEqual(['p:0', 'p:b']);
+  });
+  it('어느 칸이 비었는지 모르면, 로그인하지 않고 하던 캐릭터를 옮기지 않는다', async () => {
+    const [a] = await full();
+    a.do((_, s) => s.saveRun(0, newRun('mage', 7, '가람')));
+    await a.do((c) => c.login('콩이네', PASS));
+    ui.accountWindow.mockResolvedValue('move');
+    world.fate = () => 'lost';
+    await a.do(() => desk(a).open());
+    expect(ui.tellWindow.mock.lastCall![1]).toContain('확인하지 못해');
+    expect(a.do((c) => c.guests().length)).toBe(1);
+    world.fate = () => 'ok';
+    await a.do(() => desk(a).open());
+    expect(ui.tellWindow.mock.lastCall![1]).toContain('계정에 빈 자리가 모자라 가람은');
+    expect([a.do((c) => c.guests().length), names(a)]).toEqual([1, ['나무', '다람', '라온']]);
+  });
+  it('기기에 적을 자리가 없어 옮기지 못한 것을 계정의 자리 탓으로 알리지 않는다', async () => {
+    const a = new Device('a');
+    a.do((_, s) => s.saveRun(0, newRun('mage', 7, '가람')));
+    await a.do((c) => c.join('콩이네', PASS));
+    await sync(a);
+    const set = a.shelf.set.bind(a.shelf);
+    a.shelf.set = (k, v) => {
+      if (k.includes(':slot:')) throw new DOMException('가득 참', 'QuotaExceededError');
+      return set(k, v);
+    };
+    ui.accountWindow.mockResolvedValue('move');
+    await a.do(() => desk(a).open());
+    expect(ui.tellWindow.mock.lastCall![1]).toContain('이 브라우저에 저장할 자리가 없어 가람은');
   });
 });
 
@@ -752,6 +871,71 @@ describe('한 기기의 창 둘', () => {
     await other.do((c) => c.join('팥이네', PASS));
     a.do((c) => c.renew());
     expect(a.do((c) => c.name)).toBe('콩이네');
+  });
+});
+
+describe('창을 닫으며 보내 답을 듣지 못한 저장', () => {
+  /** 두 기기가 같은 데까지 한 뒤, a가 더 하고 창을 닫았다. 저장은 닿았지만 답을 들을 화면이 없다 */
+  async function closed(): Promise<[Device, Device]> {
+    const [a, b] = await pair();
+    play(a, 0, 'p:0');
+    await sync(a);
+    await sync(b);
+    play(a, 0, 'p:1');
+    world.fate = () => 'mute';
+    a.do((c) => c.part(0));
+    await flush(a);
+    world.fate = () => 'ok';
+    a.open();
+    await sync(b);
+    expect(marks(b.slot(0))).toEqual(['p:0', 'p:1']);
+    return [a, b];
+  }
+  it('그 뒤로 다른 기기에서만 했으면, 돌아왔을 때 묻지 않고 이어 받는다', async () => {
+    const [a, b] = await closed();
+    for (const mark of ['p:2', 'p:3', 'p:4']) {
+      play(b, 0, mark);
+      await sync(b);
+    }
+    expect(await sync(a)).toBe('changed');
+    expect([a.do((c) => c.clash(0)), marks(a.slot(0))]).toEqual([null, ['p:0', 'p:1', 'p:2', 'p:3', 'p:4']]);
+  });
+  it('다른 기기에서 지웠으면 되살리지 않는다', async () => {
+    const [a, b] = await closed();
+    b.do((c, s) => (s.clearRun(0), c.erased(0)));
+    await sync(b);
+    for (const d of [a, b]) await sync(d);
+    expect([a.slot(0), b.slot(0)]).toEqual([null, null]);
+  });
+  it('돌아와서 끊긴 채 더 했으면 고르게 한다', async () => {
+    const [a, b] = await closed();
+    play(b, 0, 'p:b');
+    await sync(b);
+    play(a, 0, 'p:a');
+    await sync(a);
+    const clash = a.do((c) => c.clash(0))!;
+    expect([marks(clash.here), marks(clash.there)]).toEqual([['p:0', 'p:1', 'p:a'], ['p:0', 'p:1', 'p:b']]);
+  });
+  it('끊긴 채 화면을 수없이 가려도 닿은 저장을 잊지 않아, 저와 다투거나 지운 것이 되살아나지 않는다', async () => {
+    for (const erase of [false, true]) {
+      world = new World();
+      vi.stubGlobal('fetch', world.fetch);
+      const [a] = await closed();
+      world.fate = () => 'lost';
+      for (let i = 0; i < 50; i++) {
+        play(a, 0, `p:more${i}`);
+        a.do((c) => c.part(0));
+        await flush(a);
+      }
+      if (erase) a.do((c, s) => (s.clearRun(0), c.erased(0)));
+      // 살아 있는지는 답하는데 보낸 것은 또 닿지 않는다
+      a.cloud.down = false;
+      await a.do((c) => c.push(0));
+      await flush(a);
+      world.fate = () => 'ok';
+      await sync(a);
+      expect([erase, a.do((c) => c.clash(0)), a.do((c) => c.unsent), marks(a.slot(0)).length]).toEqual([erase, null, [], erase ? 0 : 52]);
+    }
   });
 });
 
@@ -881,6 +1065,84 @@ describe('지운 자리에 다시 놓은 캐릭터', () => {
     await sync(b);
     for (const d of [b, a, b]) await sync(d);
     for (const d of [a, b]) expect(three(d)).toEqual([['p:old'], [], []]);
+  });
+  it('다른 기기에서 지운 것이 아직 닿지 않았는데 같은 글을 다시 놓아도, 늦게 닿은 삭제에 사라지지 않는다', async () => {
+    // 한쪽에서 옮기기 글을 뜨고 지웠는데, 끊겨 있어 서버에는 아직 그대로다
+    for (const known of [false, true]) {
+      world = new World();
+      vi.stubGlobal('fetch', world.fetch);
+      const [a, b] = await pair();
+      // known면 다시 놓는 기기가 그 저장을 보냈던 기기다
+      world.fate = () => (known ? 'mute' : 'ok');
+      play(known ? b : a, 0, 'p:old');
+      await (known ? b : a).do((c) => c.push(0));
+      world.fate = () => 'ok';
+      if (known) await sync(a);
+      const kept = a.slot(0)!;
+      const drop = (d: Device): void => d.do((c, s) => (s.clearRun(0), c.erased(0)));
+      world.fate = () => 'lost';
+      drop(a);
+      await flush(a);
+      if (known) drop(b);
+      await flush(b);
+      b.do((c) => (c.place(0, kept), c.saved(0)));
+      world.fate = () => 'ok';
+      for (const d of [b, a, b]) await sync(d);
+      expect([known, ...[a, b].map(three)]).toEqual([known, [['p:old'], [], []], [['p:old'], [], []]]);
+    }
+  });
+  it('두 기기에 같은 글을 놓고 한쪽의 보내기가 거절되어도, 둘로 늘리거나 하지 않은 쪽에 묻지 않는다', async () => {
+    for (const fate of ['many', 'lost'] as const) {
+      world = new World();
+      vi.stubGlobal('fetch', world.fetch);
+      const [a, b] = await pair();
+      const run = step(newRun('mage', 7), 'p:x');
+      for (const d of [a, b]) d.do((c) => (c.place(0, run), c.saved(0)));
+      await sync(a);
+      let asked = 0;
+      world.fate = () => (asked++ === 0 ? 'ok' : fate);
+      await sync(b);
+      world.fate = () => 'ok';
+      play(a, 0, 'p:more');
+      for (const d of [a, b, a]) await sync(d);
+      expect([fate, ...[a, b].map(three), b.do((c) => c.clash(0))]).toEqual([fate, [['p:x', 'p:more'], [], []], [['p:x', 'p:more'], [], []], null]);
+    }
+  });
+  it('여기서 더 한 것을 다른 기기가 지우고 새로 만들었으면, 보내기가 거절되어도 둘 다 남긴다', async () => {
+    const [a, b] = await pair();
+    play(a, 0, 'p:x');
+    await sync(a);
+    await sync(b);
+    play(a, 0, 'p:more');
+    b.do((c, s) => (s.clearRun(0), c.erased(0)));
+    await flush(b);
+    let asked = 0;
+    world.fate = () => (asked++ === 0 ? 'ok' : 'many');
+    await sync(a);
+    world.fate = () => 'ok';
+    b.do((c) => (c.place(0, step(newRun('rogue', 9, '팥이'), 'p:y')), c.saved(0)));
+    for (const d of [b, a, b]) await sync(d);
+    for (const d of [a, b]) expect(three(d)).toEqual([['p:y'], ['p:x', 'p:more'], []]);
+  });
+  it('답을 듣지 못한 삭제가 늦게 닿는 중이면, 다시 놓은 것을 다 보냈다고 여기지 않는다', async () => {
+    const [a] = await pair();
+    world.fate = () => 'mute';
+    play(a, 0, 'p:old');
+    await a.do((c) => c.push(0));
+    const kept = a.slot(0)!;
+    world.fate = () => 'late';
+    a.cloud.down = false;
+    a.do((c, s) => (s.clearRun(0), c.erased(0)));
+    await flush(a);
+    a.do((c) => (c.place(0, kept), c.saved(0)));
+    world.fate = () => 'ok';
+    await sync(a);
+    for (const go of world.late.splice(0)) await go();
+    a.do((c) => c.logout());
+    await flush(a);
+    await a.do((c) => c.login('콩이네', PASS));
+    await sync(a);
+    expect(three(a)).toEqual([['p:old'], [], []]);
   });
   it('적어 둘 자리가 없으면 놓지 않고 원래 자리에 그대로 둔다', async () => {
     const [a, b, kept] = await dropped(1);
@@ -1270,8 +1532,8 @@ describe('서버의 주소', () => {
 });
 
 describe('견주는 규칙', () => {
-  const link = (o: Partial<Link> = {}): Link => ({ era: 'e', id: 'A', hash: 'a', sent: [], gone: false, torn: false, newer: false, at: 0, ...o });
-  const table: [string, string | null, Link, { id: string; hash: string | null | undefined }, string][] = [
+  const link = (o: Partial<Link> = {}): Link => ({ era: 'e', id: 'A', hash: 'a', fresh: false, sent: [], gone: false, torn: false, newer: false, at: 0, ...o });
+  const table: [string, string | null, Link, { id: string; hash: string | null | undefined; mine?: string }, string][] = [
     ['그대로', 'a', link(), { id: 'A', hash: 'a' }, 'same'],
     ['여기서 더 함', 'b', link(), { id: 'A', hash: 'a' }, 'send'],
     ['다른 기기가 더 함', 'a', link(), { id: 'B', hash: 'b' }, 'take'],
@@ -1279,6 +1541,17 @@ describe('견주는 규칙', () => {
     ['둘 다 했는데 내용이 같음', 'b', link(), { id: 'B', hash: 'b' }, 'same'],
     ['보낸 것이 답 없이 닿음', 'b', link({ sent: [{ id: 'B', hash: 'b' }] }), { id: 'B', hash: 'b' }, 'same'],
     ['답 없이 닿은 뒤 더 함', 'c', link({ sent: [{ id: 'B', hash: 'b' }] }), { id: 'B', hash: 'b' }, 'send'],
+    ['답 없이 닿은 뒤 다른 기기만 더 함', 'b', link({ sent: [{ id: 'B', hash: 'b' }] }), { id: 'C', hash: 'c', mine: 'B' }, 'take'],
+    ['답 없이 닿은 뒤 다른 기기가 지움', 'b', link({ sent: [{ id: 'B', hash: 'b' }] }), { id: 'C', hash: null, mine: 'B' }, 'clear'],
+    ['답 없이 닿은 뒤 둘 다 함', 'd', link({ sent: [{ id: 'B', hash: 'b' }] }), { id: 'C', hash: 'c', mine: 'B' }, 'choose'],
+    ['보냈지만 닿지 않았고 다른 기기가 더 함', 'b', link({ sent: [{ id: 'B', hash: 'b' }] }), { id: 'C', hash: 'c', mine: 'A' }, 'choose'],
+    ['새로 놓은 것이 앞서 보낸 것과 같음', 'b', link({ hash: null, fresh: true, sent: [{ id: 'B', hash: 'b', old: true }] }), { id: 'B', hash: 'b', mine: 'B' }, 'send'],
+    ['새로 놓은 것이 서버의 것과 같음', 'b', link({ id: '', hash: null, fresh: true }), { id: 'B', hash: 'b' }, 'send'],
+    ['그것을 아직 보내지 못함', 'b', link({ id: 'B', hash: 'b', fresh: true }), { id: 'B', hash: 'b' }, 'send'],
+    ['그사이 다른 기기가 더 함', 'b', link({ id: 'B', hash: 'b', fresh: true }), { id: 'C', hash: 'c' }, 'take'],
+    ['그사이 앞서 지운 것이 닿음', 'b', link({ id: 'B', hash: 'b', fresh: true }), { id: 'C', hash: null }, 'send'],
+    ['새로 놓은 것이 답 없이 닿은 뒤 다른 기기가 지움', 'b', link({ hash: null, fresh: true, sent: [{ id: 'B', hash: 'b' }] }), { id: 'C', hash: null, mine: 'B' }, 'clear'],
+    ['새로 놓은 것이 앞서 보낸 것과 같은데 다른 기기가 지움', 'b', link({ hash: null, fresh: true, sent: [{ id: 'B', hash: 'b', old: true }] }), { id: 'C', hash: null, mine: 'B' }, 'send'],
     ['다른 기기에서 지움', 'a', link(), { id: 'B', hash: null }, 'clear'],
     ['지웠는데 여기서 더 함', 'b', link(), { id: 'B', hash: null }, 'send'],
     ['여기서 지움', null, link({ gone: true }), { id: 'A', hash: 'a' }, 'send'],

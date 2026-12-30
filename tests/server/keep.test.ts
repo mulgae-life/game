@@ -14,6 +14,17 @@ import { LIGHT, PASS } from './desk';
 const home = (): string => mkdtempSync(join(tmpdir(), 'game-server-'));
 const day = (n: number): Date => new Date(Date.UTC(2027, 0, n, 12));
 
+it('앞의 판에서 쓰던 자료를 열면 저장을 그대로 두고 새 표만 더한다', () => {
+  const dir = home();
+  const old = openDb(dbPath(dir));
+  old.exec(`DROP TABLE lasts; PRAGMA user_version = 1; INSERT INTO accounts VALUES (1, 'm', '하나', 'x', x'00', 0); INSERT INTO saves VALUES (1, 0, 'mark-0001', 5, 'SJz1old')`);
+  const era = eraOf(old);
+  old.close();
+  const db = openDb(dbPath(dir));
+  expect([eraOf(db), new Saves(db).shelf(1).saves]).toEqual([era, [{ slot: 0, id: 'mark-0001', at: 5, text: 'SJz1old', mine: null }]]);
+  db.close();
+});
+
 describe('백업', () => {
   it('하루에 하나씩 뜨고 정한 날수만 둔다', async () => {
     const dir = home();
