@@ -24,7 +24,7 @@ interface Got extends Kept {
 }
 /** 두 기기에서 따로 이어서 한 두 판과 저장한 때 */
 export interface Clash {
-  /** 서버의 것의 이름표와 이 기기의 것의 지문. 고른 뒤에 보여 준 것과 같은지 본다 */
+  /** 서버의 것의 이름표와 이 기기의 것의 지문. 저장한 때(hereAt)와 함께, 고른 뒤에 보여 준 것과 같은지 본다 */
   id: string;
   hash: string;
   here: Run;
@@ -264,7 +264,8 @@ export class Cloud {
   private letter(slot: number, hash: string | null, text: string | null): Put | null {
     const { era, id: last, sent, torn, newer } = this.link(slot);
     if (torn || newer || !era || (text !== null && text.length > SAVE_MAX)) return null;
-    const again = sent.at(-1);
+    // 새로 놓은 것은 글이 같아도 옛 이름표로 보내지 않는다
+    const again = sent.at(-1)?.old ? undefined : sent.at(-1);
     const id = again?.hash === hash ? again.id : newMark();
     const others = sent.filter((s) => s.id !== id);
     if (!this.setLink(slot, { sent: [...others, { id, hash, ...(id === again?.id ? { again: true } : {}) }].slice(-SENT_MAX) })) return null;
@@ -275,7 +276,7 @@ export class Cloud {
     const i = link.sent.findIndex((s) => s.id === id);
     if (r.ok) {
       // 뒤에 보낸 것의 답을 먼저 들었으면 이미 지나간 것이다
-      if (i >= 0) this.setLink(slot, { id, hash, sent: link.sent.slice(i + 1), ...(hash === null ? { gone: false } : {}) });
+      if (i >= 0) this.setLink(slot, { id, sent: link.sent.slice(i + 1), ...(link.sent[i]!.old ? { hash: null } : { hash, ...(hash === null ? { gone: false } : {}) }) });
       return;
     }
     if (r.after) this.next = Date.now() + r.after * 1000;
@@ -303,12 +304,13 @@ export class Cloud {
   push = (slot: number): Promise<void> => this.queue(() => this.send(slot));
 
   /**
-   * 빈 칸에 캐릭터를 새로 놓는다. 이 칸에 있던 옛것의 지문을 지워, 글이 같아도 옛것의 삭제가 새로 놓은 것에 미치지 않게 한다.
-   * 지문을 지우지 못했으면 놓지 않는다.
+   * 빈 칸에 캐릭터를 새로 놓는다. 이 칸에 있던 옛것의 지문을 지우고 보낸 것에도 표시해, 글이 같아도 옛것의 삭제가 새로 놓은 것에 미치지 않게 한다.
+   * 적지 못했으면 놓지 않는다.
    */
   place(slot: number, run: Run, at = Date.now()): boolean {
     if (!saveRun(slot, run)) return false;
-    if (!this.account || this.setLink(slot, { at, hash: null, gone: false, torn: false })) return true;
+    const sent = this.link(slot).sent.map((s) => ({ ...s, old: true }));
+    if (!this.account || this.setLink(slot, { at, hash: null, sent, gone: false, torn: false })) return true;
     clearRun(slot);
     return false;
   }
@@ -371,10 +373,14 @@ export class Cloud {
     const [here, link] = [this.here(slot), this.link(slot)];
     const v = judge(here, link, got, era);
     this.clashes.delete(slot);
-    if (v === 'same') this.agree(slot, era, id, here);
+    // 받는 사이에 보낸 것은 아직 닿는 중일 수 있다. 서버에 있는 것보다 뒤에 보낸 것은 잊지 않는다
+    const known = link.era === era && link.id === id;
+    const heard = link.era === era ? link.sent.findIndex((s) => s.id === id) : -1;
+    const sent = known ? link.sent : heard < 0 ? [] : link.sent.slice(heard + 1);
+    if (v === 'same') this.setLink(slot, { era, id, hash: here, sent, gone: false, torn: false, newer: false });
     // 기기에 쓰지 못했으면 옛것이 그대로 있다. 맞췄다고 적지 않아 다음에 다시 받는다
     if ((v === 'take' || v === 'clear') && !this.put(got, era)) return 'same';
-    if (v === 'send') this.setLink(slot, { torn: false, newer: false, ...(link.era === era && (link.id === id || link.sent.some((s) => s.id === id)) ? {} : { era, id, hash: hash ?? null, sent: [] }) });
+    if (v === 'send') this.setLink(slot, { torn: false, newer: false, ...(known ? {} : { era, id, hash: hash ?? null, sent }) });
     if (v === 'choose') this.clashes.set(slot, got);
     if (v === 'choose' || v === 'newer') this.setLink(slot, { torn: v === 'choose', newer: v === 'newer' });
     return v;
@@ -390,7 +396,7 @@ export class Cloud {
       const link = this.link(slot);
       const run = link.hash === null ? loadRun(slot) : null;
       if (!run || judge(this.here(slot), link, got, era) !== 'choose') continue;
-      if (link.sent.some((s) => s.hash !== null) && got.run?.party[0]!.name === run.party[0]!.name) continue;
+      if (link.sent.some((s) => s.hash !== null && !s.old) && got.run?.party[0]!.name === run.party[0]!.name) continue;
       const to = slots.find((s) => s.hash === null && this.here(s.slot) === null)?.slot;
       if (to === undefined || !this.place(to, run, link.at)) continue;
       this.shifts.set(slot, to);
@@ -441,27 +447,33 @@ export class Cloud {
   }
 
   /** 두 저장 가운데 하나를 골랐다. 고르지 않은 것도 서버의 지난 저장에 남긴 뒤에 바꾼다. shown은 고를 때 보여 준 것 */
-  choose(slot: number, side: 'here' | 'there', shown: Pick<Clash, 'id' | 'hash'>): Promise<Reply<unknown>> {
+  choose(slot: number, side: 'here' | 'there', shown: Pick<Clash, 'id' | 'hash' | 'hereAt'>): Promise<Reply<unknown>> {
     return this.queue(async () => {
       const [got, text, mark] = [this.clashes.get(slot), runText(slot), this.account?.mark];
       const stale = { ok: false, why: 'stale' } as const;
+      // 지우고 같은 것을 다시 가져왔으면 글은 같아도 저장한 때가 다르다
+      const kept = (): boolean => runText(slot) === text && this.link(slot).at === shown.hereAt;
       // 고르는 사이에 어느 쪽이든 또 바뀌었으면 다시 보여 주고 고르게 한다
-      if (got?.id !== shown.id || got.text === null || text === null || hashOf(text) !== shown.hash) return stale;
+      if (got?.id !== shown.id || got.text === null || text === null || hashOf(text) !== shown.hash || !kept()) return stale;
       const [mine, next] = [await packText(text), newMark()];
-      if (!this.still(mark) || runText(slot) !== text) return stale;
+      if (!this.still(mark) || !kept()) return stale;
       const { era } = this.account!;
       const put: Put = { slot, era, after: [got.id], id: next, ...(side === 'here' ? { text: mine, aside: got.text } : { text: got.text, aside: mine }) };
+      // 답을 듣지 못해도 서버에 이 기기의 것이 있음을 알아보게 적어 둔다. 계정의 것을 골랐으면 이 기기의 것으로 덮지 않게 적지 않는다
+      if (side === 'here' && !this.setLink(slot, { sent: [...this.link(slot).sent, { id: next, hash: hashOf(text) }].slice(-SENT_MAX) })) return { ok: false, why: 'room' };
       const r = await this.ask('put', put);
-      if (!r.ok) return r;
-      if (!this.still(mark)) return stale;
+      if (!this.still(mark)) return r.ok ? stale : r;
       if (side === 'here') {
-        // 답을 기다리는 사이에 다른 창에서 지웠으면 그 뜻은 남겨 두고 이어서 보낸다
-        const gone = runText(slot) === null && this.link(slot).gone;
-        this.setLink(slot, { era, id: next, hash: hashOf(text), sent: [], torn: false, newer: false, gone });
-        if (gone) void this.push(slot);
+        // 답을 기다리는 사이에 다른 창에서 더 하거나 지우거나 새로 놓았으면 그것은 그대로 두고 이어서 보낸다
+        const waiting = this.link(slot).sent.some((s) => s.id === next);
+        this.heard(slot, put, hashOf(text), r);
+        if (!r.ok) return r;
+        if (waiting) this.setLink(slot, { era, torn: false, newer: false });
+        void this.push(slot);
       } else {
-        // 답을 기다리는 사이에 다른 창이 이 칸에 더 했다. 그것은 어디에도 없으므로 지우지 않는다
-        if (runText(slot) !== text) return stale;
+        if (!r.ok) return r;
+        // 답을 기다리는 사이에 다른 창이 이 칸에 더 했거나 새로 놓았다. 그것은 어디에도 없으므로 지우지 않는다
+        if (!kept()) return stale;
         const theirs = { ...got, id: next };
         if (!this.put(theirs, era)) {
           this.clashes.set(slot, theirs);

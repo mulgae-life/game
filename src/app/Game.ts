@@ -257,7 +257,7 @@ export class Game implements Host {
   /** 서버와 맞추고 기다린다. 오래 걸리면 그 답은 쓰지 않는다 */
   private async fresh(): Promise<Met> {
     const { title } = this;
-    if (!this.cloud.signed) return 'same';
+    if (!this.cloud.signed) return 'missed';
     title?.wait('계정의 저장을 확인하는 중이다');
     try {
       // 그만 기다리기로 한 것은 답이 와도 쓰지 않으므로 새로 맞춘다
@@ -270,11 +270,16 @@ export class Game implements Host {
 
   /** 이 칸의 캐릭터를 잇는다. 서버와 맞추는 사이에 빈 칸으로 비켜났으면 옮겨 간 칸에서 잇고, 다른 캐릭터가 왔으면 다시 고르게 한다 */
   private async resume(slot: number): Promise<void> {
-    const who = (): string | undefined => this.runs()[slot]?.party[0]!.name;
-    const was = who();
+    const was = this.runs()[slot];
+    /** 이름과 직업이 같고 한 시간이 줄지 않았으면 이어서 한 같은 캐릭터다 */
+    const same = (): boolean => {
+      const now = this.runs()[slot];
+      const [a, b] = [was?.party[0], now?.party[0]];
+      return a?.name === b?.name && a?.cls === b?.cls && (now?.seconds ?? 0) >= (was?.seconds ?? 0);
+    };
     const got = await this.fresh();
     const moved = got === 'missed' ? undefined : this.cloud.shifts.get(slot);
-    if (moved === undefined && got === 'changed' && who() !== was) return;
+    if (moved === undefined && got === 'changed' && !same()) return;
     return this.enter(moved ?? slot, null);
   }
 
