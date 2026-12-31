@@ -80,6 +80,7 @@ game/
 - 기술, 상태, 연계, 물건, 갈래의 수치는 `data`의 표에 한 번만 적는다. 규칙, 예상 피해(`forecast`), 동료의 판단, 설명 글, 설명서가 모두 그 표를 읽는다. `tests/texts.test.ts`와 `tests/forecast.test.ts`가 어긋남을 잡는다
 - 곁 사냥터는 `data/dens/`에 땅마다 한 파일로 적는다. 굴에만 있는 것은 `deep.ts`, 열두 띠는 네 마당씩 `zodiac.ts`, `zodiac2.ts`, `zodiac3.ts`에 있다. 몹과 그 기술, 왕, 노리개, 장면, 지형과 소품, 게시판의 부탁까지 한곳에 있고, 몹·층·장비·도감·부탁의 표가 거기서 읽어 간다
 - 나중에 생기는 곁 사냥터에는 처음 생기는 바퀴를 `since`로 적는다. 그 바퀴부터 늘 열려 있고, 몹의 레벨과 장비의 단계도 그 바퀴부터 셈한다. 지금 생겨 있는 사냥터는 `core/run.ts`의 `madeRegions`와 `densAt`으로 묻는다
+- 큰 사냥터와 층은 첫 바퀴에만 차례로 열리고, 결말 뒤에는 모두 열려 있다. 들어갈 수 있는지는 `core/run.ts`의 `unlocked`, `openRegions`, `openDens`로 묻는다. 결말 뒤에 먼저 이길 왕은 `core/story.ts`의 `gatekeeper`가 고른다
 - 어느 땅에도 딸리지 않은 묶음(열두 띠)은 자료에 `ring`을 적고, 앞의 왕을 이겨야 열리는 곳에는 `after`를 적는다. 층은 `void` 땅에 두지만 `densIn`에는 들지 않고 `ringDens`와 `core/run.ts`의 `ringAt`으로 읽는다
 - 몹의 성질과 왕의 규칙은 종류마다 코드가 하나씩 있고, 수치는 `data/traits.ts`와 `data/kings.ts`의 표에서 읽는다
 - 턴 끝에 왕이 사람을 때리거나 붙드는 일은 `BossRule.dusk`에 적는다. 걸린 상태가 줄기 전이라 마비와 무적이 그대로 듣는다. 이번 턴에 누가 누구를 때렸는지는 `Battle.landed`에, 우리가 실제로 나선 차례와 한 일은 `Battle.went`에 차례대로 남는다
