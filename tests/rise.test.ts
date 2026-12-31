@@ -10,7 +10,7 @@ import { canRise, choresOf, rankUp, rise } from '../src/core/market';
 import { derive, dressIn, dressOf, heroUnit, makeHero, outfit, risen, skillsOf, slotSkill, slotsOf, statsOf, titleIn, titleOf, wornBuild } from '../src/core/party';
 import { leader, newRun, nextLoop, takeBuild, type Run } from '../src/core/run';
 import { errandOf, markSeen, sceneFor } from '../src/core/story';
-import type { Battle, ClassId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
+import type { Battle, ClassId, KingId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
 import { Ledger } from '../src/core/yard';
 import { BUILDS, CLASSES, CLASS_IDS, RISE, SLOTS } from '../src/data/classes';
 import { CHARMS, type CharmDef } from '../src/data/gear';
@@ -512,6 +512,12 @@ describe('천우신조', () => {
     c.attack();
     hero(c.b, 'warrior').status.vajra = 3;
     expect(all(turn(c.b), 'smite')).toHaveLength(0);
+    // 체력 1로 버텨 더 깎일 것이 없을 때도 그렇다
+    const d = blessed();
+    d.attack();
+    Object.assign(hero(d.b, 'warrior'), { arts: ['unyield'], hp: 1 });
+    const ev = turn(d.b);
+    expect([all(ev, 'block').length, all(ev, 'smite').length, hero(d.b, 'warrior').hp]).toEqual([1, 0, 1]);
   });
 
   /** 한 명은 끄떡없고 나머지는 한 대에 쓰러질 일행을, 한꺼번에 덮치는 적 앞에 세운다 */
@@ -695,6 +701,19 @@ describe('동료의 판단', () => {
     const drawn = look(b, hero(b, 'warrior'), { taoist: cast(t, 'favor'), mage: cast(m, 'dragoneye') }).b;
     for (const u of living(drawn, 'ally')) expect(u.mem).toMatchObject(talisman(b, t, 'favor'));
     for (const f of living(drawn, 'enemy')) expect([f.status.burn, f.status.frost]).toEqual([undefined, undefined]);
+  });
+
+  it('옮겨 다니다 공 무는 개에게 간 한 대는 개가 받아 무는 것까지 그려 본다', () => {
+    const dog = (Object.keys(MOBS) as MobId[]).find((k) => MOBS[k].rule?.kind === 'fetch') as KingId;
+    const b = stage({ heroes: ['rogue', 'warrior'], mobs: [dog, 'lostwarrior'], boss: dog });
+    calm(b, 100_000);
+    const u = quick(hero(b, 'rogue'));
+    const o = cast(u, 'phantom', foe(b, 1));
+    const drawn = foe(look(b, hero(b, 'warrior'), { rogue: o }).b);
+    const { round } = b;
+    still(b, { rogue: o });
+    expect([drawn.mem.ball, foe(b).mem.ball]).toEqual([round, round]);
+    expect(drawn.hp).toBe(foe(b).hp);
   });
 
   it('걸린 것이 오래 남았을수록 터뜨리기를 아까워한다', () => {
