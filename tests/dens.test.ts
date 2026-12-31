@@ -26,7 +26,7 @@ function past(seed = 3): Run {
 }
 
 describe('열리는 때', () => {
-  it('딸린 땅의 주인을 이기면 열리고, 다음 바퀴에는 다시 닫힌다. 다음 바퀴에 생기는 곳은 그 바퀴 내내 열려 있다', () => {
+  it('이야기에서는 딸린 땅의 주인을 이기면 열리고, 다음 바퀴부터는 생겨 있는 곳이 모두 열려 있다', () => {
     const run = newRun('mage', 3);
     expect(openDens(run)).toEqual([]);
     const after = past();
@@ -35,7 +35,7 @@ describe('열리는 때', () => {
     // 아직 생기지 않은 곳은 있는 줄도 모른다
     expect(madeRegions(after)).toEqual([...REGION_IDS, ...DEN_IDS.filter((id) => !denOf(id).since)]);
     nextLoop(after);
-    expect(openDens(after)).toEqual(densIn('void'));
+    expect(openDens(after)).toEqual(DEN_IDS.filter((id) => !denOf(id).after));
     // 앞의 왕을 이겨야 열리는 곳은 아직 모른다
     expect(knownRegions(after)).toEqual([...REGION_IDS, ...DEN_IDS.filter((id) => !denOf(id).after)]);
     expect(madeRegions(after)).toEqual(knownRegions(after));

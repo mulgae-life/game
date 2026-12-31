@@ -6,7 +6,7 @@ import { stepMobs, type Spot } from '../src/core/field';
 import { gearStep, rollGear, stepOf } from '../src/core/loot';
 import { slotSkill, statsOf } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
-import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, knownRegions, leader, met, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, placeOf, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, TOLL, tollMost, useOnField, wakeMimic, wearCharm } from '../src/core/run';
+import { beaten, CHARM_OF, chestGuard, cleared, closeBattle, count, drinkSpring, enter, flagged, floorOf, freshSkills, goTown, joinMate, knownRegions, leader, met, newRun, nextLoop, openBattle, openChest, openRegions, pickNote, placeOf, pray, raiseFlag, replyNote, revive, type Run, stackCairn, takeLoot, tally, TOLL, tollMost, unlocked, useOnField, wakeMimic, wearCharm } from '../src/core/run';
 import { markSeen, sceneFor } from '../src/core/story';
 import { CLASS_IDS, CLASSES } from '../src/data/classes';
 import { DEN_IDS, denOf } from '../src/data/dens';
@@ -437,11 +437,13 @@ describe('지거나 달아났을 때', () => {
     expect(run.bag.meat).toBe(before - 1);
   });
 
-  it('한 바퀴를 돌면 아직 문이 열리지 않은 사냥터도 이름을 안다', () => {
+  it('한 바퀴를 돌면 사냥터의 모든 층이 열려 있고, 앞의 왕을 이겨야 생기는 곳만 모른다', () => {
     const run = squad('warrior', 25);
     expect(knownRegions(run)).toEqual(openRegions(run));
+    expect(FLOORS.filter((_, d) => unlocked(run, d))).toHaveLength(1);
     nextLoop(run);
-    expect(openRegions(run)).toHaveLength(1);
+    expect(openRegions(run)).toEqual(REGION_IDS);
+    expect(FLOORS.filter((_, d) => !unlocked(run, d))).toEqual([]);
     // 앞의 왕을 이겨야 열리는 곳은 아직 모른다
     expect(knownRegions(run)).toEqual([...REGION_IDS, ...DEN_IDS.filter((id) => !denOf(id).after)]);
   });

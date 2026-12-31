@@ -23,6 +23,7 @@ import { copy, squad, win } from './play';
 describe('이틀째부터 생기는 곳', () => {
   const NEW = DEN_IDS.filter((id) => denOf(id).since !== undefined && !denOf(id).ring);
   const OLD = DEN_IDS.filter((id) => denOf(id).since === undefined);
+  const ALL = DEN_IDS.filter((id) => !denOf(id).ring);
   /** 주인과 왕을 모두 이긴 첫날의 판 */
   const veteran = (): Run => Object.assign(squad('warrior', 25), { reached: FLOORS.length - 1, beaten: [...BOSS_IDS, ...OLD.map((id): BossId => denOf(id).king)] });
   /** 바퀴를 이만큼 돈 판 */
@@ -63,12 +64,12 @@ describe('이틀째부터 생기는 곳', () => {
     expect(NEW.filter((id) => !second.includes(REGIONS[id].name))).toEqual([]);
   });
 
-  it('둘째 바퀴 첫날부터 주인을 이기지 않아도 열려 있고, 그 뒤로도 닫히지 않는다', () => {
+  it('둘째 바퀴 첫날부터 주인을 이기지 않아도 모두 열려 있고, 그 뒤로도 닫히지 않는다', () => {
     for (const loops of [1, 2, 3]) {
       const run = day(loops);
-      expect([run.beaten, openDens(run), densAt(run, 'void')], `${loops + 1}일째`).toEqual([[], NEW, NEW]);
+      expect([run.beaten, openDens(run), densAt(run, 'void')], `${loops + 1}일째`).toEqual([[], ALL, NEW]);
       run.beaten = ['bulgasari'];
-      expect(openDens(run)).toEqual(NEW);
+      expect(openDens(run)).toEqual(ALL);
     }
   });
 
@@ -177,7 +178,7 @@ describe('이틀째부터 생기는 곳', () => {
       expect(town(back)).toEqual(['update']);
       expect(flagged(back, 'scene:update')).toBe(true);
       const again = revive(copy(back))!;
-      expect([isRun(copy(again)), town(again), openDens(again)]).toEqual([true, [], NEW]);
+      expect([isRun(copy(again)), town(again), openDens(again)]).toEqual([true, [], ALL]);
     });
 
     const FILES = import.meta.glob<Record<string, Run>>('./saves/*.json', { eager: true, import: 'default' });
@@ -192,7 +193,7 @@ describe('이틀째부터 생기는 곳', () => {
         const run = goTown(open(old));
         // 앞의 두 번을 승급한 주인공에게는 한 번 더 승급하라는 소식이 이어진다
         const news = ['update', ...(canRise(run, leader(run)) ? ['rise'] : [])];
-        expect([town(run), town(open(run)), openDens(run)], `${loops + 1}일째`).toEqual([news, [], NEW]);
+        expect([town(run), town(open(run)), openDens(run)], `${loops + 1}일째`).toEqual([news, [], ALL]);
       }
     });
   });

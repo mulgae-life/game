@@ -4,11 +4,12 @@ import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
 import { pathTo, type MobGroup } from '../src/core/field';
 import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, returned, type Run } from '../src/core/run';
-import { lordAdvise, rankUp } from '../src/core/market';
-import { blackout, dayOf, errandOf, goalOf, headsOf, homeward, learning, lordAhead, markSeen, nightOf, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
-import type { ClassId } from '../src/core/types';
+import { josa } from '../src/core/korean';
+import { lordAdvise, rankUp, rise } from '../src/core/market';
+import { blackout, dayOf, errandOf, gatekeeper, goalOf, headsOf, homeward, learning, lordAhead, markSeen, nightOf, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
+import type { ClassId, DenId } from '../src/core/types';
 import { CLASS_IDS, CLASSES, RANK_LEVELS } from '../src/data/classes';
-import { DENS, DEN_IDS, denOf } from '../src/data/dens';
+import { DENS, DEN_IDS, denOf, ringDens } from '../src/data/dens';
 import { FLOORS, REGIONS, REGION_IDS, firstFloor } from '../src/data/floors';
 import { BOSS_IDS } from '../src/data/mobs';
 import { nickProblem } from '../src/data/nicks';
@@ -18,6 +19,7 @@ import { STARS, type Speaker, type Step } from '../src/data/story/step';
 import * as village from '../src/data/story/village';
 import { TALES, stageKey } from '../src/data/tales';
 import { flat, isUser, playthrough, wordsOf, type Beat, type Choice } from './playthrough';
+import { squad } from './play';
 
 const MUSIC = Object.keys(music);
 const SFX = Object.keys(sfx);
@@ -458,8 +460,31 @@ describe('다음 할 일', () => {
       `${boss} 찾는다`,
       ...(i < 6 ? ['서낭당에서 마을로 돌아간다'] : []),
     ]);
-    // 결말에는 할 일이 없고, 다음 날에는 처음부터 다시 간다
-    expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '성문을 나가 성 밖 풀밭으로 간다']);
+    // 결말에는 할 일이 없고, 다음 날에는 이기면 새로운 곳이 생기는 왕에게 이끈다
+    expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '성문을 나가 고철 산으로 간다']);
+  });
+
+  it('결말 뒤에는 새로운 곳을 여는 왕, 새로 열린 곳, 남은 주인의 차례로 이끈다', () => {
+    const run = squad('warrior', 25);
+    for (const h of run.party) h.rank = 2;
+    expect(gatekeeper(run)).toBeUndefined();
+    nextLoop(run);
+    rise(run, leader(run));
+    const goes = (to: string): void => expect(goalOf(run)).toBe(`성문을 나가 ${to} 간다`);
+    const beat = (id: DenId): void => void (run.tally[`kill:${denOf(id).king}`] = 1);
+    expect(gatekeeper(run)).toBe('scrapyard');
+    goes('고철 산으로');
+    beat('scrapyard');
+    expect([goalOf(run), gatekeeper(run)]).toEqual(['성문을 나가 호랑이굴을 찾아간다', 'testroom']);
+    run.tally['cave:best'] = 1;
+    goes('서기의 그림방으로');
+    beat('testroom');
+    expect(gatekeeper(run)).toBeUndefined();
+    for (const id of ringDens('zodiac')) {
+      goes(josa(REGIONS[id].name, '으로', '로'));
+      beat(id);
+    }
+    goes('성 밖 풀밭으로');
   });
 
   it('덜 자랐으면 가까운 무리로 이끌고, 충분히 자랐으면 바로 주인을 찾게 한다', () => {

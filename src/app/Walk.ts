@@ -419,10 +419,13 @@ export class Walk implements FieldHooks {
     if (stays) stage.field.dismiss(true);
   }
 
-  /** 주인을 잡은 뒤에 달라진 것 */
+  /** 주인을 잡은 뒤에 달라진 것. 결말 뒤에는 모두 열려 있고 기다리는 소식도 없다 */
   private news(region: RegionId): string {
-    const dens = densAt(this.h.run, region).length;
-    return `${REGIONS[region].name}의 주인을 잡았다. 버들골에 소식이 와 있을 것이다.${dens > 0 ? ` 성문의 지도에 둘레의 사냥터 ${dens}곳도 열렸다.` : ''}`;
+    const { run } = this.h;
+    const won = `${REGIONS[region].name}의 주인을 잡았다.`;
+    if (run.loop > 0) return won;
+    const dens = densAt(run, region).length;
+    return `${won} 버들골에 소식이 와 있을 것이다.${dens > 0 ? ` 성문의 지도에 둘레의 사냥터 ${dens}곳도 열렸다.` : ''}`;
   }
 
   /** 왕을 이긴 뒤에 달라진 것. 띠의 신을 이기면 다음 마당이 열린다 */

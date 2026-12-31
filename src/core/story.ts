@@ -1,5 +1,5 @@
 import { CAVE, hallOf } from '../data/cave';
-import { denOf, denWith, ringDens } from '../data/dens';
+import { DEN_IDS, RING_IDS, denOf, denWith, ringDens } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
 import { MOBS, isLord } from '../data/mobs';
@@ -23,7 +23,7 @@ import { canRank, canRise, lordAdvise, promotable } from './market';
 import { leftIn, slides } from './room';
 import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
-import type { BossId, ClassId, LordId } from './types';
+import type { BossId, ClassId, DenId, LordId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
 
@@ -287,6 +287,14 @@ export function songOf(run: Run): string {
 /** 이야기가 기다리는 큰 사냥터 */
 const nextLand = (run: Run): RegionDef | undefined => REGION_IDS.map((id) => REGIONS[id]).find((r) => !beaten(run, r.id));
 
+/** 결말 뒤에 이기면 새로운 곳이 생기는 왕 가운데, 아직 이기지 못한 첫째가 있는 사냥터 */
+export function gatekeeper(run: Run): DenId | undefined {
+  if (run.loop === 0) return undefined;
+  const keys = [CAVE.key, ...RING_IDS.flatMap((ring) => denOf(ringDens(ring)[0]!).after ?? [])];
+  const next = keys.find((king) => count(run, `kill:${king}`) === 0);
+  return DEN_IDS.find((id) => denOf(id).king === next);
+}
+
 /** 마을에서 먼저 들를 곳과 거기서 할 일. 답장은 사람을 불러오므로 맨 앞에 둔다 */
 export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   // 자정을 기다리는 동안에는 할 일이 없다
@@ -298,6 +306,8 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   // 아직 겨뤄 보지 못한 띠의 신이 기다린다
   const court = ringAt(run, 'zodiac').find((id) => count(run, `kill:${denOf(id).king}`) === 0);
   if (court) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[court].name, '으로', '로')} 간다` };
+  const keeper = gatekeeper(run);
+  if (keeper) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[keeper].name, '으로', '로')} 간다` };
   const next = nextLand(run);
   return next && !cleared(run) ? { at: 'gate', text: `성문을 나가 ${josa(next.name, '으로', '로')} 간다` } : null;
 }

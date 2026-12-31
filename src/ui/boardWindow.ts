@@ -18,7 +18,7 @@ const rewardText = (q: QuestDef): string => [jeon(q.reward.coins), ...ITEM_IDS.f
 
 /** 게시판. 묵은 부탁을 맡고, 자유게시판의 글을 읽는다 */
 export function boardWindow(run: Run, t: { onChange(): void; jingle(name: string): void }): Promise<void> {
-  // 다음 날에는 열린 곳이 풀밭뿐이지만 붙어 있던 부탁까지 떼지는 않는다
+  // 하늘문 둘레와 그 뒤에 생기는 곳의 부탁은 결말 뒤에 붙는다
   const tier = run.loop > 0 ? REGION_IDS.length : Math.max(...openRegions(run).map((r) => REGIONS[r].tier));
   const fallen = run.loop > 0 ? BOSS_IDS.length : lordsDown(run);
   /** 마지막 날에 올라온 글은 다음 날부터 '그날 밤'의 글이다 */

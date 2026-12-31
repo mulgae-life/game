@@ -268,7 +268,9 @@ describe('일지에 적히는 차례와 때에 맞는 줄', () => {
   it('하는 중인 것, 지금 갈 수 있는 것, 막힌 것의 차례로 적는다', () => {
     const run = late('mage');
     delete run.tally['kill:wellfrog'];
-    Object.assign(run, { reached: DEPTH('foxden2') });
+    const eve = TALES.find((t) => t.id === 'eve')!;
+    // 우물 앞의 아이에게 듣기만 하고 우물의 왕은 이기지 않았다
+    raiseFlag(run, `scene:tale-${stageKey(eve, eve.stages[0]!)}`);
     hear(run, taleWith(run, 'f1')!, () => 0);
     const order = leadsOf(run).map((l) => (l.begun ? 0 : 2) + (l.first ? 1 : 0));
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -321,12 +323,13 @@ describe('막힌 까닭', () => {
   });
 
   it('길이 열리지 않은 사냥터는 무엇을 이기면 열리는지 적는다', () => {
-    // 다음 바퀴에는 이야기가 먼저 열려 있고, 사냥터는 다시 차례로 열린다
     const run = late('taoist');
-    Object.assign(run, { beaten: [], reached: DEPTH('meadow1') });
+    Object.assign(run, { loop: 0, beaten: [], reached: DEPTH('meadow1') });
     expect(first(run, 'eve', 'coins')).toBe('쥐굴의 서생원을 이기면 길이 열린다');
     expect(first(run, 'squirrel', 'hoard')).toBe('앞의 층을 지나면 길이 열린다');
-    expect(first(run, 'shoes', 'print')).toBe('이야기를 따라가면 길이 열린다');
+    // 다음 바퀴에는 길이 모두 열려 있어, 그 자리를 지키는 주인만 남는다
+    run.loop = 1;
+    for (const [id, stage] of [['eve', 'coins'], ['squirrel', 'hoard']] as const) expect(first(run, id, stage) ?? '', id).not.toContain('열린다');
   });
 });
 

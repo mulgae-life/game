@@ -83,7 +83,7 @@ describe('열두 띠의 문', () => {
 
     it('그림방 왕을 이기면 첫 마당이, 신을 이길 때마다 다음 마당이 하나씩 열린다', () => {
       const run = dawned();
-      const all = [...densIn('void')];
+      const all = DEN_IDS.filter((id) => !denOf(id).ring);
       beat(run, 'testroom');
       COURTS.forEach((id, i) => {
         const open = COURTS.slice(0, i + 1);
@@ -101,7 +101,7 @@ describe('열두 띠의 문', () => {
       expect(enter(run, firstFloor('kitehill')).field.groups.some((g) => g.boss)).toBe(false);
       nextLoop(run);
       expect(ringAt(run, 'zodiac')).toEqual(COURTS.slice(0, 3));
-      expect(openDens(run)).toEqual([...densIn('void'), ...COURTS.slice(0, 3)]);
+      expect(openDens(run)).toEqual([...DEN_IDS.filter((id) => !denOf(id).ring), ...COURTS.slice(0, 3)]);
       expect(had).toHaveLength(2);
       expect(spiritsIn(run)).toEqual(had);
       expect(lordHere(enter(run, firstFloor('kitehill'))).mobs[0]).toBe('kitedragon');

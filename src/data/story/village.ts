@@ -259,6 +259,7 @@ export const UPDATE: Step[] = [
   either(say('rogue', '하룻밤에 일곱 곳임? 잠은 잤음?', 'surprise'), say('mage', '하룻밤에 일곱 곳이요? 잠은 주무셨어요?', 'surprise')),
   say('gm', '거기 애들은 오래 기다렸어요. 하룻밤은 짧죠. 가서 놀아 주세요.', 'smile'),
   say('gm', '참, 제 글에 답장해 주셨죠. 처음 받은 답장이에요. 벽에 붙여 놨어요.', 'smile', { replied: 'v3' }),
+  tell('이제 어느 사냥터든 바로 갈 수 있다.'),
   tell('성문의 지도에서 하늘문을 고르면 둘레의 새 사냥터가 보인다.'),
 ];
 

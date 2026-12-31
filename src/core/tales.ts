@@ -1,5 +1,5 @@
 import { FIRST } from '../data/buddies';
-import { ALL_FLOORS, REGIONS, firstFloor, floorsOf, isDen, landOf } from '../data/floors';
+import { ALL_FLOORS, REGIONS, floorsOf, isDen, landOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { TALES, heirloomOf, stageKey, type Gift, type Stage, type Tale } from '../data/tales';
 import { TOWN_START, type PlaceId } from '../data/town';
@@ -7,7 +7,7 @@ import { at, dist, roomFor, walkable } from './field';
 import { josa } from './korean';
 import { heirloom } from './loot';
 import { forgeFlag } from './market';
-import { buddiesOf, caveOf, count, flagged, floorOf, gain, leader, lordsDown, openDens, raiseFlag, type Run } from './run';
+import { buddiesOf, caveOf, count, flagged, floorOf, gain, leader, lordsDown, openDens, raiseFlag, unlocked, type Run } from './run';
 import type { FloorId, Pt } from './types';
 
 // 곁 이야기를 어디까지 했고 다음에 어디로 가는지. 따로 적는 수는 없고, 본 장면과 고른 답의 깃발에서만 셈한다
@@ -45,7 +45,7 @@ function before(run: Run, { at: spot, beat, buddy }: Stage): string | null {
     const { region } = ALL_FLOORS[floorNo(spot.floor)]!;
     const land = REGIONS[landOf(region)];
     if (isDen(region) && !openDens(run).includes(region)) return `${land.name}의 ${josa(MOBS[land.boss].name, '을', '를')} 이기면 길이 열린다`;
-    if (!isDen(region) && floorNo(spot.floor) > run.reached) return floorNo(spot.floor) > firstFloor(region) && firstFloor(region) <= run.reached ? '앞의 층을 지나면 길이 열린다' : '이야기를 따라가면 길이 열린다';
+    if (!isDen(region) && !unlocked(run, floorNo(spot.floor))) return '앞의 층을 지나면 길이 열린다';
     // 그 주인이나 왕이 아직 버티고 있으면 말을 걸 수 없다
     if ('lord' in spot.stand && !run.beaten.includes(spot.stand.lord)) return `${josa(MOBS[spot.stand.lord].name, '과', '와')} 먼저 한판 겨룬다`;
   }

@@ -1,11 +1,12 @@
 import { caveOpen, gatesOf } from '../core/cave';
 import { adviseOf, lordAdvise } from '../core/market';
-import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, ringAt, type Run } from '../core/run';
+import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, ringAt, unlocked, type Run } from '../core/run';
+import { gatekeeper } from '../core/story';
 import { talesOn } from '../core/tales';
 import type { DenId, RegionId, RingId } from '../core/types';
 import { CAVE, caveLevel } from '../data/cave';
 import { RINGS, RING_IDS, denOf } from '../data/dens';
-import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, ringOf } from '../data/floors';
+import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, landOf, ringOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
 import type { Room } from '../scale';
@@ -36,8 +37,6 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
   const free = openDens(run);
   /** 큰 사냥터의 둘레에 열린 곳 */
   const densOf = (r: RegionId): DenId[] => densAt(run, r).filter((id) => free.includes(id));
-  /** 지도에서 고를 수 있는 땅. 아직 들어가지 못해도 둘레에 열린 곳이 있으면 고른다 */
-  const lands = REGION_IDS.filter((r) => open.includes(r) || densOf(r).length > 0);
   /** 어느 땅에도 딸리지 않은 묶음. 지금은 하나뿐이다 */
   const ring = RING_IDS.find((id) => ringAt(run, id).length > 0);
   const courts = ring ? ringAt(run, ring) : [];
@@ -61,12 +60,16 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
     sound: 'page',
     escape: { value: null },
     fill: (close) => {
-      // 아직 주인을 잡지 않은 곳 가운데 가장 먼저 열린 곳을 권한다
-      const fresh = ring && courts.some((id) => count(run, `kill:${denOf(id).king}`) === 0) ? ring : undefined;
-      let at: RegionId | RingId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : (fresh ?? open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
+      /** 아직 겨뤄 보지 못한 신이 있는 마당 */
+      const court = courts.find((id) => count(run, `kill:${denOf(id).king}`) === 0);
+      const keeper = gatekeeper(run);
+      /** 마을에서 알려 주는 할 일이 이끄는 곁 사냥터 */
+      const bound = court ?? keeper;
+      // 이끄는 곳이 없으면 아직 주인을 잡지 않은 곳 가운데 가장 먼저 열린 곳을 권한다
+      let at: RegionId | RingId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : ((court && ring) ?? (keeper && landOf(keeper)) ?? open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
       const info = el('div', 'stack');
       const sheet = worldMap({
-        open: lands, done: (id) => beaten(run, id), tale: (id) => told(id) || densOf(id).some(told),
+        open, done: (id) => beaten(run, id), tale: (id) => told(id) || densOf(id).some(told),
         pick: (id) => {
           at = id;
           draw();
@@ -107,13 +110,14 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
         const done = beaten(run, id);
         const level = adviseOf(run, id);
         const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done'), told(id) && icon('ui_tale', 'map-tale')], () => close(firstFloor(id)), 'btn den');
+        b.classList.toggle('main', id === bound);
         b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `${ringOf(id) ? '신' : '왕'} ${MOBS[boss].name}`}${told(id) ? ', 곁 이야기가 있다' : ''}`);
         b.dataset.sound = 'gate';
         return b;
       };
 
       /** 띠의 신들이 지키는 마당. 하나를 이길 때마다 다음 마당이 열린다 */
-      const court = (id: RingId): HTMLElement[] => [
+      const yards = (id: RingId): HTMLElement[] => [
         el('p', 'map-name', el('b', '', RINGS[id].name), el('span', '', `권장 ${adviseOf(run, courts.at(-1)!)}레벨`)),
         el('p', 'gear-sub', '띠의 신들이 저마다 마당을 지킨다. 이기면 책력에 도장을 찍어 주고, 다음 마당이 열린다.'),
         el('h3', 'sub-title', '신들의 마당', el('small', '', `이긴 신 ${downs(courts)}`)),
@@ -125,28 +129,29 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
       const draw = (): void => {
         sheet.mark(at);
         if (at === 'cave') return info.replaceChildren(...cave());
-        if (at === ring) return info.replaceChildren(...court(ring));
+        if (at === ring) return info.replaceChildren(...yards(ring));
         const here = at as RegionId;
         const r = REGIONS[here];
         const all = floorsOf(here);
-        const floors = all.map((f) => ALL_FLOORS.indexOf(f)).filter((d) => d <= run.reached);
+        const floors = all.map((f) => ALL_FLOORS.indexOf(f)).filter((d) => unlocked(run, d));
         const notes = NOTES.filter((n) => n.region === here);
         const got = notes.filter((n) => run.notes.includes(n.id)).length;
+        const dens = densOf(here);
         const roads = floors.map((d) => {
           const f = ALL_FLOORS[d]!;
           const name = all.length === 1 ? `${josa(r.name, '으로', '로')} 들어간다` : `${f.stage + 1}층으로`;
-          const b = button([el('span', '', name), f.last && !beaten(run, here) && el('small', '', '주인이 있다'), talesOn(run, f.id).length > 0 && el('small', 'told', icon('ui_tale'), '곁 이야기')], () => close(d), d === floors.at(-1) ? 'btn main' : 'btn');
+          const b = button([el('span', '', name), f.last && !beaten(run, here) && el('small', '', '주인이 있다'), talesOn(run, f.id).length > 0 && el('small', 'told', icon('ui_tale'), '곁 이야기')], () => close(d), d === floors.at(-1) && !dens.includes(bound!) ? 'btn main' : 'btn');
           b.dataset.sound = 'gate';
           return b;
         });
         const around = densAt(run, here);
-        const dens = densOf(here);
         // 다른 큰 사냥터의 둘레에 왕이 남아 있으면 그리로 건너가게 한다
-        const wild = lands.filter((id) => id !== here && densOf(id).some((d) => !beaten(run, d)));
+        const wild = open.filter((id) => id !== here && densOf(id).some((d) => !beaten(run, d)));
         info.replaceChildren(
           el('p', 'map-name', el('b', '', r.name), el('span', '', `권장 ${adviseOf(run, here)}레벨`)),
           el('p', 'gear-sub', `${beaten(run, here) ? `${josa(MOBS[r.boss].name, '은', '는')} 물러났다` : `주인 ${josa(MOBS[r.boss].name, '은', '는')} ${lordAdvise(run, here)}레벨에 맞설 만하다`}. 쪽지 ${got}/${notes.length}`),
-          roads.length > 0 ? el('div', 'roads', ...roads) : el('p', 'gear-sub', `${REGIONS[REGION_IDS[r.tier - 1]!].name}의 주인을 이기면 문이 열린다.`),
+          ...(here === REGION_IDS.at(-1) && run.loop > 0 ? [el('p', 'gear-sub', '주인을 이기면 하루가 지나고 온 사냥터가 세진다.')] : []),
+          el('div', 'roads', ...roads),
           ...(dens.length > 0
             ? [el('h3', 'sub-title', '둘레의 사냥터', el('small', '', `이긴 왕 ${downs(dens)}`)), el('div', 'dens', ...dens.map(den))]
             : around.length > 0 ? [el('p', 'gear-sub', `주인을 이기면 둘레의 사냥터 ${around.length}곳이 열린다.`)] : []),
