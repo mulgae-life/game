@@ -389,7 +389,7 @@ def dragoneye() -> list[Fx]:
                 continue
             if k == 9 and i % 2:
                 continue
-            blot(f, x, y + (0, 2, 7)[max(0, k - 7)], r * (z if not late else z * 0.86), INKS[c], 960 + i,ring if not late else ring * 0.7, k < 8)
+            blot(f, x, y + (0, 2, 7)[max(0, k - 7)], r * (z if not late else z * 0.86), INKS[c], 960 + i, ring if not late else ring * 0.7, k < 8)
         if k in (5, 6):  # 가운데의 흰 섬광
             f.put(flames(f, 96, 58, [(d, (40, 30)[k - 5] * (1 if d % 90 == 0 else 0.6), 7 - k + 5) for d in range(0, 360, 45)], 0, (13, 8)[k - 5]), GOLD[2:], [0, 0.14, 0.3, 0.46])
     g = np.random.default_rng(957)
@@ -484,7 +484,7 @@ def favor() -> list[Fx]:
     # 발밑에 고이는 빛의 고리와 몸 둘레에 남는 잔번개
     for k, r in {4: 17, 7: 28, 8: 29, 9: 28}.items():
         f = fs[k]
-        arc_ring(f, CX, G, r, r * 0.2, {4: 3, 7: 3.6, 8: 2.4, 9: 1.6}[k],lit if k < 8 else lit[:4], T5 if k < 8 else T5[:4])
+        arc_ring(f, CX, G, r, r * 0.2, {4: 3, 7: 3.6, 8: 2.4, 9: 1.6}[k], lit if k < 8 else lit[:4], T5 if k < 8 else T5[:4])
         if k == 9:
             tear(f, 971, 5, 0.42, 4)
     for k, spots in {6: ((-24, 44, -20, 60),), 7: ((23, 34, 26, 52), (-20, 56, -26, 70)), 8: ((-25, 36, -21, 52), (22, 54, 27, 68)), 9: ((20, 36, 25, 48),)}.items():

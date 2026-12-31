@@ -97,14 +97,16 @@ function addStartle(v: View, i: Idea): void {
 }
 /** 하나를 쓰러뜨리고 남은 피해가 다음 것에게 넘어간다. 여럿을 함께 때리는 것은 저마다 맞으므로 넣지 않는다 */
 function addSpill(v: View, i: Idea): void {
-  const [first] = i.hits;
-  if (i.hits.length !== 1 || !first || traitOf(first.to)?.id !== 'domino') return;
-  let rest = first.n - first.to.hp;
-  for (const f of v.foes) {
+  if (i.hits.length !== 1 && !(i.cmd.kind === 'skill' && roves(i.cmd.skill))) return;
+  const line = v.foes.filter((f) => traitOf(f)?.id === 'domino').map((f) => ({ f, own: i.hits.find((h) => h.to === f) }));
+  let rest = line.reduce((n, { f, own }) => n + Math.max(0, (own?.n ?? 0) - f.hp), 0);
+  for (const { f, own } of line) {
     if (rest <= 0) return;
-    if (f === first.to || traitOf(f)?.id !== 'domino') continue;
-    i.hits.push({ to: f, n: rest });
-    rest -= f.hp;
+    const room = f.hp - (own?.n ?? 0);
+    if (room <= 0) continue;
+    if (own) own.n += rest;
+    else i.hits.push({ to: f, n: rest });
+    rest -= room;
   }
 }
 /** 칠 때마다 접히는 작은 학. 다 접으면 적들이 되찾을 것을 모두 치르고, 그 전에는 한 대마다 그만큼 가까워진다. 이 한 번에 쓰러질 것은 접지 못한다 */

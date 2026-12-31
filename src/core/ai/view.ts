@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest, mostOf, warns } from '../battle';
+import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, critMean, debtors, departs, dozes, drawn, ducks, encore, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, routeOf, roves, scented, seatOf, seen, sings, skillTargets, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest, mostOf, warns } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -237,7 +237,9 @@ export function output(b: Battle, u: Unit): number {
     if (!s.blow) return [];
     // 체력과 마력을 모두 거는 기술은 다시 모일 때까지 오래 걸린다
     const every = waitOf(u, skill) + 1 + ((s.mpShare ?? 0) >= 1 || (s.hpCost ?? 0) >= 1 ? 3 : 0);
-    return [{ n: hit({ kind: 'skill', skill, target: to.uid }) * (s.target === 'foes' ? Math.min(3, living(b, 'enemy').length) : 1), every }];
+    // 옮겨 다니는 기술은 치는 적마다의 몫을 모두 더한다
+    const n = roves(skill) ? routeOf({ ...b, units: b.units.map((x) => (x.side === 'enemy' ? eased(x) : x)) }, u, skill, to.uid, 'normal').reduce((sum, r) => sum + r.n, 0) : hit({ kind: 'skill', skill, target: to.uid }) * (s.target === 'foes' ? Math.min(3, living(b, 'enemy').length) : 1);
+    return [{ n, every }];
   }).filter((x) => x.n > basic).sort((a, c) => c.n - a.n);
   /** 아직 기본 공격으로 보내는 턴의 비율 */
   let plain = 1;

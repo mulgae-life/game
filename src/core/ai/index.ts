@@ -59,7 +59,7 @@ function sent(v: View, i: Idea, h: Idea['hits'][number], stance: StanceId): numb
 }
 function posed(v: View, { cmd }: Idea, h: Idea['hits'][number], stance: StanceId): number {
   const { id } = traitOf(h.to) ?? {};
-  if ((id !== 'thick' && id !== 'tipover' && id !== 'overflow' && id !== 'flip' && handOf(v.turn, h.to) < 0 && !paced(v.turn, h.to)) || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes({ stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
+  if ((id !== 'thick' && id !== 'tipover' && id !== 'overflow' && id !== 'flip' && handOf(v.turn, h.to) < 0 && !paced(v.turn, h.to)) || (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') || !strikes(v.b, v.me, { stance, cmd }, h.to)) return h.n * dealOf(v, stance, cmd);
   const sum = (pose: StanceId): number => blowsOf(v.turn, v.me, { ...cmd, target: h.to.uid }, pose).reduce((n, x) => n + x, 0);
   const plain = sum('normal');
   // 보통 자세로 한 대도 들어가지 않으면 치명타가 보태는 평균만 얹는다

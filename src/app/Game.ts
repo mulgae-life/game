@@ -19,6 +19,7 @@ import { characterWindow, fetching, nameWindow, opening, slotWindow, type Loadin
 import { menuWindow, tuneWindow, type Desk } from '../ui/menuWindow';
 import { heroVital } from '../ui/PartyBar';
 import { Shell } from '../ui/Shell';
+import { warmBust } from '../ui/sprite';
 import { TitleScreen, type TitlePick, type TitleView } from '../ui/titleScreen';
 import { receiveWindow, sendWindow } from '../ui/transferWindows';
 import { dress, onDensity } from '../ui/dress';
@@ -438,7 +439,10 @@ export class Game implements Host {
     return fetching(this.shell.root, this.bring(this.run), () => this.loaded);
   }
 
-  private readonly bring = (run: Run): Promise<void> => this.stage.prepare(landsHere(run), [], sittersHere(run), run.loop > 0);
+  private readonly bring = (run: Run): Promise<void> => {
+    if (run.loop > 0) warmBust(leader(run).cls, 3);
+    return this.stage.prepare(landsHere(run), [], sittersHere(run), run.loop > 0);
+  };
 
   /** 지도를 멈춰 두고 일을 치른 뒤 다시 움직이게 한다. onward이면 스틱을 밀고 있던 쪽으로 이어 걷는다 */
   during(work: () => Promise<void>, onward = false): void {

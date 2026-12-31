@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { isRun } from '../src/app/storage';
 import { chooseOrders } from '../src/core/ai';
-import { blockedBy, blowsOf, forecast, healPower, living, resolveRound, routeOf } from '../src/core/battle';
+import { ideasOf } from '../src/core/ai/ideas';
+import { strikers } from '../src/core/ai/kings';
+import { shoveWorth } from '../src/core/ai/tricks';
+import { look, output } from '../src/core/ai/view';
+import { blockedBy, blowsOf, forecast, healPower, living, resolveRound, routeOf, talisman } from '../src/core/battle';
 import { canRise, choresOf, rankUp, rise } from '../src/core/market';
-import { derive, dressIn, dressOf, heroUnit, makeHero, outfit, risen, skillsOf, slotSkill, slotsOf, statsOf, titleIn, titleOf } from '../src/core/party';
+import { derive, dressIn, dressOf, heroUnit, makeHero, outfit, risen, skillsOf, slotSkill, slotsOf, statsOf, titleIn, titleOf, wornBuild } from '../src/core/party';
 import { leader, newRun, nextLoop, takeBuild, type Run } from '../src/core/run';
-import { errandOf } from '../src/core/story';
-import type { ClassId, MobId, SkillId, StatusId, Unit } from '../src/core/types';
+import { errandOf, markSeen, sceneFor } from '../src/core/story';
+import type { Battle, ClassId, MobId, Order, SkillId, StatusId, Unit } from '../src/core/types';
 import { Ledger } from '../src/core/yard';
 import { BUILDS, CLASSES, CLASS_IDS, RISE, SLOTS } from '../src/data/classes';
+import { CHARMS, type CharmDef } from '../src/data/gear';
 import { LINKS } from '../src/data/links';
 import { MOBS } from '../src/data/mobs';
-import { SKILLS } from '../src/data/skills';
+import { SKILLS, masteryBoost } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import type { Trait } from '../src/data/traits';
 import { arrange } from '../src/view/battle/order';
-import { all, calm, cast, court, damage, does, foe, foes, frail, freeze, hero, near, quick, REST, stage, still, sum, tough, turn } from './kit';
+import { all, calm, cast, court, damage, does, foe, foes, frail, freeze, hero, marks, near, quick, REST, stage, still, sum, tough, turn } from './kit';
 import { copy, squad } from './play';
 
 // 결말 뒤에 주인공만 한 번 더 하는 승급과, 그때 배우는 기술 넷
@@ -129,8 +134,9 @@ describe('한 번 더 하는 승급', () => {
         expect([h.slots.length, h.slots.at(-1), new Set(h.slots).size]).toEqual([SLOTS + 1, skillOf(cls), SLOTS + 1]);
       });
       const other = CLASSES[cls].skills.find((id) => !h.slots.includes(id))!;
+      expect(wornBuild(h)).toBe(BUILDS[cls].length - 1);
       slotSkill(h, SLOTS, other);
-      expect(h.slots.at(-1)).toBe(other);
+      expect([h.slots.at(-1), wornBuild(h)]).toEqual([other, -1]);
       slotSkill(h, 0, skillOf(cls));
       expect(h.slots[0]).toBe(skillOf(cls));
     }
@@ -138,11 +144,18 @@ describe('한 번 더 하는 승급', () => {
 
   it('승급할 수 있으면 할 일로 짚고, 하고 나면 짚지 않는다', () => {
     const run = after('rogue');
-    expect(choresOf(run)).toContain('rank');
-    expect(errandOf(run)?.at).toBe('school');
+    /** 마을에서 차례로 듣는 소식 가운데 승급의 소식이 있는지 */
+    const news = (): boolean => {
+      const later = copy(run);
+      for (let scene = sceneFor(later, { at: 'town' }); scene; scene = sceneFor(later, { at: 'town' })) {
+        if (scene.id === 'rise') return true;
+        markSeen(later, scene);
+      }
+      return false;
+    };
+    expect([choresOf(run).includes('rank'), errandOf(run)?.at, news()]).toEqual([true, 'school', true]);
     rise(run, leader(run));
-    expect(choresOf(run)).not.toContain('rank');
-    expect(errandOf(run)?.at).not.toBe('school');
+    expect([choresOf(run).includes('rank'), errandOf(run)?.at === 'school', news()]).toEqual([false, false, false]);
   });
 
   it('저장본에 그대로 남고, 승급하지 않은 사람의 다섯째 기술은 받지 않는다', () => {
@@ -205,8 +218,8 @@ describe('파죽지세', () => {
   });
 
   it('켜진 등을 베고 저리면 이어 베기도 분신도 그친다', () => {
-    for (const echo of [0, 3]) {
-      const b = alone('warrior', [mobWith('battery'), 'lostwarrior', 'lostwarrior'], 1);
+    for (const [echo, hp] of [[0, 1], [3, 1], [3, 100_000]] as const) {
+      const b = alone('warrior', [mobWith('battery'), 'lostwarrior', 'lostwarrior'], hp);
       const [lamp, ...rest] = foes(b) as [Unit, ...Unit[]];
       for (const f of foes(b)) f.row = 0;
       lamp.form = 1;
@@ -257,6 +270,11 @@ describe('신출귀몰', () => {
     frail(foe(b, 0));
     const ev = still(b, { rogue: cast(hero(b, 'rogue'), 'phantom', foe(b, 0)) });
     expect([foe(b, 0).hp, hitsOn(ev, foe(b, 1))]).toEqual([0, 3]);
+    // 가운데 적이 쓰러져도 처음으로 돌아가지 않고, 아직 맞지 않은 적을 먼저 벤다
+    const c = alone('rogue', ['lostwarrior', 'lostwarrior', 'lostwarrior']);
+    const list = foes(c).map((f) => f.uid);
+    frail(foe(c, 1));
+    expect(all(still(c, { rogue: cast(hero(c, 'rogue'), 'phantom', foe(c)) }), 'skill').map((x) => x.targets[0])).toEqual([...list, list[0]]);
   });
 
   it('첫 대를 피하거나 한 번 버티는 적이 섞여도 실제와 같게 내다본다', () => {
@@ -276,6 +294,78 @@ describe('신출귀몰', () => {
     met([mobWith('shell'), mobWith('lookout')], (b) => { foe(b).mem.shell = 1; });
     met([mobWith('nimble'), 'lostwarrior'], () => {});
     met([mobWith('sturdy'), 'lostwarrior'], (b) => { for (const f of foes(b)) Object.assign(f, { hp: 10, maxHp: 10 }); });
+  });
+
+  it('넘쳐서 도로 차거나, 뻗거나, 줄지어 넘어지는 적이 섞여도 실제와 같은 길을 내다본다', () => {
+    /** 한 대를 1로 친 체력으로 세우고, 내다본 차례와 실제로 친 차례를 견준다 */
+    const path = (cls: ClassId, mobs: MobId[], hp: number[], full = hp): { seen: string[]; real: string[]; left: boolean[]; guess: boolean[] } => {
+      const b = alone(cls, mobs, 100_000);
+      for (const f of foes(b)) f.row = 0;
+      const [u, id] = [hero(b, cls), skillOf(cls)];
+      const o = cast(u, id, foe(b));
+      const one = blowsOf(b, u, { kind: 'skill', skill: id, target: foe(b).uid }, 'normal')[0]!;
+      foes(b).forEach((f, i) => Object.assign(f, { hp: Math.round(one * hp[i]!), maxHp: Math.round(one * full[i]!) }));
+      const route = routeOf(b, u, id, foe(b).uid, 'normal');
+      const list = foes(b);
+      const ev = still(b, { [cls]: o });
+      return { seen: route.map((x) => x.to.uid), real: all(ev, 'skill').map((x) => x.targets[0]!), guess: route.map((x) => x.n > 0), left: list.map((f) => f.hp > 0) };
+    };
+    // 두 번째 한 대에 넘쳐서 가득 차고, 남은 두 대로는 쓰러지지 않는다
+    const swollen = path('rogue', [mobWith('overflow')], [1.2], [3]);
+    expect([swollen.guess, swollen.left]).toEqual([[true, false, true, true], [true]]);
+    // 매달린 것은 첫 대에 떨어져 뒤의 세 대를 더 아프게 맞는다
+    const b = alone('rogue', [mobWith('cling')], 100_000);
+    const o = cast(hero(b, 'rogue'), 'phantom', foe(b));
+    const guess = routeOf(b, hero(b, 'rogue'), 'phantom', foe(b).uid, 'normal').map((x) => x.n);
+    const real = damage(still(b, { rogue: o }), foe(b), 'skill');
+    expect([real.length, guess[1]! > guess[0]!]).toEqual([4, true]);
+    expect(real.every((n, i) => near(n, guess[i]!, LUCK))).toBe(true);
+    // 뻗은 형제는 다시 치지 않는다
+    const kin = path('rogue', [mobWith('kin'), mobWith('kin')], [0.6, 6]);
+    expect(kin.seen).toEqual(['e1', 'e2', 'e2', 'e2']);
+    expect(kin.real).toEqual(kin.seen);
+    // 첫째에게서 넘어간 힘에 둘째까지 쓰러진다
+    const line = path('warrior', Array.from({ length: 3 }, () => mobWith('domino')), [0.4, 1.4, 1.4]);
+    expect([line.seen, line.left]).toEqual([['e1', 'e2', 'e3'], [false, false, true]]);
+    expect(line.real).toEqual(line.seen);
+    // 한 번에 둘이 넘어지고 셋째까지 다쳐, 다음 한 대에 셋째가 쓰러지고 넷째를 벤다
+    const long = path('warrior', Array.from({ length: 4 }, () => mobWith('domino')), [0.2, 0.3, 1.2, 9]);
+    expect([long.seen, long.left]).toEqual([['e1', 'e3', 'e4'], [false, false, false, true]]);
+    expect(long.real).toEqual(long.seen);
+  });
+
+  it('옮겨 가며 맞는 적도 이 사람이 때리는 것으로 본다', () => {
+    const b = alone('rogue', ['lostwarrior', 'lostwarrior']);
+    const u = hero(b, 'rogue');
+    const o = cast(u, 'phantom', foe(b));
+    expect(foes(b).map((f) => strikers(b, f, { [u.uid]: o }).length)).toEqual([1, 1]);
+    // 쓰러뜨려야 옮겨 가는 기술은 쓰러뜨리지 못하면 하나만 때린다
+    const c = alone('warrior', ['lostwarrior', 'lostwarrior'], 100_000);
+    const w = hero(c, 'warrior');
+    const cut = cast(w, 'rout', foe(c));
+    expect(foes(c).map((f) => strikers(c, f, { [w.uid]: cut }).length)).toEqual([1, 0]);
+    // 둘이 맹공으로 쳐야 엎어지는 적이면, 옮겨 와서 치는 사람까지 센다
+    const shove = (o: (d: Battle) => Order): number => {
+      const d = stage({ heroes: ['warrior', 'rogue'], mobs: ['lostwarrior', mobWith('tipover')] });
+      for (const f of foes(d)) Object.assign(f, { row: 0, hp: 100_000, maxHp: 100_000 });
+      quick(hero(d, 'warrior'));
+      const v = look(d, hero(d, 'warrior'), { rogue: o(d) });
+      return shoveWorth(v, ideasOf(v, false).find(({ cmd }) => cmd.kind === 'attack' && cmd.target === foe(d, 1).uid)!, 'assault');
+    };
+    expect(shove((d) => cast(hero(d, 'rogue'), 'phantom', foe(d), 1, 'assault'))).toBeGreaterThan(0);
+    expect(shove((d) => does({ kind: 'attack', target: foe(d).uid }, 'assault'))).toBe(0);
+  });
+
+  it('여럿에게 나눠 쳐도 한 턴에 주는 피해를 적게 보지 않는다', () => {
+    const rate = (n: number, last?: Trait['id']): number => {
+      const b = alone('rogue', Array.from({ length: n }, (_, i) => (last && i === n - 1 ? mobWith(last) : 'lostwarrior')), 100_000);
+      cast(hero(b, 'rogue'), 'phantom', foe(b));
+      hero(b, 'rogue').slots = ['phantom'];
+      return output(b, hero(b, 'rogue'));
+    };
+    expect(near(rate(4), rate(1), 0.05)).toBe(true);
+    // 곁의 적이 첫 대를 피하는 것은 그 턴의 일일 뿐이다
+    expect(near(rate(2, 'nimble'), rate(2), 0.05)).toBe(true);
   });
 
   it('날쌘 적이 첫 대를 피해도 남은 세 번을 보고 고른다', () => {
@@ -349,6 +439,21 @@ describe('화룡점정', () => {
     got.forEach((n, i) => expect(near(n, guess[i]!, LUCK), `${i} ${n} ${guess[i]}`).toBe(true));
   });
 
+  it('중독된 적이 쓰러지며 옮긴 독은 터뜨리지 않아, 적이 선 차례와 상관없이 같다', () => {
+    const rest = (at: number): number => {
+      const b = stage({ heroes: ['mage', 'rogue'], mobs: ['lostwarrior', 'lostwarrior', 'lostwarrior'] });
+      calm(b, 100_000);
+      hero(b, 'rogue').arts = ['contagion'];
+      const sick = foe(b, at);
+      Object.assign(sick, { hp: 1, status: { poison: 3 }, sting: { poison: 10 } });
+      const others = foes(b).filter((f) => f !== sick);
+      const ev = still(b, { mage: cast(hero(b, 'mage'), 'dragoneye') });
+      expect([sick.hp, others.map((f) => f.status.poison !== undefined)]).toEqual([0, [true, true]]);
+      return sum(others.flatMap((f) => damage(ev, f, 'skill')));
+    };
+    expect(near(rest(0), rest(2), LUCK)).toBe(true);
+  });
+
   it('적마다 저에게 걸린 것만 센다', () => {
     const b = alone('mage', ['lostwarrior', 'lostwarrior']);
     foe(b, 1).status.frost = 4;
@@ -359,7 +464,7 @@ describe('화룡점정', () => {
 
 describe('천우신조', () => {
   /** 적이 전사를 때리는 싸움. 부적은 도사가 붙인다 */
-  function blessed(mobs: MobId[] = ['lostwarrior'], stance: 'normal' | 'guard' = 'normal') {
+  function blessed(mobs: MobId[] = ['lostwarrior'], stance: 'normal' | 'guard' = 'normal', lv = 1) {
     const b = stage({ heroes: ['warrior', 'taoist'], mobs });
     tough(b);
     for (const u of living(b, 'ally')) Object.assign(u, { hp: 90_000, maxHp: 90_000 });
@@ -367,7 +472,7 @@ describe('천우신조', () => {
       for (const f of living(b, 'enemy')) Object.assign(f, { atk: 60, stance: 'normal', plan: { kind: 'attack', target: 'warrior' }, tell: null });
     };
     attack();
-    return { b, attack, open: turn(b, { taoist: cast(hero(b, 'taoist'), 'favor', undefined, 1, stance) }) };
+    return { b, attack, open: turn(b, { taoist: cast(hero(b, 'taoist'), 'favor', undefined, lv, stance) }) };
   }
 
   it('세 턴 동안, 맞을 때마다 때린 적에게 벼락이 한 번씩 떨어진다', () => {
@@ -387,6 +492,14 @@ describe('천우신조', () => {
     expect(near(plain!, guard!)).toBe(true);
     const { b, open } = blessed(['lostwarrior', 'lostwarrior']);
     expect(foes(b).map((f) => damage(open, f).length)).toEqual([1, 1]);
+    // 손에 익을수록 세다
+    const deft = blessed(['lostwarrior'], 'normal', 5);
+    expect(near(sum(damage(deft.open, foe(deft.b))), plain! * masteryBoost(5) / masteryBoost(1))).toBe(true);
+  });
+
+  it('번개를 삼키는 적에게는 떨어지지 않는다', () => {
+    const { b, open } = blessed([mobWith('battery')]);
+    expect([damage(open, hero(b, 'warrior')).length, all(open, 'smite').length]).toEqual([1, 0]);
   });
 
   it('독과 불에 다칠 때나, 막아서 다치지 않으면 떨어지지 않는다', () => {
@@ -428,6 +541,42 @@ describe('천우신조', () => {
     expect(CLASS_IDS.filter((c) => damage(ev, hero(b, c)).length > 0)).toHaveLength(1);
   });
 
+  it('왕이 턴 끝에 벼락에 쓰러지면, 남은 적이 있어도 턴 끝의 나머지 일은 벌어지지 않는다', () => {
+    const b = stage({ heroes: [...CLASS_IDS], mobs: ['moonhare', 'lostwarrior'], boss: 'moonhare' });
+    for (const u of living(b, 'ally')) Object.assign(u, { hp: 50_000, maxHp: 50_000, crit: 0, evade: 0 });
+    for (const f of foes(b)) Object.assign(f, { atk: 50, evade: 0, plan: { kind: 'idle' } });
+    foe(b).hp = 5;
+    Object.assign(foe(b).mem, { score: 0b1111, beats: 4, beatAt: b.round });
+    const t = hero(b, 'taoist');
+    const o = cast(t, 'favor');
+    t.mp = SKILLS.favor.mp;
+    turn(b, { taoist: o });
+    expect([foe(b).hp, b.over, foes(b).some((f) => f.hp > 0)]).toEqual([0, 'win', true]);
+    expect(hero(b, 'warrior').status.favor).toBe(SKILLS.favor.gives!.turns + 1);
+  });
+
+  it('벼락으로 쓰러뜨려도 도사의 노리개가 남은 적에게 듣는다', () => {
+    const { b, attack } = blessed(['lostwarrior', 'lostwarrior', 'lostwarrior']);
+    hero(b, 'taoist').charm = (Object.values(CHARMS) as CharmDef[]).find((c) => c.scares)!.id;
+    attack();
+    const [first, ...rest] = foes(b);
+    first!.hp = 1;
+    for (const f of rest) f.plan = { kind: 'idle' };
+    const ev = turn(b);
+    expect([first!.hp, marks(ev, 'fear')]).toEqual([0, rest.map((f) => f.uid)]);
+    // 한 번 듣고 나면 다음 턴에 또 듣지 않는다
+    expect(marks(turn(b), 'fear')).toEqual([]);
+  });
+
+  it('벼락 없이 쓰러졌다가 그 턴에 일어난 사람의 노리개는 듣지 않는다', () => {
+    const { b, attack } = blessed(['lostwarrior', 'lostwarrior', 'lostwarrior']);
+    const t = hero(b, 'taoist');
+    t.charm = (Object.values(CHARMS) as CharmDef[]).find((c) => c.scares)!.id;
+    attack();
+    t.mem.felled = b.round + 1;
+    expect(marks(turn(b), 'fear')).toEqual([]);
+  });
+
   it('맞고 쓰러진 사람의 부적에서도 벼락이 떨어진다', () => {
     const { b, attack } = blessed();
     attack();
@@ -448,13 +597,25 @@ describe('천우신조', () => {
     expect(all(ev, 'heal').filter((e) => e.by === t.uid)).toEqual([]);
   });
 
+  it('끈이 풀린 동안에는 쓰러진 도사의 노리개가 벼락을 키우지 않는다', () => {
+    const bolt = (loose: boolean): number => {
+      const { b, attack } = blessed(['lostwarrior', loose ? mobWith('unstring') : 'lostwarrior']);
+      Object.assign(hero(b, 'taoist'), { charm: 'foxbead', power: CHARMS.foxbead.drives * 100, hp: 0, status: {} });
+      attack();
+      foe(b, 1).plan = { kind: 'idle' };
+      return sum(damage(turn(b), foe(b)));
+    };
+    expect(near(bolt(false), bolt(true) * (1 + CHARMS.foxbead.drives))).toBe(true);
+  });
+
   it('끈이 풀린 동안에도 살아 있는 도사는 벼락으로 준 피해에서 체력을 되찾는다', () => {
-    const { b, attack } = blessed();
+    const { b, attack } = blessed(['lostwarrior', mobWith('unstring')]);
     const t = hero(b, 'taoist');
-    Object.assign(t.status, { vamp: 5, unstrung: 5 });
-    hero(b, 'warrior').status.unstrung = 5;
+    expect([t.status.unstrung, hero(b, 'warrior').status.unstrung]).toEqual([Infinity, Infinity]);
+    t.status.vamp = 5;
     t.hp = 10;
     attack();
+    foe(b, 1).plan = { kind: 'idle' };
     const back = all(turn(b), 'heal').filter((e) => e.uid === t.uid);
     expect(back).toHaveLength(1);
     expect(t.hp).toBe(10 + back[0]!.amount);
@@ -489,6 +650,18 @@ describe('천우신조', () => {
     expect(people.taoist!.dealt).toBe(sum(damage(ev, foe(b))));
     expect(people.warrior!.taken).toBeGreaterThan(0);
   });
+
+  it('벼락에 이어 노리개로 되돌려 준 피해는 맞은 사람의 몫이다', () => {
+    const { b, attack } = blessed();
+    hero(b, 'warrior').charm = 'tusk';
+    attack();
+    const book = new Ledger(b);
+    const ev = turn(b, { warrior: { stance: 'guard', cmd: { kind: 'rest' } } });
+    book.read(ev);
+    const { people } = book.drill;
+    expect([people.taoist!.dealt, people.warrior!.dealt]).toEqual([sum(damage(ev, foe(b), 'skill')), sum(damage(ev, foe(b), 'hit'))]);
+    expect(people.warrior!.dealt).toBeGreaterThan(0);
+  });
 });
 
 describe('동료의 판단', () => {
@@ -512,6 +685,39 @@ describe('동료의 판단', () => {
       }
     }
     expect([...used].sort()).toEqual(CLASS_IDS.map(skillOf).sort());
+  });
+
+  it('동료가 그려 본 앞일에도 부적이 붙고, 터뜨린 것이 사라진다', () => {
+    const b = stage({ heroes: [...CLASS_IDS], mobs: ['lostwarrior', 'lostwarrior'] });
+    calm(b, 100_000);
+    const [t, m] = [quick(hero(b, 'taoist')), quick(hero(b, 'mage'))];
+    for (const f of foes(b)) Object.assign(f, { status: { burn: 3, frost: 3 }, sting: { burn: 10 } });
+    const drawn = look(b, hero(b, 'warrior'), { taoist: cast(t, 'favor'), mage: cast(m, 'dragoneye') }).b;
+    for (const u of living(drawn, 'ally')) expect(u.mem).toMatchObject(talisman(b, t, 'favor'));
+    for (const f of living(drawn, 'enemy')) expect([f.status.burn, f.status.frost]).toEqual([undefined, undefined]);
+  });
+
+  it('걸린 것이 오래 남았을수록 터뜨리기를 아까워한다', () => {
+    const gain = (turns: number): number => {
+      const b = alone('mage', ['lostwarrior'], 100_000);
+      cast(hero(b, 'mage'), 'dragoneye');
+      Object.assign(foe(b), { status: { poison: turns }, sting: { poison: 200 } });
+      return ideasOf(look(b, hero(b, 'mage'), {}), false).find(({ cmd }) => cmd.kind === 'skill' && cmd.skill === 'dragoneye')!.gain;
+    };
+    expect(gain(4)).toBeLessThan(gain(1));
+  });
+
+  it('줄지은 적을 이어 벨 때 다음 것에게 넘어가는 힘까지 센다', () => {
+    const b = alone('warrior', Array.from({ length: 3 }, () => mobWith('domino')), 100_000);
+    const u = hero(b, 'warrior');
+    cast(u, 'rout', foe(b));
+    const one = blowsOf(b, u, { kind: 'skill', skill: 'rout', target: foe(b).uid }, 'normal')[0]!;
+    foes(b).forEach((f, i) => Object.assign(f, { row: 0, hp: Math.round(one * [0.4, 1.4, 1.4][i]!) }));
+    const { hits } = ideasOf(look(b, u, {}), false).find(({ cmd }) => cmd.kind === 'skill' && cmd.skill === 'rout' && cmd.target === foe(b).uid)!;
+    expect(hits).toHaveLength(3);
+    const sent = foes(b).map((f) => sum(hits.filter((h) => h.to.uid === f.uid).map((h) => h.n)) / one);
+    // 첫째에게서 0.6이, 둘째에게서 다시 0.2가 넘어간다
+    [1, 1.6, 1.2].forEach((want, i) => expect(near(sent[i]!, want, LUCK), `${i} ${sent[i]}`).toBe(true));
   });
 
   it('예상 피해는 고른 적에게 들어갈 몫만 센다', () => {

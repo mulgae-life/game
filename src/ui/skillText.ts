@@ -21,9 +21,9 @@ export function costText(id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>): stri
 
 const names = (ids: SkillId[]): string => ids.map((id) => SKILLS[id].name).join(', ');
 
-/** 이 기술이 누구의 무엇과 이어지는지. 결말 뒤에 배우는 것은 미리 알리지 않는다 */
-const linkHints = (id: SkillId): string[] => [
-  ...(LINKS_FROM[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[1]].name}의 ${josa(names(l.by.filter((x) => !isLate(x))), '으로', '로')} 잇는다. ${ended(l.then)}`),
+/** 이 기술이 누구의 무엇과 이어지는지. 새해의 승급에서 배우는 것은 결말을 본 사람(dawned)에게만 알린다 */
+const linkHints = (id: SkillId, dawned: boolean): string[] => [
+  ...(LINKS_FROM[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[1]].name}의 ${josa(names(l.by.filter((x) => dawned || !isLate(x))), '으로', '로')} 잇는다. ${ended(l.then)}`),
   ...(LINKS_BY[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[0]].name}의 ${josa(names(l.from), '을', '를')} 이어받는다. ${ended(l.then)}`),
 ];
 
@@ -36,9 +36,9 @@ export const noteLine = ({ text, tone }: Note): HTMLElement =>
   tone === 'link' ? el('p', 'link-note', icon('ui_link'), text) : el('p', `gear-sub ${tone ?? ''}`, text);
 
 /** 기술의 설명 한 덩이. 이름은 부르는 쪽이 붙인다 */
-export const skillNotes = (id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>): Note[] => [
+export const skillNotes = (id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>, dawned = false): Note[] => [
   { text: SKILLS[id].tell(h ? masteryLv(h, id) : 1) },
   { text: costText(id, h), tone: 'cost' },
-  ...linkHints(id).map((text): Note => ({ text, tone: 'link' })),
+  ...linkHints(id, dawned).map((text): Note => ({ text, tone: 'link' })),
 ];
-export const skillLines = (id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>): HTMLElement[] => skillNotes(id, h).map(noteLine);
+export const skillLines = (id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>, dawned = false): HTMLElement[] => skillNotes(id, h, dawned).map(noteLine);

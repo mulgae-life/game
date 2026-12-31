@@ -66,8 +66,8 @@ function keep(...urls: string[]): void {
     kept.set(url, img);
   }
 }
-/** 왕의 얼굴은 그 사냥터에 들어설 때 받는다 */
-export const warmBust = (who: Exclude<Speaker, 'me'>): void => keep(bustUrl(who, 0));
+/** 왕의 얼굴은 그 사냥터에 들어설 때, 설빔을 입은 얼굴은 결말 뒤에 받는다 */
+export const warmBust = (who: Exclude<Speaker, 'me'>, rank: Dress = 0): void => keep(bustUrl(who, rank));
 export function warmPictures(): void {
   const kings = new Set<string>(KING_IDS);
   const dressed = CLASS_IDS.flatMap((c) => ([1, 2] as const).map((rank) => bustUrl(c, rank)));

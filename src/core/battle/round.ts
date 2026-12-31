@@ -257,6 +257,7 @@ export function resolveRound(b: Battle, orders: Record<string, Order>): BattleEv
       // 닿는 적이 없어 치지 못했으면 대답한 것이 아니다
       if (done && ev.slice(at).some((e) => e.t === 'combo' || ((e.t === 'melee' || e.t === 'skill') && e.uid === u.uid))) answer(b, ev, who, done);
     }
+    savor(b, ev);
     if (Math.floor(b.momentum) !== shown) {
       shown = Math.floor(b.momentum);
       ev.push({ t: 'momentum', value: shown });
@@ -280,6 +281,15 @@ function lay(ev: BattleEvent[], u: Unit): void {
   delete u.mem.undone;
   u.status = {};
   ev.push({ t: 'down', uid: u.uid });
+}
+
+/** 부적의 벼락으로 적을 쓰러뜨린 사람의 노리개도 듣는다. 적이 나선 동안의 일이라 그 일이 끝난 뒤에 듣는다 */
+function savor(b: Battle, ev: BattleEvent[]): void {
+  for (const u of b.units) {
+    if (u.mem.thundered === undefined) continue;
+    delete u.mem.thundered;
+    relish(b, ev, u, -1);
+  }
 }
 
 /** 실제로 한 일을 돌려준다. 맞을 때까지 기다리기로 했으면 null이다 */
@@ -388,6 +398,7 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
   // 길동무가 건 것은 돌려줄 사람이 싸움터에 없다
   rebut(b, ev);
   homing(b, ev);
+  savor(b, ev);
   flit(b, ev);
   resent(b);
   settle(b, ev);

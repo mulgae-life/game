@@ -22,7 +22,7 @@ function about(cls: ClassId, r: Reader): Block[] {
     say(`${c.pitch}. ${c.play}`),
     { kind: 'terms', of: [['서는 줄', c.row === 0 ? '앞줄' : '뒷줄'], [`${START_LEVEL}레벨`, Object.entries({ 체력: hp, 마력: mp, 공격: atk, 방어: def, 빠르기: spd }).map(([k, v]) => `${k}\u00a0${v}`).join(', ')]] },
     head('기술', h ? `${h.name}의 레벨과 숙련으로 셈한 값` : undefined),
-    { kind: 'list', of: c.skills.map((id): Entry => ({ pic: { icon: SKILLS[id].icon }, name: SKILLS[id].name, tag: `${SKILLS[id].learn}레벨`, notes: skillNotes(id, h) })) },
+    { kind: 'list', of: c.skills.map((id): Entry => ({ pic: { icon: SKILLS[id].icon }, name: SKILLS[id].name, tag: `${SKILLS[id].learn}레벨`, notes: skillNotes(id, h, dawned(r)) })) },
     ...c.ranks.flatMap((pair, step): Block[] => [
       head(step === 0 ? '첫 승급' : '둘째 승급', `${RANK_LEVELS[step as 0 | 1]}레벨부터`),
       { kind: 'terms', of: pair.map((w) => [w.name, `${ARTS[w.art].name}: ${ended(ARTS[w.art].desc)}`]) },

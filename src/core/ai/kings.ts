@@ -3,7 +3,7 @@ import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCE_IDS } from '../../data/skills';
 import { STATUSES } from '../../data/status';
-import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, paceOf, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, taskOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup, mostOf, warns } from '../battle';
+import { adjoins, answerers, around, asked, assailants, assails, bannedBy, beatOf, beater, beatsOf, beneath, benumbed, boardOf, blockedBy, bluffing, bossUnit, borne, braceOf, callOf, canAct, canPush, casts, catches, cloakOf, coolOf, cursed, deafened, debtors, drummers, elemOf, exploits, eyed, fateOf, filled, flouts, flowOf, footing, forecast, givenTo, handOf, has, heaves, holding, holdsOn, keeps, looksIn, marchOf, mayHail, mpSpend, paceOf, partAt, plainDamage, played, poised, powerOf, pullOf, pushed, quenches, rattled, riddleOf, rovesTo, ruleUnder, readAs, scented, seated, settled, shifted, shines, snowBy, snowLeft, solves, speakerOf, spentBy, spurns, starOf, stepOf, strideOf, struckBack, surgeOf, takes, taskOf, threaded, thrownBy, tiedTo, together, turnOf, turned, unitOf, windOf, wooed, seatOf, lineup, mostOf, warns } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, Unit } from '../types';
 import { partnerIn, type Orders } from './foresee';
 import { atTurn, bite, castWorth, danger, dazeWorth, freed, harmWorth, hpWorth, incoming, lifeWorth, menace, pawable, rateOf, shaky, sooner, spurtOf, type View } from './view';
@@ -77,18 +77,19 @@ function blaze(v: View, boss: Unit, d: Blaze, { stance, cmd }: Order): number {
 /** 이번 턴에 끌 수 있는 만큼을 다 끄는지. 아직 정하지 않은 사람은 함께 끌 것으로 본다 */
 const enough = (v: View, d: Blaze, cool: number, heat: number): boolean => around(v.b, 'ally').some((x) => x.uid !== v.me.uid && !v.given[x.uid]) || cool >= Math.min(d.most, heat);
 
-/** 이 명령이 이번 턴에 이 적을 때리는 것인지. 늦게 떨어지는 것은 아니다 */
-export function strikes({ stance, cmd }: Order, to: Unit): boolean {
+/** u가 이 명령으로 이번 턴에 이 적을 때리는지. 늦게 떨어지는 것은 아니다 */
+export function strikes(b: Battle, u: Unit, order: Order, to: Unit): boolean {
+  const { stance, cmd } = order;
   if (cmd.kind === 'attack') return stance !== 'counter' && cmd.target === to.uid;
   if (cmd.kind === 'combo') return COMBOS[cmd.combo].target === 'foes' || cmd.target === to.uid;
   if (cmd.kind !== 'skill') return false;
   const { blow, follows, later, target } = SKILLS[cmd.skill];
-  return (blow !== undefined || follows === true) && !later && (target === 'foes' || cmd.target === to.uid);
+  return (blow !== undefined || follows === true) && !later && (target === 'foes' || cmd.target === to.uid || rovesTo(b, u, order, to));
 }
 /** 정해 둔 명령대로면 이번 턴에 이 적을 때릴 사람들. 합격기로 나선 둘은 함께 센다 */
 export function strikers(b: Battle, to: Unit, given: Orders): Unit[] {
   const partner = partnerIn(given);
-  return Object.entries(given).filter(([uid, o]) => uid !== partner && strikes(o, to)).flatMap(([uid, { cmd }]) => (cmd.kind === 'combo' ? [uid, cmd.mate] : [uid])).map((uid) => unitOf(b, uid));
+  return Object.entries(given).filter(([uid, o]) => uid !== partner && strikes(b, unitOf(b, uid), o, to)).flatMap(([uid, { cmd }]) => (cmd.kind === 'combo' ? [uid, cmd.mate] : [uid])).map((uid) => unitOf(b, uid));
 }
 /** 정해 둔 명령대로면 반격 자세로 기다릴 사람들. 이 적이 다가와 때리면 되받아쳐, 때린 사람이 하나 는다 */
 export function waiters(b: Battle, to: Unit, given: Orders): Unit[] {
@@ -98,10 +99,10 @@ export function waiters(b: Battle, to: Unit, given: Orders): Unit[] {
 /** 두 사람을 한 실로 묶는 왕. 묶인 둘이 한 턴에 함께 때려야 실이 끊긴다. 짝이 아직 정하지 않았으면 반반으로 본다 */
 function tie(v: View, boss: Unit, d: Tie, order: Order, dealt: number): number {
   const mate = tiedTo(v.b, v.me);
-  if (!mate || dealt <= 0 || !strikes(order, boss)) return 0;
+  if (!mate || dealt <= 0 || !strikes(v.b, v.me, order, boss)) return 0;
   // 합격기에 따라나선 짝은 그 합격기로 때린다
   const led = [order, ...Object.values(v.given)].find((o) => o.cmd.kind === 'combo' && o.cmd.mate === mate.uid) ?? v.given[mate.uid];
-  const odds = led ? Number(strikes(led, boss)) : canAct(mate) ? 0.5 : 0;
+  const odds = led ? Number(strikes(v.b, mate, led, boss)) : canAct(mate) ? 0.5 : 0;
   return odds * slumpWorth(v, boss, d.tangled);
 }
 
@@ -196,7 +197,7 @@ function climb(v: View, boss: Unit, d: Climb, { stance, cmd }: Order, dealt: num
 function bout(v: View, boss: Unit, d: Bout, order: Order, dealt: number): number {
   // 누가 뒤이어 굳히기로 했어도 내 차례에는 아직 사람을 가린다
   const now = atTurn(v, boss);
-  if (boss.mem.down || !canAct(now) || !strikes(order, boss)) return 0;
+  if (boss.mem.down || !canAct(now) || !strikes(v.b, v.me, order, boss)) return 0;
   const fresh = { ...now, mem: { ...now.mem, rival: 0 } };
   const eligible = (x: Unit): boolean => !spurns(v.b, x, fresh);
   // 턴이 끝날 때 굳어 있으면 판으로 치지 않는다
@@ -364,9 +365,9 @@ function fetch(v: View, boss: Unit, d: Fetch, order: Order): number {
   if (boss.mem.down) return 0;
   const { cmd } = order;
   if (boss.mem.back === v.b.round) {
-    if (atTurn(v, boss).mem.petted === v.b.round || !strikes(order, boss)) return 0;
+    if (atTurn(v, boss).mem.petted === v.b.round || !strikes(v.b, v.me, order, boss)) return 0;
     // 먼저 치면 뒤에 더 세게 칠 사람의 몫을 빼앗는다
-    const others = around(v.b, 'ally').filter((x) => x.uid !== v.me.uid && (v.given[x.uid] ? strikes(v.given[x.uid]!, boss) : undecided(v, order).includes(x)));
+    const others = around(v.b, 'ally').filter((x) => x.uid !== v.me.uid && (v.given[x.uid] ? strikes(v.b, x, v.given[x.uid]!, boss) : undecided(v, order).includes(x)));
     return -harmWorth(v, Math.max(0, ...others.map((x) => peakOf(v, boss, x))) * (d.soft - 1));
   }
   const to = atTurn(v, boss);
@@ -534,7 +535,7 @@ function redlight(v: View, boss: Unit, d: Redlight, order: Order, dealt: number)
 
 /** 이 명령으로 쌓일 눈과 그럴 확률. 반격 자세로 기다리면 왕을 되받아칠 때만 쌓인다 */
 function snowfall(v: View, boss: Unit, d: Avalanche, order: Order): { n: number; odds: number } {
-  if (strikes(order, boss)) return { n: snowBy(d, order.cmd) * (order.cmd.kind === 'combo' ? 2 : 1), odds: 1 };
+  if (strikes(v.b, v.me, order, boss)) return { n: snowBy(d, order.cmd) * (order.cmd.kind === 'combo' ? 2 : 1), odds: 1 };
   const met = order.stance === 'counter' ? v.threats.filter((t) => t.near && t.to === v.me.uid && struckBack(v.b, v.me, unitOf(v.b, t.from)).some((x) => x.uid === boss.uid)) : [];
   return { n: snowBy(d, null), odds: Math.min(1, met.reduce((n, t) => n + t.odds, 0)) };
 }
@@ -582,7 +583,7 @@ const cowering = (v: View): boolean => Object.entries(v.given).some(([uid, o]) =
 function boast(v: View, boss: Unit, d: Boast, order: Order): number {
   if (boss.mem.down) return 0;
   const step = slumpWorth(v, boss, d.flat) / d.rests + danger(v, boss) * d.firmer * Math.min(v.long, 3);
-  const burnt = elemOf(order.cmd) === 'fire' && strikes(order, boss) && boss.mem.charred !== v.b.round ? d.chars : 0;
+  const burnt = elemOf(order.cmd) === 'fire' && strikes(v.b, v.me, order, boss) && boss.mem.charred !== v.b.round ? d.chars : 0;
   const lost = bluffing(v.b, boss) && cowers(v, v.me.uid, order) ? 1 + (cowering(v) ? 0 : d.droops) : 0;
   return step * (burnt - lost);
 }
@@ -607,7 +608,7 @@ function sheds(v: View, boss: Unit, d: Guises, order: Order, dealt: number): num
   }
   if (rule.kind !== 'program') return cowers(v, v.me.uid, order) || cowering(v) ? 0 : 1;
   // 늦게 떨어지는 것이나 되받아치는 것은 왕이 움직인 뒤에 들어간다
-  if (!strikes(order, boss)) return 0;
+  if (!strikes(v.b, v.me, order, boss)) return 0;
   if (elemOf(cmd) === 'bolt') return 1;
   const goal = boss.maxHp * d.jams;
   const [now, mine] = [(boss.mem.struck ?? 0) / goal, dealt / goal];
@@ -637,7 +638,7 @@ export function stung(v: View, order: Order): number {
 export function foiled(v: View, order: Order, dealt: number): { boss: Unit; odds: number; swells: number } | null {
   const boss = v.acting.find((f) => f.mob === v.b.boss);
   const rule = boss && MOBS[boss.mob!].rule;
-  if (rule?.kind === 'hoard' && dealt > 0 && strikes(order, boss!) && casts(boss!, rule.belch)) {
+  if (rule?.kind === 'hoard' && dealt > 0 && strikes(v.b, v.me, order, boss!) && casts(boss!, rule.belch)) {
     const mine = dealt / (boss!.maxHp * rule.holds);
     const now = filled(boss!, rule);
     return { boss: boss!, odds: over(now + mine), swells: surgeOf(rule, now + mine) / surgeOf(rule, now) };
@@ -648,7 +649,7 @@ export function foiled(v: View, order: Order, dealt: number): { boss: Unit; odds
   // 받아 물면 하려던 일을 잊는다
   if (rule?.kind === 'fetch' && order.cmd.kind === 'skill' && catches(v.turn, v.me, order.cmd.skill, atTurn(v, boss))) return { boss, odds: 1, swells: 1 };
   const { brink = 0 } = boss.mem;
-  const odds = Math.max(brink > 0 && dealt > 0 && strikes(order, boss) ? over(dealt / Math.max(1, boss.hp - brink)) : 0, rule?.kind === 'guises' ? sheds(v, boss, rule, order, dealt) : 0);
+  const odds = Math.max(brink > 0 && dealt > 0 && strikes(v.b, v.me, order, boss) ? over(dealt / Math.max(1, boss.hp - brink)) : 0, rule?.kind === 'guises' ? sheds(v, boss, rule, order, dealt) : 0);
   return odds > 0 ? { boss, odds, swells: 1 } : null;
 }
 

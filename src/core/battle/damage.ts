@@ -946,7 +946,9 @@ function smite(b: Battle, ev: BattleEvent[], to: Unit, foe: Unit, unstrung = 0):
   const by = seated(b, to.mem.smiter);
   if (!by || foe.hp <= 0 || foe.gone || buried(foe) || soaks(foe, SMITE.elem)) return;
   ev.push({ t: 'smite', uid: foe.uid, by: by.uid });
+  const { downs } = b;
   hurt(b, ev, by.hp <= 0 && unstrung ? { ...by, status: { unstrung } } : by, foe, to.mem.smite ?? 0, SMITE);
+  if (b.downs > downs) by.mem.thundered = b.round;
 }
 
 /** 되새김하려고, 이번 턴에 기술로 누구를 얼마나 때렸는지 적어 둔다 */

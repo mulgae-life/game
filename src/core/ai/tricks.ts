@@ -2,7 +2,7 @@ import { ARTS } from '../../data/classes';
 import { MOB_SKILLS, SKILLS } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
 import {
-  SURE, assails, borrowed, canAct, cudOf, elemOf, gluttons, has, hungBy, keptIn, living, lunges, marchOf, pends, plainDamage, pounces, reachable, roused, shovers, sleepy, stoutest, tipped, topplers, traitOf, trapFor, tugged, unitOf, waitOf,
+  SURE, assails, borrowed, canAct, cudOf, elemOf, gluttons, has, hungBy, keptIn, living, lunges, marchOf, pends, plainDamage, pounces, reachable, roused, rovesTo, shovers, sleepy, stoutest, tipped, topplers, traitOf, trapFor, tugged, unitOf, waitOf,
 } from '../battle';
 import type { Command, Order, SkillId, StanceId, Unit } from '../types';
 import type { Idea } from './ideas';
@@ -16,9 +16,9 @@ const falls = (h: Idea['hits'][number]): boolean => h.n * SURE + (h.burst ?? 0) 
 const hurts = (v: View, m: Unit, n: number): number => (has(m, 'vajra') ? 0 : hpWorth(v, m, m.hp - n, m.hp) + lifeWorth(v, 0.3) * shaky(m.hp, n));
 /** 다른 사람이 이번 턴에 이 적을 치기로 했는지. 앞섰는지는 가리지 않는다 */
 const pokers = (v: View, f: Unit): Command[] =>
-  Object.entries(v.given).flatMap(([uid, { stance, cmd }]) => (uid !== v.me.uid && aims(cmd, f) && !(cmd.kind === 'attack' && stance === 'counter') ? [cmd] : []));
-const aims = (cmd: Command, f: Unit): boolean =>
-  assails(cmd) && (('target' in cmd && cmd.target === f.uid) || (cmd.kind === 'skill' && SKILLS[cmd.skill].target === 'foes' && !SKILLS[cmd.skill].later));
+  Object.entries(v.given).flatMap(([uid, o]) => (uid !== v.me.uid && aims(v, uid, o, f) && !(o.cmd.kind === 'attack' && o.stance === 'counter') ? [o.cmd] : []));
+const aims = (v: View, uid: string, o: Order, f: Unit): boolean =>
+  assails(o.cmd) && (('target' in o.cmd && o.cmd.target === f.uid) || (o.cmd.kind === 'skill' && SKILLS[o.cmd.skill].target === 'foes' && !SKILLS[o.cmd.skill].later) || rovesTo(v.b, unitOf(v.b, uid), o, f));
 /** 아직 명령을 정하지 않은 사람 수 */
 const open = (v: View): number => v.mates.filter((m) => m.uid !== v.me.uid && canAct(m) && !v.given[m.uid]).length;
 
@@ -132,7 +132,7 @@ export function shoveWorth(v: View, i: Idea, stance: StanceId): number {
   return i.hits.reduce((n, h) => {
     const f = atTurn(v, h.to);
     if (traitOf(f)?.id !== 'tipover' || h.n <= 0 || falls(h) || tipped(v.b, f)) return n;
-    const pledged = Object.entries(v.given).filter(([uid, o]) => uid !== v.me.uid && aims(o.cmd, f) && (o.stance === 'assault' || o.cmd.kind === 'combo')).map(([uid]) => uid);
+    const pledged = Object.entries(v.given).filter(([uid, o]) => uid !== v.me.uid && aims(v, uid, o, f) && (o.stance === 'assault' || o.cmd.kind === 'combo')).map(([uid]) => uid);
     const [need, had, crew] = [topplers(v.b), new Set([...shovers(v.turn, f), ...pledged]).size, duo ? 2 : 1];
     if (had >= need || had + crew + open(v) < need) return n;
     const worth = menace(v, h.to) + danger(v, h.to) * TRAITS.tipover.turns;

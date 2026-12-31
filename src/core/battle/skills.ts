@@ -5,9 +5,10 @@ import { LINKS_BY, type LinkDef } from '../../data/links';
 import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost, thrift, type Blow, type ComboBlow, type Give } from '../../data/skills';
 import { charmOf } from '../../data/gear';
 import { STATUSES, statusOf } from '../../data/status';
+import { TRAITS } from '../../data/traits';
 import { risen, skillsOf } from '../party';
 import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { SURE, backOf, bounces, burning, critRate, dawned, ducks, flips, glimmers, jolts, lasting, lasts, mended, munched, novelty, plainDamage, roomOf, sentry, skims, slips, smart, soaks, sprawls, spurns, stands, swells, wafts, worn, type Hit, tickOf, gusted } from './damage';
+import { SURE, backOf, bounces, burning, critRate, dawned, ducks, flips, glimmers, jolts, lasting, lasts, mended, munched, nextInLine, novelty, plainDamage, roomOf, sentry, skims, slips, smart, soaks, sprawls, spurns, stands, swells, wafts, worn, type Hit, tickOf, gusted } from './damage';
 import { linksOn, timesOf } from './links';
 import { BAD, aimable, around, bearer, buried, canAct, dozes, fallen, foretold, has, letBe, living, moveNo, poised, reachable, seatOf, seen, shaken, traitOf, unitOf, weakest } from './state';
 import { turnOf } from './turn';
@@ -62,11 +63,10 @@ export function force(u: Unit, w: Blow, hp = u.hp, mp = u.mp): number {
   return sum * (w.hidden && has(u, 'hide') ? w.hidden : 1);
 }
 
-/** 걸린 것을 터뜨리는 기술이 이 적에게 더 세지는 배율 */
-export function laden(to: Unit, id: SkillId): number {
-  const { bursts } = SKILLS[id];
-  return bursts ? 1 + bursts.by * bursts.of.filter((s) => has(to, s)).length : 1;
-}
+/** 걸린 것을 터뜨리는 기술이 이 적에게서 터뜨릴 것 */
+export const inksOn = (to: Unit, id: SkillId): StatusId[] => (SKILLS[id].bursts?.of ?? []).filter((s) => has(to, s));
+/** 그것들을 터뜨려 세지는 배율 */
+export const laden = (id: SkillId, inks: readonly StatusId[]): number => 1 + (SKILLS[id].bursts?.by ?? 0) * inks.length;
 /** 부적을 붙인 사람이 mem에 적어 둘 것. 벼락의 힘은 붙일 때 굳고, 걸린 상태와 노리개는 떨어질 때의 것을 따른다 */
 export const talisman = (b: Battle, u: Unit, id: SkillId): { smite: number; smiter: number } => ({ smite: force(u, SKILLS[id].smites!) * masteryBoost(masteryLv(u, id)), smiter: seatOf(b, u) });
 
@@ -355,6 +355,13 @@ export function routeOf(b: Battle, u: Unit, id: SkillId, target: string, stance:
   /** 되튄 것에 저려 더 치지 못한다 */
   let numb = false;
   const put = (x: Unit, mem: Unit['mem'] = {}): void => void (now = { ...now, units: now.units.map((y) => (y.uid === x.uid ? { ...x, mem: { ...x.mem, ...mem } } : y)) });
+  /** 줄지은 적이면 쓰러뜨리고 남은 힘이 다음 것에게 넘어간다 */
+  const tumble = (x: Unit, rest: number): void => {
+    const next = rest > 0 ? nextInLine(now, x) : undefined;
+    if (!next) return;
+    put({ ...next, hp: Math.max(0, next.hp - rest) });
+    tumble(next, rest - next.hp);
+  };
   const hit = (x: Unit, share: number): number => {
     const to = seen(x);
     if (foretold(u, to, move) || munched(now, u, x) || voids(now, u, to, how, pose, cmd)) return 0;
@@ -370,9 +377,13 @@ export function routeOf(b: Battle, u: Unit, id: SkillId, target: string, stance:
     const { dealt, next } = jab(now, u, to, power * share, how, pose);
     const own = traitOf(x)?.id;
     const falls = flips(x, dealt * SURE) || dealt * SURE >= x.hp;
-    const holds = own === 'late' || own === 'bait' || lasts(now, x) || sprawls(now, x);
+    const lies = falls && sprawls(now, x);
+    const holds = lies || own === 'late' || own === 'bait' || lasts(now, x);
     numb ||= dealt > 0 && how.near === true && jolts(u, x);
-    put({ ...next, hp: falls && !holds ? 0 : Math.max(1, x.hp - (own === 'late' ? 0 : dealt)), spent: falls && own && stands(x) ? [...next.spent, own] : next.spent });
+    // 숫자가 넘쳐 도로 찬 것은 그대로 둔다
+    const hp = next.hp > x.hp ? next.hp : falls && !holds ? 0 : Math.max(1, x.hp - (own === 'late' ? 0 : dealt));
+    put({ ...next, hp, spent: falls && own && stands(x) ? [...next.spent, own] : next.spent, status: lies ? { sprawled: TRAITS.kin.turns } : next.status });
+    if (hp === 0) tumble(x, dealt * SURE - x.hp);
     return dealt;
   };
   const pass = (from: string, share: number): Unit | undefined => {
@@ -387,6 +398,10 @@ export function routeOf(b: Battle, u: Unit, id: SkillId, target: string, stance:
   if (left && has(u, 'echo')) pass(left.uid, STATUSES.echo.by);
   return route;
 }
+
+/** 겨눈 적에서 옮겨 간 기술이 이 적도 때리는지 */
+export const rovesTo = (b: Battle, u: Unit, { stance, cmd }: Order, to: Unit): boolean =>
+  cmd.kind === 'skill' && roves(cmd.skill) && cmd.target !== undefined && routeOf(b, u, cmd.skill, cmd.target, stance).some((r) => r.to.uid === to.uid && r.n > 0);
 
 type Aimed = Extract<Command, { kind: 'attack' | 'skill' | 'combo' }>;
 /** 이 명령이 겨눈 적 하나에게 한 대씩 넣을 피해. 연계로 터지는 독과 턴마다 탈 몫은 넣지 않는다. given은 치기 전에 제 몸에 거는 상태다 */
@@ -425,7 +440,9 @@ export function blowsOf(b: Battle, u: Unit, cmd: Aimed, stance: StanceId): numbe
   // 치기 전에 제 몸에 거는 힘은 이번 한 방부터 듣는다
   const lift = s.own === 'first' && s.gives && !has(u, s.gives.status) ? (statusOf(s.gives.status).deals ?? 1) : 1;
   const once = power * lift * timesOf(sparked(b, u, cmd.skill, to, pose), 'rate') * (s.blow.crit ? critRate(u) : 1);
-  return flurry(b, u, to, has(u, 'echo') ? [once * laden(to, cmd.skill), once * STATUSES.echo.by] : [once * laden(to, cmd.skill)], how, pose, cmd, s.bursts?.of);
+  const inks = inksOn(to, cmd.skill);
+  const first = once * laden(cmd.skill, inks);
+  return flurry(b, u, to, has(u, 'echo') ? [first, once * STATUSES.echo.by] : [first], how, pose, cmd, inks);
 }
 
 /** 명령을 고르는 화면에 보여 줄 예상치. 피해나 회복이 없는 명령은 null */

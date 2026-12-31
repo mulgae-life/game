@@ -102,7 +102,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         const k = SKILLS[id];
         const lv = MASTERY_NAMES[(h.mastery[id]?.lv ?? 1) as 1 | 2 | 3 | 4];
         const known = skillsOf(h).includes(id);
-        return el('li', known ? '' : 'locked', icon(k.icon), el('div', '', el('p', '', el('b', '', k.name), el('span', 'info-note', known ? lv : `${k.learn}레벨에 배운다`)), ...skillLines(id, h)), act);
+        return el('li', known ? '' : 'locked', icon(k.icon), el('div', '', el('p', '', el('b', '', k.name), el('span', 'info-note', known ? lv : `${k.learn}레벨에 배운다`)), ...skillLines(id, h, run.loop > 0)), act);
       };
 
       /** 권하는 짜임. 고를 것이 생긴 뒤에만 보인다 */

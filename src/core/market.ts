@@ -1,4 +1,4 @@
-import { CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
+import { CLASSES, RANK_LEVELS, SLOTS, isLate } from '../data/classes';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS } from '../data/items';
 import { REGIONS, REGION_IDS } from '../data/floors';
@@ -110,7 +110,8 @@ const GEAR_SLOTS: SlotId[] = ['weapon', 'armor'];
 
 /** 배운 것이 더 있는데 처음 배운 기술만 그대로 끼우고 있는지. 그 가운데에서 짠 짜임이면 고른 것으로 본다 */
 const untouched = (h: Hero): boolean =>
-  h.slots.length === SLOTS && knownSkills(h.cls, h.level).length > SLOTS && CLASSES[h.cls].skills.slice(0, SLOTS).every((id) => h.slots.includes(id)) && wornBuild(h) < 0;
+  // 새해에 승급하며 배운 기술은 저절로 끼워지므로 세지 않는다
+  h.slots.filter((id) => !isLate(id)).length === SLOTS && knownSkills(h.cls, h.level).length > SLOTS && CLASSES[h.cls].skills.slice(0, SLOTS).every((id) => h.slots.includes(id)) && wornBuild(h) < 0;
 
 /** 해 두면 세지는데 아직 하지 않은 일. 더 세지는 것부터 */
 export function choresOf(run: Run): Chore[] {

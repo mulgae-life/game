@@ -240,6 +240,16 @@ describe('주술사', () => {
     expect(has(foe(b), 'burn')).toBe(true);
   });
 
+  it('흡혈을 걸어 두면 별똥별로 준 피해에서도 체력을 되찾는다', () => {
+    const b = yard(['mage']);
+    const u = hero(b, 'mage');
+    turn(b, { mage: cast(u, 'meteor') });
+    Object.assign(u, { hp: 10, status: { vamp: 5 } });
+    const back = all(still(b), 'heal').filter((e) => e.uid === u.uid);
+    expect(back).toHaveLength(1);
+    expect(u.hp).toBe(10 + back[0]!.amount);
+  });
+
   it('별똥별은 부른 사람이 쓰러져도 떨어진다', () => {
     const b = yard(['mage', 'warrior']);
     turn(b, { mage: cast(hero(b, 'mage'), 'meteor') });

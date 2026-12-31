@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACORN_PRICE, adviseOf, buy, canRank, choresOf, forge, forgeLimit, forgePrice, rankUp, restAtInn, roomPrice, sellAcorns, takeWay } from '../src/core/market';
+import { ACORN_PRICE, adviseOf, buy, canRank, choresOf, forge, forgeLimit, forgePrice, rankUp, restAtInn, rise, roomPrice, sellAcorns, takeWay } from '../src/core/market';
 import { accept, finish } from '../src/core/deeds';
 import { artsOf, equip, statsOf, titleOf } from '../src/core/party';
 import { enter, leader, newRun, nextLoop, takeBuild, type Run } from '../src/core/run';
@@ -214,6 +214,10 @@ describe('아직 하지 않은 준비', () => {
       h.rank = 2;
       h.slots = CLASSES[cls].skills.slice(0, SLOTS);
       expect(choresOf(run), cls).toEqual(['skill']);
+      // 새해에 승급하며 새 기술이 끼워져도 나머지 넷은 그대로다
+      const risen = { ...run, loop: 1, party: [structuredClone(h)] };
+      rise(risen, leader(risen));
+      expect(choresOf(risen), `${cls} 승급`).toEqual(['skill']);
       h.slots = [...CLASSES[cls].skills.slice(1, SLOTS), CLASSES[cls].skills.at(-1)!];
       expect(choresOf(run), cls).toEqual([]);
       BUILDS[cls].forEach((_, i) => {

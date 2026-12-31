@@ -48,6 +48,7 @@ function said(blocks: Block[]): string[] {
 }
 const pages = (r: Reader): { at: string; blocks: Block[] | null }[] => CHAPTERS.flatMap((c) => c.leaves.map((l) => ({ at: `${c.id}/${l.id}`, blocks: l.fill(r) })));
 const book = (r: Reader): Block[] => pages(r).flatMap((p) => p.blocks ?? []);
+const leaf = (at: string, r: Reader): string => said(pages(r).find((p) => p.at === at)!.blocks!).join('\n');
 
 /** 한 바퀴를 돌며 모두 만나고 모두 얻은 판 */
 function veteran(): Run {
@@ -120,8 +121,6 @@ describe('설명서의 글', () => {
     const all = [...REGION_IDS, ...ALL_DENS].flatMap(folkOf);
     expect([...all].sort()).toEqual([...BESTIARY_IDS].sort());
   });
-
-  const leaf = (at: string, r: Reader): string => said(pages(r).find((p) => p.at === at)!.blocks!).join('\n');
 
   it('모두 태우는 기술의 마력은 드는 값이 아니라 있어야 하는 만큼으로 적는다', () => {
     for (const s of Object.values(SKILLS)) expect(costText(s.id).includes('이상일 때'), s.name).toBe(s.mpShare !== undefined);
@@ -242,6 +241,8 @@ describe('아직 모르는 것', () => {
     expect(seen(reader(null))).toEqual([]);
     expect(seen(reader(run))).toEqual([]);
     expect(seen(reader({ ...run, loop: 1 }))).toEqual(late);
+    // 강신의 설명에 적는 연계도 그렇다
+    expect([0, 1].map((loop) => leaf('skill/taoist', reader({ ...run, loop })).includes(SKILLS.rout.name))).toEqual([false, true]);
   });
 
   it('만나 본 몹만 풀어 쓴다', () => {

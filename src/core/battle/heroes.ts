@@ -11,7 +11,7 @@ import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
 import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, laden, mpCost, mpSpend, nextPrey, poisonTick, portions, poured, roves, skillTargets, stake, talisman, swings, waitOf } from './skills';
+import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, inksOn, itemTargets, karmaTo, lent, laden, mpCost, mpSpend, nextPrey, poisonTick, portions, poured, roves, skillTargets, stake, talisman, swings, waitOf } from './skills';
 import { aimable, around, bearer, besides, bossUnit, buried, canAct, clearStatus, cleanse, has, letBe, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
@@ -324,18 +324,21 @@ function pay({ b, ev, u, id, s, to }: Cast, up: boolean): LinkDef[] {
 function strike(c: Cast, share = 1): Unit[] {
   const { b, ev, u, id, s, to, targets, boost } = c;
   const { raw, elem, crit } = s.blow!;
+  /** 치기 전에 걸려 있던 것만 터뜨린다. 앞의 적이 쓰러지며 옮긴 독은 그대로 남는다 */
+  const inks = new Map(targets.map((x) => [x.uid, inksOn(x, id)]));
   const hit = (x: Unit, base: number, wide: boolean): void => {
     if (x.hp <= 0) return;
     const links = c.dodged.includes(x) ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
     const at = ev.length;
-    const dealt = hurt(b, ev, u, x, base * boost * share * laden(x, id) * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes', finisher: s.finisher });
+    const ink = inks.get(x.uid) ?? [];
+    const dealt = hurt(b, ev, u, x, base * boost * share * laden(id, ink) * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes', finisher: s.finisher });
     // 튕겨서 들어가지 않은 공격은 걸어 둔 것을 터뜨리지 못한다. 묻은 독은 몸속에 있어 그래도 탄다
     const lit = links.flatMap((l, i) => (dealt > 0 || l.burst ? [{ l, extra: extras[i]! }] : []));
     if (share === 1) ev.splice(at, 0, ...lit.map(({ l }): BattleEvent => ({ t: 'link', link: l.id, by: u.uid, uid: x.uid })));
     for (const { l, extra } of lit) release(c, l, x, dealt, extra);
     if (dealt === 0 || x.hp <= 0) return;
-    for (const st of s.bursts?.of ?? []) clearStatus(b, ev, x, st);
+    for (const st of ink) clearStatus(b, ev, x, st);
     smear(ev, u, id, bearer(b, x));
   };
   // 겨눈 적이 갈라지며 새로 나온 것까지 베지는 않는다

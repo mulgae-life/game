@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL, blockedBy, canAct, has, living, resolveRound, skillTargets } from '../src/core/battle';
+import { FULL, blockedBy, canAct, has, living, resolveRound, skillTargets, talisman } from '../src/core/battle';
 import { chooseOrders } from '../src/core/ai';
 import { rouse } from '../src/core/battle/damage';
 import { makeHero, planOf, statsOf, wayFlag } from '../src/core/party';
@@ -233,6 +233,17 @@ describe('저마다 한 일', () => {
     const each = Math.round((f.maxHp * rule.crash) / 4);
     expect(rest).toEqual({ warrior: each, rogue: each, taoist: each });
     expect(Math.abs(lost - f.hp - each * 3 - mage!)).toBeLessThanOrEqual(2);
+  });
+
+  it('부적에서 튄 벼락이 섞여도 함께 일으킨 일은 고르게 나눈다', () => {
+    const { b, f, go } = facing('mammoth');
+    const rule = MOBS.mammoth.rule as Avalanche;
+    f.mem.gauge = rule.top - 1;
+    for (const u of living(b, 'ally')) Object.assign(u, { status: { favor: 3 }, mem: { ...u.mem, ...talisman(b, b.units.find((x) => x.cls === 'taoist')!, 'favor') } });
+    const each = Math.round((f.maxHp * rule.crash) / 4);
+    const { warrior, rogue, taoist } = go({ mage: hit(f) });
+    expect([warrior, rogue]).toEqual([each, each]);
+    expect(taoist).toBeGreaterThan(each);
   });
 
   it('화상과 독은 그 상태를 거는 직업의 몫이고, 고친 체력은 고친 사람의 몫이다', () => {
