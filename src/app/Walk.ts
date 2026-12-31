@@ -736,7 +736,8 @@ export class Walk implements FieldHooks {
     this.h.during(async () => {
       const leads = talesAt(run, p.id);
       if (leads.length > 0) {
-        const pick = await taleWindow(p, leads);
+        const errand = errandOf(run);
+        const pick = await taleWindow(p, leads, errand?.at === p.id ? errand.text : null);
         if (pick === null) return;
         if (pick !== 'usual') return this.tale(pick);
       }
