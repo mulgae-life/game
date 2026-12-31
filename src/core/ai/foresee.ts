@@ -7,7 +7,7 @@ import type { LinkDef } from '../../data/links';
 import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aftermath, aimable, answer, borrowed, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
+import { aftermath, aimable, answer, borrowed, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, routeOf, roves, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, talisman, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
 // 앞사람이 정한 일이 벌어진 뒤를 그려 본다. 규칙의 함수를 규칙과 같은 차례로 불러, 그린 것이 실제와 어긋나지 않게 한다
@@ -586,7 +586,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   const missed = targets.filter((x) => evades(b, u, id, x, stance));
   const elem = s.blow?.elem;
   // 힘은 값을 치르기 전의 체력과 마력에서 나온다
-  const hits = s.blow && !s.later ? [...targets.map((x) => ({ to: x, blows: guess(d, cmd, x), wide: s.target === 'foes' })), ...pierced(b, u, id, to, stance).map((x) => ({ to: x.to, blows: [x.n], wide: true }))] : [];
+  const hits = roves(id) ? routeOf(b, u, id, to.uid, stance).map((x) => ({ to: x.to, blows: [x.n], wide: false })) : s.blow && !s.later ? [...targets.map((x) => ({ to: x, blows: guess(d, cmd, x), wide: s.target === 'foes' })), ...pierced(b, u, id, to, stance).map((x) => ({ to: x.to, blows: [x.n], wide: true }))] : [];
   if (ahead) {
     wager(u, hpSpend(b, u, id, to));
     if (s.own === 'first') bestow(ev, u, id, lv, u);
@@ -604,7 +604,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   if (s.blow && !s.later && s.target === 'foes') sweepAway(d, targets, { sweep: true });
   if (ahead && hits.length > 0) brighten(b, ev, u, elem);
   // 던진 것을 받아 문 왕은 하려던 일을 잊는다. 그 전에 움직일 수 있으면 그대로 한다
-  const catcher = targets.find((x) => catches(b, u, id, x));
+  const catcher = [...targets, ...hits.map((h) => h.to)].find((x) => catches(b, u, id, x));
   if (catcher) {
     const { plan, tell } = catcher;
     snatch(b, ev, u, id, catcher);
@@ -623,6 +623,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
       // 튕긴 한 대에는 걸어 둔 것이 풀리지 않는다. 묻은 독만 탄다
       release(d, h.to, n > 0 ? links : links.filter((l) => l.burst), back ? took : 0);
       if (n <= 0) return;
+      if (h.to.hp > 0) for (const st of s.bursts?.of ?? []) clearStatus(b, ev, h.to, st);
       if (h.to.hp > 0) smear(ev, u, id, bearer(b, h.to));
       const dazes = s.blow?.crit && h.to.hp > 0 ? dazesOn(u, h.to) : undefined;
       if (!dazes) return;
@@ -661,6 +662,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
     else if (early && !ahead) for (const g of extrasOf(u, id, x)) if (statusOf(g.status).deals) setStatus(ev, bearer(b, x), g.status, g.turns);
     if (s.cuts && !missed.includes(x) && early) interrupt(ev, x);
   }
+  if (ahead && s.smites) for (const x of targets) Object.assign(x.mem, talisman(b, u, id));
   if (ahead) lend(b, ev, id, s.own ? [u] : targets);
   if (s.follows) swing(d, cmd, to);
 }

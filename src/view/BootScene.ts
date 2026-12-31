@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATLAS, assetUrl, BACKDROP, denSheets, type Piece } from '../assets';
+import { ATLAS, assetUrl, BACKDROP, costume, denSheets, RISE_SHEETS, type Piece } from '../assets';
 import { ALL_DENS } from '../data/dens';
 import { PROP_LOOKS } from './props';
 
@@ -30,7 +30,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, () => this.tell(false));
     this.list();
-    const later = new Set(ALL_DENS.flatMap(denSheets));
+    const later = new Set([...RISE_SHEETS, ...ALL_DENS.flatMap(denSheets)]);
     this.bring([...this.asks.keys()].filter((n) => !later.has(n))).then(() => {
       this.glow();
       this.ready();
@@ -43,9 +43,9 @@ export class BootScene extends Phaser.Scene {
     for (const kind of ['tiles', 'props', 'icons', 'fx'] as const) for (const n of sheetsOf(kind)) image(n);
     for (const n of [...Object.values(BACKDROP), 'bg_town']) image(n);
     const sheet = (n: string, frameWidth: number, frameHeight: number): unknown => this.asks.set(n, () => this.load.spritesheet(n, assetUrl(`${n}.png`), { frameWidth, frameHeight }));
-    for (const tail of ['', '2', '3']) {
-      sheet(`heroes_field${tail}`, 48, 48);
-      sheet(`heroes_battle${tail}`, 64, 64);
+    for (const dress of [0, 1, 2, 3] as const) {
+      sheet(costume('heroes_field', dress), 48, 48);
+      sheet(costume('heroes_battle', dress), 64, 64);
     }
     for (const n of ['npcs', 'users', 'mini']) sheet(n, 48, 48);
     // 먼저 그린 몹 일곱은 한 장에 모여 있어 한 번만 받는다

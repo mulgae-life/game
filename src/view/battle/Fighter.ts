@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, HERO_ROW, MOB_POSE, MOB_POSES, mobSheet, POSE } from '../../assets';
 import { hangs } from '../../core/battle';
-import { rankOf } from '../../core/party';
-import type { MobId, Rank, StanceId, StatusId, Unit } from '../../core/types';
+import { dressIn } from '../../core/party';
+import type { Dress, MobId, StanceId, StatusId, Unit } from '../../core/types';
 import { MOBS, isBoss } from '../../data/mobs';
 import { statusOf } from '../../data/status';
 import { stack } from '../../fonts';
@@ -68,7 +68,7 @@ const INSTEAD: Partial<Record<Pose, Pose>> = { stun: 'hurt', down: 'hurt', win: 
 
 const wideOf = ([x, , w]: [number, number, number, number], ox: number): [number, number] => [ox - x, x + w - ox];
 
-export function heroBody(cls: keyof typeof HERO_ROW, rank: Rank, mimic: boolean): Body {
+export function heroBody(cls: keyof typeof HERO_ROW, rank: Dress, mimic: boolean): Body {
   const base = HERO_ROW[cls] * 8;
   return {
     sheet: costume('heroes_battle', rank), ox: 0.5, oy: 61 / 64, flip: mimic, tall: 52, wide: [14, 14], shadow: 26, tint: mimic ? 0xd8b8e8 : null, hover: 0, lift: 0,
@@ -111,8 +111,8 @@ function mobBody(u: Unit): Body {
   return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, hauled, cut, frame: (p) => base + at(p) };
 }
 
-export function bodyOf(scene: Phaser.Scene, u: Unit, rankBy: (cls: keyof typeof HERO_ROW) => Rank): Body {
-  if (u.cls) return heroBody(u.cls, rankOf(u), false);
+export function bodyOf(scene: Phaser.Scene, u: Unit, rankBy: (cls: keyof typeof HERO_ROW) => Dress): Body {
+  if (u.cls) return heroBody(u.cls, dressIn(u), false);
   if (u.look) return heroBody(u.look, rankBy(u.look), true);
   const body = u.mob! in ATLAS.bosses ? bossBody(scene, u.mob!, u.form) : mobBody(u);
   // 몹의 그림은 왼쪽을 본다. 거들러 온 길동무는 적을 보게 뒤집는다

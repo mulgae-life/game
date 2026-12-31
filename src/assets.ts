@@ -1,5 +1,5 @@
 import raw from './atlas.json';
-import type { ClassId, DenId, Dir, MobId, Rank, RegionId, RingId, StoryRegion } from './core/types';
+import type { ClassId, DenId, Dir, Dress, MobId, RegionId, RingId, StoryRegion } from './core/types';
 import { ALL_DENS, denOf } from './data/dens';
 
 /** 그림의 주소와 규격. 지도·전투(Phaser)와 창(DOM)이 함께 쓴다. 좌표는 tools/art/pack.py가 묶는다 */
@@ -78,7 +78,10 @@ export const MOB_POSE = { idle: 0, breathe: 1, move: 2, strike: 3, hurt: 4 } as 
 export const MOB_POSES = Object.keys(MOB_POSE).length;
 
 /** 승급하면 옷이 바뀐다 */
-export const costume = (sheet: 'heroes_battle' | 'heroes_field', rank: Rank): string => (rank === 0 ? sheet : `${sheet}${rank + 1}`);
+export const costume = (sheet: 'heroes_battle' | 'heroes_field', dress: Dress): string => (dress === 0 ? sheet : `${sheet}${dress + 1}`);
+
+/** 결말 뒤에 승급한 주인공만 쓰는 그림. 새해가 오면 받는다 */
+export const RISE_SHEETS = [costume('heroes_battle', 3), costume('heroes_field', 3), 'fx19'];
 
 /** 전투 배경. 앞의 세 사냥터는 먼저 그린 그림을 쓴다 */
 export const BACKDROP: Record<RegionId, string> = {

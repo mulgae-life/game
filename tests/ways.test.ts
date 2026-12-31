@@ -31,7 +31,7 @@ describe('승급의 갈래', () => {
   it('깃발이 없으면 첫째 갈래, 있으면 둘째 갈래의 이름과 재주를 지닌다', () => {
     for (const cls of CLASS_IDS) {
       const { ranks } = CLASSES[cls];
-      const h = { cls, rank: 2 } as const;
+      const h = { cls, rank: 2, mastery: {} } as const;
       expect(artsOf(h, [])).toEqual(ranks.map((pair) => pair[0].art));
       expect(artsOf(h, [wayFlag(cls, 0)])).toEqual([ranks[0][1].art, ranks[1][0].art]);
       expect(artsOf(h, [wayFlag(cls, 0), wayFlag(cls, 1)])).toEqual(ranks.map((pair) => pair[1].art));

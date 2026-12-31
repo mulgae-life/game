@@ -1,10 +1,13 @@
 """전사 삽살개의 대화창 얼굴. 그리는 법은 faces_kit.py, 파일로 저장하는 일은 faces_heroes.py가 맡는다"""
 from __future__ import annotations
 
+import math
 from typing import Sequence
 
+import numpy as np
+
 from faces_kit import (INK, HAIR, STEEL, LACQ, BRASS, RED, BLUE, IVORY, FOX, FIRE, ROSE, DIRT, WHITE, YY, XX, area, along,
-                       Lay, Pts, Rows, NOD, shade, eyes)
+                       grow, Lay, Pts, Rows, NOD, saekdong, scatter, shade, eyes)
 from pix import PAL
 
 PAPER = PAL["paper"]
@@ -230,6 +233,18 @@ WAR_CREST: dict[int, tuple[tuple[int, int], Rows]] = {
     1: ((38, 2), [".zz.", "zyyx", "yyxx", "zyyx"]),
     2: ((36, 20), ["....w....", "..ww443..", "ww4bb4332", "w44bb3332", "..44332..", "....2...."]),
     3: ((36, 18), ["....z....", "...zyx...", "..zoRyx..", "zzyRRryxx", "yyyRrryxx", "..yrryx..", "...yyx...", "....x...."]),
+    4: ((34, 16), [
+        "......z......",
+        ".....zzy.....",
+        "z...zzyyx...y",
+        "zz.zzoRyyx.yx",
+        ".zzzoRRryyyx.",
+        ".zyzRRRryxyx.",
+        "..zyyRryyxx..",
+        "...zyyyyxx...",
+        ".....yyx.....",
+        "......x......",
+    ]),
 }
 # pad는 어깨 갑옷, far는 먼 쪽 어깨, hem은 끝단
 WAR_WEAR = {
@@ -239,6 +254,8 @@ WAR_WEAR = {
             pad=STEEL[1:5], far=STEEL[0:4], hem=BLUE[0:4]),
     3: dict(coat=BRASS, collar=RED, plume=FIRE[1:5], dome=[BRASS[0], *BRASS], band=RED, rivet=BRASS[3],
             pad=BRASS, far=[BRASS[0], BRASS[0], BRASS[1], BRASS[2]], hem=RED),
+    4: dict(coat=[LACQ[0], RED[0], RED[1], RED[2]], dome=[BRASS[0], *BRASS], band=RED, rivet=BRASS[3],
+            pad=RED, far=[LACQ[0], RED[0], RED[1], RED[2]]),
 }
 
 
@@ -266,6 +283,55 @@ def pauldron(cx: float, cy: float, rx: float, far: bool, tier: int) -> Lay:
     p.band([(cx - rx - 1, y + 3), (cx, y), (cx + rx + 1, y + 3)], [1.4, 1.4, 1.4], hem[1], p.on)
     p.band([(cx - rx, y + 2), (cx, y - 1)], [0.6, 0.6], hem[2 if far else 3], p.on)
     return p.rim()
+
+
+def festal_pad(cx: float, cy: float, rx: float, far: bool) -> Lay:
+    """4벌: 붉은 두정갑 어깨에 금 덮개를 얹고 색동 단을 둘렀다"""
+    p = Lay()
+    ramp = WAR_WEAR[4]["far" if far else "pad"]
+    gold = [BRASS[0], BRASS[0], BRASS[1], BRASS[2]] if far else BRASS
+    m = ((XX + 0.5 - cx) / rx) ** 2 + ((YY + 0.5 - cy) / 14) ** 2 <= 1
+    shade(p, m, (cx, cy), (rx, 14), ramp, (-0.05, 0.42, 0.86))
+
+    def ring(y: float, w: float) -> tuple[Pts, list[float]]:
+        return [(cx - rx - 1, y + 3), (cx, y), (cx + rx + 1, y + 3)], [w, w, w]
+
+    p.band(*ring(cy + 2, 4), gold[2], p.on)
+    p.band(*ring(cy + 2.6, 3.8), gold[1], p.on)
+    saekdong(p, *ring(cy + 2.6, 3), 8 if not far else 6.6, 4, p.on)
+    # 금 덮개. 아래 끝이 구름처럼 물결친다
+    cap = m & (YY + 0.5 < cy - 9.6 + ((XX - cx) / rx) ** 2 * 3 + 1.2 * np.abs(np.sin((XX + 0.5 - cx) * 0.55)))
+    shade(p, cap, (cx, cy - 2), (rx, 12), gold, (0.1, 0.5, 0.86))
+    p.fill(grow(cap) & ~cap & m, INK)
+    for x in (-7, -3, 1, 5, 9):  # 금 못머리
+        px, py = round(cx + x * rx / 12), round(cy - 5.6 + (x / 12) ** 2 * 5)
+        p.map(px, py, ["Zz", "zx"], {"Z": gold[3], "z": gold[2], "x": LACQ[0]}, p.on)
+    return p.rim()
+
+
+def fur_collar(side: int) -> Lay:
+    """4벌: 목을 두른 흰 털 깃. side는 -1이 가까운 쪽"""
+    c = Lay()
+    for x, y, r in ((22, 3, 3.4), (18, 6.4, 3.8), (13, 10, 3.8), (7.6, 13, 3.6)):
+        cx, cy = 40.5 + side * x, 54 + y
+        tips = [(cx + math.cos(a) * r * k, cy + math.sin(a) * r * k, 1) for i in range(14)
+                for a, k in ((i * math.pi / 7, 1.18 if i % 2 else 0.9),)]
+        lump = Lay().blob(tips, IVORY[3])
+        shade(lump, lump.on, (cx, cy), (r * 1.1, r * 1.1), [IVORY[2], IVORY[3], WHITE], (0.0, 0.55) if side < 0 else (0.25, 0.8))
+        c.fill(grow(lump.on) & ~lump.on & c.on, IVORY[1])
+        c.put(lump)
+    return c.rim()
+
+
+def plume() -> Lay:
+    """4벌: 투구 꼭대기에서 높이 솟았다가 양옆으로 쏟아지는 붉은 상모"""
+    f = Lay()
+    for pts, w in (([(42, 9), (49, 4.6), (56, 7), (60, 14)], [1.6, 2.8, 2.6, 0.4]), ([(39, 9), (31, 4.6), (22, 6.4), (16, 14)], [1.6, 2.8, 2.6, 0.4]),
+                   ([(42, 9), (47, 4.4), (52, 7), (54, 12.6)], [1.6, 2.6, 2.4, 0.4]), ([(39, 9), (34, 4.4), (28, 6.6), (24.6, 13)], [1.6, 2.6, 2.6, 0.4]),
+                   ([(41.6, 9), (45, 5), (49, 3)], [1.6, 2.4, 0.5]), ([(39.4, 9), (36, 5), (31.6, 3)], [1.6, 2.4, 0.5]),
+                   ([(40.5, 10), (39.4, 6), (41, 2.6)], [2, 3, 0.8])):
+        f.lock(pts, w, RED, [0.42, 0.12], RED[0])
+    return f.rim()
 
 
 def phoenix() -> Lay:
@@ -381,7 +447,7 @@ def head(mood: str) -> Lay:
 
 def warrior(mood: str, tier: int = 1) -> Lay:
     st = WAR_WEAR[tier]
-    coat, collar, dome_c, band_c = st["coat"], st["collar"], st["dome"], st["band"]
+    coat, collar, dome_c, band_c = st["coat"], st.get("collar"), st["dome"], st["band"]
     dy = NOD[mood]
     art = Lay()
     if tier == 3:  # 등 뒤 망토
@@ -395,18 +461,24 @@ def warrior(mood: str, tier: int = 1) -> Lay:
         b.band([(12, y + 1), (30, y + 3.6)], [0.5, 0.5], coat[3], b.on)
     for k in range(16, 62, 5):
         b.band([(k, 62), (k, 74)], [0.5, 0.5], coat[0], b.on)
+    if tier == 4:  # 금 못머리
+        scatter(b, b.on, ["Zz", "zx"], {"Z": BRASS[3], "z": BRASS[2], "x": BRASS[0]}, (3, 1), (8, 4))
     art.put(b.rim())
     # 목털과 속깃
     art.put(Lay().blob([(29, 48), (50, 48), (50, 62), (40, 68), (29, 62)], PAPER[0]))
-    c = Lay()
-    c.lock([(23, 57), (31, 64), (41, 67)], [2.4, 3, 2.4], collar, [], INK)
-    c.lock([(57, 57), (50, 64), (39, 68)], [2.4, 3, 2.6], collar, [], INK)
-    art.put(c.rim())
+    if tier < 4:
+        c = Lay()
+        c.lock([(23, 57), (31, 64), (41, 67)], [2.4, 3, 2.4], collar, [], INK)
+        c.lock([(57, 57), (50, 64), (39, 68)], [2.4, 3, 2.6], collar, [], INK)
+        art.put(c.rim())
     if tier == 3:  # 깃을 여민 호심경
         art.put(Lay().map(36, 63, ["..zZZz..", ".zZkkzy.", "zZkoRkzy", "zZkRrkzy", "zykRqkyy", ".zykkyy.", "..yyyx.."],
                           {"Z": BRASS[3], "z": BRASS[2], "y": BRASS[1], "x": BRASS[0], "k": RED[0], "o": FIRE[4], "R": FIRE[2], "r": FIRE[1],
                            "q": FIRE[1]}).rim())
-    art.put(pauldron(13.5, 69, 12, False, tier)).put(pauldron(60.5, 70, 9.5, True, tier))
+    if tier < 4:
+        art.put(pauldron(13.5, 69, 12, False, tier)).put(pauldron(60.5, 70, 9.5, True, tier))
+    else:
+        art.put(festal_pad(13.5, 67, 12, False)).put(festal_pad(60.5, 67.6, 9.5, True)).put(fur_collar(1)).put(fur_collar(-1))
     # 투구 술
     f = Lay()
     if tier < 3:
@@ -419,6 +491,8 @@ def warrior(mood: str, tier: int = 1) -> Lay:
     h = Lay()
     low = 0 if tier == 1 else 3  # 꼭대기 장식이 들어갈 자리만큼 낮춘다
     dome = area([(13, 25, 1), (13, 17), (19, 9 + low * 0.7), (31, 5 + low), (42, 4.8 + low), (52, 8.5 + low * 0.7), (58.5, 17), (59, 25, 1)])
+    if tier == 4:  # 상모가 설 자리만큼 어깨를 깎아 뾰족하게 한다
+        dome = area([(13, 25, 1), (13.6, 19), (20, 14), (30, 10.6), (40, 9), (50, 11), (56, 15.4), (58.8, 20), (59, 25, 1)])
     shade(h, dome, (36.5, 28), (25, 24), dome_c, (0.02, 0.3, 0.62, 0.86))
     for pts in ([(38, 5), (28, 11), (24, 28)], [(40, 5), (43, 13), (43, 28)], [(43, 5), (53, 12), (55.5, 28)]):
         if pts[-1][0] < 50:
@@ -430,6 +504,9 @@ def warrior(mood: str, tier: int = 1) -> Lay:
     band.band([(11, 21.4), (30, 24.1), (44, 24.1), (54, 22.7)], [0.8, 0.9, 0.8, 0.4], band_c[2], band.on)
     band.band([(12, 21), (28, 23.5)], [0.5, 0.5], band_c[3], band.on)
     band.band([(30, 27.2), (46, 27.2), (63, 24.2)], [0.5, 0.6, 0.8], band_c[0], band.on)
+    if tier == 4:  # 띠 아래의 금단
+        band.band([(11, 24.2), (30, 27), (46, 27), (61, 24.2)], [0.7, 0.7, 0.7, 0.7], BRASS[2], band.on)
+        band.band([(46, 27), (61, 24.2)], [0.7, 0.7], BRASS[1], band.on)
     for x, y in ((17, 22), (30, 24), (52, 23)):
         band.dots([(x, y)], st["rivet"])
         band.dots([(x + 1, y + 1), (x, y + 1), (x + 1, y)], band_c[0])
@@ -442,5 +519,7 @@ def warrior(mood: str, tier: int = 1) -> Lay:
         h.put(Lay().map(38, 2, ["..4..", "..4..", ".442.", ".zzx.", "zyyyx", ".xxx."], lg).rim())
     elif tier == 3:
         h.put(phoenix())
+    elif tier == 4:
+        h.put(plume()).put(Lay().map(38, 8, [".zy.", "zzyx", "zyyx", ".zy.", "zyyx"], lg).rim())
     f.put(h)
     return art.put(f, 0, dy)

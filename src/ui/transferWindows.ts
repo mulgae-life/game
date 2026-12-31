@@ -1,4 +1,4 @@
-import { titleOf } from '../core/party';
+import { dressOf, titleOf } from '../core/party';
 import { placeOf, type Run } from '../core/run';
 import { button, el } from './dom';
 import { playTime } from './journalWindow';
@@ -50,7 +50,7 @@ export function sendWindow(run: Run, code: string): Promise<void> {
       back.dataset.sound = 'close';
       return [
         el('div', 'stack',
-          el('div', 'save', heroSprite(run.party[0]!.cls, 'idle', run.party[0]!.rank), saveLine(run)),
+          el('div', 'save', heroSprite(run.party[0]!.cls, 'idle', dressOf(run.party[0]!)), saveLine(run)),
           el('p', '', '이 글을 다른 기기로 보낸다. 그 기기의 첫 화면에서 설정을 열고 ‘옮겨 온다’를 눌러 붙여 넣으면 이어서 할 수 있다.')),
         el('div', 'stack', box, say),
         el('div', 'window-foot', back, share, copy),
@@ -84,7 +84,7 @@ export function receiveWindow(open: (text: string) => Promise<Run | null>, keep:
         go.disabled = !run;
         who.hidden = !run;
         tell(say, run || !text.trim() ? '' : '옮기기 글이 아니거나 글자가 빠졌다. 처음부터 끝까지 다시 복사한다.', !run);
-        if (run) who.replaceChildren(heroSprite(run.party[0]!.cls, 'idle', run.party[0]!.rank), saveLine(run));
+        if (run) who.replaceChildren(heroSprite(run.party[0]!.cls, 'idle', dressOf(run.party[0]!)), saveLine(run));
       };
       box.addEventListener('input', () => void read());
       go.disabled = who.hidden = true;

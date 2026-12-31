@@ -34,6 +34,8 @@ export interface ClassDef {
   mates: ClassId[];
   /** 승급 두 번. 그때마다 두 갈래 가운데 하나를 고른다 */
   ranks: [[WayDef, WayDef], [WayDef, WayDef]];
+  /** 결말 뒤에 주인공만 한 번 더 하는 승급의 이름과, 그때 배우는 기술 */
+  rise: { name: string; skill: SkillId };
 }
 
 export const START_LEVEL = 5;
@@ -41,6 +43,8 @@ export const START_LEVEL = 5;
 export const RANK_LEVELS = [12, 20] as const;
 /** 전투에 들고 갈 수 있는 기술 수 */
 export const SLOTS = 4;
+/** 결말 뒤에 주인공이 한 번 더 승급하면 체력과 마력과 공격과 고치는 힘이 by만큼 늘고, 들고 가는 기술이 slots개 는다 */
+export const RISE = { by: 0.2, slots: 1 };
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   warrior: {
@@ -58,6 +62,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: ['taegeuk', 'double', 'pierce', 'last', 'roar', 'quake', 'oath', 'skysplit'],
     mates: ['taoist', 'mage', 'rogue'],
     ranks: [[{ name: '선봉장', art: 'callus' }, { name: '싸움꾼', art: 'riposte' }], [{ name: '대장군', art: 'unyield' }, { name: '맹장', art: 'laststand' }]],
+    rise: { name: '상장군', skill: 'rout' },
   },
   rogue: {
     id: 'rogue',
@@ -73,6 +78,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: ['backstab', 'hide', 'dance', 'drain', 'venom', 'smoke', 'vital', 'shadow'],
     mates: ['taoist', 'warrior', 'mage'],
     ranks: [[{ name: '의적', art: 'quickfoot' }, { name: '땅꾼', art: 'contagion' }], [{ name: '무영객', art: 'keeneye' }, { name: '밤손님', art: 'vanish' }]],
+    rise: { name: '대도', skill: 'phantom' },
   },
   mage: {
     id: 'mage',
@@ -89,6 +95,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: ['fire', 'shock', 'mana', 'hell', 'thunder', 'frost', 'ember', 'meteor'],
     mates: ['warrior', 'taoist', 'rogue'],
     ranks: [[{ name: '술법사', art: 'manaflow' }, { name: '글쟁이', art: 'bloodink' }], [{ name: '대술사', art: 'ember' }, { name: '동장군', art: 'hail' }]],
+    rise: { name: '화공', skill: 'dragoneye' },
   },
   taoist: {
     id: 'taoist',
@@ -105,10 +112,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: ['heal', 'curse', 'healall', 'vajra', 'purify', 'revive', 'might', 'judge'],
     mates: ['warrior', 'rogue', 'mage'],
     ranks: [[{ name: '큰도사', art: 'warmth' }, { name: '호랑이 훈장', art: 'cower' }], [{ name: '신선', art: 'care' }, { name: '판관', art: 'karma' }]],
+    rise: { name: '산신령', skill: 'favor' },
   },
 };
 
 export const CLASS_IDS: ClassId[] = ['warrior', 'rogue', 'mage', 'taoist'];
+/** 결말 뒤에 한 번 더 승급해야 배우는 기술인지 */
+export const isLate = (id: SkillId): boolean => CLASS_IDS.some((c) => CLASSES[c].rise.skill === id);
 
 /** 권하는 짜임 하나. 앞에서부터 배운 것 넷을 끼운다 */
 export interface BuildDef {

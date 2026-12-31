@@ -1,11 +1,11 @@
-import type { ClassId, Rank } from '../core/types';
+import type { ClassId, Dress } from '../core/types';
 import { el } from './dom';
 import { bust } from './sprite';
 
 /** 연출에 얼굴을 비추는 사람 */
 export interface Star {
   cls: ClassId;
-  rank: Rank;
+  rank: Dress;
 }
 
 /** 지도 위를 크게 가로지르는 연출. 합격기의 두 얼굴과 주인의 이름 */

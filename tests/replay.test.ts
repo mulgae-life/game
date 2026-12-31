@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { living, resolveRound } from '../src/core/battle';
 import { enter, openBattle } from '../src/core/run';
-import type { Battle, BattleEvent, MobId } from '../src/core/types';
+import type { Battle, BattleEvent, MobId, SkillId } from '../src/core/types';
 import { FLOORS } from '../src/data/floors';
-import { arrange, isHit, partOf } from '../src/view/battle/order';
+import { arrange, goesOn, isHit, partOf } from '../src/view/battle/order';
 import { auto, outfit, place, squad } from './play';
 
 const hit = (uid: string, hp = 10): BattleEvent => ({ t: 'damage', uid, amount: 5, hp, kind: 'skill' });
@@ -59,6 +59,17 @@ describe('보여 주는 차례', () => {
       hit('a', 0), { t: 'heal', uid: 'me', amount: 5, hp: 40 }, { t: 'down', uid: 'a' }, { t: 'burst', uid: 'a' }, hit('me', 20), hit('b', 0), { t: 'heal', uid: 'me', amount: 5, hp: 25 }, { t: 'down', uid: 'b' }, { t: 'level', uid: 'me', level: 9, hp: 90, maxHp: 90, mp: 9, maxMp: 9 },
     ];
     expect(kinds(arrange(list))).toEqual(['skill:me', 'damage:a', 'damage:b', 'heal:me', 'down:a', 'down:b', 'burst:a', 'damage:me', 'heal:me', 'level:me']);
+  });
+
+  it('같은 사람이 같은 기술로 옮겨 갈 때만 제자리로 돌아가지 않는다', () => {
+    const cast = (skill: SkillId, uid = 'me', echo = false): Extract<BattleEvent, { t: 'skill' }> => ({ t: 'skill', uid, skill, targets: ['a'], lv: 1, ...(echo && { echo }) });
+    expect(goesOn(cast('phantom'), cast('phantom', 'me', true))).toBe(true);
+    expect(goesOn(cast('rout', 'me', true), cast('rout', 'me', true))).toBe(true);
+    expect(goesOn(cast('rout'), undefined)).toBe(false);
+    expect(goesOn(cast('rout'), cast('rout'))).toBe(false);
+    expect(goesOn(cast('rout'), cast('rout', 'you', true))).toBe(false);
+    // 한 사람을 거듭 치는 기술은 옮겨 다니지 않는다
+    expect(goesOn(cast('thunder'), cast('thunder', 'me', true))).toBe(false);
   });
 
   it('불꽃놀이는 한 발씩 터지는 차례를 지킨다', () => {

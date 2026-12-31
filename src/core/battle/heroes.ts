@@ -11,8 +11,8 @@ import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
 import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, mpCost, mpSpend, poisonTick, portions, poured, skillTargets, stake, swings, waitOf } from './skills';
-import { aimable, around, bearer, besides, bossUnit, buried, canAct, clearStatus, cleanse, dozes, has, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
+import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, itemTargets, karmaTo, lent, laden, mpCost, mpSpend, nextPrey, poisonTick, portions, poured, roves, skillTargets, stake, talisman, swings, waitOf } from './skills';
+import { aimable, around, bearer, besides, bossUnit, buried, canAct, clearStatus, cleanse, has, letBe, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
 
@@ -112,8 +112,6 @@ export function aim(b: Battle, u: Unit, target: string | undefined, pool: Unit[]
   const to = pool.find((x) => x.uid === target && !(has(u, 'dizzy') && x.side !== u.side));
   return to ?? (others.length > 0 ? pick(b.rng, others) : null);
 }
-/** 고르지 않았으면 대신 치지도 않을 적. 느긋한 적과, 이번 턴에 떡을 받아먹은 적이다 */
-export const letBe = (b: Battle, x: Unit): boolean => dozes(x) || x.mem.treatAt === b.round;
 /** 칠 것이 없다. 아끼느라 치지 않는 것인지, 닿지 않는 것인지 알린다 */
 function spare(b: Battle, ev: BattleEvent[], u: Unit): void {
   u.mem.spared = b.round;
@@ -274,10 +272,11 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (s.own === 'first') bestow(ev, u, id, lv, u);
   if (s.shakes) for (const x of targets) unearth(b, ev, x);
   if (s.coats) ev.push({ t: 'melee', uid: u.uid, target: to.uid, behind: true });
+  let struck = targets;
   if (s.later) {
     b.pending.push({ from: u.uid, skill: id, round: b.round + 1, base: c.base * c.boost * novelty(u, moveNo({ kind: 'skill', skill: id }, 'normal')) * gusted(u, s.blow?.elem) * dawned(u) });
     ev.push({ t: 'log', text: '하늘 끝에서 별 하나가 기울었다', tone: 'good' });
-  } else if (s.blow) strike(c);
+  } else if (s.blow) struck = strike(c);
   if (s.shows) clearStatus(b, ev, u, 'hide');
   if (s.feasts) feast(c, s.feasts);
   if (s.refills) refill(ev, u, u.maxMp * s.refills);
@@ -288,12 +287,16 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   const met = targets.filter((x) => !c.dodged.includes(x));
   if (s.sting && met.includes(to) && to.hp > 0) sting(ev, bearer(b, to), s.sting.status, burning(u, s.sting.turns), lasting(u, force(u, s.sting.blow)) * c.boost);
   if (s.own !== 'first') for (const x of s.own ? [u] : met) if (x.hp > 0) bestow(ev, u, id, lv, bearer(b, x), c.longer);
+  if (s.smites) for (const x of met) Object.assign(x.mem, talisman(b, u, id));
   lend(b, ev, id, s.own ? [u] : targets);
   if (s.cuts && s.gives?.status !== 'stun') for (const x of met) if (x.hp > 0) interrupt(ev, x);
   if (s.follows) attack(b, ev, u, to.uid, true);
-  if (s.blow && !s.later && has(u, 'echo') && targets.some((x) => x.hp > 0)) {
-    ev.push({ t: 'skill', uid: u.uid, skill: id, targets: targets.filter((x) => x.hp > 0).map((x) => x.uid), lv, echo: true });
-    strike(c, STATUSES.echo.by);
+  const left = struck.filter((x) => x.hp > 0);
+  // 치다가 쓰러지거나 저려서 굳으면 분신도 이어 치는 것도 그친다
+  if (s.blow && !s.later && has(u, 'echo') && canAct(u) && left[0]) {
+    const again = roves(id) ? [left[0]] : left;
+    ev.push({ t: 'skill', uid: u.uid, skill: id, targets: again.map((x) => x.uid), lv, echo: true });
+    strike({ ...c, to: again[0]!, targets: again }, STATUSES.echo.by);
   }
   if (s.blow) u.mem.gust = gustNo(s.blow.elem);
 }
@@ -317,8 +320,8 @@ function pay({ b, ev, u, id, s, to }: Cast, up: boolean): LinkDef[] {
   return links;
 }
 
-/** 자료에 적힌 힘으로 때린다. share는 분신이 따라 하는 몫이다 */
-function strike(c: Cast, share = 1): void {
+/** 자료에 적힌 힘으로 때리고, 친 적들을 돌려준다. share는 분신이 따라 하는 몫이다 */
+function strike(c: Cast, share = 1): Unit[] {
   const { b, ev, u, id, s, to, targets, boost } = c;
   const { raw, elem, crit } = s.blow!;
   const hit = (x: Unit, base: number, wide: boolean): void => {
@@ -326,18 +329,28 @@ function strike(c: Cast, share = 1): void {
     const links = c.dodged.includes(x) ? [] : linksOn(b, u, id, x).filter((l) => !l.thrift);
     const extras = links.map((l) => (l.burst ? burstOf(x, l.burst) : 0));
     const at = ev.length;
-    const dealt = hurt(b, ev, u, x, base * boost * share * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes', finisher: s.finisher });
+    const dealt = hurt(b, ev, u, x, base * boost * share * laden(x, id) * timesOf(links, 'rate'), { kind: 'skill', raw, sure: true, elem, crit, near: s.reach === 'near', wide, sweep: s.target === 'foes', finisher: s.finisher });
     // 튕겨서 들어가지 않은 공격은 걸어 둔 것을 터뜨리지 못한다. 묻은 독은 몸속에 있어 그래도 탄다
     const lit = links.flatMap((l, i) => (dealt > 0 || l.burst ? [{ l, extra: extras[i]! }] : []));
     if (share === 1) ev.splice(at, 0, ...lit.map(({ l }): BattleEvent => ({ t: 'link', link: l.id, by: u.uid, uid: x.uid })));
     for (const { l, extra } of lit) release(c, l, x, dealt, extra);
     if (dealt === 0 || x.hp <= 0) return;
+    for (const st of s.bursts?.of ?? []) clearStatus(b, ev, x, st);
     smear(ev, u, id, bearer(b, x));
   };
   // 겨눈 적이 갈라지며 새로 나온 것까지 베지는 않는다
   const back = s.through && share === 1 ? behind(b, to) : [];
   for (const x of airyFirst(targets)) hit(x, c.base, s.target === 'foes');
   for (const x of back) hit(x, force(u, s.through!, c.hp), true);
+  if (!roves(id)) return targets;
+  const struck = [to];
+  for (let x = nextPrey(b, u, id, struck); x && canAct(u); x = nextPrey(b, u, id, struck)) {
+    ev.push({ t: 'skill', uid: u.uid, skill: id, targets: [x.uid], lv: c.lv, echo: true });
+    if (catches(b, u, id, x)) snatch(b, ev, u, id, x);
+    hit(x, c.base, false);
+    struck.push(x);
+  }
+  return struck;
 }
 
 /** 연계가 터진 뒤의 일. 걸어 둔 것이 풀리며 저마다 다른 덤을 남긴다 */

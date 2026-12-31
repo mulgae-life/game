@@ -3,6 +3,7 @@ import { leads, without } from '../core/ai/foresee';
 import { look, type View } from '../core/ai/view';
 import { FULL, REST_GAIN, SWING_GAIN, aimable, around, bearer, blockedBy, borrowed, bossUnit, bullied, called, callersOf, canAct, delves, distracted, dodges, dozes, feedable, forecast, hangs, has, itemTargets, living, masteryLv, mpSpend, nested, oddsOf, poised, portions, proof, reachable, ready, readyLinks, seated, skillTargets, skims, stockOf, tainted, traitOf, undrained, unitOf, wastesHide } from '../core/battle';
 import { FEED } from '../data/buddies';
+import { slotsOf } from '../core/party';
 import { ARTS, CLASSES, SLOTS } from '../data/classes';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { LINKS_FROM, type LinkDef } from '../data/links';
@@ -151,6 +152,8 @@ export class BattlePanel {
       this.stance = poised(u) ? (this.lastStance.get(u.uid) ?? 'normal') : 'normal';
       this.turn = { b, u, given, ...foreseen(b, u, given, this.stance), ...can, answer, crews: new Map() };
       this.root.dataset.state = 'ask';
+      // 칸이 하나 더 있는 사람과 없는 사람의 차례를 오가도 판의 폭이 흔들리지 않게 한다
+      this.root.classList.toggle('broad', b.units.some((x) => x.side === 'ally' && x.slots.length > SLOTS));
       this.pointer.mark(u.uid);
       this.party.turn(u.uid);
       this.choose(this.usual(), true);
@@ -240,7 +243,7 @@ export class BattlePanel {
     else if (k === 'z') this.choose({ kind: 'rest' });
     else if (k === 'g' && !this.keys.leave.hidden) this.finish({ kind: 'leave' });
     else if (k === 'x') this.keys.flee.click();
-    else if (k >= '1' && k <= '5') this.actions.querySelectorAll('button')[Number(k) - 1]?.click();
+    else if (k >= '1' && k <= '9') this.actions.querySelectorAll('button')[Number(k) - 1]?.click();
     else if ('qwert'.includes(k) && k.length === 1) this.setStance(STANCE_IDS['qwert'.indexOf(k)]!);
     else if (k === 'arrowleft' || k === 'arrowup') this.shift(-1);
     else if (k === 'arrowright' || k === 'arrowdown') this.shift(1);
@@ -618,6 +621,7 @@ export class BattlePanel {
     );
     const cells = this.page === 'bag' ? this.bagCells(t) : this.page === 'combo' ? this.comboCells() : this.skillCells(t);
     cells.forEach((c, i) => c.prepend(keycap(String(i + 1))));
+    this.actions.style.setProperty('--cells', String(Math.max(1 + SLOTS, cells.length)));
     this.actions.replaceChildren(...cells);
     const allies = this.targets.filter((id) => t.b.units.find((x) => x.uid === id)?.side === 'ally');
     this.party.choose(allies, this.aimed);
@@ -652,10 +656,10 @@ export class BattlePanel {
   private skillCells(t: Turn): HTMLElement[] {
     const cls = t.u.cls!;
     // 아직 빈 자리에는 곧 배울 기술을 미리 보여 준다
-    const soon = CLASSES[cls].skills.filter((id) => SKILLS[id].learn > t.u.level).slice(0, SLOTS - t.u.slots.length);
+    const soon = CLASSES[cls].skills.filter((id) => SKILLS[id].learn > t.u.level).slice(0, slotsOf({ cls, mastery: t.u.mastery }) - t.u.slots.length);
     const skills = [...t.u.slots, ...soon].map((id) => {
       const s = SKILLS[id];
-      const locked = s.learn > t.u.level;
+      const locked = !t.u.slots.includes(id);
       const wait = t.u.cooldown[id] ?? 0;
       const cost = mpSpend(primed(t, id), id);
       return this.cell({ icon: s.icon, name: locked ? `${s.learn}레벨` : s.name, a: { kind: 'skill', skill: id }, corner: locked || cost === 0 ? undefined : String(cost), cover: wait > 0 ? String(wait) : undefined });

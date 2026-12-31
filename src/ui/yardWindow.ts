@@ -1,4 +1,4 @@
-import { linksOf } from '../core/party';
+import { dressOf, linksOf } from '../core/party';
 import { leader, type Run } from '../core/run';
 import { rivalsOf, type Drill, type Rival } from '../core/yard';
 import type { Hero, LinkId } from '../core/types';
@@ -48,7 +48,7 @@ export function yardWindow(run: Run, past: Past | null, onChange: () => void): P
         const notes = did && [`준 피해 ${did.dealt}`, did.taken > 0 && `받은 피해 ${did.taken}`, did.mended > 0 && `고친 체력 ${did.mended}`].filter((x) => x !== false);
         const b = button(
           [
-            face(h.cls, h.rank),
+            face(h.cls, dressOf(h)),
             el('span', 'yard-top', el('span', '', h.name), el('span', 'yard-skills', ...h.slots.map((id) => icon(SKILLS[id].icon)))),
             did && el('span', 'bar', el('i', { class: 'fill', style: { width: `${(did.dealt / most) * 100}%` } })),
             notes && el('small', '', notes.join(', ')),

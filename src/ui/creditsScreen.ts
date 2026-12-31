@@ -1,3 +1,4 @@
+import { dressOf } from '../core/party';
 import { count, returned, type Run } from '../core/run';
 import { FEATS } from '../data/feats';
 import { MOBS } from '../data/mobs';
@@ -37,7 +38,7 @@ function people(run: Run): HTMLElement[] {
   const late = [...CALLED, ...returned(run).filter((id) => !CALLED.includes(id) && id !== GM_NOTE), ...GUESTS.map((g) => g.id).filter((id) => !CALLED.includes(id))];
   const dragon = run.flags.includes('dragon');
   return [
-    block('콩이를 데리러 간 네 이웃', 'four', run.party.map((h) => cast(heroSprite(h.cls, 'win', h.rank), h.name))),
+    block('콩이를 데리러 간 네 이웃', 'four', run.party.map((h) => cast(heroSprite(h.cls, 'win', dressOf(h)), h.name))),
     block('부르자 달려온 사람들', 'many', late.map((id) => cast(userFigure(id), nameOf(id)))),
     block('자리를 지킨 이들', 'many', [...(['guard', 'jumo', 'smith', 'teacher'] as const).map((id) => cast(npcFigure(id), NPCS[id].name)), cast(npcFigure('gm'), CLERK)]),
     block('사냥터의 주인들', 'lords', [

@@ -48,6 +48,8 @@ export function traitOf(u: Unit): Trait | undefined {
 }
 /** 건드리기 전에는 아무것도 하지 않는 적이 아직 쉬고 있는지. 우렁이는 건드려도 덤비지 않는다 */
 export const dozes = (u: Unit): boolean => ((traitOf(u)?.id === 'lazy' || traitOf(u)?.id === 'aloof') && !u.mem.stirred) || traitOf(u)?.id === 'cook';
+/** 고르지 않았으면 대신 치지도 않을 적. 느긋한 적과, 이번 턴에 떡을 받아먹은 적이다 */
+export const letBe = (b: Battle, x: Unit): boolean => dozes(x) || x.mem.treatAt === b.round;
 /** 소리를 내고 있는지. 굳거나 겁을 먹거나 홀리면 입을 다문다 */
 export const sings = (u: Unit): boolean => canAct(u) && !has(u, 'fear') && !has(u, 'charm');
 /** 수마다 매긴 번호. 반격은 기본 공격과 다른 수로 친다. 합격기와, 치지 않는 것은 0이라 읽히지 않는다 */

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { bossSheet } from '../../assets';
-import type { ClassId, Rank } from '../../core/types';
+import type { ClassId, Dress } from '../../core/types';
 import { glide } from '../glide';
 import { heroBody, type Body, type Spot } from './Fighter';
 
@@ -9,7 +9,7 @@ interface Ground {
   /** 우리 편과 불가살이 사이의 빈 땅. head는 발끝에서 머리끝까지 */
   gap(head: number): Spot;
   /** 주인공의 직업과 승급 */
-  me(): { cls: ClassId; rank: Rank };
+  me(): { cls: ClassId; rank: Dress };
   strip(name: string, x: number, y: number, depth: number): void;
   shake(ms: number, strength: number): void;
   /** 응원하던 반달 장사를 데려온다 */

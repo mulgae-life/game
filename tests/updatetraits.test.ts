@@ -648,7 +648,8 @@ describe('자석', () => {
   };
   /** 이 턴에 우리에게 맞은 적들 */
   const struck = (b: Battle, ev: BattleEvent[]): string[] => foes(b).filter((u) => damage(ev, u).length > 0).map((u) => u.uid);
-  const single = (reach: 'near' | 'any'): SkillId[] => Object.values(SKILLS).filter((s) => s.target === 'enemy' && s.reach === reach && (s.blow || s.follows)).map((s) => s.id);
+  /** 하나만 치고 끝나는 기술. 옮겨 다니며 치는 것은 고른 적에서 끝나지 않는다 */
+  const single = (reach: 'near' | 'any'): SkillId[] => Object.values(SKILLS).filter((s) => s.target === 'enemy' && !s.roams && s.reach === reach && (s.blow || s.follows)).map((s) => s.id);
 
   it('네 사람의 기본 공격이 모두 자석에게 간다', () => {
     for (const cls of PARTY) {

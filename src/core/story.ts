@@ -19,7 +19,7 @@ import { fulfilled, underway } from './deeds';
 import { caveOpen } from './cave';
 import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
-import { canRank, lordAdvise } from './market';
+import { canRank, canRise, lordAdvise, promotable } from './market';
 import { leftIn, slides } from './room';
 import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
@@ -95,6 +95,7 @@ export function markSeen(run: Run, s: Scene): void {
 const DAWNED: readonly (Scene & { when(run: Run): boolean })[] = [
   { id: 'day2', steps: village.DAY2, when: (run) => run.loop === 1 },
   { id: 'update', steps: village.UPDATE, when: () => true },
+  { id: 'rise', steps: village.RISE, when: (run) => canRise(run, leader(run)) },
   { id: 'cave', steps: CAVE_FOUND, when: caveOpen },
   { id: 'zodiac', steps: LEAP, when: (run) => ringAt(run, 'zodiac').includes(ringDens('zodiac')[0]!) },
   { id: 'zodiac-four', steps: FOUR, when: (run) => flagged(run, 'scene:zodiac') && count(run, 'kill:yarnsheep') > 0 },
@@ -292,7 +293,7 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   if (cleared(run) && run.loop === 0) return null;
   if (run.notes.some((id) => !run.replied.includes(id))) return { at: 'willow', text: '버드나무에 답장을 매단다' };
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };
-  if (run.party.some(canRank)) return { at: 'school', text: '서당에서 승급한다' };
+  if (run.party.some((h) => promotable(run, h))) return { at: 'school', text: '서당에서 승급한다' };
   if (caveOpen(run) && count(run, 'cave:best') === 0) return { at: 'gate', text: `성문을 나가 ${josa(CAVE.name, '을', '를')} 찾아간다` };
   // 아직 겨뤄 보지 못한 띠의 신이 기다린다
   const court = ringAt(run, 'zodiac').find((id) => count(run, `kill:${denOf(id).king}`) === 0);

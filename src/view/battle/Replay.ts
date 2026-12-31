@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
-import { BUDDY, REST_GAIN } from '../../core/battle';
+import { BUDDY, REST_GAIN, roves } from '../../core/battle';
 import type { ArtId, Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
 import { FEED } from '../../data/buddies';
 import { ITEMS } from '../../data/items';
@@ -12,7 +12,7 @@ import type { Cue } from '../Stage';
 import { ART_ACTS, COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
 import type { Effects } from './Effects';
 import { sheetOfIcon, type Body, type Fighter, type Spot } from './Fighter';
-import { arrange, isHit, partOf } from './order';
+import { arrange, goesOn, isHit, partOf } from './order';
 
 export interface PlayHooks {
   onEvent(e: BattleEvent): void;
@@ -47,7 +47,7 @@ const AIDS: Record<Extract<BattleEvent, { t: 'aid' }>['kind'], [name: string, su
 };
 
 /** 위에서 떨어지거나 가운데가 정해진 효과라 뒤집지 않는다 */
-const UPRIGHT = new Set(['meteor', 'combo_flame', 'combo_cross', 'combo_life', 'combo_ward', 'combo_storm', 'shatter', 'burst']);
+const UPRIGHT = new Set(['favor', 'meteor', 'combo_flame', 'combo_cross', 'combo_life', 'combo_ward', 'combo_storm', 'shatter', 'burst']);
 
 /** 움직임에 걸리는 시간(ms). 달려들기, 들이받기, 뛰어오르기, 던진 것이 날아가기, 큰 기술 앞의 숨 */
 const DASH = 130;
@@ -108,6 +108,10 @@ export class Replay {
   private readonly tame = new Set<string>();
   /** 이 기술에서 터진 연계를 이미 알렸다 */
   private linked = false;
+  /** 옮겨 다니며 치는 기술에서 몇째로 옮겨 온 적인지 */
+  private nth = 0;
+  /** 이 기술이 끝나지 않고 다음 적에게 옮겨 간다 */
+  private onward = false;
   /** 동작이 끝난 뒤 쉬어 가는 시간(ms) */
   private linger = 0;
 
@@ -219,11 +223,12 @@ export class Replay {
     const list = arrange(events);
     try {
       for (const [i, e] of list.entries()) {
-        // 기술 하나가 벌인 일이 끝났다
+        // 기술 하나가 벌인 일이 끝났다. 다음 적에게 옮겨 가는 동안은 아직 끝나지 않았다
         if (partOf(e) === null && e.t !== 'log') {
-          await this.unwind();
+          if (!this.onward) await this.unwind();
           if (e.t !== 'revive' && e.t !== 'named') this.voiced = false;
         }
+        if (e.t === 'skill') this.onward = goesOn(e, list.slice(i + 1).find((x) => x.t === 'skill'));
         hooks.onEvent(e);
         // 한 사람이 연달아 오르면 마지막 레벨만 크게 띄운다
         if (e.t === 'level' && list.slice(i + 1).some((x) => x.t === 'level' && x.uid === e.uid)) continue;
@@ -249,6 +254,7 @@ export class Replay {
   reset(): void {
     this.begin(0);
     this.linger = 0;
+    this.onward = false;
   }
 
   /** 새 동작을 시작한다. blow는 첫 타격에 걸 흔들림과 번쩍임이다 */
@@ -273,8 +279,8 @@ export class Replay {
   }
 
   /** 때리고 돌아오던 사람이 제자리에 설 때까지 기다린다 */
-  private async gather(): Promise<void> {
-    for (let i = 0; i < 12 && [...this.board.views.values()].some((v) => v.astray); i++) await this.fx.wait(40);
+  private async gather(who: readonly Fighter[] = [...this.board.views.values()]): Promise<void> {
+    for (let i = 0; i < 12 && who.some((v) => v.astray); i++) await this.fx.wait(40);
   }
 
   private async show(e: BattleEvent, hooks: PlayHooks, next?: BattleEvent): Promise<void> {
@@ -318,6 +324,8 @@ export class Replay {
         return this.fx.wait(together ? 45 : 120);
       case 'status':
         return v ? this.showStatus(v, e, together) : undefined;
+      case 'smite':
+        return v ? this.showSmite(v) : undefined;
       case 'due':
         return v ? this.showDue(v, e.status) : undefined;
       case 'row':
@@ -576,6 +584,10 @@ export class Replay {
       return;
     }
     const again = e.echo === true && !star;
+    /** 앞의 적에게서 다음 적에게 옮겨 가 친다 */
+    const moved = again && roves(e.skill);
+    const side = act.behind ? 'behind' : 'front';
+    this.nth = moved ? this.nth + 1 : 0;
     this.begin(act.weight ?? 1, act);
     // 나쁜 효과를 거는 기술과 이로운 기술은 저마다 소리가 있다. 뒤따르는 숫자가 또 울리지 않게 한다
     this.voiced = !hits;
@@ -588,12 +600,12 @@ export class Replay {
     const heavy = this.weight >= 2 && !again;
     const ready = again ? 0 : heavy ? BREATH : act.how === 'self' ? 140 : 230;
     if (heavy) this.brace(star ? null : v);
-    this.linger = heavy ? 300 : 0;
+    if (!moved) this.linger = heavy ? 300 : 0;
     // 등 뒤로 넘어가는 기술은 이어지는 근접 연출이 보여 준다
     if (s.coats && !again) return this.fx.wait(ready);
     if (!lead) return;
     const at = this.impact(s.fx);
-    const travel = again ? 0 : act.how === 'close' ? DASH : act.how === 'leap' ? LEAP : act.how === 'bolt' ? FLIGHT : 0;
+    const travel = again && !moved ? 0 : act.how === 'close' ? DASH : act.how === 'leap' ? LEAP : act.how === 'bolt' ? FLIGHT : 0;
     const rise = act.rise && !again ? this.impact(act.rise) : 0;
     if (hits) this.cue(act.sfx, { at: ready + rise + travel + at });
     await this.fx.wait(ready);
@@ -605,17 +617,23 @@ export class Replay {
     }
 
     if (act.how === 'close') {
-      if (!again) await this.dash(v, lead);
+      if (!again || moved) await this.dash(v, lead, side);
       // 닿기까지 오래 걸리는 기술은 웅크렸다가 닿는 순간에 내지른다
       v.pose(at > 200 ? 'ready' : 'strike');
       const c = this.body(lead);
       // 뒷줄까지 가르는 칼은 앞뒤 사이에 그린다
       if (s.through) void this.fx.strip(s.fx, c.x + 24, c.y);
-      else void this.fxOn(s.fx, lead);
+      // 옮겨 다니며 칠 때는 칼자국의 방향을 번갈아 바꾼다
+      else void this.fxOn(s.fx, lead, { upend: this.nth % 2 === 1, ...(act.behind && this.nth >= 2 && { flip: true }) });
       if (e.lv >= 3) this.board.time.delayedCall(this.fx.ms(at + 40), () => void this.fx.strip('cut', c.x, c.y, { upend: true }));
       await this.fx.wait(at);
       v.pose('strike');
-      this.later(v, 260, () => this.home(v));
+      // 이어서 칠 적이 있으면 돌아가지 않고 바로 옮겨 간다
+      if (this.onward) return;
+      this.later(v, 260, () => {
+        v.sprite.setFlipX(v.body.flip);
+        this.home(v);
+      });
       return;
     }
     if (act.how === 'leap') {
@@ -1087,6 +1105,16 @@ export class Replay {
     this.fx.pop(v, word, t.good ? '#98d0b8' : '#b084c8', 0, -10);
     if (!this.voiced) this.cue(own?.sfx ?? (t.good ? 'buff' : 'debuff'), { volume: 0.6 });
     await this.fx.wait(together ? 40 : own ? 320 : 140);
+  }
+
+  /** 부적에서 튄 벼락이 떨어진다 */
+  private async showSmite(v: Fighter): Promise<void> {
+    this.begin(1);
+    // 때리고 돌아오는 중이면 제자리에 선 뒤에 떨어진다
+    await this.gather([v]);
+    void this.fxOn('smite', v);
+    this.cue('thunder', { volume: 0.6, rate: 1.3 });
+    await this.fx.wait(this.impact('smite'));
   }
 
   /** 걸려 있던 것이 때가 되어 터진다 */

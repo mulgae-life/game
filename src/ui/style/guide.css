@@ -272,7 +272,8 @@
 
 .dress {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: calc(4 * var(--u));
 }
 .dress figure,
@@ -282,7 +283,10 @@
   margin: 0;
 }
 .dress figure {
+  /* 그림이 칸보다 넓으면 가운데에 두고 투명한 가장자리만 자른다 */
+  grid-template-columns: 100%;
   align-content: start;
+  overflow: clip;
   padding-bottom: calc(4 * var(--u));
   background: var(--hanji-light);
 }

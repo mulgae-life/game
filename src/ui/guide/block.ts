@@ -1,5 +1,7 @@
 import type { Run } from '../../core/run';
 import type { ClassId, MobId, Rarity, RegionId } from '../../core/types';
+import { isLate } from '../../data/classes';
+import { SKILLS, type SkillDef } from '../../data/skills';
 import type { Mark } from '../Minimap';
 import type { Note } from '../skillText';
 import { percent } from '../words';
@@ -35,8 +37,8 @@ export type Block =
   | { kind: 'table'; head: string[]; rows: string[][]; rarity?: Rarity[] }
   /** 싸움터에 두 줄씩 선 모습 */
   | { kind: 'ranks'; ours: [back: ClassId[], front: ClassId[]]; foes: [front: MobId, back: MobId] }
-  /** 직업이 승급하며 갈아입는 옷 */
-  | { kind: 'dress'; cls: ClassId }
+  /** 직업이 승급하며 갈아입는 옷. late면 새해의 승급에서 입는 것까지 */
+  | { kind: 'dress'; cls: ClassId; late: boolean }
   /** 지도와 그 풀이. 넓은 화면에서는 나란히 놓인다. world는 사냥터를 고르는 큰 지도, here는 지금 있는 곳 */
   | { kind: 'map'; of: 'world' | 'here'; beside: Block[] }
   /** 몹을 나란히 세우고 아래에 text를 적는다. 누르면 to 쪽을 편다 */
@@ -69,6 +71,11 @@ export interface Chapter {
   /** 처음 펼 때 먼저 보일 쪽 */
   home?(r: Reader): string;
 }
+
+/** 결말을 본 사람인지. 새해의 승급은 이 사람에게만 적는다 */
+export const dawned = ({ run }: Reader): boolean => (run?.loop ?? 0) > 0;
+/** 읽는 사람에게 알릴 기술 */
+export const skillsFor = (r: Reader): SkillDef[] => Object.values(SKILLS).filter((s) => dawned(r) || !isLate(s.id));
 
 export const say = (text: string): Block => ({ kind: 'say', text });
 export const head = (text: string, note?: string): Block => ({ kind: 'head', text, note });

@@ -1,8 +1,8 @@
-import { ARTS, BUILDS, CLASSES, SLOTS, SPIRITS, SPIRIT_IDS, START_LEVEL, type ArtDef, type WayDef } from '../data/classes';
+import { ARTS, BUILDS, CLASSES, RISE, SLOTS, SPIRITS, SPIRIT_IDS, START_LEVEL, type ArtDef, type WayDef } from '../data/classes';
 import { FORGE_STEP, drivesOf } from '../data/gear';
 import { LINKS, type LinkDef } from '../data/links';
 import { SKILLS } from '../data/skills';
-import type { ArtId, CharmId, ClassId, Gear, Growth, Hero, Rank, SkillId, SlotId, SpiritId, StatusId, Unit } from './types';
+import type { ArtId, CharmId, ClassId, Dress, Gear, Growth, Hero, Rank, SkillId, SlotId, SpiritId, StatusId, Unit } from './types';
 
 export interface Derived {
   maxHp: number;
@@ -15,16 +15,20 @@ export interface Derived {
   power: number;
 }
 
+/** 결말 뒤에 한 번 더 승급했는지. 저장본의 모양을 바꾸지 않으려고, 그때 배운 기술의 숙련이 있는 것으로 안다 */
+export const risen = ({ cls, mastery }: { cls?: ClassId; mastery: Unit['mastery'] }): boolean => cls !== undefined && mastery[CLASSES[cls].rise.skill] !== undefined;
+
 /** 직업, 레벨, 장비, 벼린 단계로 능력치를 셈한다 */
 export function derive(g: Growth, level: number): Derived {
   const c = CLASSES[g.cls];
   const up = level - START_LEVEL;
   const sum = (key: 'atk' | 'def' | 'hp' | 'mp' | 'leech' | 'power' | 'crit'): number => (g.weapon?.[key] ?? 0) + (g.armor?.[key] ?? 0);
   const edge = (slot: SlotId): number => 1 + FORGE_STEP * g.forge[slot];
+  const lift = risen(g) ? 1 + RISE.by : 1;
   return {
-    maxHp: Math.round((c.base.hp + c.grow.hp * up + sum('hp')) * edge('armor')),
-    maxMp: Math.round((c.base.mp + c.grow.mp * up + sum('mp')) * edge('weapon')),
-    atk: Math.round((c.base.atk + c.grow.atk * up + sum('atk')) * edge('weapon')),
+    maxHp: Math.round((c.base.hp + c.grow.hp * up + sum('hp')) * edge('armor') * lift),
+    maxMp: Math.round((c.base.mp + c.grow.mp * up + sum('mp')) * edge('weapon') * lift),
+    atk: Math.round((c.base.atk + c.grow.atk * up + sum('atk')) * edge('weapon') * lift),
     def: Math.round((c.base.def + c.grow.def * up + sum('def')) * edge('armor')),
     spd: Math.round(c.base.spd + c.grow.spd * up),
     crit: 6 + sum('crit'),
@@ -35,7 +39,12 @@ export function derive(g: Growth, level: number): Derived {
 
 export const statsOf = (h: Hero): Derived => derive(h, h.level);
 
+/** 레벨이 차서 배운 기술 */
 export const knownSkills = (cls: ClassId, level: number): SkillId[] => CLASSES[cls].skills.filter((id) => SKILLS[id].learn <= level);
+/** 이 사람이 배운 기술을 모두 */
+export const skillsOf = (h: Pick<Hero, 'cls' | 'level' | 'mastery'>): SkillId[] => [...knownSkills(h.cls, h.level), ...(risen(h) ? [CLASSES[h.cls].rise.skill] : [])];
+/** 전투에 들고 갈 수 있는 기술 수 */
+export const slotsOf = (h: Pick<Hero, 'cls' | 'mastery'>): number => SLOTS + (risen(h) ? RISE.slots : 0);
 
 /** 고른 갈래와 짜임이 적힌 깃발들. 첫째를 고르면 적지 않으므로, 깃발이 없는 옛 저장본은 첫째로 읽는다 */
 export type Flags = readonly string[];
@@ -50,8 +59,10 @@ export const buildOf = (cls: ClassId, flags: Flags): number => Math.max(0, BUILD
 export const planOf = (cls: ClassId, level: number, i: number): SkillId[] => BUILDS[cls][i]!.order.filter((id) => SKILLS[id].learn <= level).slice(0, SLOTS);
 /** 그 짜임이 제대로 서려면 더 배워야 하는 기술. 먼저 배우는 것부터 */
 export const awaited = (cls: ClassId, level: number, i: number): SkillId[] => BUILDS[cls][i]!.order.slice(0, SLOTS).filter((id) => SKILLS[id].learn > level).sort((a, b) => SKILLS[a].learn - SKILLS[b].learn);
+/** 그 짜임대로 이 사람이 끼울 기술. 결말 뒤에 승급하며 늘어난 자리에는 그때 배운 기술을 끼운다 */
+export const outfit = (h: Pick<Hero, 'cls' | 'level' | 'mastery'>, i: number): SkillId[] => [...planOf(h.cls, h.level, i), ...(risen(h) ? [CLASSES[h.cls].rise.skill] : [])];
 /** 지금 끼운 기술이 몇째 짜임인지. 손수 고른 것이면 -1. 자리보다 많이 배워야 짜임끼리 달라지므로 그때만 묻는다 */
-export const wornBuild = (h: Hero): number => BUILDS[h.cls].findIndex((_, i) => planOf(h.cls, h.level, i).every((id) => h.slots.includes(id)));
+export const wornBuild = (h: Hero): number => BUILDS[h.cls].findIndex((_, i) => outfit(h, i).every((id) => h.slots.includes(id)));
 /** 이 레벨에 권하는 기술 */
 export const suggest = (cls: ClassId, level: number, flags: Flags = []): SkillId[] => planOf(cls, level, buildOf(cls, flags));
 
@@ -63,8 +74,12 @@ export const artsOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): ArtId[] => 
 
 /** 승급하며 몸에 밴 재주만. 띠의 신에게서 받은 기운은 뺀다 */
 const rankArts = ({ arts }: Pick<Unit, 'arts'>): ArtId[] => arts.filter((id) => !(id in SPIRITS));
-/** 싸우는 사람이 몇 번 승급했는지. 입은 옷이 이것을 따른다 */
+/** 싸우는 사람이 몇 번 승급했는지 */
 export const rankOf = (u: Pick<Unit, 'arts'>): Rank => rankArts(u).length as Rank;
+/** 입은 옷. 결말 뒤에 한 번 더 승급하면 새 옷으로 갈아입는다 */
+export const dressOf = (h: Pick<Hero, 'cls' | 'rank' | 'mastery'>): Dress => (risen(h) ? 3 : h.rank);
+/** 싸우는 사람이 입은 옷 */
+export const dressIn = (u: Pick<Unit, 'cls' | 'arts' | 'mastery'>): Dress => (risen(u) ? 3 : rankOf(u));
 /** 마지막으로 승급하며 얻은 재주 */
 export const lastArt = (u: Pick<Unit, 'arts'>): ArtId | undefined => rankArts(u).at(-1);
 
@@ -98,7 +113,9 @@ export const linksOf = (party: readonly Worn[], flags: Flags): LinkDef[] =>
 export const nameByArt = (cls: ClassId, art: ArtId | undefined): string => CLASSES[cls].ranks.flat().find((w) => w.art === art)?.name ?? CLASSES[cls].name;
 
 /** 승급에 따라 달라지는 직업 이름 */
-export const titleOf = (h: Pick<Hero, 'cls' | 'rank'>, flags: Flags): string => nameByArt(h.cls, artsOf(h, flags).at(-1));
+export const titleOf = (h: Pick<Hero, 'cls' | 'rank' | 'mastery'>, flags: Flags): string => (risen(h) ? CLASSES[h.cls].rise.name : nameByArt(h.cls, artsOf(h, flags).at(-1)));
+/** 싸우는 사람의 직업 이름 */
+export const titleIn = (u: Pick<Unit, 'arts' | 'mastery'> & { cls: ClassId }): string => (risen(u) ? CLASSES[u.cls].rise.name : nameByArt(u.cls, lastArt(u)));
 
 export function makeHero(cls: ClassId, uid: string, level = START_LEVEL, name = CLASSES[cls].nick): Hero {
   const h: Hero = {
@@ -153,8 +170,8 @@ export function equip(h: Hero, g: Gear): Gear | null {
 
 /** 전투에 들고 갈 기술을 끼운다. 이미 낀 기술이면 두 자리를 맞바꾼다 */
 export function slotSkill(h: Hero, at: number, id: SkillId): void {
-  if (SKILLS[id].cls !== h.cls || SKILLS[id].learn > h.level) throw new Error(`배우지 않은 기술입니다: ${id}`);
-  if (at < 0 || at >= SLOTS) throw new Error(`없는 자리입니다: ${at}`);
+  if (!skillsOf(h).includes(id)) throw new Error(`배우지 않은 기술입니다: ${id}`);
+  if (at < 0 || at >= slotsOf(h)) throw new Error(`없는 자리입니다: ${at}`);
   const now = h.slots.indexOf(id);
   if (now === -1) {
     if (at >= h.slots.length) h.slots.push(id);

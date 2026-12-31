@@ -1,3 +1,4 @@
+import { CLASSES, RISE } from '../data/classes';
 import { GEAR_STATS, STAT, type StatId } from '../data/gear';
 import { ITEMS } from '../data/items';
 import { COMBOS, SKILLS } from '../data/skills';
@@ -22,6 +23,10 @@ export const BARE: Record<SlotId, string> = { weapon: '빌린 무기', armor: '�
 export const WASHERS = [SKILLS, COMBOS, ITEMS].flatMap((all) => Object.values<{ name: string; washes?: boolean }>(all)).filter((x) => x.washes).map((x) => x.name).join(', ');
 
 export const percent = (n: number): string => `${Math.round(n * 100)}%`;
+
+/** 결말 뒤에 승급하면 느는 것 */
+export const riseGains = (cls: ClassId): string =>
+  `체력, 마력, 공격${CLASSES[cls].skills.some((id) => SKILLS[id].mend) ? ', 고치는 힘' : ''}이 ${percent(RISE.by)} 늘고 기술 자리가 ${RISE.slots}개 더 생긴다`;
 
 export const statText = (id: StatId, n: number): string => `${n}${STAT[id].unit}`;
 

@@ -1,8 +1,8 @@
 """네 주인공의 대화창 얼굴.
 
 실행: python3 tools/art/faces_heroes.py [--preview 폴더]
-결과: public/assets/face_{warrior,rogue,mage,taoist}{,2,3}.png (72x72 여섯 칸), faces_heroes.json
-- 2와 3은 승급한 옷이다. 얼굴은 그대로 두고 쓰개와 옷만 갈아입힌다. 색과 장식은 costumes.py를 따른다
+결과: public/assets/face_{warrior,rogue,mage,taoist}{,2,3,4}.png (72x72 여섯 칸), faces_heroes.json
+- 2, 3, 4는 승급한 옷이다. 4는 결말 뒤의 설빔이다. 얼굴은 그대로 두고 쓰개와 옷만 갈아입힌다. 색과 장식은 costumes.py를 따른다
 - 몸과 머리는 곡선 도형으로 쌓고, 눈과 입은 글자 지도로 한 점씩 찍는다
 - 빛은 왼쪽 위. 모두 오른쪽을 살짝 본다
 """

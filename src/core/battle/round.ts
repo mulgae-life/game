@@ -71,7 +71,7 @@ export function startBattle(s: BattleSetup): Battle {
     u.atk = wishedAtk(b, u.atk);
     if (b.wish === 'def') u.mem.shelter = 1;
     b.units.push(u);
-    b.growth[u.uid] = { cls: h.cls, weapon: h.weapon, armor: h.armor, forge: { ...h.forge }, charm: h.charm };
+    b.growth[u.uid] = { cls: h.cls, weapon: h.weapon, armor: h.armor, forge: { ...h.forge }, charm: h.charm, mastery: h.mastery };
   }
   for (const [i, mob] of s.mobs.entries()) {
     const row = s.rows?.[i] ?? MOBS[mob].row;
@@ -403,6 +403,8 @@ function endRound(b: Battle, ev: BattleEvent[]): void {
   // 상태가 줄기 전에 마무리해야, 턴 끝에 무너지거나 홀린 것도 적힌 턴만큼만 간다
   if (boss && boss.hp > 0) react(b, ev, boss, null);
   rule()?.dusk?.(b, ev, boss!);
+  // 그러다 쓰러졌으면 턴 끝의 나머지 일은 벌어지지 않는다
+  if (boss && boss.hp <= 0) return settle(b, ev);
   for (const u of b.units) {
     if (u.hp <= 0 || u.gone) continue;
     climb(b, ev, u);
@@ -509,9 +511,9 @@ function fallStars(b: Battle, ev: BattleEvent[]): void {
     const { raw, elem } = SKILLS[p.skill].blow!;
     const { downs } = b;
     // 부르고 쓰러진 사람에게는 상태가 남지 않아, 끈이 풀린 동안인지 따로 본다
-    const status = palled(b, 'unstring') ? { ...from.status, unstrung: 1 } : from.status;
+    const by = from.hp <= 0 && palled(b, 'unstring') ? { ...from, status: { unstrung: 1 } } : from;
     for (const x of airyFirst(targets)) {
-      const dealt = hurt(b, ev, { ...from, status, stance: 'normal' }, x, p.base, { kind: 'skill', raw, sure: true, elem, wide: true, sweep: true, bonus: true });
+      const dealt = hurt(b, ev, by, x, p.base, { kind: 'skill', raw, sure: true, elem, wide: true, sweep: true, bonus: true, pose: 'normal' });
       if (dealt > 0 && x.hp > 0 && elem === 'fire') kindle(ev, from, bearer(b, x));
     }
     relish(b, ev, from, downs);

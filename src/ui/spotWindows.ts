@@ -1,5 +1,6 @@
 import { gatesOf } from '../core/cave';
 import { choresOf, type Chore } from '../core/market';
+import { dressOf } from '../core/party';
 import { count, leader, tally, wishFor, type Run } from '../core/run';
 import type { WishKind } from '../core/types';
 import type { Hero } from '../core/types';
@@ -115,7 +116,7 @@ export function mateWindow(run: Run, h: Hero): Promise<boolean | undefined> {
     sound: null,
     fill: (close) => [
       el('div', 'stack',
-        el('div', 'meet', heroSprite(h.cls, 'win', h.rank), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
+        el('div', 'meet', heroSprite(h.cls, 'win', dressOf(h)), el('div', '', el('p', 'hero-name', el('b', '', h.name), `${CLASSES[h.cls].name} ${h.level}레벨`), el('p', 'gear-sub', CLASSES[h.cls].pitch))),
         el('p', 'gear-sub', first ? '싸울 때 동료의 명령까지 직접 고를지 정한다. 명령판의 ‘지휘’로 언제든 바꾼다.' : '명령판의 ‘지휘’를 끄면 동료는 스스로 싸운다')),
       el('ul', 'skills', ...h.slots.slice(0, first ? 0 : 2).map((id) => el('li', '', icon(SKILLS[id].icon), el('div', '', el('p', '', el('b', '', SKILLS[id].name)), el('p', 'gear-sub', SKILLS[id].desc)))),
         el('li', '', icon(c.icon), el('div', '', el('p', '', el('b', '', c.name), el('span', 'info-note', '둘의 합격기')), el('p', 'gear-sub', c.desc)))),

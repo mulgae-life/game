@@ -1,5 +1,5 @@
 import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, MOB_POSES, mobSheet } from '../assets';
-import type { BossId, ClassId, Dir, MobId, Rank } from '../core/types';
+import type { BossId, ClassId, Dir, Dress, MobId } from '../core/types';
 import type { Folk } from '../core/town';
 import { FIRST } from '../data/buddies';
 import { MOBS, isBoss } from '../data/mobs';
@@ -19,7 +19,7 @@ const FOOT = 45 / 48;
 const TALL = 44;
 
 /** 사냥터용 영웅 그림. 숨 쉬거나 말하는 칸이 없다 */
-export const heroLook = (cls: ClassId, dir: Dir = 'down', rank: Rank = 0): Look => ({ sheet: costume('heroes_field', rank), frame: fieldFrame(cls, dir, 0), oy: FOOT });
+export const heroLook = (cls: ClassId, dir: Dir = 'down', rank: Dress = 0): Look => ({ sheet: costume('heroes_field', rank), frame: fieldFrame(cls, dir, 0), oy: FOOT });
 /** 마을 사람과 돌아온 이웃. 선 자세, 숨 쉬는 자세, 말하는 자세가 잇달아 있다 */
 const personLook = (sheet: 'npcs' | 'users', row: number): Look => ({ sheet, frame: row * 3, oy: FOOT, breath: 1, talk: 2 });
 export const miniLook = (shadow?: number): Look => ({ sheet: 'mini', frame: 0, oy: FOOT, breath: 1, stride: [2, 3], shadow });

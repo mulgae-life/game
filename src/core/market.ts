@@ -4,8 +4,8 @@ import { ITEMS } from '../data/items';
 import { REGIONS, REGION_IDS } from '../data/floors';
 import { LOOP_LEVELS, MOBS } from '../data/mobs';
 import { questOf } from '../data/quests';
-import { flagged, healAll, honorOf, lastNight, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
-import { keepShare, knownSkills, wayFlag, wornBuild, type Step, type Way } from './party';
+import { flagged, healAll, honorOf, lastNight, leader, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
+import { keepShare, knownSkills, risen, slotsOf, wayFlag, wornBuild, type Step, type Way } from './party';
 import type { Hero, ItemId, RegionId, SlotId } from './types';
 
 // 마을에서 돈으로 하는 일과 승급
@@ -81,6 +81,20 @@ export function rankUp(run: Run, h: Hero, way: Way = 0): void {
   takeWay(run, h, (h.rank - 1) as Step, way);
 }
 
+/** 결말 뒤에 한 번 더 승급할 수 있는지. 주인공만 하고, 앞의 두 번을 마쳐야 한다 */
+export const canRise = (run: Run, h: Hero): boolean => run.loop > 0 && h === leader(run) && h.rank === 2 && !risen(h);
+
+/** 한 번 더 승급한다. 새 기술을 배워, 늘어난 자리에 바로 끼운다 */
+export function rise(run: Run, h: Hero): void {
+  if (!canRise(run, h)) throw new Error('아직 승급할 수 없습니다');
+  const { skill } = CLASSES[h.cls].rise;
+  keepShare(h, () => (h.mastery[skill] = { lv: 1, tries: 0 }));
+  if (h.slots.length < slotsOf(h)) h.slots.push(skill);
+}
+
+/** 서당에서 승급할 사람이 있는지 */
+export const promotable = (run: Run, h: Hero): boolean => canRank(h) || canRise(run, h);
+
 /** 이미 오른 승급의 갈래를 바꾼다. 값을 받지 않는다 */
 export function takeWay(run: Run, h: Hero, step: Step, way: Way): void {
   if (step >= h.rank) throw new Error('아직 오르지 않은 승급입니다');
@@ -103,7 +117,7 @@ export function choresOf(run: Run): Chore[] {
   const spare = run.charms.some((c) => run.party.every((h) => h.charm !== c));
   const canForge = (h: Hero, slot: SlotId): boolean => h.forge[slot] < forgeLimit(run, slot) && (forgePrice(h, slot, forgeTop(run, slot)) ?? Infinity) <= run.coins;
   const left: Record<Chore, boolean> = {
-    rank: run.party.some(canRank),
+    rank: run.party.some((h) => promotable(run, h)),
     forge: run.party.some((h) => GEAR_SLOTS.some((s) => canForge(h, s))),
     charm: spare && run.party.some((h) => !h.charm),
     skill: run.party.some(untouched),

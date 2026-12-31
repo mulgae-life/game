@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { BACKDROP, bossSheet } from '../assets';
 import { BUDDY, called, has, posture, veiled } from '../core/battle';
-import { rankOf } from '../core/party';
-import type { Battle, BattleEvent, Rank, StatusId, Unit } from '../core/types';
+import { dressIn } from '../core/party';
+import type { Battle, BattleEvent, Dress, StatusId, Unit } from '../core/types';
 import { ALL_FLOORS } from '../data/floors';
 import { MOB_SKILLS, STANCES } from '../data/skills';
 import type { Emote, Speaker } from '../data/story/step';
@@ -72,7 +72,7 @@ export class BattleScene extends Phaser.Scene {
   private mashing = false;
   private lastTap = 0;
   private askedAt = 0;
-  private ranks: Partial<Record<string, Rank>> = {};
+  private ranks: Partial<Record<string, Dress>> = {};
   readonly fx = new Effects(this, (x) => this.ceiling(x), () => this.signs().map((p) => ({ left: p.left / this.scale.zoom, right: p.right / this.scale.zoom, bottom: p.bottom / this.scale.zoom })));
   private readonly replay: Replay;
   private readonly crowd = new Crowd(this, {
@@ -166,7 +166,7 @@ export class BattleScene extends Phaser.Scene {
   async open(b: Battle, ready: () => void = () => undefined): Promise<void> {
     this.clear();
     this.battle = b;
-    this.ranks = Object.fromEntries(b.units.filter((u) => u.cls).map((u) => [u.cls!, rankOf(u)]));
+    this.ranks = Object.fromEntries(b.units.filter((u) => u.cls).map((u) => [u.cls!, dressIn(u)]));
     const { region } = ALL_FLOORS.find((f) => f.id === b.floor)!;
     const key = BACKDROP[region];
     // 옆으로 아주 넓은 화면에서는 뒤집은 그림을 양옆에 잇는다

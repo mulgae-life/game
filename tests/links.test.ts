@@ -77,6 +77,8 @@ describe('연계', () => {
       lay(b, l);
       const u = hero(b, l.pair[1]);
       u.slots = [...l.by];
+      // 새해의 승급에서 배우는 기술도 배운 것으로 둔다
+      for (const id of l.by) u.mastery[id] ??= { lv: 1, tries: 0 };
       const seen = readyLinks(b, u);
       expect([...new Set(seen.map((x) => x.skill))].sort(), l.name).toEqual([...l.by].sort());
       expect(new Set(seen.map((x) => x.link.id)), l.name).toEqual(new Set([l.id]));

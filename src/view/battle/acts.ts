@@ -34,6 +34,8 @@ export interface Act {
   brew?: Pose;
   /** 이 기술을 쓰려는 턴 내내 잡고 있는 자세. 기를 모으지 않아도 하려는 일이 몸으로 보이게 한다 */
   eager?: Pose;
+  /** 연기 속으로 사라졌다가 등 뒤에서 나타난다 */
+  behind?: true;
   /** 뒤로 당겼다가 들이받는다 */
   ram?: true;
   /** 맞은 사람이 공중에 떴다가 떨어진다 */
@@ -56,6 +58,7 @@ export const HERO_ACTS: Record<SkillId, Act> = {
   backstab: A('close', 'stab'), hide: A('close', 'stab'), dance: A('close', 'bigslash', { weight: 2, first: 'slash2', shake: [300, 0.01] }), drain: A('each', 'drain', { weight: 2 }), venom: A('self', 'venom'), smoke: A('each', 'smoke'), vital: A('close', 'stab', { shake: [160, 0.008] }), shadow: A('self', 'shadow'),
   fire: A('bolt', 'fire'), shock: A('each', 'shock'), mana: A('bolt', 'fire', { first: 'buff', rise: 'mpup' }), hell: A('each', 'bigfire', { weight: 2, shake: [460, 0.012], flash: [240, 130, 40] }), thunder: A('each', 'thunder', { shake: [420, 0.01], flash: [220, 230, 255] }), frost: A('each', 'frost'), ember: A('each', 'fire'), meteor: A('wide', 'meteor', { weight: 2, shake: [760, 0.016], flash: [250, 200, 120] }),
   heal: A('each', 'heal'), curse: A('each', 'curse'), healall: A('each', 'heal'), vajra: A('each', 'buff'), purify: A('each', 'heal'), revive: A('each', 'revive'), might: A('each', 'buff'), judge: A('each', 'holy', { weight: 2, shake: [420, 0.012], flash: [250, 250, 230] }),
+  rout: A('close', 'bigslash', { weight: 2, shake: [260, 0.012] }), phantom: A('close', 'stab', { behind: true, shake: [120, 0.005] }), dragoneye: A('wide', 'bigroar', { weight: 2, first: 'wind', shake: [560, 0.014], flash: [250, 230, 160] }), favor: A('each', 'holy', { first: 'page' }),
 };
 
 export const COMBO_ACTS: Record<ComboId, { fx: string; at: 'target' | 'foes' | 'allies' | 'none'; sfx: string; shake?: [number, number]; flash?: Rgb }> = {
@@ -203,6 +206,7 @@ export const IMPACT: Record<string, number> = {
   discspin: 143, tasselburst: 231, stringpull: 333, spurkick: 133, vanespin: 214, gongring: 77, huskpuff: 250, rubout: 154, sizzle: 231, coinmunch: 615, bagburst: 231, sticktoss: 143, ricesift: 333,
   heelbite: 214, laprush: 267, overtake: 214, hornbutt: 231, hornsweep: 308, bellheard: 250, pawdrop: 154, cakepounce: 231, cakegulp: 333, bigmallet: 154, flourcloud: 333, ricecakeup: 417,
   emberwheel: 286, roastwhiff: 250, ricespill: 250, jawclap: 286, browbump: 154, basketdrop: 154, bellclap: 77, pagefan: 231, stripedust: 167, doughlash: 267, doughsnap: 308, ropecut: 308, chalkdart: 143, stonetip: 231, moonnip: 231, potcrack: 214,
+  rout: 65, phantom: 60, dragoneye: 420, favor: 310, smite: 60,
   heal: 220, mpup: 200, vajra: 240, purify: 300, revive: 230, might: 150, healrain: 350, combo_ward: 190, combo_life: 190,
 };
 
@@ -526,7 +530,7 @@ export function strikeOf(mob: MobId | undefined, cls: ClassId | undefined): Blow
 /** 발밑을 기준으로 놓는 효과와, 그림의 아래 끝이 발바닥에서 내려가는 길이. 나머지는 몸 한가운데에 놓는다 */
 export const GROUNDED: Record<string, number> = {
   hellfire: 8, heal: 14, mpup: 8, vajra: 8, shock: 8, curse: 8, quake: 8,
-  blood: 4, skysplit: 4, smokescreen: 4, thunder: 4, frost: 4, ember: 4, meteor: 4, purify: 4, revive: 4, might: 4, judgement: 4, shadow: 4,
+  blood: 4, skysplit: 4, smokescreen: 4, thunder: 4, frost: 4, ember: 4, meteor: 4, purify: 4, revive: 4, might: 4, judgement: 4, shadow: 4, favor: 4, smite: 4,
   combo_flame: 4, combo_ward: 4, combo_storm: 4, broomdust: 4,
   levelup: 14, slam: 14, splash: 11, tidal: 7, inferno: 8, ironrain: 20, coins: 18, healrain: 14, burst: 8, roots: 6,
   moonbeam: 11, sandwave: 5, pinecones: 5, drumbeat: 14, firetide: 5, cooldown: 5,

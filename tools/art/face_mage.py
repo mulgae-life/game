@@ -6,11 +6,11 @@ from typing import Sequence
 
 import numpy as np
 
-from faces_kit import (INK, HAIR, BRASS, RED, BLUE, IVORY, PURPLE, FOX, FIRE, ROSE, WHITE, YY, XX, area, along, grow, Lay,
-                       FACE, Mask, Pts, Rows, NOD, scatter)
+from faces_kit import (INK, HAIR, BRASS, RED, BLUE, TEAL, IVORY, PURPLE, FOX, FIRE, ROSE, WHITE, YY, XX, area, along, grow, Lay,
+                       FACE, Mask, Pts, Rows, NOD, dye, saekdong, scatter)
 from pix import PAL
 
-ROCK = PAL["rock"]
+ROCK, LACQ, FOXFIRE = PAL["rock"], PAL["lacquer"], PAL["foxfire"]
 
 # robe는 깊은 그늘·그늘·바탕·밝음, collar는 깃 바탕과 양쪽 테두리
 MAGE_WEAR = {
@@ -19,9 +19,15 @@ MAGE_WEAR = {
             cape=[BLUE[1], BLUE[2], BLUE[3], BLUE[4]]),
     3: dict(robe=[RED[0], RED[0], RED[1], RED[2]], collar=[BRASS[2], BRASS[1], BRASS[3]], ribbon=BRASS,
             cape=[RED[0], RED[1], RED[2], RED[3]]),
+    4: dict(robe=[IVORY[1], IVORY[2], IVORY[3], WHITE], collar=[HAIR[0], BRASS[1], BRASS[2]], ribbon=BRASS),
 }
 STAR = ([".s.", "sWs", ".s."], {"s": BRASS[2], "W": BRASS[3]})
 SPECK = (["s"], {"s": BLUE[4]})
+# 도포에 튄 먹물. 크기와 색이 저마다 다르다
+SPLASH = (((24, 59), [".rr.", "rrrr", ".rrr", "r..."]), ((26, 66), [".bb.", "bbbb", ".bbb", "b..."]), ((23, 65), ["g.", "gg"]),
+          ((22, 70), [".yy", "yyy"]), ((52, 58), [".gg.", "gggg", "ggg.", "..g."]), ((50, 63), ["rr", "rr"]), ((57, 60), ["yy.", ".yy"]),
+          ((47, 68), [".bb", "bbb"]), ((31, 71), ["k"]), ((49, 60), ["k"]))
+SPLASH_LG = {"r": RED[2], "b": BLUE[2], "g": TEAL[1], "y": BRASS[2], "k": HAIR[0]}
 THREAD = (["z.z", ".Z.", "z.z"], {"z": BRASS[2], "Z": BRASS[3]})
 MAGE_LG = {**FACE, "i": FOX[0], "I": FOX[1], "j": FOX[2], "J": FOX[3], "L": BLUE[4], "l": BLUE[3], "f": HAIR[2], "F": HAIR[3],
            "P": ROCK[5], "t": RED[3]}
@@ -328,8 +334,13 @@ def mage_body(tier: int) -> Lay:
         scatter(robe, robe.on, *STAR, (1, 3), (13, 8))
     elif tier == 3:
         scatter(robe, robe.on, *THREAD, (2, 2), (7, 5))
+    elif tier == 4:
+        for at, rows in SPLASH:
+            robe.map(*at, rows, SPLASH_LG, robe.on)
     body.put(robe)
-    if tier > 1:
+    if tier == 4:
+        body.put(festal_sleeve())
+    elif tier > 1:
         body.put(mage_cape(tier))
     body.blob([(30, 52), (50, 52), (48, 60), (41, 70), (35, 66), (29, 59)], IVORY[2])
     band, near, far = st["collar"]
@@ -365,6 +376,49 @@ def mage_cape(tier: int) -> Lay:
     c.band([(54, 60), (59, 62.5), (63, 66)], [0.5, 0.9, 0.4], ramp[3], m)
     c.band([(51, 69.3), (61, 68.8), (69, 70.4)], [1.1, 1.1, 1.1], BRASS[2], c.on)
     c.band([(51, 68.6), (59, 68.2)], [0.5, 0.5], BRASS[3], c.on)
+    return c.rim()
+
+
+def festal_sleeve() -> Lay:
+    """4벌: 붓을 쥐려고 들어 올린 소매의 색동 끝동"""
+    c = Lay()
+    cuff = area([(46, 74, 1), (52, 66, 1), (61.6, 55.6, 1), (70.4, 64.4, 1), (70.4, 80, 1), (46, 80, 1)])
+    c.fill(cuff, BRASS[2])
+    c.band([(53, 65), (62, 55.6)], [0.8, 0.8], BRASS[3], c.on)
+    saekdong(c, [(44, 80), (64.8, 61)], [9, 9], 6, 0, area([(46, 76, 1), (53, 67.4, 1), (60.6, 58, 1), (69, 66.6, 1), (69, 80, 1), (46, 80, 1)]))
+    return c.rim()
+
+
+def great_brush() -> Lay:
+    """4벌: 치켜든 큰 붓. 먹에 젖은 붓끝이 빛난다"""
+    b = Lay()
+    b.band([(64, 74), (66, 50)], [2, 2], LACQ[2])
+    b.band([(63.4, 74), (65.4, 50)], [0.7, 0.7], LACQ[4], b.on)
+    b.rim()
+    tip = Lay().blob([(62.6, 51), (62, 45), (63.4, 39), (67, 30.4, 1), (69.6, 38), (70.6, 45), (69.6, 51)], IVORY[2])
+    tip.inn([(61, 52), (61, 44), (64, 36), (66.4, 32), (66, 42), (65.4, 52)], IVORY[3])
+    tip.inn([(61, 43.6, 1), (63.6, 42, 1), (65, 44.6, 1), (66.8, 42.4, 1), (68.6, 45, 1), (72, 42, 1), (71, 28, 1), (61, 28, 1)], FOXFIRE[0])
+    tip.inn([(61, 43, 1), (67, 41.6, 1), (69.4, 37, 1), (68, 29, 1), (62, 30, 1)], FOXFIRE[1])
+    tip.inn([(61, 41, 1), (65.6, 39.6, 1), (67.6, 36, 1), (68, 28, 1), (62, 30, 1)], FOXFIRE[2])
+    tip.dots([(67, 31), (66, 32), (66, 33), (66, 34), (65, 35), (65, 36), (65, 38)], FOXFIRE[3])
+    tip.band([(62.6, 51), (68.8, 51.8)], [1.6, 1.6], BRASS[2])
+    tip.band([(62, 50.4), (66, 50.8)], [0.5, 0.5], BRASS[3], tip.on)
+    return b.put(tip.rim())
+
+
+def scholar_hat() -> Lay:
+    """4벌: 검은 유건. 가운데가 솟고 양옆에 천의 귀가 뾰족하게 선다"""
+    c = Lay()
+    c.blob([(33.4, 4, 1), (40.6, 2.8), (47.8, 4, 1), (48.8, 9, 1), (55, 11.4, 1), (51.4, 16.4, 1), (46, 17.4), (40.6, 17.8), (35, 17.4), (29.8, 16.4, 1),
+            (26.2, 11.4, 1), (32.4, 9, 1)], HAIR[1])
+    c.inn([(33.4, 3, 1), (39.4, 2, 1), (36.6, 10, 1), (37.6, 20, 1), (28, 19, 1), (25, 11, 1), (32.4, 8, 1)], HAIR[2])
+    c.inn([(45.6, 3, 1), (49, 3, 1), (57, 11, 1), (52, 20, 1), (45, 20, 1), (46.6, 11, 1)], HAIR[0])
+    c.band([(32.4, 9), (34.4, 13), (35, 18)], [0.5, 0.6, 0.4], INK, c.on)
+    c.band([(48.8, 9), (46.8, 13), (46.4, 18)], [0.5, 0.6, 0.4], INK, c.on)
+    c.band([(40.8, 3), (40.8, 18)], [0.5, 0.5], INK, c.on)
+    c.band([(34.4, 4.6), (35.6, 9), (36.6, 13)], [0.5, 0.6, 0.3], HAIR[3], c.on)
+    c.band([(29, 15.4), (35, 16.6), (40.6, 17.2), (46, 16.6), (52, 15.4)], [1] * 5, BRASS[2], c.on)
+    c.band([(29, 14.8), (35, 16), (40, 16.4)], [0.4] * 3, BRASS[3], c.on)
     return c.rim()
 
 
@@ -441,7 +495,7 @@ def mage_head(mood: str, tier: int) -> Lay:
                   (57, 51.6, 1), (50, 53.6), (42, 55.4), (33, 54), (25, 51.8), (22, 52.6, 1), (21, 48.6), (15.6, 48, 1), (17.4, 43.4),
                   (13, 41, 1), (16.4, 36), (17.4, 28), (22, 19), (29.4, 12.8)])
     pelt(h, skull, ROCK[1:6], [0.08, 0.4, 0.68, 0.86])
-    for pts in MAGE_TUFT[mood] if tier < 3 else ():  # 금관이 앉을 자리에는 삐친 털이 없다
+    for pts in MAGE_TUFT[mood] if tier < 3 else ():  # 금관이나 유건이 앉을 자리에는 삐친 털이 없다
         h.lock(pts, [0.8, 2.9, 2.2, 0.4], ROCK[2:6], (0.62, 0.12), ROCK[1])
     # 이마 가운데의 짙은 줄
     h.inn([(39, 19, 1), (41.4, 21.5), (43, 18, 1), (44.6, 26), (44.6, 36), (40.6, 36), (39, 27)], ROCK[2])
@@ -488,10 +542,14 @@ def mage_head(mood: str, tier: int) -> Lay:
         h.map(53, 45, [".rrrr", "rrrr.", ".rr.."], FACE)
     f.put(h.rim())
     if tier > 1:
-        f.put(star_pin() if tier == 2 else coronet())
+        f.put({2: star_pin, 3: coronet, 4: scholar_hat}[tier]())
     return f
 
 
 def mage(mood: str, tier: int = 1) -> Lay:
     dy = NOD[mood]
-    return Lay().put(mage_body(tier)).put(mage_tail(MAGE_WEAR[tier]["ribbon"])).put(mage_head(mood, tier), 0, dy)
+    tail = mage_tail(MAGE_WEAR[tier]["ribbon"])
+    if tier < 4:
+        return Lay().put(mage_body(tier)).put(tail).put(mage_head(mood, tier), 0, dy)
+    dye(tail, BRASS, (XX + YY * 0.4 + 1) / 5)
+    return Lay().put(great_brush()).put(mage_body(tier)).put(tail).put(mage_head(mood, tier), 0, dy)

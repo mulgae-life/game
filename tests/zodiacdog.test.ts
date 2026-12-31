@@ -44,9 +44,9 @@ describe('공 무는 개', () => {
   };
 
   // 설계의 '즉시 피해를 주는 먼 기술'
-  const BALLS: SkillId[] = ['quake', 'backstab', 'vital', 'fire', 'mana', 'hell', 'thunder', 'frost', 'ember', 'judge'];
-  const NEAR: SkillId[] = ['taegeuk', 'double', 'pierce', 'last', 'oath', 'skysplit', 'hide', 'dance', 'venom'];
-  const QUIET: SkillId[] = ['roar', 'smoke', 'shadow', 'shock', 'curse', 'heal', 'healall', 'vajra', 'purify', 'might'];
+  const BALLS: SkillId[] = ['quake', 'backstab', 'vital', 'fire', 'mana', 'hell', 'thunder', 'frost', 'ember', 'judge', 'phantom', 'dragoneye'];
+  const NEAR: SkillId[] = ['rout', 'taegeuk', 'double', 'pierce', 'last', 'oath', 'skysplit', 'hide', 'dance', 'venom'];
+  const QUIET: SkillId[] = ['favor', 'roar', 'smoke', 'shadow', 'shock', 'curse', 'heal', 'healall', 'vajra', 'purify', 'might'];
 
   // ───────── 공이 되는 것 ─────────
 

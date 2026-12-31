@@ -60,7 +60,7 @@ export interface SkillDef {
   id: SkillId;
   cls: ClassId;
   name: string;
-  /** 배우는 레벨 */
+  /** 배우는 레벨. 드는 마력은 이 레벨부터 는다. 결말 뒤에 승급하며 배우는 것은 레벨이 차도 저절로 배우지 않는다 */
   learn: number;
   /** fallen은 쓰러진 동료, foes는 적 모두 */
   target: 'enemy' | 'foes' | 'ally' | 'fallen' | 'self' | 'allies';
@@ -80,6 +80,14 @@ export interface SkillDef {
   /** 누구보다 먼저 걸리는 기술 */
   swift?: boolean;
   blow?: Blow;
+  /** 쓰러뜨리면 멈추지 않고, 남은 적 가운데 가장 약한 것을 같은 힘으로 이어 벤다 */
+  chains?: true;
+  /** 고른 적부터 차례로 옮겨 다니며 이만큼 나눠 친다. 남은 적이 하나면 모두 그 적에게 간다 */
+  roams?: number;
+  /** 맞는 적에게 걸린 것마다 by만큼 더 세지고, 맞히면 그것들이 사라진다 */
+  bursts?: { of: readonly StatusId[]; by: number };
+  /** 이 기술로 상태가 걸린 사람을 때린 적에게 떨어지는 벼락의 힘 */
+  smites?: Blow;
   /** 겨눈 적 말고 뒷줄에 선 적에게도 들어가는 힘 */
   through?: Blow;
   /** 맞은 적이 턴마다 입는 피해 */
@@ -148,6 +156,9 @@ const S = (id: SkillId, d: Raw): SkillDef => {
   return { id, icon: `sk_${id}`, ...d, desc: tell(1), tell };
 };
 
+/** 화룡점정이 터뜨리는 것 */
+const INK: readonly StatusId[] = ['burn', 'frost', 'poison', 'curse'];
+
 export const SKILLS: Record<SkillId, SkillDef> = {
   taegeuk: S('taegeuk', { cls: 'warrior', name: '건곤일척', learn: 5, target: 'enemy', reach: 'near', mp: 6, hpCost: 0.5, wait: 2, blow: { hp: 1, raw: true }, fx: 'taegeuk', desc: '체력 {cost%}를 써서 지금 체력만큼 때린다' }),
   double: S('double', { cls: 'warrior', name: '연타', learn: 5, target: 'enemy', reach: 'near', mp: 8, wait: 5, gives: { status: 'double', turns: 3, each: 1 }, own: 'first', follows: true, fx: 'mpup', desc: '적을 {by}배 힘으로 {hits}번 이어 친다. {turns}턴 동안 기본 공격이 모두 이렇게 나간다.' }),
@@ -184,6 +195,12 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   revive: S('revive', { cls: 'taoist', name: '소생', learn: 15, target: 'fallen', reach: 'any', mp: 34, wait: 5, raise: 0.35, fx: 'revive', desc: '쓰러진 동료를 체력 {raise%}로 일으킨다' }),
   might: S('might', { cls: 'taoist', name: '강신', learn: 19, target: 'ally', reach: 'any', mp: 18, wait: 3, mend: { base: 35, level: 7 }, pours: 0.4, gives: { status: 'might', turns: 3, ripe: 1 }, fx: 'might', desc: '{turns}턴 동안 한 사람을 {deals%} 더 세게 만든다. 체력을 조금, 다른 사람이면 마력도 {pours%} 채운다.' }),
   judge: S('judge', { cls: 'taoist', name: '천벌', learn: 23, target: 'enemy', reach: 'any', mp: 36, wait: 4, blow: { spell: 3.6, raw: true, elem: 'bolt' }, gives: { status: 'broken', turns: 1 }, cuts: true, fx: 'judgement', desc: '하늘의 빛으로 때려 적의 자세를 무너뜨리고, 모으던 기를 끊는다' }),
+
+  // 결말 뒤에 한 번 더 승급하며 배우는 것. 전투가 기술의 번호를 적어 두므로 새 기술은 맨 뒤에만 붙인다
+  rout: S('rout', { cls: 'warrior', name: '파죽지세', learn: 23, target: 'enemy', reach: 'near', mp: 14, hpCost: 0.35, wait: 4, blow: { hp: 1.8, raw: true }, chains: true, fx: 'rout', desc: '체력 {cost%}를 써서 크게 벤다. 쓰러뜨리면 멈추지 않고 다음 적까지 이어서 벤다.' }),
+  phantom: S('phantom', { cls: 'rogue', name: '신출귀몰', learn: 23, target: 'enemy', reach: 'any', mp: 26, wait: 4, blow: { atk: 2 }, roams: 4, fx: 'phantom', desc: '고른 적부터 차례로 옮겨 다니며 {roams}번 벤다. 숨어 있었으면 그대로 숨어 있다.' }),
+  dragoneye: S('dragoneye', { cls: 'mage', name: '화룡점정', learn: 23, target: 'foes', reach: 'any', mp: 40, wait: 4, blow: { spell: 2.4, raw: true }, bursts: { of: INK, by: 1 }, fx: 'dragoneye', desc: `적마다 걸린 ${INK.map((s) => statusOf(s).name).join(', ')}을 터뜨려 없앤다. 하나에 {bursts.by%}씩 더 아프다.` }),
+  favor: S('favor', { cls: 'taoist', name: '천우신조', learn: 23, target: 'allies', reach: 'any', mp: 34, wait: 6, swift: true, gives: { status: 'favor', turns: 2 }, smites: { spell: 3 }, fx: 'favor', desc: '먼저 모두에게 부적을 붙인다. {turns}턴 동안 누가 맞으면 때린 적에게 벼락이 떨어진다.' }),
 };
 
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];

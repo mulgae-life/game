@@ -1499,7 +1499,11 @@ export function foeSkill(b: Battle, ev: BattleEvent[], u: Unit, id: MobSkillId, 
     ev.push({ t: 'log', text: `${josa(u.name, '이', '가')} 땅속으로 숨었다. 곧 솟구친다!`, tone: 'bad' });
   }
   if (s.rallies) rally(b, ev, u, s.rallies);
+  // 쓰러지면서 하던 일을 마저 하는 적은 처음부터 체력이 없다
+  const stood = u.hp > 0;
   for (const to of targets) {
+    // 때리다가 벼락을 맞거나 되돌려 받아 쓰러지면 남은 사람은 맞지 않는다
+    if (stood && u.hp <= 0) break;
     if (blotted(ev, u, to, id)) continue;
     if (s.heal) mend(ev, to, to.maxHp * s.heal);
     if (s.wraps && !to.mem.shell) enwrap(ev, to, 'silk', s.wraps);

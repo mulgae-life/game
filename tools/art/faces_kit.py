@@ -17,7 +17,7 @@ from pix import INK, PAL, Cv, rgba
 N = 72
 SS = 8  # 도형 가장자리를 고르게 하려고 크게 그려 절반 넘게 덮인 칸만 칠한다
 MOODS = ["normal", "smile", "laugh", "surprise", "sad", "angry"]
-TIERS = {1: "", 2: "2", 3: "3"}  # 승급 단계와 파일 이름 끝
+TIERS = {1: "", 2: "2", 3: "3", 4: "4"}  # 승급 단계와 파일 이름 끝
 
 Pts = Sequence[Sequence[float]]
 Mask = np.ndarray
@@ -27,6 +27,9 @@ BRASS, RED, BLUE, TEAL = PAL["brass"], PAL["red"], PAL["blue"], PAL["teal"]
 IVORY, PURPLE, FOX, ROSE = PAL["ivory"], PAL["purple"], PAL["fox"], PAL["rose"]
 NIGHT, VOID, FIRE, DIRT = PAL["night"], PAL["void"], PAL["fire"], PAL["dirt"]
 GLOW, WHITE = PAL["glow"][0], "#ffffff"
+# 넷째 옷(설빔)의 색동. 줄마다 그늘·바탕·밝음·윤기
+SAEK = [[RED[1], RED[2], RED[3], RED[3]], [BRASS[1], BRASS[2], BRASS[3], BRASS[3]], [TEAL[0], TEAL[1], TEAL[2], TEAL[3]],
+        [BLUE[1], BLUE[2], BLUE[3], BLUE[4]], [IVORY[2], IVORY[3], WHITE, WHITE]]
 
 YY, XX = np.mgrid[0:N, 0:N].astype(float)
 
@@ -199,6 +202,29 @@ class Lay:
         c.im = Image.fromarray(self.a, "RGBA")
         c.d = ImageDraw.Draw(c.im)
         return c
+
+
+def saekdong(lay: Lay, pts: Pts, w: Sequence[float], n: float, start: int = 0, clip: Mask | None = None) -> Lay:
+    """길이를 n칸으로 나눈 색동 띠. start는 첫 줄의 색"""
+    m, t, s = along(pts, w)
+    if clip is not None:
+        m &= clip
+    k = (np.floor(np.minimum(t, 0.999) * n).astype(int) + start) % len(SAEK)
+    for i, ramp in enumerate(SAEK):
+        c = m & (k == i)
+        lay.fill(c, ramp[1]).fill(c & (s < -0.45), ramp[0]).fill(c & (s > 0.42), ramp[2])
+    return lay
+
+
+def dye(lay: Lay, ramp: Sequence[str], pos: np.ndarray) -> Lay:
+    """ramp로 그린 천을 색동으로 물들인다. 줄은 pos의 정수마다 바뀌고 명암과 주름은 남는다"""
+    old = lay.a.copy()
+    k = np.floor(pos).astype(int) % len(SAEK)
+    for i, c in enumerate(ramp):
+        on = (old == rgba(c)).all(axis=2)
+        for j, dyed in enumerate(SAEK):
+            lay.fill(on & (k == j), dyed[i])
+    return lay
 
 
 FACE = {"a": SKIN[0], "b": SKIN[1], "c": SKIN[2], "d": SKIN[3], "e": GLOW, "k": INK, "h": HAIR[0], "H": HAIR[1],

@@ -1,7 +1,7 @@
 """승급 의상과 변형 그림.
 
-- heroes_battle2/3.png: heroes_battle.png와 같은 규격. 1차·2차 승급 옷
-- heroes_field2/3.png: heroes_field.png와 같은 규격. 같은 옷의 지도용 그림
+- heroes_battle2/3/4.png: heroes_battle.png와 같은 규격. 1차·2차 승급 옷과 결말 뒤의 설빔
+- heroes_field2/3/4.png: heroes_field.png와 같은 규격. 같은 옷의 지도용 그림
 - mob_lost*.png: 이름이 지워진 사람, 64x64 다섯 프레임
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ HAIR, STEEL, LACQ = PAL["hair"], PAL["steel"], PAL["lacquer"]
 BRASS, RED, BLUE, TEAL = PAL["brass"], PAL["red"], PAL["blue"], PAL["teal"]
 IVORY, PURPLE, FIRE, DIRT = PAL["ivory"], PAL["purple"], PAL["fire"], PAL["dirt"]
 NIGHT, VOID, FOXFIRE = PAL["night"], PAL["void"], PAL["foxfire"]
+LEAF, PAPER = PAL["leaf"], PAL["paper"]
 
 
 # ---------------------------------------------------------------- 천과 끈
@@ -146,6 +147,65 @@ def swap_edge(cv: Cv, near: Sequence[str], to: str) -> Cv:
     return cv.dots(hit, to)
 
 
+# ---------------------------------------------------------------- 설빔의 색동
+
+# 줄마다 (그늘, 바탕, 볕). 빨강, 노랑, 청록, 파랑, 상아가 번갈아 나온다
+SAEKDONG = [(RED[1], RED[2], RED[3]), (BRASS[2], BRASS[3], BRASS[3]), (TEAL[0], TEAL[1], TEAL[2]), (BLUE[1], BLUE[2], BLUE[3]), (IVORY[2], IVORY[3], WHITE)]
+
+
+def dye(cv: Cv, ramp: Sequence[str], at: Callable[[int, int], int | None]) -> Cv:
+    """칠한 천을 명암은 두고 색동으로 물들인다. at은 그 자리의 줄 번호, None이면 그대로 둔다"""
+    p, ink = cv.im.load(), rgba(INK)
+    level = {rgba(c): min(i * 3 // len(ramp), 2) for i, c in enumerate(ramp)}
+    for y in range(cv.h):
+        for x in range(cv.w):
+            k = at(x, y) if p[x, y][3] and p[x, y] != ink else None
+            if k is not None:
+                p[x, y] = rgba(SAEKDONG[k % len(SAEKDONG)][level.get(p[x, y], 1)])
+    return cv
+
+
+def saek(path: Sequence[Pt], w: float, step: float = 3.0, tip: float | None = None, phase: int = 0, end: bool = True) -> Cv:
+    """색동 띠. 줄은 흐르는 방향과 직각이다. end면 비틀리며 흐르고, 끝이 금빛 제비꼬리로 갈라진다. 이때는 노랑이 금단에 붙지 않게 줄을 끝에서부터 센다"""
+    m = len(path) - 1
+    wide = [(w + ((w if tip is None else tip) - w) * i / m) * (0.68 + 0.32 * abs(math.cos(math.pi * (1.3 * i / m + 0.1))) if end else 1) for i in range(m + 1)]
+    far = [0.0]
+    for a, b in zip(path, path[1:]):
+        far.append(far[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+
+    def at(x: int, y: int) -> int | None:
+        i = min(range(m + 1), key=lambda j: (path[j][0] - x) ** 2 + (path[j][1] - y) ** 2)
+        if not end:
+            return int(far[i] / step) + phase
+        return None if far[i] > far[-1] - 1.2 else phase - int((far[-1] - 1.2 - far[i]) / step)
+
+    cv = tube(path, wide, BRASS[1:])
+    if end:
+        d = math.degrees(math.atan2(path[-1][1] - path[-3][1], path[-1][0] - path[-3][0]))
+        for s in (-36, 36):
+            tube([path[-1], polar(path[-1], d + s, w * 1.3)], [w * 0.55, 0.5], BRASS[1:], into=cv)
+    return dye(cv, BRASS[1:], at)
+
+
+def cuff(cv: Cv, e: Pt, h: Pt, ramp: Sequence[str], depth: float, step: float = 2.0) -> Cv:
+    """소맷부리에 색동을 댄다. 줄은 팔과 직각이고 손목에서 depth만큼 올라온다"""
+    ln = math.hypot(h[0] - e[0], h[1] - e[1]) or 0.01
+    ux, uy = (h[0] - e[0]) / ln, (h[1] - e[1]) / ln
+
+    def at(x: int, y: int) -> int | None:
+        t = (x - h[0]) * ux + (y - h[1]) * uy + depth
+        return int(t / step) if t >= 0 else None
+
+    return dye(cv, ramp, at)
+
+
+def fur(path: Sequence[Pt], w: float) -> Cv:
+    """가장자리가 들쭉날쭉한 흰 털"""
+    pts = smooth(path, 4)
+    return tube(pts, [w + (0.5 if i % 3 == 0 else -0.3) for i in range(len(pts))], [IVORY[1], IVORY[2], IVORY[3], WHITE],
+                tex=lambda t, s, n: n - 1 if (round(t) * 2 + round(s)) % 5 == 0 else n)
+
+
 # ---------------------------------------------------------------- 머리 장식
 
 PAD = 8  # 머리 글자 지도 둘레의 여백. 장식이 들어갈 자리다
@@ -174,6 +234,42 @@ CORONET = [
     "yyyzzyyyx",
 ]
 STAR_PIN = ["..Z..", "..W..", "ZWWWZ", "..W..", "..Z.."]
+# 설빔의 투구는 꼭대기가 좁다. 상모가 솟을 자리를 만든다
+LOW_HELM = [
+    "......................",
+    ".........3322.........",
+    "........334322........",
+    ".......33443222.......",
+    ".....333443322221.....",
+    "...3334443332222211...",
+    "..333444333322222211..",
+    "..333443333322222211..",
+]
+HELM_PLATE = ["...z...", "..zZz..", ".zZRZz.", "zZRWRZy", ".zZRZy.", "..zzy.."]
+HOOD_GOLD = ["......Z......", ".....zWz.....", "....zZRZz....", "zZZZzRRRzzzyy", ".....zRz....."]
+# 이마 쪽이 높고 뒤로 비스듬히 접힌 유건
+YUGEON = [
+    "..........443",
+    "........44332",
+    "......4433321",
+    "....443333221",
+    "..44333332221",
+    ".433333322221",
+    "4333332222211",
+    "ZZZZzZzzzzzyy",
+    "3............",
+]
+# 나뭇가지처럼 갈라진 세움 장식 셋. 아래에 솔잎빛 띠를 두른다
+PINE_CROWN = [
+    "......Z......",
+    "....Z.Z.Z....",
+    "Z...ZzZzz...Z",
+    "Zz...ZRz...zZ",
+    ".zZ..zZz..zy.",
+    "..zZzzZzzzy..",
+    "gGGGGGGGgggg.",
+    "zZZZZZZzzzzyy",
+]
 
 # (직업, 단계) → 머리 색. 얼굴 색은 그대로 둔다
 HEAD_COLORS: dict[tuple[str, int], dict[str, str]] = {
@@ -185,12 +281,18 @@ HEAD_COLORS: dict[tuple[str, int], dict[str, str]] = {
     ("mage", 3): digits(HAIR),
     ("taoist", 2): digits(HAIR),
     ("taoist", 3): digits(HAIR),
+    ("warrior", 4): {**digits([BRASS[0], BRASS[0], BRASS[1], BRASS[2], BRASS[3]]), "x": RED[0], "y": RED[1], "z": RED[1], "Z": RED[2]},
+    ("rogue", 4): digits([INK, HAIR[0], HAIR[1]]),
+    ("mage", 4): digits(HAIR),
+    ("taoist", 4): digits(HAIR),
 }
 
 
 def head_im(who: str, tier: int, mood: str, ko: bool = False) -> Cv:
     """장식까지 단 머리. PAD만큼 여백이 있다"""
     rows = hb.head_rows(who, mood)
+    if who == "warrior" and tier == 4:
+        rows = [*LOW_HELM, *rows[len(LOW_HELM):]]
     lg = {**hb.FACE[who], **HEAD_COLORS[who, tier]}
     cv = Cv(22 + PAD * 2, 21 + PAD * 2).grid(PAD, PAD, rows, lg)
 
@@ -203,7 +305,17 @@ def head_im(who: str, tier: int, mood: str, ko: bool = False) -> Cv:
                 if src[xx, yy][3] and (own[xx, yy][3] or a[xx, yy][3]):
                     a[xx, yy] = src[xx, yy]
 
-    if who == "warrior":
+    if tier == 4:
+        if who == "warrior":
+            deco(2, 9, ["z..Z..z.........z..y"], {})
+            deco(8, 4, HELM_PLATE, {"R": RED[2]})
+        elif who == "rogue":
+            deco(4, 7, HOOD_GOLD, {"R": RED[2]})
+        elif who == "mage":
+            deco(4, -3, YUGEON, {"4": HAIR[2], "3": HAIR[1], "2": HAIR[0], "1": INK})
+        else:
+            deco(4, 1, PINE_CROWN, {"R": RED[2], "G": LEAF[3], "g": LEAF[2]})
+    elif who == "warrior":
         if tier == 2:
             deco(9, 8, ["ZWZ"], {"Z": STEEL[4]})
             if not ko:
@@ -256,7 +368,22 @@ WAR_WEAR = {
             edge=STEEL[0], trim=BLUE[2], plume=BLUE[1:4], stud=BRASS[2]),
     3: dict(coat=BRASS, skirt=BRASS, far=BRASS[0:3], arm=BRASS[1:], sleeve=RED[0:3], pants=[RED[0], RED[0], RED[1]], belt=RED[0:3], buckle=[BRASS[1], BRASS[3], FIRE[4]],
             edge=BRASS[0], trim=RED[1], plume=[FIRE[1], FIRE[2], FIRE[3]], stud=FIRE[4]),
+    4: dict(coat=[RED[0], RED[1], RED[2], RED[2]], skirt=[RED[0], RED[1], RED[2], RED[2]], far=BRASS[0:3], arm=BRASS[1:], sleeve=RED[0:3], pants=[BLUE[0], BLUE[0], BLUE[1]],
+            buckle=[BRASS[1], BRASS[3], FIRE[4]], edge=INK, trim=BRASS[2], plume=RED[1:4], stud=BRASS[3]),
 }
+# 자세마다 허리의 색동 띠가 흐르는 방향(시작, 끝)과 길이
+LONG_SASH = [(170, 100, 22), (176, 108, 22), (166, 112, 21), (165, 196, 22), (165, 205, 18), (165, 100, 18), (0, 0, 0), (170, 104, 22)]
+# 자세마다 솟은 상모에서 뒤로 넘어가는 말총의 끝자락. 목 기준
+SANGMO: list[list[Pt] | None] = [
+    [(-6, -25), (-11, -22), (-13, -15)],
+    [(-6, -25), (-12, -21), (-14, -13)],
+    [(-5, -26), (-10, -24), (-12, -18)],
+    [(-7, -26), (-14, -25), (-21, -21)],
+    [(-6, -27), (-12, -27), (-18, -24)],
+    [(5, -26), (10, -23), (12, -16)],
+    None,
+    [(-6, -25), (-11, -22), (-13, -15)],
+]
 # 자세마다 봉황 꼬리깃이 흐르는 방향(시작, 끝)과 길이
 PHOENIX_TAIL = [(205, 110, 20), (205, 118, 20), (205, 95, 18), (190, 172, 22), (195, 195, 19), (200, 75, 18), None, (205, 110, 20)]
 # 자세마다 망토의 뒷모서리와 앞모서리. 목 기준
@@ -298,7 +425,24 @@ PAULDRON3 = [
 ]
 
 
+PAULDRON4 = [
+    "...zZZZz...",
+    ".zZZWZzzzy.",
+    "zZZZRRzzzyy",
+    "zZZRWWRzzyy",
+    "zZzzRRzzyyx",
+    "xxxxxxxxxxx",
+    "ZZzzRzzRzyy",
+    "zzzzRzzRyyx",
+    "xxxxxxxxxx.",
+    ".wWwWwWwvw.",
+    ".w.wv.w.v..",
+]
+
+
 def pauldron(p: Pt, tier: int) -> Cv:
+    if tier == 4:
+        return stamp(PAULDRON4, {**M_BRASS, "W": FIRE[4], "R": RED[2], "w": IVORY[3], "v": IVORY[2]}, p[0] - 5, p[1] - 5)
     if tier == 2:
         return stamp(PAULDRON2, {**digits(STEEL), "A": BLUE[0], "B": BLUE[1], "C": BLUE[2]}, p[0] - 5, p[1] - 5)
     return stamp(PAULDRON3, {**M_BRASS, "W": FIRE[4], "R": RED[2], "r": RED[1], "A": RED[0]}, p[0] - 5, p[1] - 6)
@@ -336,10 +480,10 @@ def coat(p: Pose, st: dict, tier: int) -> Cv:
     """무릎까지 내려오는 갑옷 자락. 앞이 트여 다리가 보인다"""
     P = p["pelvis"]
     h0, h1 = p.get("hem", (-10, 10))
-    low = P[1] + 10
+    low = P[1] + (10 if tier < 4 else 11)
     cv = drape([(P[1] - 1, P[0] - 7, P[0] + 7), (low, P[0] + h0 * 1.25, P[0] + h1 * 1.12)], st["skirt"],
-               tex=scales if tier == 3 else None, folds=[(0.28, 0.3)] if tier == 2 else [], curve=1)
-    if tier == 2:
+               tex=scales if tier == 3 else None, folds=[] if tier == 3 else [(0.28, 0.3)], curve=1)
+    if tier != 3:
         studs(cv, P, st["stud"])
     hem_line(cv, st["trim"], 2)
     slit = Cv(FW, FH).poly([(round(P[0] + 1), round(P[1] + 3)), (round(P[0] + 5), round(low + 2)), (round(P[0] - 2), round(low + 2))], WHITE)
@@ -358,10 +502,14 @@ def draw_warrior(p: Pose, tier: int, i: int) -> Cv:
     if tier == 3:
         back, front = CAPE[i]
         b.put(cloth([add(N, q) for q in back], [add(N, q) for q in front], RED[0:3], trim=BRASS[2], phase=i * 0.13))
-    else:
+    elif tier == 2:
         d0, d1, ln = SASH[i]
         b.put(band(stream(add(P, (-6, 0)), d0, d1, ln, 18), 1.7, BLUE[0:3], 1.6, BLUE[1:4]), BLUE[0])
     b.put(hb.tail("warrior", add(P, (-6, 1)), i))
+    if tier == 4:
+        d0, d1, ln = LONG_SASH[i]
+        for turn, k, w, phase in ((-20, 0.86, 2.5, 3), (4, 1.0, 3.3, 0)) if i not in (3, 4) else ((22, 0.86, 2.5, 3), (-6, 1.0, 3.3, 0)):
+            b.put(saek(stream(add(P, (-6, -1)), d0 + turn * 0.4, d1 + turn, ln * k, 14), w, phase=phase))
     sf = add(N, (7, 6))
     e, h = joint(sf, p["far"], 8, 8, p.get("fbend", 1))
     b.put(tube([sf, e, h], [3.4, 3.2, 2.6], [st["sleeve"][0], st["sleeve"][0], st["sleeve"][1]]))
@@ -377,7 +525,7 @@ def draw_warrior(p: Pose, tier: int, i: int) -> Cv:
         b.put(boot(foot, hb.SHOE if side == "n" else hb.DARK_SHOE, kind))
     b.put(coat(p, st, tier))
     t = tube([add(N, (0, 1)), P], [9.5, 7.5], st["coat"], flat=True, tex=scales if tier == 3 else None)
-    if tier == 2:
+    if tier != 3:
         studs(t, N, st["stud"])
         clip_line(t, [add(N, (4, 0)), add(P, (3, -2))], st["trim"], 2)
     b.put(t)
@@ -385,11 +533,30 @@ def draw_warrior(p: Pose, tier: int, i: int) -> Cv:
         c = add(N, (3, 6))
         b.put(tube([c], [3.4], [BRASS[1], BRASS[3], FIRE[4]]), RED[0])
         b.put(tube([c], [1.4], [RED[1], RED[2], RED[3]]), BRASS[1])
-    b.put(tube([add(P, (-7, -1)), add(P, (7, -1))], [1.6, 1.6], st["belt"]), st["edge"])
+    if tier == 4:
+        b.put(fur([add(N, (-9, 3)), add(N, (0, 5)), add(N, (9, 3))], 2.7))
+        kx = 4 * (LONG_SASH[i][1] - 92) / -90
+        b.put(saek(smooth([add(P, (3, 0)), add(P, (4 + kx * 0.4, 6)), add(P, (4 + kx, 13))], 5), 2.0, 2.6, phase=3))
+        b.put(saek([add(P, (-7 + k, -1)) for k in range(15)], 1.8, end=False))
+    else:
+        b.put(tube([add(P, (-7, -1)), add(P, (7, -1))], [1.6, 1.6], st["belt"]), st["edge"])
     b.put(tube([add(P, (3, -1))], [2.4], st["buckle"]), st["edge"])
     plume = [(N[0] + x, max(N[1] + y, 4.0)) for x, y in [(0, -20 - (3 if tier == 2 else 1)), *[(x, y - (3 if tier == 2 else 0)) for x, y in p["plume"]]]]
     if tier == 2:
         b.put(tube(plume, [1.4, 2.8, 2.8, 1.0], st["plume"]))
+    elif tier == 4:
+        def strand(_t: float, s: float, n: int) -> int:
+            return n - 1 if round(s) % 3 == 1 else n
+
+        lean = -1 if SANGMO[i][0][0] > 0 else 1
+        top = (N[0] - lean, max(N[1] - 24.5, 4.2))
+        path = smooth([top, *[(N[0] + x, max(N[1] + y, 4.2)) for x, y in SANGMO[i]]], 5)
+        m = len(path) - 1
+        b.put(tube(path, [2.9 - 1.9 * (k / m) ** 2 for k in range(m + 1)], st["plume"], tex=strand))
+        front = [top, add(top, (4 * lean, 0.6)), add(top, (6.5 * lean, 4))]
+        b.put(tube(smooth(front, 4), [2.4 - 1.5 * k / 8 for k in range(9)], st["plume"], tex=strand), RED[0])
+        b.put(tube([add(N, (0, -18)), top], [2.0, 3.1], st["plume"], tex=strand), RED[0])
+        b.put(tube([add(N, (0, -18.5))], [1.9], BRASS[1:]))
     else:
         d0, d1, ln = PHOENIX_TAIL[i]
         for spread, k, ramp in ((-13, 0.8, st["plume"][0:2]), (15, 0.72, st["plume"][0:2]), (0, 1.0, st["plume"])):
@@ -413,17 +580,24 @@ def ko_warrior(tier: int) -> Cv:
     if tier == 3:
         b.put(cloth([(22, 50), (30, 56), (46, 57)], [(22, 60), (34, 61), (50, 61)], RED[0:3], waves=2, trim=BRASS[2]))
     else:
-        b.put(tube([(9, 47), (4, 44), (2, 47)], [1.4, 2.4, 1.0], st["plume"]))
+        if tier == 4:
+            b.put(tube(smooth([(9, 50), (4.5, 53), (4, 58)], 4), [2.4] * 6 + [1.8, 1.4, 1.0], st["plume"]))
+        b.put(tube([(9, 47), (4, 44), (2, 47)] if tier == 2 else [(9, 49), (4.5, 46), (3.5, 41)], [1.4, 2.4, 1.0], st["plume"]))
     b.put(tube([(38, 52), (45, 48), (52, 54)], [4.4, 4.0, 3.2], [st["pants"][0], st["pants"][0], st["pants"][1]]))
     b.put(lie_boot(53, 45, hb.DARK_SHOE))
     b.put(tube([(38, 55), (46, 55), (53, 56)], [4.0, 3.8, 3.0], st["pants"]))
     b.put(lie_boot(55, 49, hb.SHOE))
     t = tube([(24, 52), (36, 53), (46, 54)], [7.0, 6.4, 6.0], st["coat"], flat=True, tex=scales if tier == 3 else None)
-    if tier == 2:
+    if tier != 3:
         studs(t, (24, 52), st["stud"])
     b.put(t)
     b.put(tube([(47, 49), (47, 59)], [1.0, 1.0], [st["trim"]] * 3), None)
-    b.put(tube([(35, 47), (35, 59)], [1.4, 1.4], st["belt"]), st["edge"])
+    if tier == 4:
+        b.put(saek([(35, 47 + k) for k in range(13)], 1.7, end=False))
+        b.put(saek(smooth([(36, 50), (41, 52), (47, 58), (56, 58)], 5), 2.0))
+        b.put(fur([(24, 48), (24, 58)], 2.6))
+    else:
+        b.put(tube([(35, 47), (35, 59)], [1.4, 1.4], st["belt"]), st["edge"])
     b.put(lie_head("warrior", tier, 4, 38))
     b.put(tube([(26, 53), (32, 57), (39, 57)], [3.4, 3.0, 2.4], st["sleeve"]))
     b.put(tube([(35, 57), (39, 57)], [2.8, 2.6], st["arm"], flat=True, tex=lames), st["edge"])
@@ -439,6 +613,7 @@ ROG_WEAR = {
             wrap=STEEL[1:4], wrap_far=STEEL[0:3], cuff=STEEL[2:], seam=STEEL[2], belt=STEEL[1:4]),
     3: dict(jacket=[INK, VOID[1], PURPLE[0], PURPLE[1]], far=[VOID[1], PURPLE[0]], leg=[VOID[1], PURPLE[0], PURPLE[1]], scarf=PURPLE[1:4], scarf2=PURPLE[0:3],
             wrap=[PURPLE[0], PURPLE[1], PURPLE[2]], wrap_far=[VOID[1], PURPLE[0], PURPLE[1]], cuff=PURPLE[1:4], seam=PURPLE[2], belt=PURPLE[1:4]),
+    4: dict(jacket=NIGHT[0:4], far=[NIGHT[0], NIGHT[1]], leg=[INK, HAIR[0], HAIR[1]], wrap=IVORY[1:], wrap_far=IVORY[0:3], cuff=BRASS[1:], seam=BRASS[2], belt=RED[0:3]),
 }
 PAULDRON_R = [
     "4.........",
@@ -455,17 +630,18 @@ GLOW_BLADE = [FOXFIRE[2], FOXFIRE[3], WHITE]
 
 
 def dagger(p: Pt, deg: float, ln: float, tier: int) -> Cv:
-    """2단은 휜 은 비수, 3단은 푸르게 빛나는 칼날"""
-    cv = tube([polar(p, deg + 180, 3.4), p], [1.0, 1.0], NIGHT[1:4] if tier == 2 else PURPLE[1:4])
-    tube([polar(p, deg + 180, 4)], [1.3], STEEL[2:] if tier == 2 else PURPLE[2:5], into=cv)
+    """2단은 휜 은 비수, 3단은 푸르게 빛나는 칼날, 설빔은 금빛 자루"""
+    grip, knob, guard = {2: (NIGHT[1:4], STEEL[2:], STEEL[1:4]), 3: (PURPLE[1:4], PURPLE[2:5], PURPLE[2:5]), 4: (BRASS[0:3], [RED[1], RED[2], RED[3]], BRASS[1:])}[tier]
+    cv = tube([polar(p, deg + 180, 3.4), p], [1.0, 1.0] if tier < 4 else [1.3, 1.3], grip)
+    tube([polar(p, deg + 180, 4)], [1.3], knob, into=cv)
     g = polar(p, deg, 3)
     lit = 1 if math.cos(math.radians(deg + 90)) * hb.LIGHT[0] + math.sin(math.radians(deg + 90)) * hb.LIGHT[1] > 0 else -1
-    ramp = [STEEL[2], STEEL[4], WHITE] if tier == 2 else GLOW_BLADE
-    bend = -4 if tier == 2 else 0
+    ramp = GLOW_BLADE if tier == 3 else [STEEL[2], STEEL[4], WHITE]
+    bend = {2: -4, 3: 0, 4: 3}[tier]
     a, m = polar(g, deg, 1), polar(g, deg, ln * 0.5)
     tube([a, m, polar(m, deg + bend * 3, ln * 0.45)], [1.6, 2.0, 0.4], ramp,
          tex=lambda _t, s, _n: 2 if s * lit > 0.5 else 1 if s * lit > -0.7 else 0, into=cv)
-    tube([polar(g, deg - 90, 2.4), polar(g, deg + 90, 2.4)], [0.9, 0.9], STEEL[1:4] if tier == 2 else PURPLE[2:5], into=cv)
+    tube([polar(g, deg - 90, 2.4), polar(g, deg + 90, 2.4)], [0.9, 0.9] if tier < 4 else [1.2, 1.2], guard, into=cv)
     return cv
 
 
@@ -487,10 +663,17 @@ def draw_rogue(p: Pose, tier: int, i: int) -> Cv:
         s = 0.72
         b.put(cloth([add(N, (x * s, y * s + 1)) for x, y in back], [add(N, (x * s, y * s + 1)) for x, y in front],
                     [VOID[1], PURPLE[0], PURPLE[1]], waves=1.4, rag=0.34, phase=i * 0.2), PURPLE[1])
+    if tier == 4:  # 두루마기 뒷자락
+        back, front = CAPE[i]
+        b.put(cloth([add(P, (x * 0.62, y * 0.52 - 3)) for x, y in back], [add(P, (x * 0.62, y * 0.52 - 3)) for x, y in front], NIGHT[0:3], waves=1.4, trim=BRASS[2], phase=i * 0.2))
     b.put(hb.tail("rogue", add(P, (-5, 1)), i))
-    room = 1.12 if tier == 3 and i != 3 else 1.0
-    b.put(band(scarf_tail(p, 0.86, 9), 2.0, st["scarf2"], 1.4))
-    b.put(band(scarf_tail(p, room, -1), 2.7, st["scarf"], 1.0))
+    room = 1.12 if tier >= 3 and i != 3 else 1.0
+    if tier == 4:
+        b.put(saek(scarf_tail(p, 0.86, 10), 2.3, phase=3))
+        b.put(saek(scarf_tail(p, {0: 1.0, 2: 1.0, 3: 0.94, 5: 1.0}.get(i, room), -1), 3.0, tip=2.5))
+    else:
+        b.put(band(scarf_tail(p, 0.86, 9), 2.0, st["scarf2"], 1.4))
+        b.put(band(scarf_tail(p, room, -1), 2.7, st["scarf"], 1.0))
     sf = add(N, (5, 5))
     e, h = joint(sf, p["far"], 8, 8, p.get("fbend", 1))
     b.put(tube([sf, e, h], [2.7, 2.5, 2.2], st["far"]))
@@ -504,15 +687,18 @@ def draw_rogue(p: Pose, tier: int, i: int) -> Cv:
         b.put(tube([k, a], [2.9, 2.4], st["wrap"] if side == "n" else st["wrap_far"], tex=lambda t, s, n: n - 1 if int(t + s * 0.5) % 3 == 0 else n))
         b.put(boot(foot, hb.DARK_SHOE, kind))
     # 옆이 트인 짧은 자락
-    for x0, x1, y1 in ((-8, -1, 8), (0, 8, 7)):
+    for x0, x1, y1 in ((-8, -1, 8), (0, 8, 7)) if tier < 4 else ((-10, -1, 10), (0, 10, 9)):
         tail = drape([(P[1] - 2, P[0] + x0 * 0.7, P[0] + x1), (P[1] + y1, P[0] + x0, P[0] + x1 * 0.8)], st["jacket"], folds=[(0.6, 0.0)], curve=1)
-        b.put(hem_line(tail, st["seam"]))
+        b.put(hem_line(tail, st["seam"], 1 if tier < 4 else 2))
     t = tube([add(N, (0, 1)), P], [6.6, 5.4], st["jacket"], flat=True)
-    clip_line(t, [add(N, (5, 1)), add(P, (-1, -2))], st["seam"])
+    clip_line(t, [add(N, (5, 1)), add(P, (-1, -2))], st["seam"], 1 if tier < 4 else 2)
     b.put(t)
     b.put(tube([add(P, (-5, -1)), add(P, (5, -1))], [1.4, 1.4], st["belt"]), INK)
     head(b, "rogue", tier, p)
-    b.put(tube([add(N, (-5, 0)), add(N, (1, 2)), add(N, (6, 0))], [2.5, 3.1, 2.2], st["scarf"]))
+    if tier == 4:
+        b.put(saek(smooth([add(N, (-6, 0)), add(N, (1, 2)), add(N, (7, 0))], 6), 2.9, 3.0, end=False))
+    else:
+        b.put(tube([add(N, (-5, 0)), add(N, (1, 2)), add(N, (6, 0))], [2.5, 3.1, 2.2], st["scarf"]))
     sn = add(N, (-5, 6))
     e, h = joint(sn, p["near"], 8.5, 8.5, p.get("nbend", 1))
     b.put(tube([sn, e, h], [3.3, 2.9, 2.4], st["jacket"]))
@@ -528,7 +714,10 @@ def draw_rogue(p: Pose, tier: int, i: int) -> Cv:
 def ko_rogue(tier: int) -> Cv:
     st = ROG_WEAR[tier]
     b = Body()
-    b.put(tube([(22, 56), (14, 57), (7, 58), (2, 57)], [2.0, 2.4, 2.2, 1.0], st["scarf2"]))
+    if tier == 4:
+        b.put(cloth([(30, 52), (38, 55), (46, 56)], [(30, 60), (38, 61), (48, 61)], NIGHT[0:3], waves=1.4, trim=BRASS[2]))
+    else:
+        b.put(tube([(22, 56), (14, 57), (7, 58), (2, 57)], [2.0, 2.4, 2.2, 1.0], st["scarf2"]))
     if tier == 3:
         b.put(cloth([(22, 50), (32, 55), (44, 57)], [(22, 60), (34, 61), (47, 61)], [INK, VOID[1], PURPLE[0]], waves=1.4, rag=0.2), PURPLE[1])
     b.put(tube([(38, 54), (45, 48)], [3.6, 3.0], [st["leg"][0], st["leg"][0], st["leg"][1]]))
@@ -539,9 +728,13 @@ def ko_rogue(tier: int) -> Cv:
     b.put(lie_boot(55, 49, hb.DARK_SHOE))
     b.put(tube([(24, 54), (40, 55)], [5.6, 4.8], st["jacket"], flat=True))
     b.put(tube([(36, 50), (36, 59)], [1.4, 1.4], st["belt"]))
+    if tier == 4:  # 목도리 끝이 가슴 위로 떨어져 있다
+        b.put(saek(smooth([(25, 51), (31, 47.5), (37, 49), (42, 54)], 6), 2.5, phase=2))
     b.put(lie_head("rogue", tier, 4, 38))
-    b.put(tube([(24, 50), (24, 57)], [2.4, 2.4], st["scarf"]))
+    b.put(saek([(24, 49 + k) for k in range(10)], 2.6, 3.0, end=False) if tier == 4 else tube([(24, 50), (24, 57)], [2.4, 2.4], st["scarf"]))
     b.put(tube([(27, 55), (32, 57), (38, 57)], [2.8, 2.5, 2.2], st["jacket"]))
+    if tier == 4:
+        b.put(tube([(36, 57)], [2.4], st["cuff"]))
     b.put(dagger((40, 57), 0, 14, tier))
     b.put(hand("rogue", (40, 57), 2.0))
     cv = b.done()
@@ -559,19 +752,35 @@ ROBE_WEAR = {
                         sash=IVORY[1:], hem=TEAL[1], ribbon=IVORY[1:]),
     ("taoist", 3): dict(ramp=[IVORY[2], STEEL[4], WHITE, WHITE], far=[IVORY[1], IVORY[2], IVORY[2], IVORY[3]], edge=STEEL[2], collar=BRASS[2],
                         sash=BLUE[2:5], hem=BRASS[2], ribbon=BLUE[2:5]),
+    ("mage", 4): dict(ramp=[PAPER[2], PAPER[3], IVORY[3], IVORY[3]], far=[PAPER[1], PAPER[2], PAPER[2], PAPER[3]], edge=HAIR[1], collar=HAIR[0],
+                      sash=RED[0:3], hem=BRASS[2], ribbon=RED[0:3], cuff=8),
+    ("taoist", 4): dict(ramp=[STEEL[3], STEEL[4], WHITE, WHITE], far=[STEEL[2], STEEL[3], STEEL[3], STEEL[4]], edge=LEAF[0], collar=LEAF[2],
+                        sash=LEAF[2:5], hem=BRASS[2], ribbon=LEAF[2:5], cuff=10),
 }
 STAR = ([".s.", "sWs", ".s."], {"s": BRASS[2], "W": BRASS[3]})
 SPECK = (["s"], {"s": BLUE[4]})
 THREAD = (["z.z", ".Z.", "z.z"], M_BRASS)
 CLOUD = ([".bbb..", "bccbb.", "bcbccb", ".bbbbb"], {"b": BLUE[4], "c": STEEL[4]})
+# 먹물이 튄 자국 다섯 가지. 모양과 빛깔이 저마다 다르다
+SPLASH = [
+    ([".ss..", "sssS.", ".ss.s"], {"s": RED[2], "S": RED[1]}),
+    (["s....", ".ss..", ".sSs."], {"s": BLUE[2], "S": BLUE[1]}),
+    ([".s.s.", "sss..", ".s..."], {"s": BRASS[2], "S": BRASS[1]}),
+    ([".ss.s", ".sS..", "s...."], {"s": TEAL[1], "S": TEAL[0]}),
+    (["..s..", ".sss.", "s.s.."], {"s": HAIR[0], "S": HAIR[0]}),
+]
 
 
 def pattern(cv: Cv, who: str, tier: int, o: Pt, seed: int = 0) -> Cv:
     """도포 무늬. o를 기준으로 엇갈려 놓는다"""
     put = []
+    if tier == 4 and who == "taoist":
+        return cv
     for r in range(-3, 7):
         for c in range(-4, 5):
-            if who == "mage" and tier == 2:
+            if tier == 4:
+                mark, gap = SPLASH[(r * 2 + c + seed) % len(SPLASH)], (7, 5)
+            elif who == "mage" and tier == 2:
                 mark = STAR if (r + c + seed) % 3 == 0 else SPECK
                 gap = (5, 4)
             elif who == "mage":
@@ -582,6 +791,26 @@ def pattern(cv: Cv, who: str, tier: int, o: Pt, seed: int = 0) -> Cv:
                 continue
             put.append(((o[0] + c * gap[0] + (r % 2) * gap[0] / 2, o[1] + r * gap[1]), *mark))
     return spots(cv, put)
+
+
+def brush(top: Pt, butt: Pt) -> Cv:
+    """화공의 큰 붓. 붓끝에 빛나는 먹이 맺힌다"""
+    d = math.degrees(math.atan2(top[1] - butt[1], top[0] - butt[0]))
+    ln = math.hypot(top[0] - butt[0], top[1] - butt[1])
+    cv = tube([polar(top, d + 180, 5), butt], [1.4, 1.4], [LACQ[0], LACQ[1], LACQ[3]])
+    for k in (0.5, 0.94):
+        tube([polar(top, d + 180, ln * k)], [1.8], BRASS[1:], into=cv)
+    neck = polar(top, d + 180, 6)
+    pts = [polar(neck, d, k) for k in (0, 3, 6, 9)]
+
+    def hairs(_t: float, s: float, n: int) -> int:
+        return n - 1 if round(s) % 2 == 0 else n
+
+    tube(pts, [2.2, 3.5, 3.2, 1.6], [IVORY[1], IVORY[2], IVORY[3], WHITE], tex=hairs, into=cv)
+    tube([polar(neck, d, 5.8), polar(neck, d, 10)], [3.3, 1.5], [INK, HAIR[0], NIGHT[2]], flat=True, into=cv)
+    tube([polar(neck, d, 9.8), polar(neck, d, 11.6)], [1.8, 0.7], FOXFIRE[1:], into=cv)
+    tube([polar(neck, d + 180, 2), neck], [2.2, 2.4], BRASS[1:], flat=True, into=cv)
+    return cv
 
 
 def staff(top: Pt, butt: Pt, glow: bool, tier: int) -> Cv:
@@ -614,13 +843,18 @@ EMBER_AT: list[Sequence[Pt]] = [
 ]
 
 
-def embers(cv: Cv, top: Pt, butt: Pt, i: int) -> Cv:
-    """지팡이 머리 둘레를 떠도는 불씨 구슬"""
+# 허공에 뜬 먹물 방울
+BLOB = [[".22..", "23432", "23332", ".2221", "...1."], [".22.", "2432", "2321", ".1.."], [".2.", "242", ".2."]]
+INK_DROPS = [[RED[0], RED[1], RED[2], RED[3], WHITE], [BLUE[0], BLUE[2], BLUE[3], BLUE[4], WHITE], [BRASS[0], BRASS[1], BRASS[2], BRASS[3], WHITE]]
+
+
+def embers(cv: Cv, top: Pt, butt: Pt, i: int, shapes: Sequence[Sequence[str]] = EMBER, tints: Sequence[Sequence[str]] = (FIRE, FIRE, FIRE)) -> Cv:
+    """지팡이 머리 둘레를 떠도는 불씨 구슬. 붓 둘레에는 세 빛깔 먹물 방울이 떠돈다"""
     d = math.degrees(math.atan2(top[1] - butt[1], top[0] - butt[0]))
     ox, oy = polar(top, d, 2)
     lay = Cv(FW, FH)
-    for (dx, dy), rows in zip(EMBER_AT[i], EMBER):
-        lay.paste(Cv(FW, FH).grid(round(ox + dx) - 2, round(oy + dy) - 3, rows, digits(FIRE)).outline(FIRE[0]), 0, 0)
+    for (dx, dy), rows, tint in zip(EMBER_AT[i], shapes, tints):
+        lay.paste(Cv(FW, FH).grid(round(ox + dx) - 2, round(oy + dy) - 3, rows, digits(tint)).outline(tint[0]), 0, 0)
     lay.paste(cv, 0, 0)  # 몸과 겹치면 뒤로 돈다
     return lay
 
@@ -648,6 +882,24 @@ def feather(b: Body, root: Pt, d0: float, d1: float, ln: float) -> None:
     b.put(cv)
 
 
+def sprig(root: Pt, tufts: Sequence[tuple[Pt, float]], size: int = FW) -> Cv:
+    """솔가지. 가지 끝마다 바늘잎이 부채처럼 뭉친다. tufts는 (뿌리에서 떨어진 자리, 반지름)"""
+    cv = Cv(size, size)
+    for (dx, dy), _ in tufts:
+        cv.line([(round(root[0]), round(root[1])), (round(root[0] + dx), round(root[1] + dy))], LEAF[1])
+    for (dx, dy), r in tufts:
+        c = add(root, (dx, dy))
+        for y in range(size):
+            for x in range(size):
+                a, d = math.degrees(math.atan2(y - c[1], x - c[0])), math.hypot(x - c[0], y - c[1])
+                # 바늘 끝은 한 칸씩 걸러 짧아 톱니 모양이 된다
+                k = round(a / 24)
+                if d <= r - (k % 2) * 1.8 and y <= c[1] + r * 0.7:
+                    lit = (math.cos(math.radians(a)) * hb.LIGHT[0] + math.sin(math.radians(a)) * hb.LIGHT[1]) * d / r
+                    cv.px(x, y, LEAF[1] if d < 1 else LEAF[min(max(2 + (lit > -0.1) + (lit > 0.45) - (k % 2), 1), 4)])
+    return cv
+
+
 def draw_robe(p: Pose, who: str, tier: int, i: int) -> Cv:
     st = ROBE_WEAR[who, tier]
     b = Body()
@@ -663,7 +915,19 @@ def draw_robe(p: Pose, who: str, tier: int, i: int) -> Cv:
         back, front = CAPE[i]
         b.put(cloth([add(N, (x * 0.86, y)) for x, y in back], [add(N, q) for q in front], [RED[0], RED[0], RED[1]], waves=2, trim=BRASS[2], phase=i * 0.1), edge)
         b.put(stamp(["4.......4.", "43.....34.", "443...344.", ".4433344..", "..44444..."], {"4": BRASS[2], "3": RED[2]}, N[0] - 6, N[1] - 5), edge)
-    if not mage:
+    if tier == 4:  # 뒤로 끌리는 도포 자락
+        back, front = CAPE[i]
+        train = cloth([add(N, (x * 0.86, y)) for x, y in back], [add(N, q) for q in front], st["far"][1:], waves=2, trim=st["hem"], phase=i * 0.1)
+        if not mage and i not in (3, 4):  # 자락이 날리는 두 자세에서는 단이 옆으로 서므로 그대로 둔다
+            hem_line(hem_line(train, LEAF[2], 4), st["hem"], 2)
+        b.put(train, edge)
+        if mage:  # 유건의 끈
+            for k in (16, 0):
+                b.put(band(stream(add(N, (-7, -10)), d0 + k, d1 + k, wl * 0.62), 1.1, HAIR[0:3], 1.4))
+        else:
+            a0, a1 = (190, 215) if i == 4 else (d0 + 30, d1 + 20)
+            b.put(silk(stream(add(N, (-3, 3)), a0, a1, wl + (-2 if i == 4 else 3), 30), 2.5, [LEAF[2], LEAF[3], LEAF[4], LEAF[4]]))
+    if not mage and tier < 4:
         if tier == 3:  # 어깨 뒤로 부푼 긴 비단 띠
             a0, a1 = (185, 215) if i == 4 else (d0 + 30, d1 + 25)
             b.put(silk(stream(add(P, (-5, 0)), a0 - 25, a1 - 5, wl - 5, 20), 2.0, BLUE[1:4]), BLUE[1])
@@ -672,11 +936,14 @@ def draw_robe(p: Pose, who: str, tier: int, i: int) -> Cv:
             for k, r in ((14, IVORY[0:3]), (0, IVORY[1:])):
                 b.put(band(stream(add(N, (-6, -11)), d0 + k, d1 + k * (0.6 if i == 4 else 1.3), wl * (0.8 if i == 4 else 1.0), 16), 1.5, r, 1.9, TEAL[1:]), HAIR[1])
     b.put(hb.tail(who, add(P, (-6, 3)), i, st["ribbon"]))
-    tool = (lambda h: staff(p["top"], p["butt"], p.get("glow", False), tier)) if mage else (
+    tool = (lambda h: brush(p["top"], p["butt"]) if tier == 4 else staff(p["top"], p["butt"], p.get("glow", False), tier)) if mage else (
         lambda h: whisk(h, p["deg"], p["hair"], p.get("spread", 1.6), tier))
     sf = add(N, (5, 6))
     e, h = joint(sf, p["far"], 8, 8, p.get("fbend", 1))
-    b.put(hem_line(sleeve(sf, e, h, st["far"], p.get("fdrop", 6), p.get("fsway", -1)), st["hem"]), edge)
+    sl = sleeve(sf, e, h, st["far"], p.get("fdrop", 6), p.get("fsway", -1))
+    if tier == 4:
+        cuff(sl, e, h, st["far"], st["cuff"])
+    b.put(hem_line(sl, st["hem"]), edge)
     if p.get("fsign"):
         b.put(tube([h, add(h, (1, -5))], [1.4, 1.0], hb.PAW[who]))
     b.put(hand(who, h, 2.1))
@@ -686,9 +953,11 @@ def draw_robe(p: Pose, who: str, tier: int, i: int) -> Cv:
     yb = GROUND - 2.5
     skirt = drape([(P[1] - 1, P[0] - 5, P[0] + 5.5), ((P[1] + yb) / 2, P[0] + hl * 0.76, P[0] + hr * 0.76), (yb, P[0] + hl * 1.06, P[0] + hr * 1.06)],
                   ramp, folds=[(0.3, 0.35), (0.55, 0.1), (0.8, 0.3)], curve=1.5)
+    if tier == 4 and not mage:  # 솔잎빛 단을 금단 위에 넓게 댄다
+        hem_line(skirt, LEAF[2], 4)
     b.put(hem_line(pattern(skirt, who, tier, P), st["hem"], 1 if tier == 2 and mage else 2), edge)
     t = tube([add(N, (0, 1)), P], [7.0, 5.4], ramp, flat=True)
-    b.put(t, edge)
+    b.put(pattern(t, who, tier, N, 3) if tier == 4 else t, edge)
     clip_line(b.cv, [add(N, (5, 1)), add(P, (0, -3))], st["collar"], 2 if mage else 3)
     clip_line(b.cv, [add(N, (-2, 1)), add(N, (2, 7))], st["collar"], 2)
     b.put(tube([add(P, (-5, -1)), add(P, (5, -1))], [1.8, 1.8], st["sash"]), edge)
@@ -699,15 +968,25 @@ def draw_robe(p: Pose, who: str, tier: int, i: int) -> Cv:
         lean = {3: -25, 4: 10, 5: 20}.get(i, 0)
         feather(b, add(root, (0, 1)), 218 + lean, 178 + lean, 13)
         feather(b, add(root, (2, -1)), 256 + lean, 208 + lean, 16)
+    if not mage and tier == 4:
+        dx, dy = {3: (-2, 2), 5: (-1, 3)}.get(i, (0, 0))
+        root = add(N, (-6, -14))
+        b.put(sprig(root, [((-10 + dx, 0 + dy), 4.6), ((-7 + dx, -8 + dy), 4.9)]))
+        b.put(stamp([".3.", "232", "121", ".1."], digits(DIRT), root[0] - 5 + dx, root[1] - 2 + dy))
     head(b, who, tier, p)
     sn = add(N, (-5, 6))
     e, h = joint(sn, p["near"], 8.5, 8.5, p.get("nbend", 1))
     sl = sleeve(sn, e, h, ramp, p.get("ndrop", 7), p.get("nsway", -1))
-    b.put(hem_line(pattern(sl, who, tier, sn, 1), st["hem"]), edge)
+    pattern(sl, who, tier, sn, 1)
+    if tier == 4:
+        cuff(sl, e, h, ramp, st["cuff"])
+    b.put(hem_line(sl, st["hem"]), edge)
     b.put(shoulder(who, tier, sn), edge)
     b.put(tool(h))
     b.put(hand(who, h, 2.2))
     cv = b.done()
+    if mage and tier == 4:
+        return embers(swap_edge(cv, FOXFIRE[2:], FOXFIRE[1]), p["top"], p["butt"], i, BLOB, INK_DROPS)
     return embers(cv, p["top"], p["butt"], i) if mage and tier == 3 else cv
 
 
@@ -716,6 +995,8 @@ SHOULDER = {
     ("mage", 3): (["z.........", "Zz..22....", ".Zz32222..", ".zZ2222211", "..zZZ22111", ".2..zZZzyy", ".2.21.1.1.", ".1.1..1..."], {"3": RED[3], "2": RED[2], "1": RED[1]}),
     ("taoist", 2): (["..3332...", ".333322..", "33332222.", "333222221", "wWwwwwwvv", ".........",], {"3": TEAL[1], "2": TEAL[0], "1": TEAL[0], "w": IVORY[2], "W": IVORY[3], "v": IVORY[1]}),
     ("taoist", 3): (["..www....", ".wwwwww..", "wwwwwwwi.", "bwwbwwbib", "zbbzbbzby", ".z..z..y."], {"w": WHITE, "i": IVORY[2], "b": BLUE[4]}),
+    ("mage", 4): (["...ww.....", ".wwwwww...", "wwwwwwwi..", "wwwwwwwii.", "zZZzZZzzy.", ".z.z.z.z.."], {"w": IVORY[3], "i": PAPER[2]}),
+    ("taoist", 4): (["...434....", ".4343432..", "434343232.", "3432323221", "3Z32z32z21", ".3.2.2.1.."], digits(LEAF)),
 }
 
 
@@ -731,6 +1012,8 @@ def ko_robe(who: str, tier: int) -> Cv:
     ramp, edge = st["ramp"], st["edge"]
     if not mage:
         b.put(tube([(20, 57), (10, 58), (3, 57)], [1.6, 1.6, 1.3], st["ribbon"]))
+        if tier == 4:
+            b.put(sprig((9, 44), [((4, -8), 4.8)]))
     b.put(lie_boot(52, 46, hb.DARK_SHOE))
     b.put(lie_boot(54, 49, hb.DARK_SHOE))
 
@@ -744,8 +1027,11 @@ def ko_robe(who: str, tier: int) -> Cv:
     clip_line(b.cv, [(24, 49), (33, 53)], st["collar"], 2)
     b.put(tube([(36, 49), (36, 59)], [1.5, 1.5], st["sash"]), edge)
     b.put(lie_head(who, tier, 4, 38))
-    b.put(sleeve((27, 54), (32, 56), (40, 57), ramp, 0, 0), edge)
-    if mage:
+    sl = sleeve((27, 54), (32, 56), (40, 57), ramp, 0, 0)
+    b.put(cuff(sl, (32, 56), (40, 57), ramp, st["cuff"]) if tier == 4 else sl, edge)
+    if mage and tier == 4:
+        b.put(brush((54, 56), (24, 58)))
+    elif mage:
         b.put(staff((55, 55), (24, 58), False, tier))
     else:
         b.put(whisk((43, 57), 0, [(55, 57), (61, 58)], 1.0, tier))
@@ -846,16 +1132,17 @@ SPIKE_F = ["..4..", "..3..", ".zZz.", "BCDBB", "BCCBA", ".BBA."]
 SWAY = {0: 0, 1: 1, 2: -1}
 
 
-def long_skirt(cv: Cv, d: int) -> Cv:
-    """두정갑 자락을 무릎까지 늘인다. 앞은 트여 있다"""
+def long_skirt(cv: Cv, d: int, wool: Sequence[str] = STEEL[1:4], edge: Sequence[str] = BLUE[1:3], y: int = 37) -> Cv:
+    """두정갑 자락을 무릎까지 늘인다. 앞은 트여 있다. y는 원래 자락이 끝나는 높이"""
     out = Cv(N, N)
+    d += y - 37
     out.im.paste(cv.im.crop((0, 0, N, 37 + d)), (0, 0))
     box = out.im.getbbox()
     a, b = box[0] + 1, box[2] - 1
     m = (a + b) // 2
     for x0, x1 in ((a, m), (m + 1, b)):
-        out.rect(x0, 37 + d, x1 - x0, 2, STEEL[2]).rect(x0, 39 + d, x1 - x0, 1, BLUE[2])
-    out.rect(a, 37 + d, 2, 2, STEEL[3]).rect(b - 3, 37 + d, 3, 2, STEEL[1]).rect(m + 1, 39 + d, b - m - 1, 1, BLUE[1])
+        out.rect(x0, 37 + d, x1 - x0, 2, wool[1]).rect(x0, 39 + d, x1 - x0, 1, edge[1])
+    out.rect(a, 37 + d, 2, 2, wool[2]).rect(b - 3, 37 + d, 3, 2, wool[0]).rect(m + 1, 39 + d, b - m - 1, 1, edge[0])
     return out.outline()
 
 
@@ -1121,10 +1408,245 @@ def field_staff(cv: Cv, tier: int) -> Cv:
     return out
 
 
+# ---------------------------------------------------------------- 지도용 설빔
+
+SANGMO_F = [
+    "...jUUj...",
+    "..jUjjjj..",
+    ".jUjjijjj.",
+    ".UjjijjiI.",
+    "jUjijjijiI",
+    "ji.jjjiiIi",
+    "j...zZ..Ii",
+    "...zZzy...",
+]
+FUR_F = ["vwwwwwwwwwwwv", "wwvwwvwwwvwwv", ".vvwvvwvvwvv."]
+HELM_GEM = ["..Z..", ".ZRZ.", "ZRWRz", ".zRz.", "..z.."]
+YUGEON_F = ["....43...", "...4433..", "..443332.", ".4433322.", ".4333322.", "443333222", "ZZZzZzzyy"]
+YUGEON_S = [".......43", ".....4433", "...443332", "..4433322", ".44333322", "443333222", "ZZZzZzzyy"]
+CROWN_F = [".....Z.....", "Z..Z.Z.Z..Z", "Zz.ZzRzZ.zy", ".zZzzZzzzy.", "gGGGGGGgggg", "zZZZZZzzzyy"]
+CROWN_S = ["....Z....", "Z.Z.Z.Z.Z", "ZzZzRzZzy", ".zZzZzzy.", "gGGGGgggg", "zZZZZzzyy"]
+BLACK = {"4": HAIR[2], "3": HAIR[1], "2": HAIR[0]}
+FLECK = [(["ss", ".s"], RED[2]), (["s.", "ss"], BLUE[2]), (["ss", "s."], TEAL[1]), ([".s", "ss"], BRASS[2]), (["s.", ".s"], HAIR[0])]
+
+
+def small_saek(path: Sequence[Pt], w: float, d: int, phase: int = 0) -> Cv:
+    """지도용 색동 띠. d만큼 몸과 함께 내려간다"""
+    return small(saek(smooth([(x, y + d) for x, y in path], 5), w, 2.0, phase=phase))
+
+
+def fleck(cv: Cv, keep: Sequence[str], seed: int) -> Cv:
+    """도포에 튄 먹물. 띠와 외곽선에는 묻지 않는다"""
+    p = cv.im.load()
+    stay = {rgba(c) for c in (INK, *keep)}
+    for r in range(4):
+        for c in range(5):
+            rows, tint = FLECK[(r * 2 + c + seed) % len(FLECK)]
+            for j, row in enumerate(rows):
+                for i, ch in enumerate(row):
+                    x, y = 11 + c * 6 + (r % 2) * 3 + i, 26 + r * 4 + j
+                    if ch == "s" and p[x, y][3] and p[x, y] not in stay:
+                        p[x, y] = rgba(tint)
+    return cv
+
+
+def gala_warrior(view: str, f: int) -> Edit:
+    d = 0 if f == STAND else 1
+    k = SWAY[f]
+    gold = [BRASS[0], BRASS[0], BRASS[1], BRASS[2], BRASS[3]]
+    wool = ramp_map(LACQ, [RED[1], RED[2], RED[2], RED[2], RED[2]])
+    plate = {**ramp_map(BRASS, [RED[0], RED[1], RED[1], RED[2]]), **ramp_map(STEEL, gold)}
+
+    def edit(ls: list[tuple[str, Cv]]) -> list[tuple[str, Cv]]:
+        out: list[tuple[str, Cv]] = []
+        for role, cv in ls:
+            if role in ("torso", "skirt"):
+                cv = dot_studs(cv.recolor(wool), BRASS[3], 22 + d)
+                if role == "skirt":
+                    cv = long_skirt(cv, d, RED[1:3] + [RED[2]], BRASS[1:3])
+            elif role == "arm":
+                cv = cv.recolor({**ramp_map(STEEL, gold), **ramp_map(LACQ, [RED[0], RED[0], RED[0], RED[1], RED[2]])})
+            elif role == "belt":
+                cv = dye(cv, BRASS, lambda x, _y: (x - 18) // 3)
+            elif role == "pad":
+                cv = cv.recolor({**plate, **ramp_map(STEEL, [BRASS[0], BRASS[1], BRASS[2], BRASS[3], BRASS[3]])})
+            elif role == "head":
+                cv = cv.recolor(plate)
+            elif role == "leg":
+                cv = cv.recolor(ramp_map(DIRT[0:4], [BLUE[0], BLUE[1]] * 2))
+            elif role == "hilt":
+                cv = cv.recolor(ramp_map(DIRT[0:4], RED))
+            elif role == "tuft":  # 머리 바로 아래에 털 깃을 두른다
+                if view == "right":
+                    cv = piece([r[1:-1] for r in FUR_F], 18, 23 + d, {"w": WHITE, "v": IVORY[2]})
+                else:
+                    cv = piece(FUR_F, 18, 23 + d, {"w": WHITE, "v": IVORY[2]})
+                role = "fur_collar"
+            out.append((role, cv))
+        out.append(("sangmo", piece(SANGMO_F, 19, 1 + d, {**M_BRASS, "U": RED[3], "j": RED[2], "i": RED[1], "I": RED[0]})))
+        if view != "up":
+            out.append(("gem", piece(HELM_GEM, 22 if view == "down" else 25, 10 + d, {**M_BRASS, "R": RED[2], "W": WHITE}, None)))
+        roles = [r for r, _ in out]
+        if view == "down":
+            out.insert(roles.index("belt") + 1, ("sash", small_saek([(27, 32), (28, 36), (28 + k, 39)], 1.6, d, 3)))
+            out.insert(0, ("sash", small_saek([(17, 31), (12, 34), (11 - k, 39)], 2.2, d)))
+        elif view == "up":
+            at = roles.index("fur")
+            for path, phase in (([(24, 32), (30, 34), (33 - k, 39)], 3), ([(24, 32), (18, 34), (14 - k, 39)], 0)):
+                out.insert(at, ("sash", small_saek(path, 2.0, d, phase)))
+        else:
+            tail = [(23, 4 + d), (17 - k, 4.5 + d), (13 - k, 8 + d), (12 - k * 2, 14 + d)]
+            out.insert(len(out) - 2, ("tail", small(tube(smooth(tail, 4), [2.4 - 1.5 * i / 12 for i in range(13)], RED[1:4]))))
+            out.insert(1, ("sash", small_saek([(19, 32), (13, 35), (10 - k, 39)], 2.0, d, 3)))
+            out.insert(2, ("sash", small_saek([(19, 31), (12, 31), (6 - k, 35)], 2.2, d)))
+        return out
+
+    return edit
+
+
+def gala_rogue(view: str, f: int) -> Edit:
+    d = 0 if f == STAND else 1
+    k = SWAY[f]
+
+    def edit(ls: list[tuple[str, Cv]]) -> list[tuple[str, Cv]]:
+        out: list[tuple[str, Cv]] = []
+        for role, cv in ls:
+            if role in ("torso", "arm"):
+                cv = cv.recolor({**ramp_map(HAIR, [NIGHT[1], NIGHT[2], NIGHT[3], NIGHT[3]]), **ramp_map(IVORY, RED if role == "torso" else BRASS)})
+                if role == "torso":
+                    cv = long_skirt(cv, d, NIGHT[1:4], BRASS[1:3], 35 if view != "right" else 36)
+            elif role in ("head", "knot"):
+                cv = cv.recolor(ramp_map(BLUE, [INK, HAIR[0], HAIR[1], HAIR[2], HAIR[2]]))
+            elif role == "scarf":
+                cv = dye(cv, BLUE[0:3], lambda x, _y: (x - 17) // 3)
+            elif role == "tail":
+                cv = dye(cv, BLUE[0:3], lambda _x, y: (y - 23) // 2)
+            elif role == "dagger":
+                cv = cv.recolor(ramp_map(BRASS, [BRASS[2], BRASS[2], BRASS[3], BRASS[3]]))
+            out.append((role, cv))
+        if view != "up":
+            x = 19 if view == "down" else 21
+            out.append(("plate", piece(["zZZZzzzzzyy"], x - 1, 15 + d, M_BRASS, None)))
+            out.append(("gem", piece(["..Z..", ".zZz.", "zZRZz", "..R.."], x + 2 if view == "down" else x + 5, 13 + d, {**M_BRASS, "R": RED[2]}, None)))
+        flows = {"down": [[(30, 25), (35, 27), (37 + k, 32), (39 + k, 37)]],
+                 "up": [[(25, 26), (29 + k, 32), (32 + k, 39)], [(22, 26), (19 - k, 31), (15 - k, 37)]],
+                 "right": [[(20, 25), (14, 23), (9, 26 - k), (5, 24 + k)], [(19, 27), (14, 29), (9, 34 + k)]]}[view]
+        at = len(out) if view == "up" else 1
+        for q, path in enumerate(flows):
+            out.insert(at, ("tail2", small_saek(path, 2.0, d, q * 3)))
+        return out
+
+    return edit
+
+
+def gala_robe(who: str, view: str, f: int) -> Edit:
+    d = 0 if f == STAND else 1
+    k = SWAY[f]
+    mage = who == "mage"
+    st = ROBE_WEAR[who, 4]
+    if mage:
+        fabric = {**ramp_map(PURPLE[0:4], [PAPER[1], PAPER[2], PAPER[3], IVORY[3]]), **ramp_map(BRASS, [RED[0], RED[1], RED[2], RED[2]])}
+        silk_ramp = [PAPER[2], PAPER[3], IVORY[3], WHITE]
+    else:
+        fabric = {**ramp_map(IVORY, [STEEL[3], STEEL[4], WHITE, WHITE]), **ramp_map(TEAL, [LEAF[1], LEAF[2], LEAF[3], LEAF[4]]), HAIR[0]: LEAF[2]}
+        silk_ramp = [STEEL[3], STEEL[4], WHITE, WHITE]
+
+    def robe(role: str, cv: Cv, seed: int) -> Cv:
+        cv = cv.recolor(fabric)
+        if mage:
+            fleck(cv, [*RED, *HAIR], seed)
+        if role == "sleeve":  # 소맷부리 쪽 줄에만 색동을 댄다
+            y0 = cv.im.getbbox()[1] + 4
+            dye(cv, silk_ramp, lambda _x, y: (0, 0, 1, 2, 3, 3)[y - y0] if y >= y0 else None)
+        elif not mage:
+            hem_line(cv, LEAF[2], 3, True)
+        return hem_line(cv, st["hem"], 1, True)
+
+    def edit(ls: list[tuple[str, Cv]]) -> list[tuple[str, Cv]]:
+        out: list[tuple[str, Cv]] = []
+        for j, (role, cv) in enumerate(ls):
+            if role in ("body", "sleeve"):
+                cv = robe(role, cv, j)
+            elif role == "shoe" and mage:
+                cv = cv.recolor(ramp_map(RED[0:2], HAIR[0:2]))
+            elif role == "staff":
+                cv = field_brush(cv)
+            elif role == "whisk":
+                cv = cv.recolor({**ramp_map(TEAL, RED), **ramp_map(DIRT[0:4], BRASS)})
+            out.append((role, cv))
+        rows = [".www.", "wwwwi", "zZzZz"] if mage else [".343.", "43432", "3Z3Z2"]
+        lg = {**M_BRASS, **digits(LEAF), "w": IVORY[3], "i": PAPER[2]}
+        put = [("epaulet", piece(rows, 22 if view == "right" else 16, 24 + d, lg))]
+        if view != "right":
+            put.append(("epaulet", piece([r[::-1] for r in rows], 28, 24 + d, lg)))
+        last = max(i for i, (r, _) in enumerate(out) if r == "sleeve")
+        out[last + 1:last + 1] = put
+        # 등 뒤로 끌리는 자락
+        a, b = ([(17, 25), (13, 33), (11 + k, 42)], [(31, 25), (35, 33), (37 + k, 42)]) if view != "right" else ([(17, 26), (13 - k, 34), (9 - k, 42)], [(25, 26), (24, 34), (22, 42)])
+        train = cloth([(x, y + (d if y < 42 else 0)) for x, y in a], [(x, y + (d if y < 42 else 0)) for x, y in b], silk_ramp[0:3], waves=2, trim=BRASS[2], size=N)
+        train = fleck(train, [BRASS[2]], 2) if mage else hem_line(hem_line(train, LEAF[2], 4), BRASS[2], 2)
+        at = 0 if view != "up" else [r for r, _ in out].index("epaulet") + 2
+        out.insert(at, ("train", train.outline()))
+        if view == "up":  # 소매가 자락에 가리므로 등에 색동 띠를 늘어뜨린다
+            out.insert(at + 1, ("loop", small(saek(smooth([(17, 26 + d), (24, 31 + d), (31, 26 + d)], 6), 1.5, 2.0, end=False))))
+        (dress_mage if mage else dress_taoist)(out, view, f, d, k)
+        return out
+
+    return edit
+
+
+def dress_mage(out: list[tuple[str, Cv]], view: str, f: int, d: int, k: int) -> None:
+    """유건과 그 끈, 붓 둘레의 먹물 방울"""
+    side = view == "right"
+    out.append(("cap", piece(YUGEON_S if side else YUGEON_F, 20, 3 + d, {**M_BRASS, **BLACK})))
+    ties = {"down": [], "up": [[(23, 10), (22, 13), (20 - k, 16)], [(25, 10), (26, 13), (27 - k, 17)]], "right": [[(18, 10), (14, 13), (12 - k, 19)], [(18, 11), (15, 15), (15 - k, 21)]]}[view]
+    for path in ties:
+        out.insert(len(out) if view == "up" else 0, ("tie", small(band(smooth([(x, y + d) for x, y in path], 4), 0.9, HAIR[0:3], 1.2))))
+    sx = {"down": 13, "up": 35, "right": 35 + (1 if f == 1 else 0)}[view]
+    at = {"down": ((-6, 1), (4, -8), (-5, 11)), "up": ((7, 0), (-4, -8), (6, 11)), "right": ((7, 0), (5, -8), (6, 11))}[view]
+    for q, (x, y) in enumerate(at):
+        yy = max(y + 11 + d + (k if q % 2 else -k), 2)
+        out.append(("drop", piece(["232", "342", "121"], sx + x - 1, yy, digits(INK_DROPS[q]), INK_DROPS[q][0])))
+
+
+def dress_taoist(out: list[tuple[str, Cv]], view: str, f: int, d: int, k: int) -> None:
+    """솔가지를 꽂은 금관과 솔잎빛 비단 띠"""
+    side = view == "right"
+    root, flip = ((31, 14 + d), 1) if view == "down" else ((17, 14 + d), -1)
+    tufts = [((7 * flip, 0), 3.7), ((4 * flip, -7), 4.0)]
+    out.insert(0, ("pine", small(sprig(root, tufts))))
+    out.insert(1, ("cone", piece(["32", "21"], root[0] + (2 if flip > 0 else -4), root[1] - 1, digits(DIRT))))
+    out.append(("crown", piece(CROWN_S if side else CROWN_F, 21 if side else 19, 8 + d, {**M_BRASS, "R": RED[2], "G": LEAF[3], "g": LEAF[2]})))
+    paths = {"down": [[(16, 26), (10, 30), (11 + k, 37), (8 + k, 41)], [(32, 26), (38, 30), (36 + k, 37), (39 + k, 41)]],
+             "up": [[(18, 27), (12, 31), (13 + k, 40)], [(30, 27), (36, 31), (35 + k, 40)]],
+             "right": [[(20, 26), (13, 28), (10 - k, 34), (6 - k, 37)]]}[view]
+    for path in paths:
+        out.insert(0, ("silk", small(band(smooth([(x, y + d) for x, y in path], 5), 1.5, LEAF[2:5], 1.1, BRASS[1:]))))
+
+
+def field_brush(cv: Cv) -> Cv:
+    """지팡이 층을 같은 자리의 큰 붓으로 바꾼다"""
+    x0, y0, x1, y1 = cv.im.getbbox()
+    rows = ["..c..", ".bBc.", ".kkn.", "kkkkn", "WWwwv", "WWwwv", "WWwvv", ".Wwv.", ".Zzy.", ".zzy."]
+    shaft = ".hlm."
+    lg = {**M_BRASS, "c": FOXFIRE[3], "B": FOXFIRE[2], "b": FOXFIRE[2], "k": HAIR[0], "n": NIGHT[2], "W": WHITE, "w": IVORY[3], "v": IVORY[1], "h": LACQ[3], "l": LACQ[1], "m": LACQ[0]}
+    body = [*rows, *[shaft] * (y1 - y0 - 2 - len(rows))]
+    for i in (18, 19, len(body) - 4, len(body) - 3):
+        body[i] = ".Zzy."
+    return swap_edge(piece(body, x0 + 2, y0 + 1, lg), FOXFIRE[2:], FOXFIRE[1])
+
+
+def gala(who: str, view: str, f: int) -> Edit:
+    return gala_warrior(view, f) if who == "warrior" else gala_rogue(view, f) if who == "rogue" else gala_robe(who, view, f)
+
+
 def field(tier: int) -> list[list[Cv]]:
     rows = []
     for name, _ in hf.ROWS:
         who, view = name.split("_")
+        if tier == 4:
+            rows.append([redraw(name, f, gala(who, view, f)) for f in range(3)])
+            continue
         make = {"warrior": wear_warrior, "rogue": wear_rogue}.get(who)
         rows.append([redraw(name, f, make(tier, view, f) if make else wear_robe(who, tier, view, f)) for f in range(3)])
     return rows
@@ -1302,7 +1824,7 @@ def audit(im: Image.Image, name: str, fw: int, fh: int, cols: int, rows: int, fo
 
 
 def main() -> None:
-    for tier in (2, 3):
+    for tier in (2, 3, 4):
         im = sheet(battle(tier), FW, FH)
         audit(im, f"heroes_battle{tier}", FW, FH, 8, 4, GROUND + 2, [FOXFIRE[1]])
         save(im, f"heroes_battle{tier}.png")

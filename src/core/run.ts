@@ -18,7 +18,7 @@ import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
 import { makeField, walkable, type Field, type MobGroup } from './field';
 import { gearGain, gearStep, isHeirloom, priceOf, rollGear, stepAt, stepOf, type GearSource } from './loot';
-import { buildFlag, equip, heedFlag, keepShare, knownSkills, makeHero, planOf, spiritFlag, spiritsOf, statsOf, suggest, writeBack } from './party';
+import { buildFlag, equip, heedFlag, keepShare, knownSkills, makeHero, outfit, spiritFlag, spiritsOf, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { shutRoads } from './room';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
@@ -709,7 +709,7 @@ export function followPlans(run: Run): void {
 export function takeBuild(run: Run, h: Hero, i: number): void {
   BUILDS[h.cls].forEach((_, n) => lowerFlag(run, buildFlag(h.cls, n)));
   if (i > 0) raiseFlag(run, buildFlag(h.cls, i));
-  h.slots = planOf(h.cls, h.level, i);
+  h.slots = outfit(h, i);
   h.picked = false;
 }
 

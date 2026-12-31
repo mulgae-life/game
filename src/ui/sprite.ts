@@ -1,5 +1,5 @@
 import { ATLAS, assetUrl, bossSheet, costume, HERO_ROW, MOB_POSES, mobSheet, POSE } from '../assets';
-import type { BossId, ClassId, MobId, Rank } from '../core/types';
+import type { BossId, ClassId, Dress, MobId } from '../core/types';
 import { CLASS_IDS } from '../data/classes';
 import { KING_IDS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
@@ -9,12 +9,12 @@ import type { Room } from '../scale';
 import { cutOut, el } from './dom';
 
 /** 전투 그림을 창 안에 세운다 */
-export function heroSprite(cls: ClassId, pose: keyof typeof POSE, rank: Rank = 0): HTMLElement {
+export function heroSprite(cls: ClassId, pose: keyof typeof POSE, rank: Dress = 0): HTMLElement {
   return el('i', { class: 'hero-sprite', style: { '--row': String(HERO_ROW[cls]), '--col': String(POSE[pose]), 'background-image': `url(${assetUrl(`${costume('heroes_battle', rank)}.png`)})` }, attrs: { 'aria-hidden': 'true' } });
 }
 
 /** 파티 칸에 넣는 작은 얼굴 */
-export function face(cls: ClassId, rank: Rank = 0): HTMLElement {
+export function face(cls: ClassId, rank: Dress = 0): HTMLElement {
   return el('i', { class: 'face', style: { '--row': String(HERO_ROW[cls]), 'background-image': `url(${assetUrl(`${costume('heroes_field', rank)}.png`)})` }, attrs: { 'aria-hidden': 'true' } });
 }
 
@@ -54,7 +54,7 @@ export function portrait(mob: MobId, known: boolean, room?: Room): HTMLElement {
 }
 
 /** 네 직업의 큰 얼굴은 승급한 옷마다 한 장씩 있다 */
-const bustUrl = (who: Exclude<Speaker, 'me'>, rank: Rank): string => assetUrl(`face_${who}${rank > 0 ? rank + 1 : ''}.png`);
+const bustUrl = (who: Exclude<Speaker, 'me'>, rank: Dress): string => assetUrl(`face_${who}${rank > 0 ? rank + 1 : ''}.png`);
 
 /** 창과 대화에서 처음 쓰는 그림이 빈 칸으로 보이지 않게 미리 받아 붙들어 둔다 */
 const kept = new Map<string, HTMLImageElement>();
@@ -75,7 +75,7 @@ export function warmPictures(): void {
 }
 
 /** 대화에 나오는 큰 얼굴. 없는 표정이면 첫 표정을 쓴다 */
-export function bust(who: Exclude<Speaker, 'me'>, mood = '', rank: Rank = 0): HTMLElement {
+export function bust(who: Exclude<Speaker, 'me'>, mood = '', rank: Dress = 0): HTMLElement {
   const moods = ATLAS.faces[who];
   if (!moods) throw new Error(`얼굴 그림이 없습니다: ${who}`);
   const col = Math.max(0, moods.indexOf(mood));

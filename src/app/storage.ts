@@ -1,8 +1,9 @@
+import { risen, slotsOf } from '../core/party';
 import { ALONG, SAVE_VERSION, type Run } from '../core/run';
-import type { MobId } from '../core/types';
+import type { Hero, MobId } from '../core/types';
 import { BESTIARY_IDS } from '../data/bestiary';
 import { FIRST, followable } from '../data/buddies';
-import { CLASS_IDS, SLOTS } from '../data/classes';
+import { CLASS_IDS, CLASSES } from '../data/classes';
 import { DIFFICULTY_IDS } from '../data/difficulty';
 import { ALL_FLOORS, FLOORS } from '../data/floors';
 import { CHARMS } from '../data/gear';
@@ -41,7 +42,8 @@ const gear = (x: unknown): boolean => obj(x) && num(x.price) && num(x.atk) && wi
 function hero(h: unknown): boolean {
   if (!obj(h) || !within(h.cls, CLASS_IDS) || typeof h.uid !== 'string' || typeof h.name !== 'string') return false;
   if (!num(h.level) || !num(h.exp) || !num(h.hp) || !num(h.mp) || !obj(h.mastery) || !allNums(h.forge) || ![0, 1, 2].includes(h.rank as number)) return false;
-  if (!texts(h.slots) || h.slots.length < 1 || h.slots.length > SLOTS || !h.slots.every((s) => SKILLS[s as keyof typeof SKILLS]?.cls === h.cls)) return false;
+  if (!texts(h.slots) || h.slots.length < 1 || h.slots.length > slotsOf(h as unknown as Hero) || !h.slots.every((s) => SKILLS[s as keyof typeof SKILLS]?.cls === h.cls)) return false;
+  if (h.slots.includes(CLASSES[(h as unknown as Hero).cls].rise.skill) && !risen(h as unknown as Hero)) return false;
   if (h.charm !== null && !within(h.charm, Object.keys(CHARMS))) return false;
   return [h.weapon, h.armor].every((g) => g === null || (gear(g) && (g as { cls: unknown }).cls === h.cls));
 }

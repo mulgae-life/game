@@ -143,7 +143,7 @@ describe('설명서의 글', () => {
   });
 
   it('방어를 무시하는 기술을 모두 적는다', () => {
-    const text = leaf('fight/round', reader(null)).split('방어를 무시한다').at(-1)!;
+    const text = leaf('fight/round', reader({ ...newRun('warrior', 3), loop: 1 })).split('방어를 무시한다').at(-1)!;
     for (const s of Object.values(SKILLS)) expect(text.includes(s.name), s.name).toBe(s.blow?.raw === true);
   });
 
@@ -233,6 +233,15 @@ describe('아직 모르는 것', () => {
       expect(hidden.filter((id) => all.includes(MOBS[REGIONS[id].boss].name))).toEqual([]);
       expect(Object.values(CHARMS).filter((c) => all.includes(c.name))).toEqual([]);
     }
+  });
+
+  it('새해의 승급에서 배우는 기술은 결말을 본 사람에게만 적는다', () => {
+    const late = CLASS_IDS.flatMap((c) => [CLASSES[c].rise.name, SKILLS[CLASSES[c].rise.skill].name]);
+    const seen = (r: Reader): string[] => { const all = said(book(r)).join('\n'); return late.filter((name) => all.includes(name)); };
+    const run = newRun('warrior', 3);
+    expect(seen(reader(null))).toEqual([]);
+    expect(seen(reader(run))).toEqual([]);
+    expect(seen(reader({ ...run, loop: 1 }))).toEqual(late);
   });
 
   it('만나 본 몹만 풀어 쓴다', () => {

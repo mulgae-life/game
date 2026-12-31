@@ -69,9 +69,9 @@ export function brew(u: Unit, skill: MobSkillId, target: string | undefined, tex
   u.tell = { text, tone: 'info', target };
 }
 
-/** 왕의 규칙이 한 사람을 기술로 직접 때린다. 먹물로 지웠으면 다치지 않는다 */
+/** 왕의 규칙이 한 사람을 기술로 직접 때린다. 먹물로 지웠거나, 앞사람을 때리다가 왕이 쓰러졌으면 다치지 않는다 */
 export const smite = (b: Battle, ev: BattleEvent[], u: Unit, to: Unit, skill: MobSkillId, how: Partial<Hit> = {}): number =>
-  blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * powerOf(u, skill), { kind: 'skill', ...how });
+  u.hp <= 0 || blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * powerOf(u, skill), { kind: 'skill', ...how });
 
 /** 모은 기를 한 사람에게 터뜨린다. braced는 수비하거나 무적이라 받아 냈는지, erased는 먹물로 지웠는지다. 겨눌 사람이 없으면 null */
 export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want, sure }: { want?: string; sure?: boolean }): { to: Unit; braced: boolean; erased: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {

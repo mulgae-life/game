@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from faces_kit import (INK, HAIR, STEEL, BRASS, BLUE, PURPLE, NIGHT, VOID, DIRT, IVORY, ROSE, RED, WHITE, YY, XX, Lay, Pts, Rows,
-                       NOD, along, shade, brows)
+                       NOD, along, dye, shade, brows)
 from pix import PAL
 
 FUR = PAL["rock"]
@@ -162,11 +162,13 @@ ROG_EARS: dict[str, tuple[Ear, Ear, float]] = {
 }
 
 
+WRAP = PURPLE[1:5]  # 4벌의 목도리를 물들이기 전의 색
 # hood와 mask는 그늘·바탕·밝음·윤기, coat는 그늘·바탕·밝음, strap은 어깨끈
 ROG_WEAR = {
     1: dict(hood=BLUE[0:4], mask=BLUE[0:4], coat=HAIR[0:3], strap=[DIRT[1], DIRT[3]]),
     2: dict(hood=NIGHT[1:5], mask=BLUE[1:5], coat=NIGHT[1:4], strap=[STEEL[1], STEEL[3]]),
     3: dict(hood=[VOID[1], PURPLE[0], PURPLE[1], PURPLE[2]], mask=PURPLE[1:5], coat=[VOID[1], PURPLE[0], PURPLE[1]], strap=[PURPLE[2], PURPLE[3]]),
+    4: dict(hood=[INK, HAIR[0], HAIR[1], HAIR[2]], mask=NIGHT[1:5], coat=NIGHT[1:4], strap=[NIGHT[1], NIGHT[1]]),
 }
 
 
@@ -189,6 +191,15 @@ def rogue_cloak() -> Lay:
         c.blob(pts, base)
         c.band([(x, y + 1.6) for x, y, *_ in pts[:4]], [0.9, 0.9, 0.9, 0.9], lit, c.on)
     c.band([(24, 62.8), (14, 64), (8, 70)], [0.4, 0.6, 0.4], PURPLE[3], c.on)
+    return c.rim()
+
+
+def festal_hem() -> Lay:
+    """4벌: 짧은 두루마기의 어깨선을 따라 두른 금단"""
+    c = Lay()
+    for pts, dark in (([(20, 60), (13, 65), (9, 71), (8, 78)], False), ([(52, 60), (60, 64), (64, 70), (65, 78)], True)):
+        c.band(pts, [1.6] * 4, BRASS[1 if dark else 2])
+        c.band([(x - 0.8, y - 0.4) for x, y in pts], [0.6] * 4, BRASS[2 if dark else 3], c.on)
     return c.rim()
 
 
@@ -229,6 +240,38 @@ def brow_star() -> Lay:
         ".....p.....",
     ], {"e": PURPLE[4], "p": PURPLE[3], "W": WHITE})
     return p.put(star.rim())
+
+
+def brow_coin() -> Lay:
+    """4벌: 두건을 두른 금줄과 이마의 엽전"""
+    p = Lay()
+    p.band([(17, 17.6), (28, 20.4), (40, 21), (50, 20), (58, 17.4)], [1.2] * 5, BRASS[2])
+    p.band([(17, 17), (28, 19.8), (38, 20.2)], [0.5, 0.6, 0.4], BRASS[3], p.on)
+    p.band([(44, 21.4), (50, 20.8), (58, 18.2)], [0.5, 0.6, 0.6], BRASS[1], p.on)
+    p.rim()
+    coin = Lay().map(35, 13, [
+        "...ZZZZz...",
+        ".ZZZzxzzyy.",
+        ".ZzzzxzzzY.",
+        "ZZzyyyyyzzy",
+        "ZzzykkkZzzy",
+        "ZxxykkkZxxy",
+        "ZzzykkkZzzy",
+        "zzzyZZZZzyx",
+        ".zzzzxzzyy.",
+        ".yyzzxzyyx.",
+        "...yyyxx...",
+    ], {"Z": BRASS[3], "z": BRASS[2], "Y": BRASS[1], "y": BRASS[1], "x": BRASS[0], "k": INK})
+    return p.put(coin.rim())
+
+
+def festal_tail() -> Lay:
+    """4벌: 뒤로 길게 날리는 색동 목도리 자락"""
+    pts, w = [(26, 62), (15, 62.4), (7, 57), (8.6, 46.6), (5, 37), (10.4, 24.6)], [3, 4.6, 5, 4.6, 4.2, 0.5]
+    t = Lay().lock(pts, w, WRAP)
+    for k in (-1.4, 1.4):
+        t.band([(x + k, y + 0.6) for x, y in pts], [0.2, 0.6, 0.6, 0.6, 0.2], WRAP[0], t.on)
+    return dye(t, WRAP, along(pts, w)[1] * 8.6 + 1).rim()
 
 
 def rogue_ear(e: Ear, inner: float, hood: list[str], far: bool) -> Lay:
@@ -300,9 +343,10 @@ def rogue(mood: str, tier: int = 1) -> Lay:
     art = Lay()
     art.put(rogue_tail(mood))
     # 뒤로 날리는 목수건
-    tail = Lay()
-    tail.lock([(22, 60), (12, 55), (6, 58), (2.5, 52)], [3, 4, 3.4, 0.5], [mask[0], mask[1], mask[2], mask[3]], [0.3, 0.1])
-    tail.lock([(22, 62), (13, 61), (7, 66), (2, 64)], [3, 3.6, 3, 0.5], [mask[0], mask[0], mask[1], mask[2]], [0.3, 0.1], mask[0])
+    tail = festal_tail() if tier == 4 else Lay()
+    if tier < 4:
+        tail.lock([(22, 60), (12, 55), (6, 58), (2.5, 52)], [3, 4, 3.4, 0.5], [mask[0], mask[1], mask[2], mask[3]], [0.3, 0.1])
+        tail.lock([(22, 62), (13, 61), (7, 66), (2, 64)], [3, 3.6, 3, 0.5], [mask[0], mask[0], mask[1], mask[2]], [0.3, 0.1], mask[0])
     art.put(tail.rim())
     # 웃옷과 가죽끈
     b = Lay()
@@ -315,6 +359,8 @@ def rogue(mood: str, tier: int = 1) -> Lay:
     art.put(b.rim())
     if tier == 3:
         art.put(rogue_cloak())
+    if tier == 4:  # 두루마기 어깨의 금단
+        art.put(festal_hem())
     if tier == 2:
         art.put(rogue_pad(60, True)).put(rogue_pad(13, False))
     art.put(Lay().blob([(20, 46), (55, 46), (54, 62), (22, 62)], mask[0]).rim())
@@ -335,13 +381,15 @@ def rogue(mood: str, tier: int = 1) -> Lay:
     whiskers(f, mood)
     if not bare:
         f.put(rogue_mask(mask))
+        if tier == 4:  # 복면 윗단의 금줄
+            f.band([(20, 42), (26, 43.3), (33, 42.5), (39, 39), (43, 37.8), (47, 39), (52, 42.5), (58.6, 41.5)], [0.6] * 8, BRASS[2])
     near, far = ROG_BROWS[mood]
     brows(f, [(near, [0.7, 1.3, 1.1]), (far, [1.1, 1.2, 0.6])], FUR[0])
     # 놀라면 두건이 들썩인다
     hop = -1 if mood == "surprise" else 0
     f.put(rogue_hood(hood, mood), 0, hop)
     if tier > 1:
-        f.put(brow_plate() if tier == 2 else brow_star(), 0, hop + 1)
+        f.put({2: brow_plate, 3: brow_star, 4: brow_coin}[tier](), 0, hop + 1)
     art.put(f, 0, dy)
 
     # 목에 두른 수건. 복면을 내리면 턱 밑에 뭉친다
@@ -352,6 +400,13 @@ def rogue(mood: str, tier: int = 1) -> Lay:
     c.lock([(16, 58), (28, 63), (42, 64), (57, 59)], [3, 4.4, 4.4, 3], [mask[0], mask[1], mask[2], mask[2]], [], mask[0])
     c.band([(21, 59), (28, 60.7), (37, 61.6)], [0.3, 0.9, 0.3], mask[3], c.on)
     c.band([(26, 64.4), (36, 66), (48, 64)], [0.3, 0.8, 0.3], mask[0], c.on)
+    if tier == 4:
+        path, w = [(15, 57.6), (28, 62.6), (42, 63.6), (58, 58.4)], [3.4, 5, 5, 3.4]
+        wrap = Lay().lock(path, w, WRAP, [], WRAP[0])
+        wrap.band([(20, 58.4), (29, 60.4), (38, 61)], [0.3, 0.8, 0.3], WRAP[3], wrap.on)
+        wrap.band([(24, 63.6), (35, 66), (48, 63.6)], [0.3, 0.8, 0.3], WRAP[0], wrap.on)
+        wrap.band([(40, 61.6), (49, 61), (56, 58)], [0.3, 0.7, 0.3], WRAP[0], wrap.on)
+        c.put(dye(wrap, WRAP, along(path, w)[1] * 8.6 + 1.3).rim())
     if tier == 3:  # 수건을 여민 별 단추
         c.put(Lay().map(39, 61, ["..e..", ".eWp.", "eWWWp", ".pWp.", "..p.."], {"e": PURPLE[4], "p": PURPLE[3], "W": WHITE}).rim())
     art.put(c.rim())

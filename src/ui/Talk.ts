@@ -2,7 +2,7 @@ import { CLASSES } from '../data/classes';
 import { MOBS } from '../data/mobs';
 import { CLERK, NPCS } from '../data/town';
 import type { Choice, Emote, Faced, Show, Speaker, Step, Wave } from '../data/story/step';
-import type { ClassId, Rank } from '../core/types';
+import type { ClassId, Dress } from '../core/types';
 import { button, el, keycap, keyOf } from './dom';
 import { bust } from './sprite';
 
@@ -31,7 +31,7 @@ export interface TalkStage {
   /** 연출을 보여 주려고 대화 상자를 잠깐 비웠거나 다시 채웠다 */
   bare(on: boolean): void;
   /** 그 사람이 입은 옷. 승급하지 않는 사람이면 0 */
-  rankOf(who: Speaker): Rank;
+  dressOf(who: Speaker): Dress;
 }
 
 interface Hero {
@@ -105,8 +105,8 @@ export class Talk {
   }
 
   private bust(who: Speaker, me: Hero, mood?: string): HTMLElement {
-    if (who !== 'me' && who !== 'mirror') return bust(who, mood, this.stage.rankOf(who));
-    const mine = bust(me.cls, mood, this.stage.rankOf('me'));
+    if (who !== 'me' && who !== 'mirror') return bust(who, mood, this.stage.dressOf(who));
+    const mine = bust(me.cls, mood, this.stage.dressOf('me'));
     // 내 얼굴을 한 산군은 빛깔이 어딘가 다르다
     mine.classList.toggle('mirror', who === 'mirror');
     return mine;
@@ -138,7 +138,7 @@ export class Talk {
   async chat(name: string, lines: readonly string[], face: Faced | null, mood?: string): Promise<void> {
     this.skipping = false;
     this.skip.hidden = lines.length < 2;
-    for (const [i, text] of lines.entries()) await this.line('say', name, text, face ? bust(face, mood, this.stage.rankOf(face)) : null, (face && VOICE[face]) ?? ['type_mid', 1], i === 0 ? face : null);
+    for (const [i, text] of lines.entries()) await this.line('say', name, text, face ? bust(face, mood, this.stage.dressOf(face)) : null, (face && VOICE[face]) ?? ['type_mid', 1], i === 0 ? face : null);
     this.show(false);
   }
 

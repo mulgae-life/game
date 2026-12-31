@@ -115,6 +115,10 @@
 .way[aria-pressed='true'] .gear-sub {
   color: var(--hanji);
 }
+/* 그림 둘레의 빈 곳만큼 글에 자리를 내준다 */
+.way .hero-sprite {
+  margin: calc(-10 * var(--u)) calc(-10 * var(--u)) calc(-4 * var(--u)) calc(-12 * var(--u));
+}
 .way:disabled {
   background: none;
 }

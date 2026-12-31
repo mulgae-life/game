@@ -1,6 +1,6 @@
 import { EXP_PER_LEVEL } from '../core/battle';
-import { lastArt, nameByArt, rankOf, statsOf, titleOf, type Flags } from '../core/party';
-import type { ClassId, Hero, Rank, StatusId, Unit } from '../core/types';
+import { dressIn, dressOf, statsOf, titleIn, titleOf, type Flags } from '../core/party';
+import type { ClassId, Dress, Hero, StatusId, Unit } from '../core/types';
 import { statusOf } from '../data/status';
 import { button, el, icon } from './dom';
 import { face } from './sprite';
@@ -8,7 +8,7 @@ import { face } from './sprite';
 export interface Vital {
   uid: string;
   cls: ClassId;
-  rank: Rank;
+  rank: Dress;
   name: string;
   /** 승급에 따라 달라지는 직업 이름 */
   title: string;
@@ -27,13 +27,13 @@ export interface Vital {
 
 export function heroVital(h: Hero, flags: Flags): Vital {
   const s = statsOf(h);
-  return { uid: h.uid, cls: h.cls, rank: h.rank, name: h.name, title: titleOf(h, flags), level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], layers: {}, named: 0 };
+  return { uid: h.uid, cls: h.cls, rank: dressOf(h), name: h.name, title: titleOf(h, flags), level: h.level, exp: h.exp, hp: h.hp, maxHp: s.maxHp, mp: h.mp, maxMp: s.maxMp, status: [], layers: {}, named: 0 };
 }
 
 export function unitVital(u: Unit): Vital {
   const status = Object.keys(u.status) as StatusId[];
   const layers = Object.fromEntries(status.filter((s) => statusOf(s).stacks).map((s) => [s, u.mem[s] ?? 1]));
-  return { uid: u.uid, cls: u.cls!, rank: rankOf(u), name: u.name, title: nameByArt(u.cls!, lastArt(u)), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status, layers, named: u.mem.named ?? 0 };
+  return { uid: u.uid, cls: u.cls!, rank: dressIn(u), name: u.name, title: titleIn({ ...u, cls: u.cls! }), level: u.level, exp: u.exp, hp: u.hp, maxHp: u.maxHp, mp: u.mp, maxMp: u.maxMp, status, layers, named: u.mem.named ?? 0 };
 }
 
 interface Cell {

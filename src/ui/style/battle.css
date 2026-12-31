@@ -755,6 +755,9 @@
   .act-name {
     letter-spacing: -1px;
   }
+  .fight.broad .act {
+    padding: 0;
+  }
 }
 /* 싸우는 모습을 볼 때는 명령 자리에 기록을 보여 준다. 명령을 받을 때는 긴 화면에서 남는 자리에만 보인다 */
 .fight .record {
@@ -858,8 +861,9 @@
 }
 .actions {
   display: grid;
-  grid-template-columns: repeat(5, minmax(min-content, 1fr));
-  gap: calc(4 * var(--u));
+  /* 칸 수는 BattlePanel이 적는다. 결말 뒤에 승급한 사람은 기술이 하나 더 있다. 다섯 칸보다 많으면 사이와 안쪽 여백을 줄여 좁은 화면에도 담는다 */
+  grid-template-columns: repeat(var(--cells), minmax(min-content, 1fr));
+  gap: calc((9 - var(--cells)) * var(--u));
 }
 .act {
   position: relative;
@@ -870,7 +874,7 @@
   min-width: 0;
   /* 그림 하나와 이름 한 줄. 그림이 없는 칸도 높이가 같다 */
   min-height: calc(24 * var(--pic) + var(--fs-s) + 11 * var(--u));
-  padding: 0 calc(3 * var(--u));
+  padding: 0 calc((8 - var(--cells)) * var(--u));
   border: 0;
   background: linear-gradient(#5c2a1a, #32150e);
   box-shadow: inset 0 0 0 var(--u) var(--ink), inset 0 0 0 calc(2 * var(--u)) rgb(208 168 56 / 40%);
@@ -1012,6 +1016,10 @@
   .info :is(.info-sum, .info-why) {
     margin-left: 0;
   }
+  /* 드는 마력은 칸의 귀퉁이에도 있다. 함께 적으면 기세 막대에 닿는다 */
+  .fight .info-mp {
+    display: none;
+  }
   .info-desc {
     display: none;
   }
@@ -1035,6 +1043,10 @@
     grid-template:
       'info info tools' auto
       'stances actions actions' auto / minmax(min-content, 5fr) minmax(0, 3fr) minmax(min-content, 3fr);
+  }
+  /* 칸이 여섯이나 다섯이나 자리의 폭이 같게 명령에 더 내준다 */
+  .fight.broad {
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr) minmax(min-content, 2fr);
   }
   .fight .record {
     grid-area: 1 / 1 / -1 / -1;
@@ -1076,8 +1088,14 @@
 }
 /* 폭이 좁은 눕힌 화면. 설명이 서너 줄로 늘어 싸움터를 줄이지 않게 다른 명령은 그림만 둔다 */
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 739.98px) {
+  .board:has(.broad) {
+    grid-template-columns: min-content minmax(min-content, 1fr);
+  }
   .fight {
     grid-template-columns: minmax(min-content, 5fr) minmax(min-content, 6fr) min-content;
+  }
+  .fight.broad {
+    grid-template-columns: min-content minmax(min-content, 1fr) min-content;
   }
   .fight .tile,
   .boss-bar:not([hidden]) ~ .modes .tile {

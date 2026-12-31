@@ -618,6 +618,17 @@ describe('화면에 재생되는 사건', () => {
     return { view, wrong };
   }
 
+  it('떨어진 별로 되찾은 체력은 부른 사람에게 그대로 남는다', () => {
+    const b = setup(['mage'], ['rat']);
+    dummy(b, 100_000);
+    const u = b.units[0]!;
+    Object.assign(u, { hp: 10, leech: 10 });
+    b.pending.push({ from: 'mage', skill: 'meteor', round: 1, base: 1000 });
+    const [heal] = resolveRound(b, { mage: rest }).filter((e) => e.t === 'heal' && e.uid === 'mage');
+    expect(heal).toMatchObject({ hp: u.hp });
+    expect(u.hp).toBeGreaterThan(10);
+  });
+
   it('싸움이 끝났다는 사건 뒤에는 아무 사건도 없다', () => {
     const b = setup(['warrior'], ['rat']);
     dummy(b, 10);

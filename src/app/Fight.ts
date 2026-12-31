@@ -3,7 +3,7 @@ import { questioned, riddleOf, BUDDY, bossUnit, buddyName, canAct, dueIn, FULL, 
 import { tallyBattle, tallyRound } from '../core/deeds';
 import type { MobGroup } from '../core/field';
 import { buddiesOf, buddyOf, caveOf, closeBattle, flagged, landsOf, leader, lossesTo, met, openBattle, raiseFlag, revive, type Spoils } from '../core/run';
-import { rankOf } from '../core/party';
+import { dressIn } from '../core/party';
 import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
 import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, RegionId, StatusId, Unit } from '../core/types';
@@ -533,7 +533,7 @@ const lairOf = (boss: BossId): RegionDef => Object.values(REGIONS).find((r) => r
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 
-const starOf = (u: Unit): Star => ({ cls: u.cls!, rank: rankOf(u) });
+const starOf = (u: Unit): Star => ({ cls: u.cls!, rank: dressIn(u) });
 
 /** 졌을 때 귀띔할 상대. 주인이 있으면 주인, 없으면 남은 적 가운데 가장 아프게 때리는 것 */
 const killerOf = (b: Battle): MobId | null => b.self ?? living(b, 'enemy').reduce<Unit | null>((a, x) => (a && a.atk >= x.atk ? a : x), null)?.mob ?? null;

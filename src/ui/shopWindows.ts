@@ -1,5 +1,5 @@
 import { ACORN_PRICE, PEDDLER_MARKUP, buy, forge, forgeLimit, forgePrice, forgeTop, keptAcorns, restAtInn, roomPrice, sellAcorns } from '../core/market';
-import { derive, titleOf } from '../core/party';
+import { derive, dressOf, titleOf } from '../core/party';
 import { bundleLeft, bundlePrice, buyBundle, type Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
 import { ITEMS, ITEM_IDS } from '../data/items';
@@ -146,7 +146,7 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
         return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? BARE[slot]), el('p', 'pips', ...Array.from({ length: top }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
       };
       const draw = (): void =>
-        body.replaceChildren(purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, h.rank), el('span', '', h.name), el('small', '', titleOf(h, run.flags))), row(h, 'weapon'), row(h, 'armor'))));
+        body.replaceChildren(purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, dressOf(h)), el('span', '', h.name), el('small', '', titleOf(h, run.flags))), row(h, 'weapon'), row(h, 'armor'))));
       draw();
       return [say, body];
     },

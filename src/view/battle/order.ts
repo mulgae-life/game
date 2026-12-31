@@ -1,3 +1,4 @@
+import { roves } from '../../core/battle';
 import type { BattleEvent } from '../../core/types';
 import { QUIRKS } from './acts';
 
@@ -6,7 +7,7 @@ import { QUIRKS } from './acts';
 /** 맞는 순간에 함께 터져야 하는 사건 */
 export const isHit = (e: BattleEvent | undefined): boolean => e !== undefined && (e.t === 'block' || e.t === 'miss' || (e.t === 'damage' && (e.kind === 'hit' || e.kind === 'skill')));
 
-/** 기술에 딸린 사건의 차례. 연계가 터지고, 맞고, 낫고, 상태가 걸리고, 쓰러지고, 자라고, 쓰러진 것이 터진다. 딸린 사건이 아니면 null */
+/** 기술에 딸린 사건의 차례. 연계가 터지고, 맞고, 낫고, 상태가 걸리고, 쓰러지고, 자라고, 쓰러진 것이 터지거나 때린 적에게 벼락이 떨어진다. 딸린 사건이 아니면 null */
 export function partOf(e: BattleEvent): number | null {
   if (isHit(e)) return 0;
   switch (e.t) {
@@ -32,11 +33,17 @@ export function partOf(e: BattleEvent): number | null {
     case 'learn':
       return 4;
     case 'burst':
+    // 여럿을 덮친 적에게 떨어지는 벼락은 모두 맞은 뒤에 보여 준다
+    case 'smite':
       return 5;
     default:
       return null;
   }
 }
+
+/** 같은 사람이 같은 기술로 다음 적에게 옮겨 가는지. next는 그다음에 나오는 기술이다 */
+export const goesOn = (e: Extract<BattleEvent, { t: 'skill' }>, next: BattleEvent | undefined): boolean =>
+  next?.t === 'skill' && next.echo === true && next.uid === e.uid && next.skill === e.skill && roves(e.skill);
 
 /** 불꽃놀이는 한 발씩 터지는 맛이 있어 그대로 둔다 */
 const opens = (e: BattleEvent): boolean => e.t === 'skill' || e.t === 'mobskill' || e.t === 'aid' || (e.t === 'combo' && e.combo !== 'firedance');
@@ -60,7 +67,7 @@ export function arrange(events: readonly BattleEvent[]): BattleEvent[] {
       const e = events[i]!;
       const own = e.t === 'log' || (popped && isHit(e)) ? part : partOf(e);
       if (own === null) break;
-      popped = e.t === 'burst' || (popped && e.t === 'log');
+      popped = e.t === 'burst' || e.t === 'smite' || (popped && e.t === 'log');
       part = own;
       if ('uid' in e) since.set(e.uid, (part = Math.max(own, since.get(e.uid) ?? own)));
       run.push({ e, part });

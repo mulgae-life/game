@@ -80,6 +80,8 @@ export class Ledger {
   private by: string[] = [];
   /** 방금 맞은 우리 편. 노리개로 되돌려 준 피해는 이 사람의 몫이다 */
   private struck: string | null = null;
+  /** 방금 친 것이 부적에서 튄 벼락인지 */
+  private smote = false;
   /** 길동무가 나와 있는 동안인지 */
   private helping = false;
   /** 걸려 있는 독과 불마다 우리가 걸었는지. 길동무가 건 것은 누구의 몫도 아니다 */
@@ -108,8 +110,10 @@ export class Ledger {
         case 'melee':
         case 'skill':
         case 'mobskill':
+        case 'smite':
         case 'item':
-          this.by = e.t === 'mobskill' && TOPPLING.has(e.skill) ? Object.keys(people) : [e.uid];
+          this.by = e.t === 'mobskill' && TOPPLING.has(e.skill) ? Object.keys(people) : [e.t === 'smite' ? e.by : e.uid];
+          this.smote = e.t === 'smite';
           break;
         case 'combo':
           this.by = [...e.uids];
@@ -150,6 +154,8 @@ export class Ledger {
           if (me) {
             me.taken += lost;
             this.struck = e.uid;
+            // 벼락이 떨어진 뒤에 또 맞았으면 적의 일이 이어지는 것이다
+            if (this.smote) this.by = [];
           } else if (e.kind === 'burn' || e.kind === 'poison') {
             if (this.ours.get(`${e.uid}:${e.kind}`) !== false) this.credit(b.units.filter((u) => u.cls === STINGER[e.kind]).map((u) => u.uid), 'dealt', lost);
           } else this.credit(this.by.some((id) => people[id]) || !this.struck ? this.by : [this.struck], 'dealt', lost);

@@ -1,5 +1,6 @@
 import { canFill, fillCharms, gatesOf, wornIn } from '../core/cave';
 import { compareGear, gearGain } from '../core/loot';
+import { dressOf } from '../core/party';
 import { count, donned, wearer, type Run } from '../core/run';
 import type { Hero } from '../core/types';
 import { CAVE, caveLevel, charmsAt, hallOf } from '../data/cave';
@@ -31,7 +32,7 @@ export function caveWindow(run: Run, onChange: () => void): Promise<number | nul
       const who = (h: Hero): HTMLElement => {
         const worn = wornIn(run, h.uid, floor);
         const b = button([
-          face(h.cls, h.rank),
+          face(h.cls, dressOf(h)),
           // 여럿을 달면 이름을 다 적을 자리가 없다. 그림이 옆에 있다
           el('span', '', el('span', '', h.name), charmsAt(floor) <= NAMED && el('small', '', worn.map((id) => CHARMS[id].name).join(', ') || '노리개가 없다')),
           rack(worn, charmsAt(floor)),

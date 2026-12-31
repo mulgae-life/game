@@ -1,6 +1,6 @@
 import { masteryLv, mpCost } from '../core/battle';
 import type { Hero, SkillId } from '../core/types';
-import { CLASSES } from '../data/classes';
+import { CLASSES, isLate } from '../data/classes';
 import { LINKS_BY, LINKS_FROM } from '../data/links';
 import { SKILLS } from '../data/skills';
 import { el, icon } from './dom';
@@ -21,9 +21,9 @@ export function costText(id: SkillId, h?: Pick<Hero, 'level' | 'mastery'>): stri
 
 const names = (ids: SkillId[]): string => ids.map((id) => SKILLS[id].name).join(', ');
 
-/** 이 기술이 누구의 무엇과 이어지는지 */
+/** 이 기술이 누구의 무엇과 이어지는지. 결말 뒤에 배우는 것은 미리 알리지 않는다 */
 const linkHints = (id: SkillId): string[] => [
-  ...(LINKS_FROM[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[1]].name}의 ${josa(names(l.by), '으로', '로')} 잇는다. ${ended(l.then)}`),
+  ...(LINKS_FROM[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[1]].name}의 ${josa(names(l.by.filter((x) => !isLate(x))), '으로', '로')} 잇는다. ${ended(l.then)}`),
   ...(LINKS_BY[id] ?? []).map((l) => `${l.name}: ${CLASSES[l.pair[0]].name}의 ${josa(names(l.from), '을', '를')} 이어받는다. ${ended(l.then)}`),
 ];
 

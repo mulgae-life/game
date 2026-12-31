@@ -6,10 +6,11 @@ import { canFill, caveOpen, enterCave, fillCharms, gatesOf, holderOf, kingsFor, 
 import { carve } from '../src/core/deeds';
 import { at, flood, type Field, type MobGroup } from '../src/core/field';
 import { gearGain, stepOf } from '../src/core/loot';
+import { rise } from '../src/core/market';
 import { makeRng } from '../src/core/rng';
 import { dropOf, forkRoom, leftIn, prizeOf as ahead, restRoom, shutRoads, slides, tigerRoom, type Road } from '../src/core/room';
 import {
-  LAST_CAVE, PICK, beaten, bundleLeft, bundlePrice, buyBundle, caveOf, closeBattle, count, enter, flagged, floorOf, goTown, landsHere, lossesTo, nextLoop, openBattle, openChest, pickLoot, placeOf, raiseFlag, regionOf, revive, stackCairn, stepRegen, strungFlag, strungOf, tiredOf, wearCharm, wearer, type Run,
+  beaten, bundleLeft, bundlePrice, buyBundle, caveOf, closeBattle, count, enter, flagged, floorOf, goTown, landsHere, LAST_CAVE, leader, lossesTo, nextLoop, openBattle, openChest, PICK, pickLoot, placeOf, raiseFlag, regionOf, revive, stackCairn, stepRegen, strungFlag, strungOf, tiredOf, wearCharm, wearer, type Run,
 } from '../src/core/run';
 import { errandOf, foeAhead, goalOf, markSeen, sceneFor } from '../src/core/story';
 import { rivalsOf } from '../src/core/yard';
@@ -1018,7 +1019,7 @@ describe('굴의 이야기', () => {
       return run;
     };
     const run = undated();
-    for (const id of ['day2', 'update']) {
+    for (const id of ['day2', 'update', 'rise']) {
       const s = sceneFor(run, { at: 'town' })!;
       expect(s.id).toBe(id);
       markSeen(run, s);
@@ -1029,7 +1030,7 @@ describe('굴의 이야기', () => {
     expect(sceneFor(run, { at: 'town' })).toBeNull();
     const shut = undated();
     delete shut.tally[`kill:${CAVE.key}`];
-    for (const id of ['day2', 'update']) raiseFlag(shut, `scene:${id}`);
+    for (const id of ['day2', 'update', 'rise']) raiseFlag(shut, `scene:${id}`);
     expect(sceneFor(shut, { at: 'town' })).toBeNull();
   });
 
@@ -1057,7 +1058,10 @@ describe('굴의 이야기', () => {
   });
 
   it('굴이 생기면 들어가 볼 때까지 마을의 할 일이 굴을 가리킨다', () => {
+    // 승급할 사람이 있으면 서당이 먼저다
     const run = goTown(digger());
+    expect(errandOf(run)?.at).toBe('school');
+    rise(run, leader(run));
     expect(errandOf(run)).toEqual({ at: 'gate', text: '성문을 나가 호랑이굴을 찾아간다' });
     const shut = copy(run);
     delete shut.tally[`kill:${CAVE.key}`];

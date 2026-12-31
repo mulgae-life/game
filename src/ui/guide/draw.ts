@@ -1,5 +1,5 @@
 import { beaten, knownRegions, placeOf, ringAt } from '../../core/run';
-import type { Rank, RegionId } from '../../core/types';
+import type { Dress, RegionId } from '../../core/types';
 import { CLASSES } from '../../data/classes';
 import { RING_IDS } from '../../data/dens';
 import { REGION_IDS, landOf, ringOf } from '../../data/floors';
@@ -88,8 +88,8 @@ export function draw(b: Block, t: Turn): HTMLElement {
     case 'dress': {
       const c = CLASSES[b.cls];
       // 이름 하나는 가운데에서 꺾이지 않는다
-      const names = [c.name, ...c.ranks.map((pair) => pair.map((w) => w.name.replaceAll(' ', '\u00a0')).join(', '))];
-      return el('div', 'dress', ...names.map((name, rank) => el('figure', '', heroSprite(b.cls, 'idle', rank as Rank), el('figcaption', '', name))));
+      const names = [c.name, ...c.ranks.map((pair) => pair.map((w) => w.name.replaceAll(' ', '\u00a0')).join(', ')), ...(b.late ? [c.rise.name] : [])];
+      return el('div', 'dress', ...names.map((name, rank) => el('figure', '', heroSprite(b.cls, 'idle', rank as Dress), el('figcaption', '', name))));
     }
     case 'map': {
       const text = b.beside.map((x) => draw(x, t));

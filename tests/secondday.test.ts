@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isRun, revive } from '../src/app/storage';
 import { living } from '../src/core/battle';
 import { accept, carve, fulfilled, posted } from '../src/core/deeds';
-import { adviseOf } from '../src/core/market';
-import { densAt, enter, flagged, goTown, knownRegions, loopIn, madeRegions, newRun, nextLoop, openBattle, openDens, raiseFlag, tally, type Run } from '../src/core/run';
+import { adviseOf, canRise } from '../src/core/market';
+import { densAt, enter, flagged, goTown, knownRegions, leader, loopIn, madeRegions, newRun, nextLoop, openBattle, openDens, raiseFlag, tally, type Run } from '../src/core/run';
 import { markSeen, sceneFor } from '../src/core/story';
 import { openYard, rivalsOf } from '../src/core/yard';
 import type { BossId } from '../src/core/types';
@@ -190,7 +190,9 @@ describe('이틀째부터 생기는 곳', () => {
         const old = Object.assign(open(saved), { loop: loops, beaten: [], reached: 0 });
         raiseFlag(old, 'scene:day2');
         const run = goTown(open(old));
-        expect([town(run), town(open(run)), openDens(run)], `${loops + 1}일째`).toEqual([['update'], [], NEW]);
+        // 앞의 두 번을 승급한 주인공에게는 한 번 더 승급하라는 소식이 이어진다
+        const news = ['update', ...(canRise(run, leader(run)) ? ['rise'] : [])];
+        expect([town(run), town(open(run)), openDens(run)], `${loops + 1}일째`).toEqual([news, [], NEW]);
       }
     });
   });

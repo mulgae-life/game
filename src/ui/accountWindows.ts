@@ -1,3 +1,4 @@
+import { dressOf } from '../core/party';
 import type { Run } from '../core/run';
 import { ID, idProblem, PASS, passProblem } from '../net';
 import { about, button, el, hasMouse, uiSound } from './dom';
@@ -271,7 +272,7 @@ export function sidesWindow(c: Sides, again: boolean, send: (side: 'here' | 'the
         }, at === Math.max(c.hereAt, c.thereAt) ? 'btn main' : 'btn'));
         const line = saveLine(run);
         line.prepend(el('p', 'gear-sub', `${where}${at > 0 ? `, ${DAY.format(at)}` : ''}`));
-        return el('div', 'save', heroSprite(h.cls, 'idle', h.rank), line, el('div', 'save-acts', b));
+        return el('div', 'save', heroSprite(h.cls, 'idle', dressOf(h)), line, el('div', 'save-acts', b));
       };
       return [el('p', 'full', `${again ? '고르는 사이에 또 바뀌었다.' : '두 기기에서 따로 이어서 했다.'} 고르지 않은 쪽은 이어서 할 수 없다.`), card('이 기기', c.here, c.hereAt, 'here'), card('계정', c.there, c.thereAt, 'there'), why];
     },

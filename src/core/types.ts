@@ -114,7 +114,9 @@ export type SkillId =
   | 'double' | 'taegeuk' | 'pierce' | 'last' | 'roar' | 'quake' | 'oath' | 'skysplit'
   | 'backstab' | 'hide' | 'dance' | 'drain' | 'venom' | 'smoke' | 'vital' | 'shadow'
   | 'fire' | 'shock' | 'mana' | 'hell' | 'thunder' | 'frost' | 'ember' | 'meteor'
-  | 'heal' | 'healall' | 'curse' | 'vajra' | 'purify' | 'revive' | 'might' | 'judge';
+  | 'heal' | 'healall' | 'curse' | 'vajra' | 'purify' | 'revive' | 'might' | 'judge'
+  /** 결말 뒤에 한 번 더 승급하며 배우는 것 */
+  | 'rout' | 'phantom' | 'dragoneye' | 'favor';
 
 /** 두 사람이 함께 쓰는 기술 */
 export type ComboId = 'cross' | 'flamesword' | 'bulwark' | 'firedance' | 'lifeline' | 'stormcall';
@@ -233,7 +235,9 @@ export type StatusId =
   /** 배고프다. 굴각이 서 있는 동안 되찾는 체력이 준다 */
   | 'starved'
   /** 노리개가 풀렸다. 이올이 서 있는 동안 듣지 않는다 */
-  | 'unstrung';
+  | 'unstrung'
+  /** 천우신조. 이 사람을 때린 적에게 벼락이 떨어진다. 벼락의 힘과 부적을 붙인 사람은 mem에 적는다 */
+  | 'favor';
 
 export type ItemId = 'meat' | 'wine' | 'ginseng' | 'talisman';
 
@@ -291,6 +295,8 @@ export interface Mastery {
 }
 
 export type Rank = 0 | 1 | 2;
+/** 입은 옷. 승급을 따르고, 3은 결말 뒤에 한 번 더 승급한 사람의 것이다 */
+export type Dress = Rank | 3;
 
 export interface Hero {
   uid: string;
@@ -307,7 +313,7 @@ export interface Hero {
   forge: Record<SlotId, number>;
   /** 승급 단계 */
   rank: Rank;
-  /** 전투에 들고 가는 기술. 네 개까지 */
+  /** 전투에 들고 가는 기술. 네 개까지고, 결말 뒤에 한 번 더 승급하면 하나 는다 */
   slots: SkillId[];
   /** 기술을 직접 골라 끼웠는지. 그러면 권하는 기술로 바꾸지 않는다 */
   picked: boolean;
@@ -511,7 +517,7 @@ export interface Battle {
 }
 
 /** 레벨과 함께 능력치를 정하는 것. 전투 중 레벨이 오를 때 다시 셈하는 데 쓴다 */
-export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm'>;
+export type Growth = Pick<Hero, 'cls' | 'weapon' | 'armor' | 'forge' | 'charm' | 'mastery'>;
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold' | 'chat' | 'server';
 
@@ -540,6 +546,8 @@ export type BattleEvent =
   | { t: 'miss'; uid: string }
   /** n은 겹겹이 쌓이는 상태의 겹 */
   | { t: 'status'; uid: string; status: StatusId; on: boolean; n?: number }
+  /** 부적이 붙은 사람을 때린 적에게 벼락이 떨어진다. 이어서 다친다. by는 부적을 붙인 사람 */
+  | { t: 'smite'; uid: string; by: string }
   /** 걸려 있던 것이 때가 되어 터진다. 이어서 다친다 */
   | { t: 'due'; uid: string; status: StatusId }
   | { t: 'row'; uid: string; row: 0 | 1; lane: number }

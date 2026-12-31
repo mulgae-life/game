@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, TILE } from '../assets';
 import { at, covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
+import { dressOf } from '../core/party';
 import { befriending, buddyOf, caveOf, cleared, folkOf, honorOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
 import { taleBy, taleWith, talesAt } from '../core/tales';
 import { SIGHT } from '../core/room';
@@ -1066,7 +1067,7 @@ export class FieldScene extends Phaser.Scene {
 
   private addHero(i: number): void {
     const h = this.run.party[i]!;
-    const a = new Actor(this, heroLook(h.cls, 'down', h.rank));
+    const a = new Actor(this, heroLook(h.cls, 'down', dressOf(h)));
     // 뒤따르는 동료의 이름까지 띄우면 모인 사람들의 이름과 겹쳐 읽을 수 없다
     if (this.town && i === 0) a.name(h.name, NAME_COLOR.me, { shy: false });
     this.heroes.push(a);
@@ -1098,7 +1099,7 @@ export class FieldScene extends Phaser.Scene {
     this.heroes.forEach((h, i) => {
       const p = this.trail[i] ?? this.run.pos;
       h.put(cx(p.x), feet(p.y), i);
-      const rank = costume('heroes_field', this.run.party[i]!.rank);
+      const rank = costume('heroes_field', dressOf(this.run.party[i]!));
       if (h.sprite.texture.key !== rank) h.sprite.setTexture(rank);
     });
     const last = this.trail[this.heroes.length] ?? this.run.pos;

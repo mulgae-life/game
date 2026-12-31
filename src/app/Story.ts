@@ -1,6 +1,7 @@
+import { dressOf } from '../core/party';
 import { flagged, folkOf, leader, raiseFlag, returned } from '../core/run';
 import { dayOf, FIRST_DAY, headsOf, markSeen, sceneFor, WAVES, type Moment } from '../core/story';
-import type { Rank } from '../core/types';
+import type { Dress } from '../core/types';
 import { MOBS } from '../data/mobs';
 import { guestOf } from '../data/story/guests';
 import { GM_NOTE, noteOf, NOTE_LOOK } from '../data/story/notes';
@@ -265,9 +266,10 @@ export class Story implements TalkStage {
     else (this.fighting ? battle : field).shoutOut('me', text, 1300);
   }
 
-  rankOf(who: Speaker): Rank {
+  dressOf(who: Speaker): Dress {
     const { party } = this.h.run;
-    return (who === 'me' ? party[0] : party.find((x) => x.cls === who))?.rank ?? 0;
+    const h = who === 'me' ? party[0] : party.find((x) => x.cls === who);
+    return h ? dressOf(h) : 0;
   }
 
   speaker(who: Speaker | null): void {

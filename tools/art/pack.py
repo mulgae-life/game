@@ -103,11 +103,11 @@ def bosses() -> dict:
 
 
 def main() -> None:
-    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"))
+    fx = merge("fx", ("", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"))
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),
-        "icons": merge("icons", ("", "2", "3", "4")),
+        "icons": merge("icons", ("", "2", "3", "4", "5")),
         "fx": fx,
         "mobs": mobs(),
         "bosses": bosses(),

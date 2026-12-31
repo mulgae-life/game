@@ -46,6 +46,8 @@ export interface Hit {
   bonus?: boolean;
   /** 둘이 함께 쓰는 합격기 */
   duo?: boolean;
+  /** 지금 잡은 자세 대신 이 자세로 친 것으로 셈한다 */
+  pose?: StanceId;
   /** 연타처럼 기본 공격을 잇는 기술로 친 것 */
   follows?: boolean;
   /** 필살기로 친 것. 준 피해에서 체력을 되찾지 못한다 */
@@ -226,7 +228,7 @@ export function beats(d: Hands, mine: number, yours: number): 1 | 0 | -1 {
 export const handOf = (b: Battle, u: Unit): number => (u.mem.handAt === b.round ? u.mem.hand! : -1);
 
 /** 공을 기다리는 왕이 이 사람의 기술을 받아 물고 있는지. 한 번 문 명령은 끝날 때까지 듣지 않는다 */
-const munched = (b: Battle, from: Unit, to: Unit): boolean => to.mem.ball === b.round && to.mem.thrower === seatOf(b, from);
+export const munched = (b: Battle, from: Unit, to: Unit): boolean => to.mem.ball === b.round && to.mem.thrower === seatOf(b, from);
 /** 되받아친 것도 덤으로 들어간 것도 아닌, 나서서 치는 공격인지 */
 const strides = (h: Hit, pose: StanceId): boolean => !h.bonus && !(pose === 'counter' && h.kind === 'hit' && !h.follows);
 /** 혼자 나서서 치는 공격인지 */
@@ -297,7 +299,7 @@ export const used = (to: Unit, move = 0): boolean => move > 0 && to.mem[`knows${
 /** 서서 맞바람을 일으키는 적이 있어, 멀리서 치는 것이 덜 듣는지 */
 const gusty = (b: Battle, from: Unit, h: Hit): boolean => from.side === 'ally' && !close(h) && !h.duo && living(b, 'enemy').some((x) => traitOf(x)?.id === 'headwind' && canAct(x));
 /** 이렇게 치는 것이 그림이나, 고집을 부리는 적이나, 익숙해진 적이나, 납작한 딱지나, 편을 든 왕에게 듣는 몫. 맞바람이 불면 멀리서 치는 것이 덜 듣는다. 1보다 작으면 잘 듣지 않는다 */
-const dulled = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId = from.stance): number => {
+const dulled = (b: Battle, from: Unit, to: Unit, h: Hit, pose: StanceId = h.pose ?? from.stance): number => {
   const trait = traitOf(to)?.id;
   const { paper, stubborn, adapt, flip, headwind } = TRAITS;
   const worn = trait === 'paper' && !h.elem ? paper.by : trait === 'stubborn' && to.mem.knew === seatOf(b, from) ? stubborn.by : trait === 'adapt' && used(to, h.move) ? adapt.by : trait === 'flip' ? flip.by : 1;
@@ -439,7 +441,7 @@ const holdOf = (b: Battle, from: Unit, to: Unit, h: Hit): number =>
     ? mostOf(b, to) * (1 - (charmOf(to)?.defers ?? 0))
     : Infinity;
 /** 운(±7%)과 치명타를 뺀 피해량. pose는 아직 잡지 않은 자세로 미리 셈할 때 준다. 수비의 한계는 치기 바로 앞에 씌운다 */
-export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hit, pose: StanceId = from.stance): number {
+export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hit, pose: StanceId = h.pose ?? from.stance): number {
   const charm = charmOf(from);
   let amount = base * STANCES[readAs(b, pose)].deal * guarded(b, from, to, h) * lawful(b, from, h);
   if (!h.raw) amount *= pierceThrough(from, to.def);
@@ -606,6 +608,8 @@ export function worn(u: Unit, dealt: number): Unit {
   if (dealt <= 0 || bounces(u, dealt)) return u;
   const { shell = 0 } = u.mem;
   const next = { ...u, hp: flips(u, dealt * SURE) ? 0 : Math.max(0, u.hp - dealt) };
+  // 매달려 있던 것은 떨어져 무너진다
+  if (hangs(u)) return { ...next, form: 1, stance: 'normal', status: { ...u.status, broken: 1 } };
   if (shell === 0) return next;
   return { ...next, mem: { ...u.mem, shell: shell - 1 }, ...(shell === 1 && u.mob && !wrapOf(u) ? { stance: 'normal', status: { ...u.status, broken: 1 } } : {}) };
 }
@@ -661,9 +665,9 @@ export const burning = (from: Unit, turns: number): number => turns + (charmOf(f
 /** 치명타로 때리면 이 적에게 걸리는 것. 주인과 왕, 제자리에 붙박인 것에는 듣지 않는다 */
 export const dazesOn = (from: Unit, to: Unit): CharmDef['dazes'] => (to.mob && !isBoss(to.mob) && !planted(to.mob) ? charmOf(from)?.dazes : undefined);
 
-/** 켜진 등에 맨손을 댔다. 한 번 저리면 한동안은 다시 저리지 않는다 */
+/** 켜진 등에 맨손을 대면 저릴 사람인지. 한 번 저리면 한동안은 다시 저리지 않는다 */
+export const jolts = (u: Unit, to: Unit): boolean => traitOf(to)?.id === 'battery' && to.form === 1 && !has(u, 'vajra') && !has(u, 'steady');
 function jolt(ev: BattleEvent[], u: Unit): void {
-  if (has(u, 'vajra') || has(u, 'steady')) return;
   ev.push({ t: 'log', text: `${u.name}, 손끝까지 저려 온다`, tone: 'bad' });
   setStatus(ev, u, 'stun', TRAITS.battery.turns);
   u.status.steady = TRAITS.battery.turns + 3;
@@ -692,7 +696,7 @@ export function recoil(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, dealt
   if (trait === 'rash') itch(ev, from);
   // 지난 턴에 뒤집어쓴 것이 이번 턴에 마르므로, 또 때리면 또 뒤집어쓴다
   if (trait === 'mire' && !has(from, 'vajra') && (from.status.frost ?? 0) <= TRAITS.mire.turns) setStatus(ev, from, 'frost', TRAITS.mire.turns);
-  if (trait === 'battery' && to.form === 1) jolt(ev, from);
+  if (jolts(from, to)) jolt(ev, from);
   if (trait === 'cozy' && !has(from, 'vajra')) setStatus(ev, from, 'drowsy', TRAITS.cozy.turns);
   if (scorches(to) && !has(from, 'burn')) sting(ev, from, 'burn', TRAITS.ignite.turns, to.atk * SCORCH);
 }
@@ -874,6 +878,8 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     if (endure(bore, to, h.elem)) dealt = Math.max(0, to.hp - 1);
   }
   const cut = late ? 0 : Math.min(to.hp, dealt);
+  /** 맞을 때 걸려 있던 것. 쓰러지면 모두 지워진다 */
+  const { favor, unstrung } = to.status;
   to.hp -= cut;
   bruise(to, dealt, from, dealt / favored(from, to));
   const { defers = 0 } = charmOf(to) ?? {};
@@ -895,7 +901,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   const back = h.finisher ? 0 : backOf(from);
   if (back > 0 && from.hp > 0) mend(ev, from, dealt * back, { from: to.uid });
   const { pipes = 0 } = charmOf(from) ?? {};
-  const low = pipes > 0 ? weakest(besides(b, from)) : null;
+  const low = pipes > 0 && from.hp > 0 ? weakest(besides(b, from)) : null;
   if (low) mend(ev, low, dealt * pipes, { by: from.uid });
   if (close(h) && from.side !== to.side) recoil(b, ev, from, to, cut);
   if (close(h) && from.side !== to.side) sniff(from, to);
@@ -927,9 +933,20 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     clang(b, ev, to, cut, from);
     if (h.elem === 'fire') fry(b, ev, to, from, h.bonus);
   }
+  if (cut > 0 && to.side === 'ally' && from.side === 'enemy' && favor) smite(b, ev, to, from, unstrung);
   // 부러진 엄니는 자세를 잡고 받아 낸 만큼 되돌려 준다
   if (wears(to, 'tusk') && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) repel(b, ev, from, dealt * CHARMS.tusk.by, true, to);
   return dealt;
+}
+
+/** 부적에서 튀는 벼락. 붙인 사람이 그 뒤에 어떤 자세를 잡든 힘은 같다 */
+export const SMITE: Hit = { kind: 'skill', raw: true, sure: true, elem: 'bolt', wide: true, bonus: true, pose: 'normal' };
+/** 부적이 붙은 사람을 때린 적에게 벼락이 떨어진다. 번개를 삼키는 적에게는 떨어지지 않는다. 부적을 붙이고 쓰러진 사람에게는 상태가 남지 않아, 끈이 풀린 동안인지는 맞은 사람에게서 본다 */
+function smite(b: Battle, ev: BattleEvent[], to: Unit, foe: Unit, unstrung = 0): void {
+  const by = seated(b, to.mem.smiter);
+  if (!by || foe.hp <= 0 || foe.gone || buried(foe) || soaks(foe, SMITE.elem)) return;
+  ev.push({ t: 'smite', uid: foe.uid, by: by.uid });
+  hurt(b, ev, by.hp <= 0 && unstrung ? { ...by, status: { unstrung } } : by, foe, to.mem.smite ?? 0, SMITE);
 }
 
 /** 되새김하려고, 이번 턴에 기술로 누구를 얼마나 때렸는지 적어 둔다 */

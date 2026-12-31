@@ -1,6 +1,6 @@
 import { wornIn } from '../core/cave';
 import { compareGear, gearGain, isHeirloom } from '../core/loot';
-import { heededOf } from '../core/party';
+import { dressOf, heededOf } from '../core/party';
 import { caveOf, takeLoot, wearer, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, SpiritId } from '../core/types';
 import { charmsAt } from '../data/cave';
@@ -64,7 +64,7 @@ export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): 
           el(
             'div', 'stack',
             el('div', 'gear', icon(GEAR_ICON[g.cls][g.slot], 'big'), el('div', '', el('p', `gear-name r${g.rarity}`, g.name), el('p', 'gear-sub', `${only ? '하나뿐인' : RARITY[g.rarity].name} ${CLASSES[g.cls].name} ${g.slot === 'weapon' ? '무기' : '옷'}`), el('p', 'gear-sub', gearStats(g)))),
-            el('div', 'gear-who', face(h.cls, h.rank), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? BARE[g.slot]}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다${losing ? '. 하나뿐이라 다시 얻지 못한다' : ''}`))),
+            el('div', 'gear-who', face(h.cls, dressOf(h)), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? BARE[g.slot]}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다${losing ? '. 하나뿐이라 다시 얻지 못한다' : ''}`))),
           ),
           el(
             'div', 'stack',
@@ -120,7 +120,7 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
       /** 달면 무엇과 바뀌는지, 빈자리가 있는지 */
       const room = (h: Hero): string | null => (worn(h).length >= most ? `${josa(CHARMS[worn(h).at(-1)!].name, '과', '와')} 바꾼다` : most > 1 ? `${most - worn(h).length}자리가 비었다` : null);
       const who = run.party.map((h) => {
-        const b = button([face(h.cls, h.rank), el('span', '', el('span', '', h.name), el('small', '', room(h) ?? ''))], () => close(h.uid), 'btn wearer');
+        const b = button([face(h.cls, dressOf(h)), el('span', '', el('span', '', h.name), el('small', '', room(h) ?? ''))], () => close(h.uid), 'btn wearer');
         b.dataset.sound = 'equip';
         b.autofocus = h === first;
         return b;

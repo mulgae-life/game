@@ -1,3 +1,4 @@
+import { dressOf } from '../core/party';
 import type { Run } from '../core/run';
 import type { ClassId, Difficulty } from '../core/types';
 import { CLASSES, CLASS_IDS } from '../data/classes';
@@ -174,7 +175,7 @@ export function slotWindow(saves: (Run | null)[], notes: readonly SlotNote[], sh
         const h = run.party[0]!;
         const erase = about(h.name, button('지운다', () => void confirmWindow('캐릭터를 지울까', `${josa(h.name, '을', '를')} 지우면 ${shared ? '계정에서도 지워져 다른 기기에서도 사라진다. ' : ''}되돌릴 수 없다.`, '지운다', '그만둔다', true).then((yes) => yes && close({ kind: 'erase', slot })), 'btn minor erase'));
         return el('div', 'save',
-          heroSprite(h.cls, 'idle', h.rank),
+          heroSprite(h.cls, 'idle', dressOf(h)),
           el('div', 'save-line', ...saveLine(run).childNodes, notes[slot] === 'torn' ? el('p', 'gear-sub bad', '두 기기에서 따로 이어서 했다') : null),
           el('div', 'save-acts', about(h.name, button('이어서', () => close({ kind: 'resume', slot }), 'btn main')), el('div', 'save-more', about(h.name, button('옮긴다', () => close({ kind: 'send', slot }), 'btn minor')), erase)));
       }),

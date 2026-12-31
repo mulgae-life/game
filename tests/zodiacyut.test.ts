@@ -141,8 +141,8 @@ describe('윷 던지는 말', () => {
   });
 
   it('피해를 주는 기술은 몇 번을 치든 한 사람이고, 피해가 없거나 나중에 떨어지는 기술은 세지 않는다', () => {
-    const strikes: SkillId[] = ['taegeuk', 'double', 'pierce', 'last', 'quake', 'oath', 'skysplit', 'backstab', 'hide', 'dance', 'drain', 'venom', 'vital', 'fire', 'mana', 'hell', 'thunder', 'frost', 'ember', 'judge'];
-    const quiet: SkillId[] = ['roar', 'smoke', 'shadow', 'shock', 'meteor', 'heal', 'curse', 'healall', 'vajra', 'purify', 'revive', 'might'];
+    const strikes: SkillId[] = ['rout', 'phantom', 'dragoneye', 'taegeuk', 'double', 'pierce', 'last', 'quake', 'oath', 'skysplit', 'backstab', 'hide', 'dance', 'drain', 'venom', 'vital', 'fire', 'mana', 'hell', 'thunder', 'frost', 'ember', 'judge'];
+    const quiet: SkillId[] = ['favor', 'roar', 'smoke', 'shadow', 'shock', 'meteor', 'heal', 'curse', 'healall', 'vajra', 'purify', 'revive', 'might'];
     expect([...strikes, ...quiet].sort()).toEqual([...SKILL_IDS].sort());
     for (const id of [...strikes, ...quiet]) {
       const b = open();

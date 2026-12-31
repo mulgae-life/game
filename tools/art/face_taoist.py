@@ -1,11 +1,14 @@
 """도사(흰 토끼)의 대화창 얼굴. 그리는 법은 faces_kit.py, 파일로 저장하는 일은 faces_heroes.py가 맡는다"""
 from __future__ import annotations
 
+import math
 from typing import Sequence
 
 from faces_kit import (INK, HAIR, STEEL, BRASS, RED, BLUE, TEAL, IVORY, ROSE, WHITE, along, Lay, Pts, Rows, NOD,
-                       brows, scatter, shade)
+                       brows, saekdong, scatter, shade)
+from pix import PAL
 
+LEAF = PAL["leaf"]
 FUR = [IVORY[1], IVORY[2], IVORY[3], WHITE]
 # 눈은 흰자 없이 검고 둥글다. 아래쪽에 청록빛이 돈다
 TAO_LG = {"k": INK, "h": HAIR[1], "j": TEAL[1], "J": TEAL[2], "w": WHITE, "v": IVORY[3], "V": IVORY[2], "g": IVORY[1], "L": BLUE[4],
@@ -219,7 +222,10 @@ TAO_WEAR = {
     1: dict(robe=[IVORY[0], IVORY[1], IVORY[2], IVORY[3]], collar=[HAIR[0], HAIR[2]], inner=[TEAL[1], TEAL[2]]),
     2: dict(robe=[TEAL[0], TEAL[1], TEAL[2], TEAL[3]], collar=[IVORY[3], IVORY[1]], inner=[TEAL[0], TEAL[1]]),
     3: dict(robe=[STEEL[3], STEEL[4], WHITE, WHITE], collar=[BRASS[2], BRASS[3]], inner=[BLUE[2], BLUE[3]]),
+    4: dict(robe=[STEEL[3], STEEL[4], WHITE, WHITE], collar=[LEAF[1], BRASS[2]], inner=[RED[1], RED[2]]),
 }
+# 솔잎 다발
+NEEDLE = (["l.l.l", ".lml.", "..m.."], {"l": LEAF[3], "m": LEAF[2]})
 CLOUD = ([".bbb..", "bccbb.", "bcbccb", ".bbbbb"], {"b": BLUE[4], "c": STEEL[4]})
 
 
@@ -235,6 +241,8 @@ def tao_body(tier: int) -> Lay:
     b.band([(61, 74), (59, 69), (55, 65)], [1, 0.8, 0.4], deep)
     if tier == 3:
         scatter(b, b.on, *CLOUD, (3, 1), (13, 6))
+    elif tier == 4:
+        scatter(b, b.on, *NEEDLE, (4, 1), (12, 7))
     if tier > 1:
         b.rim().put(tao_cape(tier))
     nk = Lay()
@@ -259,7 +267,7 @@ def tao_cape(tier: int) -> Lay:
     """어깨 덧옷. 2벌은 짙은 청록에 흰 단, 3벌은 흰 바탕에 금단"""
     c = Lay()
     dark, base, lit = (TEAL[0], TEAL[0], TEAL[1]) if tier == 2 else (STEEL[4], WHITE, WHITE)
-    trim = [IVORY[1], IVORY[2], IVORY[3]] if tier == 2 else BRASS[1:]
+    trim = {2: IVORY[1:], 3: BRASS[1:], 4: LEAF[1:4]}[tier]
     c.blob([(2, 70, 1), (6, 65), (14, 61), (28, 57), (31, 64), (24, 67), (12, 69)], base)
     c.blob([(48, 57), (58, 60), (66, 65), (70, 71, 1), (60, 68), (48, 66)], base)
     c.inn([(4, 68), (14, 61), (28, 57), (22, 62), (10, 67)], lit)
@@ -274,6 +282,11 @@ def tao_cape(tier: int) -> Lay:
         c.rim()
         for pts in ([(24, 57), (15, 64), (9, 76)], [(52, 57), (60, 64), (65, 76)]):  # 어깨에 걸친 비단 띠
             c.put(Lay().lock(pts, [1.6, 2, 2.2], [BLUE[2], BLUE[3], BLUE[4], STEEL[4]]).rim())
+        return c
+    if tier == 4:  # 어깨에서 소매로 이어지는 색동
+        c.rim()
+        for pts, w in (([(26, 57.6), (14, 64.6), (7, 80)], [2, 5, 7]), ([(50.6, 57.6), (61, 65), (65, 80)], [2, 4.4, 5.6])):
+            c.put(saekdong(Lay(), pts, w, 7).rim())
         return c
     return c.rim()
 
@@ -306,6 +319,26 @@ def tao_feathers() -> Lay:
     return r
 
 
+def pine(root: tuple[float, float], turn: float, ln: float, dim: bool) -> Lay:
+    """4벌: 금관에 꽂은 솔가지. 가지에 바늘잎이 부채처럼 퍼진 다발이 셋 달린다"""
+    r = Lay()
+    deep, base, lit = LEAF[0:3] if dim else LEAF[1:4]
+    r.band([root, (root[0] + math.cos(turn) * ln, root[1] + math.sin(turn) * ln)], [1, 0.8], PAL["dirt"][2])
+    r.rim()
+    for k, off, size in ((0.5, 1.0, 0.8), (0.6, -1.0, 0.9), (0.9, 0, 1)):
+        cx, cy = root[0] + math.cos(turn) * ln * k, root[1] + math.sin(turn) * ln * k
+        a0, size = turn + off, size * ln * 0.52
+        fan = [a0 + i * 0.4 for i in range(-3, 4)]
+        tips: list[tuple[float, float, int]] = [(cx, cy, 1)]
+        for a in fan:
+            tips += [(cx + math.cos(a - 0.2) * size * 0.62, cy + math.sin(a - 0.2) * size * 0.62, 1), (cx + math.cos(a) * size, cy + math.sin(a) * size, 1)]
+        one = Lay().blob(tips, deep)
+        for i, a in enumerate(fan):
+            one.line([(cx, cy), (cx + math.cos(a) * size * 0.95, cy + math.sin(a) * size * 0.95)], lit if i % 2 else base, one.on)
+        r.put(one.rim())
+    return r
+
+
 def tao_streamer() -> Lay:
     """3벌: 어깨 뒤로 부푼 푸른 비단 띠. 끝이 제비꼬리로 갈라진다"""
     r = Lay()
@@ -334,6 +367,22 @@ TAO_GEM: dict[int, tuple[tuple[int, int], Rows]] = {
         "..ZYYYYyy..",
         "...yyyyx...",
     ]),
+    4: ((31, 9), [
+        ".......e.......",
+        "......eJj......",
+        ".....Z.Y.y.....",
+        ".....Z.Y.y.....",
+        "e....ZZYyy....J",
+        "Z..Z...Y...y..Y",
+        "Z..Z...Y...y..Y",
+        "Z..Z.ooYr..y..y",
+        "ZYYY.ooYr..yyyy",
+        "Z..ZZZYYYYyy..y",
+        "Z......Y......y",
+        "ZZZZZZYYYYYYyyy",
+        "ZYYrYYeJjYYrYyx",
+        ".YYYYYYYyyyyyx.",
+    ]),
 }
 
 
@@ -357,7 +406,7 @@ def tao_cap(tier: int) -> Lay:
 
 
 def tao_band(tier: int, head: Lay) -> Lay:
-    """이마를 두른 띠. 2벌은 청록, 3벌은 금"""
+    """이마를 두른 띠. 2벌은 청록, 3벌과 4벌은 금"""
     deep, base, lit = TEAL[:3] if tier == 2 else BRASS[1:]
     r = Lay().band([(19, 29), (28, 25), (38, 24), (48, 25), (58, 29)], [1.6] * 5, base, head.on)
     r.band([(43, 25.2), (50, 26.6), (58, 30.4)], [0.6, 0.9, 1.2], deep, r.on)
@@ -418,11 +467,13 @@ def taoist(mood: str, tier: int = 1) -> Lay:
     f.put(face)
     if tier > 1:
         f.put(tao_band(tier, head))
+    if tier == 4:
+        f.put(pine((48, 25), math.radians(-24), 11, True)).put(pine((30, 26), math.radians(202), 17, False))
     if mood == "sad":
         f.put(far_ear).put(near_ear)
     cap = tao_cap(tier) if tier < 3 else Lay()
     lg = {"Z": BRASS[3], "z": BRASS[3], "Y": BRASS[2], "y": BRASS[1], "x": BRASS[0], "w": WHITE, "e": TEAL[3], "J": TEAL[2], "j": TEAL[1],
-          "i": TEAL[0], "R": RED[1], "r": RED[2], "o": RED[3], "q": RED[0]}
+          "i": TEAL[0], "k": BRASS[0], "R": RED[1], "r": RED[2], "o": RED[3], "q": RED[0]}
     at, rows = TAO_GEM[tier]
     f.put(cap.put(Lay().map(*at, rows, lg).rim()))
     dy = NOD[mood]

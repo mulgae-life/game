@@ -1,4 +1,4 @@
-import { suggest, type Flags } from '../core/party';
+import { buildOf, outfit, type Flags } from '../core/party';
 import type { Hero, SkillId } from '../core/types';
 import { MASTERY_NAMES, SKILLS } from '../data/skills';
 import { button, el, icon } from './dom';
@@ -20,7 +20,7 @@ export function learnedWindow(id: SkillId): Promise<void> {
 
 /** 주인공이 새 기술을 배웠을 때. 그 자리에서 끼울 자리를 고른다. 나중으로 미루면 null */
 export function skillWindow(h: Hero, id: SkillId, flags: Flags): Promise<number | null> {
-  const best = suggest(h.cls, h.level, flags);
+  const best = outfit(h, buildOf(h.cls, flags));
   const spare = best.includes(id) ? h.slots.findIndex((s) => !best.includes(s)) : -1;
   return openWindow<number | null>({
     title: '새 기술',

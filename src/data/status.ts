@@ -84,6 +84,7 @@ export const STATUSES = {
   chilled: T('chilled', { name: '한기', good: false, stacks: TRAITS.chiller.turns, shout: '오싹하다', desc: '{stacks}겹이 쌓이면 얼어서 다음 턴에 움직이지 못한다. 쉬거나 불 기술을 쓰면 녹는다.' }),
   wet: T('wet', { name: '젖음', good: false, own: true, bane: { bolt: 1.6, fire: 0.6 }, shout: '젖었다', desc: '번개는 {bane.bolt}배로, 불은 {bane.fire}배로 듣는다' }),
   starved: T('starved', { name: '허기', good: false, own: true, whole: true, by: TRAITS.famine.by, shout: '배가 고프다', desc: '배가 고파 되찾는 체력이 {by%} 줄어든다. 허기를 부르는 적을 잡거나 굳히면 가신다.' }),
+  favor: T('favor', { name: '천우신조', good: true, own: true, whole: true, desc: '맞으면 때린 적에게 벼락이 떨어진다' }),
   unstrung: T('unstrung', { name: '풀린 끈', good: false, own: true, whole: true, shout: '노리개가 풀렸다', desc: '노리개의 끈이 풀려 듣지 않는다. 끈을 푸는 적을 잡거나 굳히면 다시 매인다.' }),
 } satisfies Record<StatusId, StatusDef>;
 
