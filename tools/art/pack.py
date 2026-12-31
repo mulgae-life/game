@@ -107,7 +107,7 @@ def main() -> None:
     data = {
         "tiles": merge("tiles", REGIONS),
         "props": merge("props", REGIONS),
-        "icons": merge("icons", ("", "2", "3", "4", "5")),
+        "icons": merge("icons", ("", "2", "3", "4", "5", "6")),
         "fx": fx,
         "mobs": mobs(),
         "bosses": bosses(),

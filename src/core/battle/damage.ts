@@ -1,4 +1,5 @@
 import { HURT_LINES } from '../../data/lines';
+import { STING_FULL, habitOf } from '../../data/craft';
 import { CHARMS, charmOf, drivesOf, wears, type CharmDef } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import type { Hands, RuleDef } from '../../data/kings';
@@ -12,7 +13,7 @@ import { jeon, josa, subject } from '../korean';
 import { derive, knownSkills } from '../party';
 import { chance, int, next, pick } from '../rng';
 import type { Battle, BattleEvent, Edge, Elem, MobId, StanceId, StatusId, Tell, Unit, Wrap } from '../types';
-import { around, bearer, besides, biterOf, buried, canAct, cleanse, clearStatus, dozes, foretold, freeLane, hangs, has, held, hitters, joins, living, mobUnit, proof, ratio, readAs, seated, seatOf, setStatus, sings, skillNo, spend, sting, traitOf, unitOf, weakest } from './state';
+import { aimable, around, bearer, besides, biterOf, buried, canAct, cleanse, clearStatus, dozes, foretold, freeLane, hangs, has, held, hitters, joins, letBe, living, mobUnit, proof, ratio, readAs, seated, seatOf, setStatus, sings, skillNo, spend, sting, traitOf, unitOf, weakest } from './state';
 import { turnOf } from './turn';
 
 // 피해와 회복, 쓰러짐과 성장
@@ -46,6 +47,8 @@ export interface Hit {
   bonus?: boolean;
   /** 둘이 함께 쓰는 합격기 */
   duo?: boolean;
+  /** 앞줄을 한꺼번에 되받아 벤 것 */
+  swath?: boolean;
   /** 지금 잡은 자세 대신 이 자세로 친 것으로 셈한다 */
   pose?: StanceId;
   /** 연타처럼 기본 공격을 잇는 기술로 친 것 */
@@ -134,8 +137,11 @@ export const honorOf = (b: Battle, from: Unit, to: Unit, h: Hit): number => (h.b
 /** 맞지 않고 피할 확률 */
 export const evadeOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : u.evade + (has(u, 'dodge') ? STATUSES.dodge.by : 0));
 
-/** 이 사람이 치는 공격이 빗나갈 확률. 눈에 재가 들어가면 자주 빗나가고, 빗나가지 않게 하는 노리개도 있다 */
-export const missOf = (from: Unit, to: Unit): number => (charmOf(from)?.trues ? 0 : Math.min(1, evadeOf(to) + (has(from, 'sooty') ? STATUSES.sooty.by : 0)));
+/** 미꾸라지의 버릇이 기본 공격을 흘려 낼 확률. 굳거나 느려지면 흘리지 못한다 */
+export const slickOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : habitOf(u, 'slick'));
+/** 이 사람이 치는 공격이 빗나갈 확률. 눈에 재가 들어가면 자주 빗나가고, 빗나가지 않게 하는 노리개도 있다. 미꾸라지의 버릇은 기본 공격만 흘린다 */
+export const missOf = (from: Unit, to: Unit, kind: Hit['kind'] = 'skill'): number =>
+  charmOf(from)?.trues ? 0 : Math.min(1, evadeOf(to) + (kind === 'hit' && from.side !== to.side ? slickOf(to) : 0) + (has(from, 'sooty') ? STATUSES.sooty.by : 0));
 
 /** 이 자세로 맞을 때의 배율. 몸에 밴 재주가 더 막아 준다 */
 export const braceOf = (to: Unit, pose: StanceId): number => {
@@ -406,6 +412,17 @@ const wronged = (b: Battle, me: Unit, f: Unit): boolean => me.mem[`wrong:${seatO
 /** 바로 앞에 나선 동료가 치지 않는 일로 박자를 넘겨주었는지 */
 const cued = (b: Battle, me: Unit): boolean => b.prior !== null && b.prior.uid !== me.uid && unitOf(b, b.prior.uid).mem.cue === b.round;
 
+/** 다칠수록 사나워지는 버릇의 배율 */
+const stung = (u: Unit): number => 1 + habitOf(u, 'sting') * Math.min(1, Math.max(0, 1 - (u.mem.since ?? u.hp) / u.maxHp) / (1 - STING_FULL));
+/** 한 가지 일을 하는 동안 그 배율을 시작할 때의 체력으로 붙들어 둔다. 막 건 체력이나 치면서 되찾은 체력 때문에 뒤에 맞는 적의 피해가 달라지지 않는다 */
+export function steadily<T>(u: Unit, act: () => T): T {
+  if (habitOf(u, 'sting') === 0 || u.mem.since !== undefined) return act();
+  u.mem.since = u.hp;
+  const done = act();
+  delete u.mem.since;
+  return done;
+}
+
 /** 걸린 상태들이 바꾸는 배율. 주는 피해와 받는 피해 */
 const statusesOf = (u: Unit): StatusId[] => Object.keys(u.status) as StatusId[];
 const dealsOf = (u: Unit): number => statusesOf(u).reduce((n, s) => n * (statusOf(s).deals ?? 1), 1);
@@ -446,7 +463,7 @@ export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hi
   let amount = base * STANCES[readAs(b, pose)].deal * guarded(b, from, to, h) * lawful(b, from, h);
   if (!h.raw) amount *= pierceThrough(from, to.def);
   if (h.kind === 'skill') amount *= driven(from);
-  amount *= dealsOf(from) * takesOf(to);
+  amount *= dealsOf(from) * takesOf(to) * stung(from);
   if (wears(to, 'ironscale')) amount *= 1 - CHARMS.ironscale.by;
   if (to.mem.shelter) amount *= 1 - WISH.by;
   if (to.mem.still) amount *= 1 - (charmOf(to)?.still ?? 0);
@@ -511,7 +528,11 @@ export function crack(ev: BattleEvent[], u: Unit): void {
   u.mem.shell -= 1;
   ev.push({ t: 'shell', uid: u.uid, left: u.mem.shell, ...(wrap ? { wrap } : {}) });
   if (traitOf(u)?.id === 'peel' && !wrap) reform(ev, u, Math.min(PEELS, TRAITS.peel.hits - u.mem.shell));
-  if (u.mem.shell > 0 || !u.mob) return;
+  if (u.mem.shell > 0) return;
+  if (!u.mob) {
+    delete u.mem.wrap;
+    return;
+  }
   if (wrap) {
     delete u.mem.wrap;
     ev.push({ t: 'log', text: WRAPS[wrap].peels(u.name), tone: 'good' });
@@ -823,7 +844,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
     duck(b, ev, to);
     return 0;
   }
-  if (!h.sure && chance(b.rng, missOf(from, to))) {
+  if (!h.sure && chance(b.rng, missOf(from, to, h.kind))) {
     ev.push({ t: 'miss', uid: to.uid });
     return 0;
   }
@@ -909,6 +930,7 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (traitOf(to)?.id === 'chime' && from.side !== to.side && from.hp > 0 && from.mp < from.maxMp) refill(ev, from, from.maxMp * TRAITS.chime.by, to.uid);
   if (laid) sprawl(b, ev, to);
   else if (to.hp === 0) {
+    rob(from, to);
     fall(b, ev, to);
     if (traitOf(to)?.id === 'shards' && from.side === 'ally') to.mem.broke = seatOf(b, from);
     if (close(h)) pop(b, ev, to, from);
@@ -936,7 +958,28 @@ export function hurt(b: Battle, ev: BattleEvent[], from: Unit, to: Unit, base: n
   if (cut > 0 && to.side === 'ally' && from.side === 'enemy' && favor) smite(b, ev, to, from, unstrung);
   // 부러진 엄니는 자세를 잡고 받아 낸 만큼 되돌려 준다
   if (wears(to, 'tusk') && (to.stance === 'guard' || to.stance === 'counter') && to.hp > 0 && from.side !== to.side && from.hp > 0) repel(b, ev, from, dealt * CHARMS.tusk.by, true, to);
+  const beside = dealt > 0 && from.side !== to.side && cleaves(from, h) ? otherOf(b, from, to) : null;
+  if (beside) {
+    ev.push({ t: 'habit', uid: from.uid, habit: 'halve' });
+    lose(b, ev, beside, dealt * habitOf(from, 'halve'), 'hit', true, from);
+  }
   return dealt;
+}
+
+/** 하나만 친 피해가 다른 적에게도 갈라지는지. 여럿을 치는 것, 합격기, 덧붙은 피해는 갈라지지 않는다 */
+export const cleaves = (from: Unit, h: Pick<Hit, 'wide' | 'bonus' | 'duo' | 'drain' | 'swath'>): boolean => habitOf(from, 'halve') > 0 && !h.wide && !h.bonus && !h.duo && !h.drain && !h.swath;
+/** 왕이 곁에 두고 지키는 것. 깨지면 성을 낸다 */
+function nestOf(b: Battle): MobId | undefined {
+  const rule = b.boss ? MOBS[b.boss].rule : undefined;
+  return rule?.kind === 'sky' ? rule.nest : undefined;
+}
+/** 갈라진 피해가 갈 적. 겨눌 수 있는 것 가운데 가장 약해진 것이다. 건드리면 일이 벌어지는 것과, 더 다치지 않는 것은 뺀다 */
+export const otherOf = (b: Battle, u: Unit, to: Unit): Unit | null =>
+  weakest(aimable(b, u, 'any').filter((x) => x.uid !== to.uid && x.hp > 0 && roomOf(x) > 0 && !letBe(b, x) && !has(x, 'vajra') && traitOf(x)?.id !== 'bait' && x.mob !== nestOf(b) && !(x.hp <= 1 && watched(b, x))));
+/** 까치의 버릇이 깃든 무기로 쓰러뜨렸으면 재료를 더 얻게 적어 둔다 */
+function rob(by: Unit, u: Unit): void {
+  const more = u.side === by.side ? 0 : habitOf(by, 'steal');
+  if (more > 0) u.mem.pilfer = more;
 }
 
 /** 부적에서 튀는 벼락. 붙인 사람이 그 뒤에 어떤 자세를 잡든 힘은 같다 */
@@ -1021,6 +1064,7 @@ export function lose(b: Battle, ev: BattleEvent[], to: Unit, amount: number, kin
   if (kind === 'burn') to.mem.scorched = b.round;
   if (laid) sprawl(b, ev, to);
   else if (to.hp === 0) {
+    if (by) rob(by, to);
     fall(b, ev, to);
     if (kind === 'hit') carry(b, ev, to, whole - dealt, by);
   } else {

@@ -87,6 +87,7 @@ game/
 - 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 지휘를 껐을 때 동료가 스스로 할 일은 `core/ai/index.ts`의 `followOrders`, 자동 전투의 명령은 같은 파일의 `autoOrders`(화면, `npm run sim`, 시험이 함께 쓴다), 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
 - 띠의 신이 주는 기운은 `run.flags`의 `spirit:<기운>`에, 직업마다 고른 하나는 `heed:<기운>`에 적는다. 싸움을 열 때 고른 것만 승급의 재주와 함께 `Unit.arts`에 들어가고, 수치는 `data/classes.ts`의 `SPIRITS`에 있다
 - 주인공이 결말 뒤에 하는 승급은 `data/classes.ts`의 `rise`(직업마다의 이름과 기술)와 `RISE`(느는 능력치와 자리)에 적는다. `Hero.rank`는 늘지 않고, `core/party.ts`의 `risen`이 새 기술의 숙련이 있는지로 가린다. 배운 기술은 `skillsOf`, 자리의 수는 `slotsOf`, 옷은 `dressOf`로 묻는다. 새 기술과 옷의 그림은 결말 뒤에만 받는다(`assets.ts`의 `RISE_SHEETS`)
+- 재료로 만드는 장비는 `data/craft.ts`의 표에 버릇마다 몹, 사냥터, 드는 재료, 세기를 적는다. 판에는 `run.tally`의 `mat:<몹>`(재료), `made:<버릇>`(만든 날과 세기), `pin`(찜), `odd`(흰 몹)과, 넣어 둔 장비의 깃발 `kept:<글>`만 남고, 장비는 그때마다 `core/loot.ts`의 `crafted`가 셈한다. 장비 번호는 -1000 아래다. 싸움에서는 입은 버릇의 세기가 `Unit.habits`로 들어가고, 규칙과 예상과 동료의 판단이 `habitOf`로 함께 읽는다
 - 그림을 새로 만들면 `python3 tools/art/pack.py`로 좌표를 `src/atlas.json`에 묶고, `python3 tools/art/squeeze.py`로 용량을 줄인다. 빠뜨리면 파일이 두 배쯤 커진다
 - 곁 사냥터의 그림은 들어설 때 받는다. `Game.settleIn`이 다 받을 때까지 기다린다. 마을의 방석에 앉기만 하는 몹(`sittersHere`)은 몸 그림 한 장만 받는다
 - 호랑이굴의 층은 `run.depth`가 아니라 `run.tally`의 `cave`에 적는다. `run.depth`는 그 층이 빌린 사냥터이고, 바닥과 배경과 음악과 소품이 거기서 나온다. 적의 레벨과 세기는 층이 정해 `Battle.deep`으로 넘긴다
@@ -127,6 +128,7 @@ game/
 | 호랑이굴 | `src/core/{cave,room}.ts`, `src/data/cave.ts`, `src/data/story/cave.ts`, `src/ui/caveWindow.ts` | 내려가기와 다시 시작하는 층, 노리개 여러 개 달기, 길 셋이 갈라지는 방, 층마다의 세기와 길 끝의 것, 장면, 채비 창 | 영역 |
 | 길동무 | `src/core/battle/buddy.ts`, `src/data/{buddies,helps}.ts`, `src/ui/buddyWindow.ts` | 떡을 건네 사귀기와 따라올 확률, 뛰어들어 거드는 일, 몹마다의 버릇, 정의 단계, 고르는 창 | 영역 |
 | 성장 | `src/core/{party,loot,market,deeds}.ts` | 능력치와 승급, 장비, 가게, 의뢰와 기록 | 영역 |
+| 재료와 장비 | `src/core/craft.ts`, `src/data/craft.ts`, `src/ui/wallWindow.ts` | 결말 뒤에 몹의 재료를 모으고, 버릇이 깃든 장비를 만들고 키우기, 벗은 장비를 넣어 두기, 대장간의 벽과 갈아입는 창 | 영역 |
 | 이야기 | `src/core/story.ts`, `src/data/story/` | 언제 어떤 장면을 틀지, 그믐이 며칠째인지, 옛 이야기로 하던 판에 앞일을 알려 주기, 대본. `road.ts`가 길의 장면, `mates.ts`가 동료, `summit.ts`가 하늘문과 결말, `village.ts`가 마을, `zodiac.ts`가 열두 띠의 마을 장면 | 영역 |
 | 곁 이야기 | `src/core/tales.ts`, `src/data/tales/`, `src/ui/taleWindow.ts` | 여는 때와 단계, 표시를 세울 칸, 보상, 대본 열두 편, 노리개와 하나뿐인 장비, 새 이웃, 가게와 이야기 가운데 고르는 창 | 영역 |
 | 이야기 | `src/app/{Story,Ending,countdown}.ts`, `src/ui/{Talk,creditsScreen}.ts` | 장면과 결말의 연출 | 영역 |

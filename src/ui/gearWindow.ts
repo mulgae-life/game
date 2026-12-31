@@ -1,14 +1,16 @@
 import { wornIn } from '../core/cave';
+import { ousted, spareOf } from '../core/craft';
 import { compareGear, gearGain, isHeirloom } from '../core/loot';
 import { dressOf, heededOf } from '../core/party';
 import { caveOf, takeLoot, wearer, type Run } from '../core/run';
 import type { CharmId, Gear, Hero, SpiritId } from '../core/types';
 import { charmsAt } from '../data/cave';
 import { CLASSES, SPIRITS } from '../data/classes';
+import { habitIn } from '../data/craft';
 import { CHARMS, GEAR_STATS, RARITY, STAT } from '../data/gear';
 import { button, el, icon } from './dom';
 import { face } from './sprite';
-import { BARE, GEAR_ICON, gearStats, jeon, josa, statText } from './words';
+import { BARE, GEAR_ICON, gearStats, habitLine, jeon, josa, statText } from './words';
 import { closeFoot, openWindow } from './window';
 
 /** 되찾을 길이 없는 물건을 파는 단추는 두 번 눌러야 듣는다. 대사를 넘기던 손이 잘못 팔지 않게 한다 */
@@ -28,8 +30,17 @@ function twice(label: string, warn: string, does: () => void, cls: string, sound
   return b;
 }
 
-/** 지금 것보다 나을 것이 없는 장비인지. 신령한 것은 언제나 직접 고르게 한다 */
-const dull = (run: Run, g: Gear): boolean => g.rarity < 3 && gearGain(wearer(run, g), g) <= 0 && wearer(run, g)[g.slot] !== null;
+/** 벗으면 팔지 않고 넣어 두는 것인지. 만든 것과 하나뿐인 것이다 */
+const dear = (g: Gear | null): boolean => g !== null && (isHeirloom(g) || habitIn(g) !== null);
+/** 지금 것보다 나을 것이 없는 장비인지. 신령한 것은 언제나 직접 고르게 한다. 버릇이 깃든 것을 입고 있으면, 숫자가 그보다 높고 넣어 둔 것보다도 나은 것만 묻는다 */
+function dull(run: Run, g: Gear): boolean {
+  const h = wearer(run, g);
+  const old = h[g.slot];
+  if (!old || isHeirloom(g)) return false;
+  if (!dear(old)) return g.rarity < 3 && gearGain(h, g) <= 0;
+  const spare = spareOf(run, h, g.slot);
+  return gearGain(h, g) <= 0 || (spare !== undefined && gearGain({ ...h, [g.slot]: spare }, g) <= 0);
+}
 
 /** 주운 장비를 하나씩 끼거나 판다. 나아지지 않는 것은 묻지 않고 팔아 sold로 알린다 */
 export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): void }): Promise<void> {
@@ -46,32 +57,38 @@ export async function gearWindow(run: Run, on: { sold(g: Gear): void; change(): 
     const diff = compareGear(h, g);
     const old = h[g.slot];
     const changes = GEAR_STATS.filter((k) => diff[k] !== 0);
-    const use = await openWindow<boolean>({
+    const spare = spareOf(run, h, g.slot);
+    const use = await openWindow<boolean | 'keep'>({
       title: '전리품',
       cls: `loot sides r${g.rarity}`,
       sound: g.rarity >= 2 ? 'learn' : 'open',
       fill: (close) => {
         const forged = h.forge[g.slot];
         const only = isHeirloom(g);
-        const losing = old && isHeirloom(old) ? old : null;
+        /** 바꿔 입지 않고 넣어 둘 수도 있는지 */
+        const saves = dear(old) || (only && old !== null);
+        const sold = ousted(run, h, g);
         const [price, cls] = [`${jeon(g.price)}에 판다`, gain > 0 ? 'btn' : 'btn main'];
         const sell = gain > 0 || only ? twice(price, only ? '다시 얻지 못한다. 그래도 판다' : '한 번 더 누르면 판다', () => close(false), cls, 'coin') : button(price, () => close(false), cls);
-        const [put, best] = [g.slot === 'weapon' ? '바꿔 든다' : '갈아입힌다', gain > 0 ? 'btn main' : 'btn'];
-        const wear = losing ? twice(put, `${josa(losing.name, '을', '를')} 팔고 ${put}`, () => close(true), best, 'equip') : button(put, () => close(true), best);
+        const wear = button(g.slot === 'weapon' ? '바꿔 든다' : '갈아입힌다', () => close(true), gain > 0 && !dear(old) ? 'btn main' : 'btn');
+        const keep = saves && button('넣어 둔다', () => close('keep'), dear(old) ? 'btn main' : 'btn');
         if (gain <= 0 && !only) sell.dataset.sound = 'coin';
-        if (!losing) wear.dataset.sound = 'equip';
+        wear.dataset.sound = 'equip';
+        if (keep) keep.dataset.sound = 'page';
         return [
           el(
             'div', 'stack',
             el('div', 'gear', icon(GEAR_ICON[g.cls][g.slot], 'big'), el('div', '', el('p', `gear-name r${g.rarity}`, g.name), el('p', 'gear-sub', `${only ? '하나뿐인' : RARITY[g.rarity].name} ${CLASSES[g.cls].name} ${g.slot === 'weapon' ? '무기' : '옷'}`), el('p', 'gear-sub', gearStats(g)))),
-            el('div', 'gear-who', face(h.cls, dressOf(h)), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? BARE[g.slot]}`), old && el('p', 'gear-sub', `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다${losing ? '. 하나뿐이라 다시 얻지 못한다' : ''}`))),
+            el('div', 'gear-who', face(h.cls, dressOf(h)), el('div', '', el('p', '', `${h.name}, 지금은 ${old?.name ?? BARE[g.slot]}`), old && el('p', 'gear-sub', sold === old ? `바꾸면 쓰던 것은 ${jeon(old.price)}에 판다` : `바꾸면 쓰던 것은 넣어 둔다${sold ? `. 전에 넣어 둔 ${josa(sold.name, '은', '는')} 판다` : ''}`))),
           ),
           el(
             'div', 'stack',
             el('ul', 'diff', ...changes.map((k) => el('li', diff[k] > 0 ? 'up' : 'down', el('span', '', STAT[k].label), el('b', '', `${diff[k] > 0 ? '+' : ''}${statText(k, diff[k])}`)))),
             forged > 0 && el('p', 'gear-sub', `벼린 ${forged}단의 힘까지 셈한 차이다`),
+            habitIn(old) && el('p', 'gear-sub', `바꾸면 이 버릇은 듣지 않는다: ${habitLine(old)}`),
+            saves && el('p', 'gear-sub', `넣어 두면 인물 창에서 언제든 꺼내 입는다${spare && !only ? `. 전에 넣어 둔 ${josa(spare.name, '은', '는')} 판다` : ''}`),
           ),
-          el('div', 'window-foot', sell, wear),
+          el('div', 'window-foot', sell, keep, wear),
         ];
       },
     });

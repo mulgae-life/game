@@ -120,7 +120,7 @@ export function pickWindow(run: Run): Promise<number> {
         b.setAttribute('aria-pressed', 'false');
         return b;
       });
-      return [el('p', 'gear-sub', `하나만 갖는다. 지금 것보다 나으면 바로 갈아입고, 쓰던 것은 판다.${three.some((g) => gearGain(wearer(run, g), g) > 0 && !donned(run, g)) ? ' 하나뿐인 것을 쓰고 있으면 바꿀지 다시 묻는다.' : ''}`), el('div', 'treasures', ...cards), el('div', 'window-foot', take)];
+      return [el('p', 'gear-sub', `하나만 갖는다. 지금 것보다 나으면 바로 갈아입고, 쓰던 것은 판다.${three.some((g) => gearGain(wearer(run, g), g) > 0 && !donned(run, g)) ? ' 만든 것이나 하나뿐인 것을 쓰고 있으면, 넣어 둔 것보다 나을 때만 바꿀지 묻는다.' : ''}`), el('div', 'treasures', ...cards), el('div', 'window-foot', take)];
     },
   });
 }

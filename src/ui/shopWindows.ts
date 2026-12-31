@@ -1,12 +1,14 @@
 import { ACORN_PRICE, PEDDLER_MARKUP, buy, forge, forgeLimit, forgePrice, forgeTop, keptAcorns, restAtInn, roomPrice, sellAcorns } from '../core/market';
+import { crafting } from '../core/craft';
 import { derive, dressOf, titleOf } from '../core/party';
 import { bundleLeft, bundlePrice, buyBundle, type Run } from '../core/run';
 import type { Hero, ItemId, SlotId } from '../core/types';
 import { ITEMS, ITEM_IDS } from '../data/items';
 import { questOf } from '../data/quests';
-import { about, button, el, icon, keepFocus, uiSound } from './dom';
+import { about, button, el, icon, keepFocus, tab, uiSound } from './dom';
 import { face } from './sprite';
-import { BARE, GEAR_ICON, jeon } from './words';
+import { wallPage } from './wallWindow';
+import { BARE, GEAR_ICON, gearIcon, jeon } from './words';
 import { openWindow } from './window';
 
 /** 돈이 오가는 창이 함께 쓰는 것 */
@@ -114,15 +116,19 @@ export function peddlerWindow(run: Run, at: number, t: Trade): Promise<void> {
   });
 }
 
-/** 대장간. 사람마다 무기와 옷 자리를 한 단계씩 벼린다. 장비를 바꿔도 벼린 단계는 남는다 */
+/** 대장간. 사람마다 무기와 옷 자리를 한 단계씩 벼린다. 장비를 바꿔도 벼린 단계는 남는다. 결말 뒤에는 벽에 만들 장비의 그림이 걸린다 */
 export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void> {
   return openWindow<void>({
     title: '대장간',
-    cls: 'smithy broad',
+    cls: 'smithy broad paged',
     escape: { value: undefined },
     fill: () => {
       const say = el('p', 'npc-say', `“${greeting}”`);
-      const body = el('div', 'stack duo');
+      const pages = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
+      const body = el('div');
+      /** 결말 뒤에는 벽에 걸린 그림부터 보인다 */
+      let onWall = crafting(run);
+      const wall = onWall ? wallPage(run, () => (t.onChange(), draw())) : null;
       const row = (h: Hero, slot: SlotId): HTMLElement => {
         const lv = h.forge[slot];
         const limit = forgeLimit(run, slot);
@@ -143,12 +149,23 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
         }));
         b.disabled = full || lv >= limit || run.coins < (price ?? 0);
         b.dataset.sound = 'none';
-        return el('div', 'goods', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', h[slot]?.name ?? BARE[slot]), el('p', 'pips', ...Array.from({ length: top }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
+        const g = h[slot];
+        return el('div', 'goods', icon(g ? gearIcon(g) : GEAR_ICON[h.cls][slot]), el('div', '', el('p', '', g?.name ?? BARE[slot]), el('p', 'pips', ...Array.from({ length: top }, (_, i) => el('i', i < lv ? 'on' : ''))), el('p', 'gear-sub', full ? '끝까지 벼렸다' : gain)), b);
       };
-      const draw = (): void =>
-        body.replaceChildren(purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, dressOf(h)), el('span', '', h.name), el('small', '', titleOf(h, run.flags))), row(h, 'weapon'), row(h, 'armor'))));
+      const benches = (): HTMLElement[] =>
+        [purse(run), el('p', 'gear-sub', '벼린 단계는 장비를 바꿔도 그 자리에 남는다.'), ...run.party.map((h) => el('section', 'person', el('h3', '', face(h.cls, dressOf(h)), el('span', '', h.name), el('small', '', titleOf(h, run.flags))), row(h, 'weapon'), row(h, 'armor')))];
+      const turn = (to: boolean) => (): void => {
+        onWall = to;
+        keepFocus(draw);
+      };
+      const draw = (): void => {
+        if (wall) pages.replaceChildren(tab('벽의 그림', onWall, turn(true)), tab('벼리기', !onWall, turn(false)));
+        say.hidden = onWall;
+        body.className = onWall ? 'wall' : 'stack duo';
+        body.replaceChildren(...(onWall && wall ? wall() : benches()));
+      };
       draw();
-      return [say, body];
+      return [say, wall && pages, body];
     },
   });
 }

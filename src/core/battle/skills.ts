@@ -1,5 +1,6 @@
 import { isLordly } from '../../data/mobs';
 import { ARTS, CLASSES, RISE, type ArtDef } from '../../data/classes';
+import { habitOf } from '../../data/craft';
 import { ITEMS } from '../../data/items';
 import { LINKS_BY, type LinkDef } from '../../data/links';
 import { COMBOS, MP_GROWTH, SKILLS, SKILL_IDS, STANCE_IDS, costAt, masteryBoost, thrift, type Blow, type ComboBlow, type Give } from '../../data/skills';
@@ -8,7 +9,7 @@ import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import { risen, skillsOf } from '../party';
 import type { Battle, Command, Elem, ItemId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
-import { SURE, backOf, bounces, burning, critRate, dawned, ducks, flips, glimmers, jolts, lasting, lasts, mended, munched, nextInLine, novelty, plainDamage, roomOf, sentry, skims, slips, smart, soaks, sprawls, spurns, stands, swells, wafts, worn, type Hit, tickOf, gusted } from './damage';
+import { SURE, backOf, bounces, burning, cleaves, critRate, dawned, ducks, flips, glimmers, jolts, lasting, lasts, mended, munched, nextInLine, novelty, otherOf, plainDamage, roomOf, sentry, skims, slips, smart, soaks, sprawls, spurns, stands, swells, wafts, watched, worn, type Hit, tickOf, gusted } from './damage';
 import { linksOn, timesOf } from './links';
 import { BAD, aimable, around, bearer, buried, canAct, dozes, fallen, foretold, has, letBe, living, moveNo, poised, reachable, seatOf, seen, shaken, traitOf, unitOf, weakest } from './state';
 import { turnOf } from './turn';
@@ -384,6 +385,16 @@ export function routeOf(b: Battle, u: Unit, id: SkillId, target: string, stance:
     const hp = next.hp > x.hp ? next.hp : falls && !holds ? 0 : Math.max(1, x.hp - (own === 'late' ? 0 : dealt));
     put({ ...next, hp, spent: falls && own && stands(x) ? [...next.spent, own] : next.spent, status: lies ? { sprawled: TRAITS.kin.turns } : next.status });
     if (hp === 0) tumble(x, dealt * SURE - x.hp);
+    const beside = dealt > 0 && cleaves(u, how) ? otherOf(now, u, x) : null;
+    if (beside) {
+      const [took, room] = [dealt * habitOf(u, 'halve'), roomOf(beside)];
+      // 때린 것이 아니라 한 번 버티지는 못한다. 뻗거나 등불이 붙들거나 둔갑하는 것은 남는다
+      const dies = Math.min(room, took * SURE) >= beside.hp;
+      const lies = dies && sprawls(now, beside);
+      const stays = !dies || lies || watched(now, beside);
+      put({ ...beside, hp: stays ? Math.max(1, beside.hp - Math.min(room, took)) : 0, status: lies ? { sprawled: TRAITS.kin.turns } : beside.status });
+      if (!stays) tumble(beside, took * SURE - beside.hp);
+    }
     return dealt;
   };
   const pass = (from: string, share: number): Unit | undefined => {

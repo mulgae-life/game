@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ATLAS } from '../assets';
 import type { Caption, Captions, NameStyle } from './Captions';
 
 export interface Look {
@@ -31,6 +32,8 @@ export class Actor {
   readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private tag: Caption | null = null;
+  /** 머리 위에 뜨는 작은 표시 */
+  private sign: Phaser.GameObjects.Image | null = null;
   /** 이름표를 머리 위가 아니라 발치에 단다 */
   private low = false;
   private hopping = false;
@@ -90,6 +93,7 @@ export class Actor {
     const { x, y } = this.sprite;
     this.shadow.setPosition(x, y).setDepth(y - 0.5);
     this.tag?.put(x, this.low ? y + SOLE : y - this.tall);
+    this.sign?.setPosition(x, y - this.top - SOLE);
   }
 
   /** 한 칸을 옮겨 간다. up만큼 폴짝 뛰어서 간다 */
@@ -134,10 +138,19 @@ export class Actor {
     this.follow();
   }
 
+  /** 머리 위에 작은 표시를 띄운다. null이면 지운다 */
+  badge(name: string | null): void {
+    if (this.sign?.frame.name === name) return;
+    this.sign?.destroy();
+    this.sign = name ? this.scene.add.image(0, 0, ATLAS.icons[name]!.sheet, name).setOrigin(0.5, 1).setDepth(8120) : null;
+    this.follow();
+  }
+
   show(on: boolean): void {
     this.sprite.setVisible(on);
     this.shadow.setVisible(on);
     this.tag?.show(on);
+    this.sign?.setVisible(on);
   }
 
   still(): void {
@@ -149,5 +162,6 @@ export class Actor {
     this.sprite.destroy();
     this.shadow.destroy();
     this.tag?.destroy();
+    this.sign?.destroy();
   }
 }

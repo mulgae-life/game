@@ -3,6 +3,7 @@ import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
 import { pathTo, type MobGroup } from '../src/core/field';
+import { WALL } from '../src/core/craft';
 import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, returned, type Run } from '../src/core/run';
 import { josa } from '../src/core/korean';
 import { lordAdvise, rankUp, rise } from '../src/core/market';
@@ -460,16 +461,18 @@ describe('다음 할 일', () => {
       `${boss} 찾는다`,
       ...(i < 6 ? ['서낭당에서 마을로 돌아간다'] : []),
     ]);
-    // 결말에는 할 일이 없고, 다음 날에는 이기면 새로운 곳이 생기는 왕에게 이끈다
-    expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '성문을 나가 고철 산으로 간다']);
+    // 결말에는 할 일이 없고, 다음 날에는 새로 할 수 있는 일부터 보여 준다
+    expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '대장간 벽에 새로 걸린 그림을 본다']);
   });
 
-  it('결말 뒤에는 새로운 곳을 여는 왕, 새로 열린 곳, 남은 주인의 차례로 이끈다', () => {
+  it('결말 뒤에는 대장간의 벽, 새로운 곳을 여는 왕, 새로 열린 곳, 남은 주인의 차례로 이끈다', () => {
     const run = squad('warrior', 25);
     for (const h of run.party) h.rank = 2;
     expect(gatekeeper(run)).toBeUndefined();
     nextLoop(run);
     rise(run, leader(run));
+    expect(goalOf(run)).toBe('대장간 벽에 새로 걸린 그림을 본다');
+    raiseFlag(run, WALL);
     const goes = (to: string): void => expect(goalOf(run)).toBe(`성문을 나가 ${to} 간다`);
     const beat = (id: DenId): void => void (run.tally[`kill:${denOf(id).king}`] = 1);
     expect(gatekeeper(run)).toBe('scrapyard');

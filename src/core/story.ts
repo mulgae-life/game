@@ -2,6 +2,7 @@ import { CAVE, hallOf } from '../data/cave';
 import { DEN_IDS, RING_IDS, denOf, denWith, ringDens } from '../data/dens';
 import { FEATS } from '../data/feats';
 import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
+import { HABITS, HABIT_IDS, craftName, matName } from '../data/craft';
 import { MOBS, isLord } from '../data/mobs';
 import { FIRST, SECOND, THIRD } from '../data/story/mates';
 import { noteOf, NOTES } from '../data/story/notes';
@@ -16,6 +17,7 @@ import { CLASS_IDS } from '../data/classes';
 import { stageKey, type Stage, type Tale } from '../data/tales';
 import type { PlaceId } from '../data/town';
 import { fulfilled, underway } from './deeds';
+import { WALL, costOf, crafting, hunting, madeOf, matsOf, pinned, ready } from './craft';
 import { caveOpen } from './cave';
 import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
@@ -23,7 +25,7 @@ import { canRank, canRise, lordAdvise, promotable } from './market';
 import { leftIn, slides } from './room';
 import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
-import type { BossId, ClassId, DenId, LordId } from './types';
+import type { BossId, ClassId, DenId, HabitId, LordId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
 
@@ -302,6 +304,11 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   if (run.notes.some((id) => !run.replied.includes(id))) return { at: 'willow', text: '버드나무에 답장을 매단다' };
   if (underway(run).some((q) => fulfilled(run, q.id))) return { at: 'board', text: '게시판에서 부탁을 마무리한다' };
   if (run.party.some((h) => promotable(run, h))) return { at: 'school', text: '서당에서 승급한다' };
+  if (crafting(run) && !flagged(run, WALL)) return { at: 'smithy', text: '대장간 벽에 새로 걸린 그림을 본다' };
+  const wish = pinned(run);
+  if (wish && ready(run, wish)) return { at: 'smithy', text: `대장간에서 ${josa(craftName(wish, leader(run).cls), '을', '를')} ${madeOf(run, wish) ? '키운다' : '만든다'}` };
+  const prey = hunting(run);
+  if (prey) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[HABITS[prey].den].name, '으로', '로')} 간다` };
   if (caveOpen(run) && count(run, 'cave:best') === 0) return { at: 'gate', text: `성문을 나가 ${josa(CAVE.name, '을', '를')} 찾아간다` };
   // 아직 겨뤄 보지 못한 띠의 신이 기다린다
   const court = ringAt(run, 'zodiac').find((id) => count(run, `kill:${denOf(id).king}`) === 0);
@@ -332,6 +339,23 @@ export function quarryOf(run: Run): MobGroup | null {
   return wild.sort((a, c) => Number(a.calm > 0) - Number(c.calm > 0) || steps.get(a)! - steps.get(c)!)[0] ?? null;
 }
 
+/** 이 층에서 찜한 재료를 모으는 중인지 */
+export const gathering = (run: Run): HabitId | null => {
+  const id = run.place === 'field' && caveOf(run) === 0 ? hunting(run) : null;
+  return id && HABITS[id].den === regionOf(run).id ? id : null;
+};
+/** 이 층에서 재료가 나오는 것들. 결말 뒤에만 있다 */
+export const matsHere = (run: Run): HabitId[] => (crafting(run) && run.place === 'field' && caveOf(run) === 0 ? HABIT_IDS.filter((id) => HABITS[id].den === regionOf(run).id) : []);
+/** 왕을 빼고 이 층의 무리를 다 이겼는지 */
+export const emptied = (run: Run): boolean => run.field.groups.every((g) => g.boss);
+/** 찜한 재료를 주는 몹이 든 가장 가까운 무리 */
+export function prizeFoe(run: Run): MobGroup | null {
+  const id = gathering(run);
+  if (!id) return null;
+  const steps = (g: MobGroup): number => pathTo(run.field, run.pos, g).length;
+  return run.field.groups.filter((g) => !g.boss && g.mobs.includes(HABITS[id].mob)).sort((a, c) => Number(a.calm > 0) - Number(c.calm > 0) || steps(a) - steps(c))[0] ?? null;
+}
+
 /** 무리를 짧게 부르는 말. 왕과 주인은 곁의 적을 세지 않는다 */
 export function packName({ mobs, boss }: MobGroup): string {
   const { name } = MOBS[mobs[0]!];
@@ -358,15 +382,23 @@ function caveGoal(run: Run): string {
   return foe ? `${packName(foe)}에게 덤빈다` : '길을 하나 고른다';
 }
 
-/** 마을에 다녀올 때인지. 주인을 이겼거나, 다 자랐는데 승급하지 않은 채 주인 앞에 섰을 때다 */
+/** 찜한 재료를 이 땅에서 다 모아 대장간에 갈 때인지 */
+function laden(run: Run): boolean {
+  const id = pinned(run);
+  return id !== null && ready(run, id) && HABITS[id].den === regionOf(run).id;
+}
+/** 마을에 다녀올 때인지. 찜한 재료를 다 모았거나, 주인을 이겼거나, 다 자랐는데 승급하지 않은 채 주인 앞에 섰을 때다 */
 export const homeward = (run: Run): boolean =>
-  beaten(run, regionOf(run).id) || (run.loop === 0 && floorOf(run).last && !run.field.mate && run.party.some(canRank) && quarryOf(run) === null);
+  laden(run) || beaten(run, regionOf(run).id) || (run.loop === 0 && floorOf(run).last && !run.field.mate && run.party.some(canRank) && quarryOf(run) === null);
 
 /** 화면 위에 한 줄로 적는 다음 할 일 */
 export function goalOf(run: Run): string {
   if (run.place === 'town') return errandOf(run)?.text ?? '';
   if (caveOf(run) > 0) return caveGoal(run);
   const here = regionOf(run);
+  const wish = gathering(run);
+  if (wish) return prizeFoe(run) ? `${josa(matName(wish), '을', '를')} 모은다 ${matsOf(run, wish)}/${costOf(run, wish)}` : '한 바퀴 더 돈다';
+  if (laden(run)) return '서낭당에서 마을로 돌아간다';
   if (beaten(run, here.id)) return cleared(run) ? '' : '서낭당에서 마을로 돌아간다';
   const boss = MOBS[here.boss].name;
   if (run.field.mate) return '근처에 누가 있다';

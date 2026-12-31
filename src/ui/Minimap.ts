@@ -1,8 +1,9 @@
 import { caveOf, folkOf, type Run } from '../core/run';
 import { at, isFord } from '../core/field';
-import { errandOf } from '../core/story';
+import { errandOf, gathering } from '../core/story';
 import { talesAt, taleWith } from '../core/tales';
 import type { Pt } from '../core/types';
+import { HABITS } from '../data/craft';
 import { PLACES } from '../data/town';
 import { el } from './dom';
 
@@ -81,7 +82,8 @@ export class Minimap {
     }
     for (const c of f.chests) if (!c.open) dot(c, MARKS.chest);
     for (const s of f.spots) if (!s.used || s.kind === 'peddler') dot(s, s.kind === 'note' ? MARKS.note : s.kind === 'tale' ? MARKS.tale : MARKS.spot);
-    for (const m of f.groups) dot(m, m.boss ? MARKS.lord : MARKS.mob);
+    const wish = gathering(run);
+    for (const m of f.groups) dot(m, m.boss ? MARKS.lord : wish && m.mobs.includes(HABITS[wish].mob) ? MARKS.goal : MARKS.mob);
     if (f.mate) dot(f.mate, MARKS.mate);
     dot(run.pos, MARKS.me);
   }

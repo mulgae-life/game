@@ -1,11 +1,12 @@
 import { AFFIX, ARMORS, DAYS, RARITY, WEAPONS, type AffixId, type GearStat } from '../data/gear';
+import { CRAFT_AFFIXES, CRAFT_TIER, HABITS, craftName, craftNo, habitIn, type Grade } from '../data/craft';
 import type { Heirloom } from '../data/tales/def';
 import { CLASSES } from '../data/classes';
 import { REGIONS, REGION_IDS } from '../data/floors';
 import { LOOP_LEVELS } from '../data/mobs';
 import { int, next, shuffle, weighted, type Rng } from './rng';
 import { derive } from './party';
-import type { ClassId, Gear, Hero, Rarity } from './types';
+import type { ClassId, Gear, HabitId, Hero, Rarity } from './types';
 
 /** 어디서 나왔는지에 따라 급이 나오는 몫 */
 const GRADES = { pack: { '0': 48, '1': 34, '2': 15, '3': 3 }, boss: { '2': 70, '3': 30 }, tiger: { '3': 1 } };
@@ -79,16 +80,22 @@ export function rollGear(r: Rng, o: RollOptions): Gear {
 export const stepAt = (level: number): number => Math.max(0, ((level - REGIONS.meadow.advise) * REGION_IDS.length) / LOOP_LEVELS);
 
 /** 곁 이야기에서 받는 장비. 받는 때의 레벨에 맞는 신령한 것이고, 폭은 가장 좋은 쪽으로 친다 */
-export function heirloom(d: Heirloom, level: number): Gear {
-  const step = stepAt(level);
+export const heirloom = (d: Heirloom, level: number): Gear => fixed(d, stepAt(level), 1.1);
+/** 붙는 능력이 정해진 신령한 장비. wide는 나올 때마다 달라지는 폭에서 고른 값이다 */
+function fixed(d: Heirloom, step: number, wide: number): Gear {
   const rarity: Rarity = 3;
-  const scale = (1 + 0.6 * step) * RARITY[rarity].mult * 1.1;
+  const scale = (1 + 0.6 * step) * RARITY[rarity].mult * wide;
   const g = blank(d.no, d.cls, d.slot, rarity, scale);
   for (const a of d.affixes) endow(g, a, scale, (_, hi) => hi);
   return Object.assign(g, { name: d.name, price: priceOf(step, rarity) });
 }
+/** 재료를 모아 만든 장비. loop는 만들거나 키운 날이다 */
+export function crafted(id: HabitId, cls: ClassId, loop: number, grade: Grade): Gear {
+  const { slot } = HABITS[id];
+  return fixed({ no: craftNo(id, grade), cls, slot, name: craftName(id, cls), affixes: CRAFT_AFFIXES[cls][slot] }, gearStep(CRAFT_TIER, loop), 1);
+}
 /** 팔면 다시 얻지 못하는 장비인지 */
-export const isHeirloom = (g: Pick<Gear, 'id'>): boolean => g.id < 0;
+export const isHeirloom = (g: Pick<Gear, 'id'>): boolean => g.id < 0 && !habitIn(g);
 
 /** 착용했을 때 어떤 능력치가 얼마나 달라지는지 */
 export function compareGear(h: Hero, g: Gear): Record<GearStat, number> {

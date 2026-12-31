@@ -139,6 +139,13 @@
   grid-auto-flow: column;
   gap: calc(6 * var(--u));
 }
+/* 접은 휴대폰의 바깥 화면처럼 아주 좁으면, 단추 셋은 낱말이 꺾이지 않게 위아래로 세운다 */
+@media (max-width: 319.98px) {
+  .window-foot > :first-child:nth-last-child(n + 3),
+  .window-foot > :first-child:nth-last-child(n + 3) ~ * {
+    grid-column: 1;
+  }
+}
 /* 내용이 길어 스크롤이 생겨도 닫는 단추는 늘 보인다 */
 .window-body > .window-foot:last-child {
   position: sticky;
@@ -151,7 +158,8 @@
 }
 /* 아래에 내용이 더 있다는 표시. 맨 아래에 단추가 붙은 창에서는 그 위에 뜬다 */
 .window.more .window-body::after,
-.window.more .window-body > .window-foot:last-child::before {
+.window.more .window-body > .window-foot:last-child::before,
+.window.more .wall-acts::before {
   --half: calc(5 * var(--u)) calc(5 * var(--u)) no-repeat;
   content: '';
   height: calc(16 * var(--u));
@@ -161,7 +169,8 @@
     linear-gradient(transparent, var(--sheet) 80%);
   pointer-events: none;
 }
-.window.more .window-body > .window-foot:last-child::before {
+.window.more .window-body > .window-foot:last-child::before,
+.window.more .wall-acts::before {
   position: absolute;
   right: 0;
   /* 소수점 배율에서 사이로 글이 새어 보이지 않게 단추 줄에 겹친다 */

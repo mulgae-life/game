@@ -73,6 +73,8 @@ const homeOf = (floor: number, order: RegionId[]): RegionId =>
 /** 굴의 층에 들어선다. 지도는 이 층이 빌린 사냥터의 것이다 */
 export function enterCave(run: Run, floor: number): Run {
   if (caveOf(run) === 0) run.tally['cave:seed'] = int(run.rng, 1, 0x7fffffff);
+  // 흰 몹은 무리의 번호로 적혀 있어, 밖의 것이 굴의 무리에 옮겨 붙지 않게 한다
+  delete run.tally.odd;
   const r = run.rng;
   const hall = hallOf(floor);
   const order = regionsIn(run, stretchOf(floor));

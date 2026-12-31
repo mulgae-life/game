@@ -1,5 +1,6 @@
 import { STANCE_IDS, SKILLS } from '../../data/skills';
 import { ARTS } from '../../data/classes';
+import { habitOf, oddName } from '../../data/craft';
 import { CHARMS, charmOf, wears } from '../../data/gear';
 import { MOBS, numbTo, planted } from '../../data/mobs';
 import { STATUSES } from '../../data/status';
@@ -49,6 +50,8 @@ export interface BattleSetup {
   yard?: Battle['yard'];
   /** 호랑이굴의 층이 정한 적의 레벨과 세기 */
   deep?: Battle['deep'];
+  /** 몇째 적이 귀한 흰 것인지. 없으면 -1 */
+  odd?: number;
   /** 적이 설 줄. 적지 않으면 몹마다 정해진 줄에 선다 */
   rows?: (0 | 1)[];
   /** 데리고 온 길동무와, 떡을 건네 데려올 수 있는 싸움인지 */
@@ -77,6 +80,10 @@ export function startBattle(s: BattleSetup): Battle {
     const row = s.rows?.[i] ?? MOBS[mob].row;
     const u = mobUnit(b, mob, row, freeLane(b, 'enemy', row));
     if (mob === 'bulgasari' && s.mended) u.form = 1;
+    if (i === s.odd) {
+      u.mem.odd = 1;
+      u.name = oddName(mob);
+    }
     b.units.push(u);
     ruleOf(u)?.begin?.(b, u);
   }
@@ -85,6 +92,7 @@ export function startBattle(s: BattleSetup): Battle {
   for (const u of living(b, 'ally')) {
     // 겨울잠 이불을 쓰면 숨은 채 시작한다
     if (wears(u, 'gamtu')) u.status.hide = CHARMS.gamtu.turns;
+    if (habitOf(u, 'husk')) u.mem.shell = 1;
     const { opens } = charmOf(u) ?? {};
     if (opens) for (const x of living(b, 'enemy').map((f) => bearer(b, f)).filter((f) => !numbTo(f.mob, opens.status))) x.status[opens.status] = Math.max(x.status[opens.status] ?? 0, opens.turns);
   }
@@ -100,6 +108,11 @@ function beginRound(b: Battle, ev: BattleEvent[]): void {
   b.prior = null;
   for (const u of living(b, 'ally')) {
     delete u.mem.still;
+    const husk = habitOf(u, 'husk');
+    if (husk > 0 && b.round > 1 && (b.round - 1) % husk === 0 && !u.mem.shell) {
+      u.mem.shell = 1;
+      ev.push({ t: 'habit', uid: u.uid, habit: 'husk' }, { t: 'shell', uid: u.uid, left: 1 });
+    }
     // 이번 턴에 또 맞아도, 지난 턴에 수비로 맞은 덕은 남는다
     u.mem.warm = Number(u.mem.bided === b.round - 1);
     u.mem.dawn = Number(u.arts.includes('daybreak') && b.round % ARTS.daybreak.turns === 0);
@@ -462,6 +475,8 @@ function linger(b: Battle, ev: BattleEvent[], u: Unit): void {
     ev.push({ t: 'shell', uid: u.uid, left: 1 });
   }
   if (draws && u.stance === 'guard' && u.mp < u.maxMp) refill(ev, u, u.maxMp * draws);
+  const heals = habitOf(u, 'mend');
+  if (heals > 0) mend(ev, u, u.maxHp * heals, { by: u.uid });
   knit(b, ev, u);
   gutter(b, ev, u);
   repay(b, ev, u);

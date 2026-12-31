@@ -269,6 +269,11 @@ export interface Pt {
 export type Rarity = 0 | 1 | 2 | 3;
 export type SlotId = 'weapon' | 'armor';
 
+/** 재료를 모아 만든 장비에 깃든, 몹의 버릇 */
+export type HabitId = 'sting' | 'steal' | 'halve' | 'slick' | 'mend' | 'husk';
+/** 입고 있는 버릇과 그 세기 */
+export type Habits = Partial<Record<HabitId, number>>;
+
 export interface Gear {
   id: number;
   slot: SlotId;
@@ -377,6 +382,8 @@ export interface Unit {
   charm: CharmId | null;
   /** 호랑이굴에서 더 단 노리개 */
   strung?: CharmId[];
+  /** 만든 장비에 깃든 버릇 */
+  habits?: Habits;
   /** 한 전투에 한 번뿐인 것들을 썼는지 */
   spent: string[];
   counters: number;
@@ -585,6 +592,7 @@ export type BattleEvent =
   | { t: 'quirk'; uid: string; trait: TraitId }
   /** 몸에 밴 재주나 기운이 이번 턴에 듣기 시작했다 */
   | { t: 'art'; uid: string; art: ArtId }
+  | { t: 'habit'; uid: string; habit: HabitId }
   /** 같은 것들이 체력을 고르게 나눴다 */
   | { t: 'even'; shares: { uid: string; hp: number }[] }
   /** 최대 체력이 바뀌었다. 불가살이의 쇠껍질을 벗길 때 쓴다 */

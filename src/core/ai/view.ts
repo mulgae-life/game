@@ -113,7 +113,7 @@ const UNKNOWN: Turns = { late: () => 1, pose: () => 'normal' };
 export const wiped = (to: Unit): boolean => charmOf(to)?.blots === true && !to.spent.includes('blots');
 /** 이 적이 이 사람을 이 힘으로 때리는 타격 하나. s가 없으면 기본 공격이고, odds는 이 사람을 때릴 확률이다 */
 function blowAt(b: Battle, f: Unit, to: Unit, s: MobSkillDef | null, power: number, odds: number, wide: boolean): Threat {
-  const lands = has(to, 'vajra') || (s !== null && wiped(to)) ? 0 : 1 - missOf(f, to);
+  const lands = has(to, 'vajra') || (s !== null && wiped(to)) ? 0 : 1 - missOf(f, to, s ? 'skill' : 'hit');
   const warned = s !== null && warns(f);
   const plain = plainDamage(b, seen(f), { ...to, mem: { ...to.mem, shell: 0 } }, f.atk * power, { kind: s ? 'skill' : 'hit', elem: s?.elem }) * critMean(f);
   const n = warned && !pierces(f) ? Math.min(plain, mostOf(b, to)) : plain;

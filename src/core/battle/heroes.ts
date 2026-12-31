@@ -9,7 +9,7 @@ import { MOBS, isBoss } from '../../data/mobs';
 import { josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
-import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst } from './damage';
+import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst, steadily } from './damage';
 import { linksOn, timesOf } from './links';
 import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, inksOn, itemTargets, karmaTo, lent, laden, mpCost, mpSpend, nextPrey, poisonTick, portions, poured, roves, skillTargets, stake, talisman, swings, waitOf } from './skills';
 import { aimable, around, bearer, besides, bossUnit, buried, canAct, clearStatus, cleanse, has, letBe, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
@@ -25,7 +25,7 @@ export function heroAct(b: Battle, ev: BattleEvent[], u: Unit, cmd: Exclude<Comm
   if (u.stance === 'counter' && cmd.kind === 'attack') return null;
   ev.push({ t: 'act', uid: u.uid });
   const { downs } = b;
-  const done = perform(b, ev, u, cmd);
+  const done = steadily(u, () => perform(b, ev, u, cmd));
   relish(b, ev, u, downs);
   return done;
 }
@@ -185,7 +185,10 @@ export function countered(b: Battle, ev: BattleEvent[], from: Unit, to: Unit): v
   to.counters += 1;
   ev.push({ t: 'melee', uid: to.uid, target: from.uid, counter: true });
   const { downs } = b;
-  for (const x of struckBack(b, to, from)) for (const power of counterBlows(to)) hurt(b, ev, to, x, power, { kind: 'hit', move: moveNo({ kind: 'attack', target: x.uid }, 'counter') });
+  const back = struckBack(b, to, from);
+  steadily(to, () => {
+    for (const x of back) for (const power of counterBlows(to)) hurt(b, ev, to, x, power, { kind: 'hit', swath: back.length > 1, move: moveNo({ kind: 'attack', target: x.uid }, 'counter') });
+  });
   relish(b, ev, to, downs);
   if (to.side === 'ally') rouse(b, 2);
 }

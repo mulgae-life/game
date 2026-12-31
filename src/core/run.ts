@@ -3,6 +3,7 @@ import { BUILDS, CLASSES, SPIRITS, START_LEVEL } from '../data/classes';
 import { CAVE, caveLevel, caveMight, caveName, charmsAt, hallOf } from '../data/cave';
 import { ALL_DENS, DEEP_DENS, DEN_IDS, KING_CHARMS, denHome, denOf, denWith, ringDens } from '../data/dens';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, floorsOf, isDen, type FloorDef, type RegionDef } from '../data/floors';
+import { habitIn } from '../data/craft';
 import { charmOf } from '../data/gear';
 import { FIELD_ITEMS, ITEMS, ITEM_IDS } from '../data/items';
 import { HONORS, type HonorDef } from '../data/honors';
@@ -16,9 +17,10 @@ import { SETTLERS } from '../data/tales';
 import type { FeatId } from '../data/feats';
 import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
+import { don, gather, oddIn, stockFloor, stow, type Haul } from './craft';
 import { makeField, walkable, type Field, type MobGroup } from './field';
 import { gearGain, gearStep, isHeirloom, priceOf, rollGear, stepAt, stepOf, type GearSource } from './loot';
-import { buildFlag, equip, heedFlag, keepShare, knownSkills, makeHero, outfit, spiritFlag, spiritsOf, statsOf, suggest, writeBack } from './party';
+import { buildFlag, heedFlag, keepShare, knownSkills, makeHero, outfit, spiritFlag, spiritsOf, statsOf, suggest, writeBack } from './party';
 import { chance, int, makeRng, pick, type Rng } from './rng';
 import { shutRoads } from './room';
 import { TOWN_START, townField, townFolk, type Crowd, type Folk } from './town';
@@ -214,6 +216,7 @@ export function resettle(run: Run): void {
 export function goTown(run: Run): Run {
   run.place = 'town';
   delete run.tally.cave;
+  delete run.tally.odd;
   resettle(run);
   run.pos = { ...TOWN_START };
   run.facing = 'down';
@@ -235,6 +238,7 @@ export function enter(run: Run, depth: number): Run {
     boss: d.last && !run.beaten.includes(boss) ? [boss, ...escortOf(boss)] : [],
     note: looseNote(run, d.region),
   });
+  stockFloor(run, run.rng, d.region, run.field.groups, d.groups);
   run.pos = { ...run.field.start };
   run.facing = 'down';
   run.prayed = false;
@@ -369,7 +373,7 @@ export function openBattle(run: Run, g: MobGroup, ambush: boolean): Battle {
   // 고치기 전에는 지는 일이 없다. 그런데 이미 본 장면이 있으면 싸우다 창을 닫은 것이라 처음부터 다시 보여 준다
   if (boss === 'bulgasari' && !flagged(run, 'void-fixed')) run.flags = run.flags.filter((f) => !VOID_SCENES.includes(f));
   return startBattle({
-    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, bag: { ...run.bag }, boss, ambush, loop: floor > 0 ? 0 : loopIn(run, regionOf(run).id), difficulty: run.difficulty,
+    rng: run.rng, floor: floorOf(run).id, heroes: run.party, mobs: g.mobs, odd: oddIn(run, g), bag: { ...run.bag }, boss, ambush, loop: floor > 0 ? 0 : loopIn(run, regionOf(run).id), difficulty: run.difficulty,
     ...(floor > 0 && { deep: { level: caveLevel(floor), might: caveMight(floor) }, strung: Object.fromEntries(run.party.map((h) => [h.uid, strungOf(run, h.uid)])) }),
     // 다시 커진 불가살이와 싸우는 동안에는 작은 것이 없다
     buddy: boss === 'bulgasari' && buddyOf(run) === FIRST.mob ? null : companion(run), feeds: befriending(run) && !boss,
@@ -382,6 +386,8 @@ export interface Spoils {
   coins: number;
   acorn: number;
   items: Partial<Record<ItemId, number>>;
+  /** 장비를 만드는 재료. 이미 챙겼다 */
+  mats?: Haul[];
 }
 
 function pocket(run: Run, got: Spoils): Spoils {
@@ -427,6 +433,7 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   if (key === 'cave:lose') delete run.tally[key];
   if (b.buddy) tally(run, `buddy:${b.buddy.mob}`, fondOf(run));
 
+  const mats = gather(run, b);
   for (const mob of b.slain) {
     tally(run, 'kill');
     // 굴의 왕과 호랑이는 밖에서 만나는 이와 생김새만 같다. 굴에만 사는 이는 그 자신이다
@@ -435,7 +442,7 @@ export function closeBattle(run: Run, b: Battle, g: MobGroup): Spoils | null {
   // 왕에게 불려 나올 때만 볼 수 있는 것은 얻을 것이 없어도 도감에는 센다. 산삼 잎은 건드리면 쓰러지지 않고 진다
   for (const u of b.units) if (u.mem.hollow && (u.hp <= 0 || u.mem.spent) && keeperOf(u.mob!)) tally(run, `kill:${u.mob}`);
   run.field.groups = run.field.groups.filter((x) => x.id !== g.id);
-  const got: Spoils = { coins: Math.max(0, b.coins), acorn: 0, items: {} };
+  const got: Spoils = { coins: Math.max(0, b.coins), acorn: 0, items: {}, ...(mats.length > 0 && { mats }) };
   const tiger = floor > 0 && hallOf(floor) === 'tiger';
   for (const mob of b.slain) {
     const m = MOBS[mob];
@@ -475,11 +482,11 @@ function passGuard(run: Run, g: MobGroup, floor: number, got: Spoils): void {
   raiseFlag(run, PICK);
 }
 
-/** 호랑이의 보물을 고르면 바로 갈아입는지. 다시 얻지 못하는 것을 쓰고 있으면 전리품 창에서 따로 묻는다 */
+/** 호랑이의 보물을 고르면 바로 갈아입는지. 만든 것이나 다시 얻지 못하는 것을 쓰고 있으면 전리품 창에서 따로 묻는다 */
 export function donned(run: Run, g: Gear): boolean {
   const h = wearer(run, g);
   const old = h[g.slot];
-  return gearGain(h, g) > 0 && !(old && isHeirloom(old));
+  return gearGain(h, g) > 0 && !(old && (isHeirloom(old) || habitIn(old)));
 }
 
 /** 호랑이가 지키던 장비 가운데 하나만 갖는다. 지금 것보다 나으면 바로 갈아입고 그 장비를 돌려준다 */
@@ -671,11 +678,18 @@ export function wearer(run: Run, g: Gear): Hero {
   return h;
 }
 
-/** 주운 장비 하나를 끼거나 판다. 끼면 쓰던 것을 판다 */
-export function takeLoot(run: Run, use: boolean): void {
+/** 주운 장비 하나를 끼거나 판다. keep이면 끼지 않고 넣어 둔다. 자리를 잃은 보통 장비는 판다 */
+export function takeLoot(run: Run, use: boolean | 'keep'): void {
   const g = run.loot.shift();
   if (!g) throw new Error('주운 장비가 없습니다');
-  const sold = use ? equip(wearer(run, g), g) : g;
+  if (use === true) return wearGear(run, wearer(run, g), g);
+  const sold = use === 'keep' ? stow(run, wearer(run, g), g) : g;
+  if (sold) run.coins += sold.price;
+}
+
+/** 넣어 둔 장비나 만든 장비를 꺼내 입는다. 자리를 잃은 보통 장비는 판다 */
+export function wearGear(run: Run, h: Hero, g: Gear): void {
+  const sold = don(run, h, g);
   if (sold) run.coins += sold.price;
 }
 

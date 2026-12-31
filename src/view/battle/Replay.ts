@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ATLAS } from '../../assets';
 import { BUDDY, REST_GAIN, roves } from '../../core/battle';
-import type { ArtId, Battle, BattleEvent, ClassId, Edge, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
+import type { ArtId, Battle, BattleEvent, ClassId, Edge, HabitId, LinkId, MobSkillId, StatusId, TraitId, Unit, Wrap } from '../../core/types';
 import { FEED } from '../../data/buddies';
 import { ITEMS } from '../../data/items';
 import { LINKS } from '../../data/links';
@@ -9,7 +9,7 @@ import { MOBS } from '../../data/mobs';
 import { MASTERY_NAMES, MOB_SKILLS, SKILLS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import type { Cue } from '../Stage';
-import { ART_ACTS, COMBO_ACTS, DUES, GROUNDED, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
+import { ART_ACTS, COMBO_ACTS, DUES, GROUNDED, HABIT_ACTS, HERO_ACTS, IMPACT, MOB_ACTS, QUIRKS, SPORES, STATUS_ACTS, changeOf, flairOf, strikeOf, type Act, type How, type Weight } from './acts';
 import type { Effects } from './Effects';
 import { sheetOfIcon, type Body, type Fighter, type Spot } from './Fighter';
 import { arrange, goesOn, isHit, partOf } from './order';
@@ -375,6 +375,9 @@ export class Replay {
         return v ? this.showQuirk(v, e.trait) : undefined;
       case 'art':
         return v ? this.showArt(v, e.art) : undefined;
+      case 'habit':
+        if (v) this.showHabit(v, e.habit);
+        return;
       case 'even':
         return this.showEven(e.shares);
       case 'become':
@@ -1164,6 +1167,14 @@ export class Replay {
     this.fx.pop(v, a.word, '#f0d870', 1, -10);
     this.cue(a.sfx);
     await this.fx.wait(this.impact(a.fx));
+  }
+
+  /** 만든 장비의 버릇이 들었다. 싸움을 멈추지 않고 이름만 떠오른다 */
+  private showHabit(v: Fighter, id: HabitId): void {
+    const a = HABIT_ACTS[id];
+    if (!a) return;
+    this.fx.pop(v, a.word, '#f0d870', 1, -10);
+    this.cue(a.sfx, { volume: 0.6 });
   }
 
   /** 붙어 선 것들이 체력을 고르게 나눈다 */

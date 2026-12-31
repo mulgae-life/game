@@ -1,5 +1,6 @@
 import { FEED } from '../../data/buddies';
 import { ARTS } from '../../data/classes';
+import { habitOf } from '../../data/craft';
 import { charmOf } from '../../data/gear';
 import { ITEMS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
@@ -7,7 +8,7 @@ import type { LinkDef } from '../../data/links';
 import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aftermath, aimable, answer, borrowed, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, inksOn, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, routeOf, roves, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, sting, stockOf, strays, talisman, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
+import { aftermath, aimable, answer, borrowed, cleaves, otherOf, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, inksOn, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, routeOf, roves, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, steadily, sting, stockOf, strays, talisman, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
 // 앞사람이 정한 일이 벌어진 뒤를 그려 본다. 규칙의 함수를 규칙과 같은 차례로 불러, 그린 것이 실제와 어긋나지 않게 한다
@@ -77,7 +78,7 @@ export function foresee(now: Battle, me: Unit, given: Orders, mine: Order): Sket
     .map(([uid, { stance, cmd }]) => ({ u: unitOf(b, uid), stance, cmd, speed: turnOf(now, unitOf(now, uid), stance, cmd) }))
     .sort((x, y) => y.speed - x.speed);
   const play = (ahead: boolean): void => {
-    for (const { u, stance, cmd, speed } of acts) if (speed > mySpeed === ahead && canAct(u) && !has(u, 'charm')) happen({ ...k, u, stance, cmd, ahead, ev: [], stirs: false });
+    for (const { u, stance, cmd, speed } of acts) if (speed > mySpeed === ahead && canAct(u) && !has(u, 'charm')) steadily(u, () => happen({ ...k, u, stance, cmd, ahead, ev: [], stirs: false }));
   };
   play(true);
   /** 맨 나중에 움직이면 더 아프게 때리는 노리개를 달았는지. 그러면 누가 이미 움직였는지까지 적어 둔다 */
@@ -201,21 +202,23 @@ function flutter(d: Deed): void {
 }
 
 /** 읽힌 수로 치거나 겨루는 데에 끼어들었다. 되받아 맞고, 왕은 처음부터 다시 센다 */
-function parried({ b, u }: Deed, by: Unit): void {
+function parried({ b, u, ev }: Deed, by: Unit): void {
   const { rule } = MOBS[by.mob!];
   if (rule?.kind !== 'duel' && rule?.kind !== 'bout') return;
   by.mem[rule.kind === 'duel' ? 'caught' : 'cut'] = 1;
-  suffer(u, rule.kind === 'duel' ? plainDamage(b, by, u, by.atk * rule.riposte, { kind: 'hit' }) : flowOf(b, by, rule, u));
+  suffer(ev, u, rule.kind === 'duel' ? plainDamage(b, by, u, by.atk * rule.riposte, { kind: 'hit' }) : flowOf(b, by, rule, u));
 }
 /** 앞사람이 되받아 맞는다. 이것으로 쓰러지는 것까지는 그리지 않는다 */
-const suffer = (u: Unit, n: number): void => {
-  if (!has(u, 'vajra')) u.hp = Math.max(1, u.hp - n);
+const suffer = (ev: BattleEvent[], u: Unit, n: number): void => {
+  if (has(u, 'vajra')) return;
+  u.hp = Math.max(1, u.hp - n);
+  if (n > 0) crack(ev, u);
 };
 /** 곁의 적을 때린 사람을 가물치가 되문다 */
-function revenge({ b, u }: Deed, hit: string[]): void {
+function revenge({ b, u, ev }: Deed, hit: string[]): void {
   for (const f of avengers(b, u, hit)) {
     f.mem.bit = b.round;
-    suffer(u, plainDamage(b, f, u, f.atk * TRAITS.avenge.by, { kind: 'hit' }));
+    suffer(ev, u, plainDamage(b, f, u, f.atk * TRAITS.avenge.by, { kind: 'hit' }));
   }
 }
 
@@ -232,7 +235,7 @@ function habits(d: Deed, crew: readonly Unit[], done: Command | null, before: nu
   const trait = trap && traitOf(trap);
   if (trait?.id === 'snap') {
     trap!.mem.bit = b.round;
-    suffer(u, plainDamage(b, trap!, u, trap!.atk * MOB_SKILLS[trait.skill].power, { kind: 'skill' }));
+    suffer(ev, u, plainDamage(b, trap!, u, trap!.atk * MOB_SKILLS[trait.skill].power, { kind: 'skill' }));
   }
   const passed = crew.map((x) => x.mem.passed);
   for (const x of crew) x.mem.passed = b.round;
@@ -246,8 +249,8 @@ function habits(d: Deed, crew: readonly Unit[], done: Command | null, before: nu
   }
 }
 /** 먼저 움직인 조랑말을 가까이서 친 사람이 걷어차인다 */
-function kicked({ b, u }: Deed): void {
-  for (const f of buckers(b, u)) suffer(u, plainDamage(b, f, u, f.atk * TRAITS.kickback.by, { kind: 'hit' }));
+function kicked({ b, u, ev }: Deed): void {
+  for (const f of buckers(b, u)) suffer(ev, u, plainDamage(b, f, u, f.atk * TRAITS.kickback.by, { kind: 'hit' }));
   for (const x of b.units) delete x.mem.kicked;
 }
 
@@ -256,7 +259,7 @@ function bounce({ b, u, ev }: Deed): void {
   for (const { u: f, skill } of sprung(b, u)) {
     f.mem.bit = b.round;
     const to = pressed(b, f);
-    if (to && !blotted(ev, f, to, skill)) suffer(to, plainDamage(b, f, to, f.atk * MOB_SKILLS[skill].power, { kind: 'skill' }));
+    if (to && !blotted(ev, f, to, skill)) suffer(ev, to, plainDamage(b, f, to, f.atk * MOB_SKILLS[skill].power, { kind: 'skill' }));
   }
   for (const x of b.units) delete x.mem.coiled;
 }
@@ -282,7 +285,7 @@ function turnInto(d: Deed): void {
 function scatter({ b, ev }: Deed): void {
   for (const { by, skill } of startled(b)) {
     by.mem.bit = b.round;
-    for (const x of around(b, 'ally')) if (!blotted(ev, by, x, skill)) suffer(x, plainDamage(b, by, x, by.atk * MOB_SKILLS[skill].power, { kind: 'skill' }));
+    for (const x of around(b, 'ally')) if (!blotted(ev, by, x, skill)) suffer(ev, x, plainDamage(b, by, x, by.atk * MOB_SKILLS[skill].power, { kind: 'skill' }));
   }
 }
 
@@ -350,6 +353,8 @@ interface Blow {
   fades?: boolean;
   /** 함께 터지는 독이나 불쏘시개. 운을 타지 않고 되찾지도 못한다 */
   burst?: number;
+  /** burst에도 운이 따르는지. 때린 피해에서 갈라져 온 것이다 */
+  split?: boolean;
   /** 준 피해에서 되찾을 것을 되찾는지 */
   back?: boolean;
   /** 필살기로 친 것. 체력을 되찾지 못한다 */
@@ -365,7 +370,7 @@ interface Blow {
   elem?: Elem;
 }
 /** 적의 체력을 깎고, 그 피해에서 되찾을 것을 되찾는다. n이 0이고 burst만 있으면 곁에서 터진 것에 휩쓸린 것이다. 연계로 나눠 줄 수 있게, 들어간 만큼을 돌려준다 */
-function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst = 0, back = true, finisher = false, near = false, own = false, bonus = false, wide = false, elem }: Blow = {}): number {
+function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst = 0, split = false, back = true, finisher = false, near = false, own = false, bonus = false, wide = false, elem }: Blow = {}): number {
   const { now, b, u, stance, cmd, ahead, onTurn, slip } = d;
   const { id } = traitOf(to) ?? {};
   if (n + burst <= 0) {
@@ -379,7 +384,7 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   }
   /** 지금 깎이는 몫. 뒤늦게 아파하는 적은 맞은 것을 미뤄 둔다 */
   const cut = id === 'late' && !all ? 0 : n;
-  const least = cut * SURE + burst;
+  const least = cut * SURE + burst * (split ? SURE : 1);
   // 한 번 버티는 적은 쓰러질 만큼 맞아도 1이 남는다. 함께 터지는 독은 견디지 못한다. 산삼 잎과 등불 곁의 적은 언제나 남는다
   const lit = !fades && watched(b, to);
   const firm = lit || (burst === 0 && (stands(to, elem) || id === 'bait'));
@@ -413,7 +418,7 @@ function land(d: Deed, to: Unit, n: number, { all = false, fades = false, burst 
   if (!settles(to) || intime(d, to)) bruise(to, n + burst, u, n / favored(u, to) + burst);
   to.hp = lies ? 1 : left(to.hp, cut + burst);
   // 깨뜨린 사람은 다음 턴에 조각을 줍는다
-  if (ahead && stood && to.hp <= 0 && id === 'shards') to.mem.broke = seatOf(b, u);
+  if (ahead && stood && n > 0 && to.hp <= 0 && id === 'shards') to.mem.broke = seatOf(b, u);
   if (n > 0) fold(b);
   slip.set(to.uid, Math.max(slip.get(to.uid) ?? 0, 1 - leads(now, u, stance, cmd, to)));
   if (ahead && stood && near) recoil(b, d.ev, u, to, dealt);
@@ -485,6 +490,12 @@ function blast(d: Deed, u: Unit): void {
   }
 }
 
+/** 갈라지는 버릇이 다른 적에게도 나눠 주는 몫 */
+function cleave(d: Deed, to: Unit, took: number, wide = false): void {
+  const next = took > 0 && cleaves(d.u, { wide }) ? otherOf(d.b, d.u, to) : null;
+  if (next) land(d, next, 0, { burst: took * habitOf(d.u, 'halve'), split: true, back: false });
+}
+
 /** 기본 공격. 맞힐 때마다 마력이 돌아오고 칼에 바른 독이 묻는다. 숨어 있던 것은 드러난다 */
 function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
   const { b, u, stance, ahead, ev } = d;
@@ -497,7 +508,7 @@ function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
   blows.forEach((n, i) => {
     // 이미 중독된 적에게는 독이 한 번 더 듣고, 아니면 새로 걸린다
     const stung = i === first && has(bearer(b, to), 'poison');
-    land(d, to, n, { near: true, own: true, elem, burst: stung ? fangOf(b, u, to, stance) : 0 });
+    cleave(d, to, land(d, to, n, { near: true, own: true, elem, burst: stung ? fangOf(b, u, to, stance) : 0 }));
     if (!ahead || n <= 0 || to.hp <= 0) return;
     if (i === first && !stung) envenom(b, ev, u, to);
     coat(ev, u, bearer(b, to));
@@ -619,6 +630,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
       // 분신은 한 번 더 따라 치지만, 이미 쓰러진 적에게서는 되찾을 것이 없다
       const back = h.to.hp > 0;
       const took = land(d, h.to, n, { burst: i === 0 ? burst : 0, back, finisher: s.finisher, near: s.reach === 'near', own: true, wide: h.wide, elem });
+      cleave(d, h.to, took, h.wide);
       if (n > 0 && elem === 'fire') blast(d, h.to);
       if (!ahead) return;
       // 튕긴 한 대에는 걸어 둔 것이 풀리지 않는다. 묻은 독만 탄다

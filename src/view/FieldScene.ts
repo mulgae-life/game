@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
 import { ATLAS, bossSheet, costume, fieldFrame, MOB_POSE, TILE } from '../assets';
 import { at, covered, detour, DIRS, dist, endOf, pathTo, pursue, stepMobs, walkable, type Field, type MobGroup, type Prop } from '../core/field';
+import { oddIn } from '../core/craft';
 import { dressOf } from '../core/party';
 import { befriending, buddyOf, caveOf, cleared, folkOf, honorOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
 import { taleBy, taleWith, talesAt } from '../core/tales';
 import { SIGHT } from '../core/room';
-import { nightOf } from '../core/story';
+import { gathering, nightOf } from '../core/story';
 import { placeAt, type Folk } from '../core/town';
 import type { BossId, Dir, MobId, Pt } from '../core/types';
 import { FIRST } from '../data/buddies';
 import { CLASSES } from '../data/classes';
+import { HABITS } from '../data/craft';
 import { MOBS, type Gait } from '../data/mobs';
 import type { Emote, Speaker } from '../data/story/step';
 import { noteOf } from '../data/story/notes';
@@ -24,6 +26,7 @@ import { beastLook, beatenLook, buddyLook, folkLook, heroLook, lordLook, miniLoo
 import { Rift } from './Rift';
 import type { Cue } from './Stage';
 import { thump } from './thump';
+import { whiten } from './whiten';
 import { fieldTile, footingOf, hash, LOOKS, roadOf, TOWN_BACKDROP, townFooting, townTile, type Tile } from './ground';
 import { PROP_LOOKS } from './props';
 
@@ -280,6 +283,7 @@ export class FieldScene extends Phaser.Scene {
     });
     // 상자에서 나온 무리에게서 달아났으면 상자 앞에 서 있다
     for (const g of f.groups) if (!this.packs.some((p) => p.group === g)) this.addPack(g);
+    this.star();
     f.chests.forEach((c, i) => this.chests[i]?.setFrame(c.open ? 'chest1' : 'chest0'));
     f.spots.forEach((s, i) => {
       const o = this.spots[i];
@@ -1075,9 +1079,10 @@ export class FieldScene extends Phaser.Scene {
 
   private addPack(g: MobGroup): void {
     const list = g.boss ? g.mobs.slice(0, 1) : g.mobs;
+    const odd = oddIn(this.run, g);
     const members = list.map((mob, i) => {
       const { look, tall } = mobLook(mob);
-      const a = new Actor(this, look);
+      const a = new Actor(this, i === odd ? { ...look, sheet: whiten(this, look.sheet) } : look);
       a.tall = tall;
       a.put(cx(g.x) + huddle(g, i).x, feet(g.y) + huddle(g, i).y, i);
       this.time.addEvent({
@@ -1089,6 +1094,13 @@ export class FieldScene extends Phaser.Scene {
     // 굴에서는 왕의 머리가 문에 겹쳐 그 위의 이름이 읽히지 않는다
     if (g.boss) members[0]!.name(MOBS[g.mobs[0]!].name, NAME_COLOR.lord, { plate: true, low: this.cave });
     this.packs.push({ group: g, members });
+    this.star();
+  }
+
+  /** 찜한 재료를 주는 몹의 머리 위에 별을 띄운다. 다 모았으면 지운다 */
+  private star(): void {
+    const id = gathering(this.run);
+    for (const { group, members } of this.packs) members.forEach((m, i) => m.badge(id && !group.boss && group.mobs[i] === HABITS[id].mob ? 'ui_star' : null));
   }
 
   /** 일행을 지금 칸에 맞춰 세운다. 서낭당에서 되살아나면 모두 한 칸에 모인다 */

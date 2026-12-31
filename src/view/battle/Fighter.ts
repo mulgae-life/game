@@ -8,6 +8,7 @@ import { statusOf } from '../../data/status';
 import { stack } from '../../fonts';
 import { flairOf, type Dip } from './acts';
 import { SWAY } from './Effects';
+import { whiten } from '../whiten';
 import { formsOf, inked, shared, type Box, type Head, type Stood, type Tag } from './tags';
 
 export type Pose = 'idle' | 'breathe' | 'ready' | 'strike' | 'cast' | 'hurt' | 'stun' | 'down' | 'win' | 'lean' | 'back' | 'fall' | 'tail' | 'eat' | 'fly' | 'spit' | 'crash' | 'hide' | 'pulled' | 'dark' | 'parry' | 'trance' | 'burst' | 'tangled' | 'dizzy' | 'stuck' | 'drop' | 'gag' | 'stamp' | 'tea' | 'gulp' | 'bow' | 'hang' | 'buried' | 'fix' | 'hush' | 'upset';
@@ -96,7 +97,7 @@ function bossBody(scene: Phaser.Scene, id: MobId, form: number): Body {
   return { sheet, ox: b.ox / b.fw, oy: b.oy / b.fh, flip: false, tall: b.talls?.[r] ?? b.tall, wide: wideOf(b.box, b.ox), shadow: sunk ? 0 : hover > 0 ? 18 : Math.round(b.fw * 0.6), tint: null, dip: flair.dip?.(form), hover, lift: 0, frame: (p) => r * cols + at(p) };
 }
 
-function mobBody(u: Unit): Body {
+function mobBody(scene: Phaser.Scene, u: Unit): Body {
   const m = mobSheet(u.mob!);
   // 싸우면서 자라면 다음 줄의 그림을 쓴다
   const grown = m.grown?.[u.form - 1];
@@ -108,13 +109,13 @@ function mobBody(u: Unit): Body {
   const base = (m.row + (grown ? u.form : 0)) * MOB_POSES;
   const pose = { ...MOB_POSE, ready: MOB_POSE.move, cast: MOB_POSE.move } as Partial<Record<Pose, number>>;
   const at = (p: Pose): number => pose[p] ?? (INSTEAD[p] ? at(INSTEAD[p]!) : 0);
-  return { sheet: m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, hauled, cut, frame: (p) => base + at(p) };
+  return { sheet: u.mem.odd ? whiten(scene, m.sheet) : m.sheet, ox: 0.5, oy: (m.oy - cut + lift) / m.fh, flip: false, tall: tall - cut + lift, wide: wideOf(box, m.fw / 2), shadow: sunk ? 0 : lift ? 18 : 26, tint: null, hover, lift, hauled, cut, frame: (p) => base + at(p) };
 }
 
 export function bodyOf(scene: Phaser.Scene, u: Unit, rankBy: (cls: keyof typeof HERO_ROW) => Dress): Body {
   if (u.cls) return heroBody(u.cls, dressIn(u), false);
   if (u.look) return heroBody(u.look, rankBy(u.look), true);
-  const body = u.mob! in ATLAS.bosses ? bossBody(scene, u.mob!, u.form) : mobBody(u);
+  const body = u.mob! in ATLAS.bosses ? bossBody(scene, u.mob!, u.form) : mobBody(scene, u);
   // 몹의 그림은 왼쪽을 본다. 거들러 온 길동무는 적을 보게 뒤집는다
   return u.side === 'enemy' ? body : { ...body, flip: true, wide: [body.wide[1], body.wide[0]] };
 }

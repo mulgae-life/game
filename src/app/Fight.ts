@@ -8,6 +8,7 @@ import { learning, quarryOf } from '../core/story';
 import { Ledger, openYard, type Drill, type Rival } from '../core/yard';
 import type { Battle, BattleEvent, BattleResult, BossId, FloorId, LinkId, MobId, Order, RegionId, StatusId, Unit } from '../core/types';
 import { BESTIARY } from '../data/bestiary';
+import { matName } from '../data/craft';
 import { ALL_FLOORS, REGIONS, type RegionDef } from '../data/floors';
 import { CLOSE_LINES, WIN_LINES } from '../data/lines';
 import { MOBS } from '../data/mobs';
@@ -342,7 +343,8 @@ export class Fight {
 
   /** 쓰러져 있어 배운 것이 없으면 돈만 적는다 */
   private reward(spoils: Spoils): string {
-    return `돈 ${jeon(spoils.coins)}${this.gained > 0 ? `, 경험 ${this.gained}` : ''}`;
+    const mats = (spoils.mats ?? []).map((m) => `, ${matName(m.id)} ${m.n}개`).join('');
+    return `돈 ${jeon(spoils.coins)}${this.gained > 0 ? `, 경험 ${this.gained}` : ''}${mats}`;
   }
 
   /** 마지막 껍질을 벗긴 순간. 곧바로 떠들썩해지지 않고 한참 조용하다 */

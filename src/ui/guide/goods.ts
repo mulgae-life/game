@@ -1,10 +1,12 @@
 import { ACORN_PRICE, FORGE_COST, PEDDLER_MARKUP, forgeTop } from '../../core/market';
-import { befriending, charmFrom, knownRegions, madeRegions } from '../../core/run';
+import { crafting, madeOf } from '../../core/craft';
+import { befriending, charmFrom, knownRegions, leader, madeRegions } from '../../core/run';
 import type { CharmId, Rarity, RegionId } from '../../core/types';
 import { FEED } from '../../data/buddies';
 import { CAVE } from '../../data/cave';
 import { CLASS_IDS } from '../../data/classes';
 import { REGIONS, REGION_IDS, isDen } from '../../data/floors';
+import { HABITS, HABIT_IDS, ODD, craftIcon, craftName, habitText, matName } from '../../data/craft';
 import { AFFIX, ARMORS, CHARMS, FORGE_MAX, FORGE_STEP, RARITY, WEAPONS } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import { MOBS } from '../../data/mobs';
@@ -30,7 +32,7 @@ const bag = ({ run }: Reader): Block[] => [
 const RARITIES = Object.keys(RARITY).map(Number) as Rarity[];
 
 const gear = ({ run }: Reader): Block[] => [
-  say('적과 상자에서 나온다. 직업마다 쓰는 무기와 옷이 다르다. 더 나은 것을 주우면 그 자리에서 바꿀지 묻고, 쓰던 것은 판다.'),
+  say('적과 상자에서 나온다. 직업마다 쓰는 무기와 옷이 다르다. 더 나은 것을 주우면 그 자리에서 바꿀지 묻고, 쓰던 것은 판다. 하나뿐인 장비는 벗어도 넣어 두었다가 인물 창에서 다시 꺼낸다.'),
   { kind: 'table', head: ['등급', '세기', '덧붙는 힘'], rarity: RARITIES, rows: RARITIES.map((r) => [RARITY[r].name, percent(RARITY[r].mult), RARITY[r].affixes > 0 ? `${RARITY[r].affixes}가지` : '없음']) },
   head('덧붙는 힘', '이름 앞에는 하나만 적힌다'),
   { kind: 'terms', of: Object.values(AFFIX).map((a) => [a.prefix, a.label]) },
@@ -44,6 +46,24 @@ const gear = ({ run }: Reader): Block[] => [
     }),
   },
 ];
+
+/** 재료를 모아 만드는 장비. 결말 뒤에만 있어, 끝까지 본 사람에게만 알린다 */
+function crafts({ run }: Reader): Block[] | null {
+  if (!run || !crafting(run)) return null;
+  const { cls, name } = leader(run);
+  return [
+    say(`대장간 벽에 그려진 몹은 저마다 버릇이 하나씩 있다. 그 몹의 재료를 모아 대장간에 가져가면, 버릇이 깃든 장비를 만들어 준다. ${josa(name, '이', '가')} 입는다.`),
+    { kind: 'terms', of: [
+      ['찜', '대장간 벽에서 하나를 골라 찜한다. 그 재료를 주는 몹의 머리 위에 별이 뜨고, 들어갈 때마다 꼭 서 있다. 만들고 나면 풀린다.'],
+      ['재료', `재료를 주는 몹은 이길 때마다 하나씩 꼭 준다. ${josa(HABIT_IDS.filter((id) => HABITS[id].sheds).map((id) => MOBS[HABITS[id].mob].name).join(', '), '은', '는')} 달아나도 하나를 떨어뜨린다. 지금 드는 만큼만 모인다.`],
+      ['흰 몹', `가끔 흰 것이 섞여 있다. 이기면 ${ODD.more}개를 더 준다.`],
+      ['키우기', '재료를 다시 모으면 버릇이 한 단 짙어진다. 하루가 지나면 숫자도 오늘 것으로 오른다.'],
+      ['갈아입기', '만든 것은 팔리지 않는다. 벗으면 넣어 두고, 인물 창에서 언제든 꺼내 입는다.'],
+    ] },
+    head('벽에 걸린 그림'),
+    { kind: 'list', of: HABIT_IDS.map((id): Entry => ({ pic: { icon: craftIcon(id, cls) }, name: craftName(id, cls), tag: matName(id), notes: [{ text: habitText(id, madeOf(run, id)?.grade ?? 1) }, { text: `${REGIONS[HABITS[id].den].name}에 산다` }] })) },
+  ];
+}
 
 const forging = ({ run }: Reader): Block[] => {
   const top = run ? Math.max(forgeTop(run, 'weapon'), forgeTop(run, 'armor')) : FORGE_MAX;
@@ -89,6 +109,7 @@ export const GOODS: Chapter = {
     { id: 'bag', name: '먹을 것', fill: bag },
     { id: 'gear', name: '장비', fill: gear },
     { id: 'forge', name: '벼리기', fill: forging },
+    { id: 'craft', name: '버릇', fill: crafts },
     { id: 'charm', name: '노리개', fill: charms },
   ],
 };

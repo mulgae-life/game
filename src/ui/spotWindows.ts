@@ -1,10 +1,11 @@
 import { gatesOf } from '../core/cave';
 import { choresOf, type Chore } from '../core/market';
+import { costOf, growable, madeOf, matsOf, pinned, ready } from '../core/craft';
 import { dressOf } from '../core/party';
 import { count, leader, tally, wishFor, type Run } from '../core/run';
-import type { WishKind } from '../core/types';
-import type { Hero } from '../core/types';
+import type { HabitId, Hero, WishKind } from '../core/types';
 import { CLASSES } from '../data/classes';
+import { HABITS, craftName, matName } from '../data/craft';
 import { FEATS, type FeatDef } from '../data/feats';
 import { SKILLS, comboOf } from '../data/skills';
 import { FORTUNES } from '../data/story/well';
@@ -34,20 +35,55 @@ export function cairnWindow(run: Run): Promise<WishKind | null> {
   });
 }
 
-/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다. done은 마을에 다녀올 때가 되었는지다 */
-export function shrineWindow(rested: boolean, done: boolean): Promise<'town' | 'stay'> {
-  return openWindow<'town' | 'stay'>({
+/** 그 자리에서 할 일. again이면 무리가 새로 선 층에 다시 들어선다 */
+export type Onward = 'town' | 'stay' | 'again';
+
+/** 서낭당. 층마다 한 번 쉬고, 마을로 돌아갈 수 있다. done은 마을에 다녀올 때가 되었는지, rounds는 여기서 바로 한 바퀴 더 돌 수 있는지다 */
+export function shrineWindow(rested: boolean, done: boolean, rounds: boolean): Promise<Onward> {
+  return openWindow<Onward>({
     title: '서낭당',
     sound: 'shrine',
     escape: { value: 'stay' },
     fill: (close) => {
-      const home = button('마을로 돌아간다', () => close('town'), done ? 'btn main' : 'btn');
-      const stay = button('사냥을 계속한다', () => close('stay'), done ? 'btn' : 'btn main');
+      // 셋이 서면 좁은 화면에서 글이 꺾이지 않게 줄인다
+      const home = button(rounds ? '마을로 간다' : '마을로 돌아간다', () => close('town'), done ? 'btn main' : 'btn');
+      const stay = button(rounds ? '계속한다' : '사냥을 계속한다', () => close('stay'), done ? 'btn' : 'btn main');
       home.dataset.sound = 'gate';
+      const again = rounds && button('한 바퀴 더', () => close('again'));
+      if (again) again.dataset.sound = 'gate';
       return [
         el('p', '', rested ? '돌 하나를 얹고 빌었다. 모두의 체력과 마력이 가득 찼다.' : '여기서는 이미 한 번 쉬었다. 신령님도 쉬셔야 한다.'),
         // 권하는 쪽이 오른쪽이다
-        el('div', 'window-foot', ...(done ? [stay, home] : [home, stay])),
+        el('div', 'window-foot', again, ...(done ? [stay, home] : [home, stay])),
+      ];
+    },
+  });
+}
+
+/** 재료가 나오는 층의 무리를 다 이긴 뒤. 이 땅의 재료가 얼마나 모였는지 보이고 어떻게 할지 묻는다 */
+export function roundWindow(run: Run, here: readonly HabitId[]): Promise<Onward> {
+  return openWindow<Onward>({
+    title: '한 바퀴 돌았다',
+    escape: { value: 'stay' },
+    fill: (close) => {
+      const wish = pinned(run);
+      const full = (wish && here.includes(wish) ? [wish] : here).some((id) => ready(run, id));
+      const row = (id: HabitId): HTMLElement => {
+        const [has, cost, more] = [matsOf(run, id), costOf(run, id), growable(run, id)];
+        return el('div', 'mats', icon(HABITS[id].icon), el('div', '',
+          el('p', '', matName(id), more && el('b', '', ` ${Math.min(has, cost)}/${cost}`), id === wish && icon('ui_star')),
+          el('p', 'gear-sub', more ? (has >= cost ? `${craftName(id, leader(run).cls)}, ${madeOf(run, id) ? '키울' : '만들'} 만큼 모였다` : craftName(id, leader(run).cls)) : '다 키웠다')));
+      };
+      const act = (label: string, to: Onward, main = false): HTMLButtonElement => {
+        const b = button(label, () => close(to), main ? 'btn main' : 'btn');
+        b.dataset.sound = to === 'stay' ? 'close' : 'gate';
+        return b;
+      };
+      const lord = run.field.groups.some((g) => g.boss);
+      return [
+        el('div', 'stack', ...here.map(row), lord && el('p', 'gear-sub', '왕은 아직 안쪽에 있다. 다시 들어와도 그대로 기다린다.')),
+        // 권하는 쪽이 오른쪽이다
+        el('div', 'window-foot', act('더 둘러본다', 'stay'), ...(full ? [act('한 바퀴 더', 'again'), act('마을로 간다', 'town', true)] : [act('마을로 간다', 'town'), act('한 바퀴 더', 'again', true)])),
       ];
     },
   });

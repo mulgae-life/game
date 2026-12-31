@@ -1,11 +1,13 @@
 import { caveOpen, gatesOf } from '../core/cave';
 import { adviseOf, lordAdvise } from '../core/market';
 import { LAST_CAVE, beaten, count, densAt, flagged, openDens, openRegions, ringAt, unlocked, type Run } from '../core/run';
+import { hunting } from '../core/craft';
 import { gatekeeper } from '../core/story';
 import { talesOn } from '../core/tales';
 import type { DenId, RegionId, RingId } from '../core/types';
 import { CAVE, caveLevel } from '../data/cave';
 import { RINGS, RING_IDS, denOf } from '../data/dens';
+import { HABITS, matName } from '../data/craft';
 import { ALL_FLOORS, REGIONS, REGION_IDS, firstFloor, floorsOf, landOf, ringOf } from '../data/floors';
 import { MOBS } from '../data/mobs';
 import { NOTES } from '../data/story/notes';
@@ -64,9 +66,11 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
       const court = courts.find((id) => count(run, `kill:${denOf(id).king}`) === 0);
       const keeper = gatekeeper(run);
       /** 마을에서 알려 주는 할 일이 이끄는 곁 사냥터 */
-      const bound = court ?? keeper;
+      const wish = hunting(run);
+      const lair = wish && HABITS[wish].den;
+      const bound = lair ?? court ?? keeper;
       // 이끄는 곳이 없으면 아직 주인을 잡지 않은 곳 가운데 가장 먼저 열린 곳을 권한다
-      let at: RegionId | RingId | 'cave' = flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : ((court && ring) ?? (keeper && landOf(keeper)) ?? open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
+      let at: RegionId | RingId | 'cave' = lair ? landOf(lair) : flagged(run, LAST_CAVE) || (caveOpen(run) && count(run, 'cave:best') === 0) ? 'cave' : ((court && ring) ?? (keeper && landOf(keeper)) ?? open.find((r) => !beaten(run, r)) ?? open.at(-1)!);
       const info = el('div', 'stack');
       const sheet = worldMap({
         open, done: (id) => beaten(run, id), tale: (id) => told(id) || densOf(id).some(told),
@@ -109,9 +113,9 @@ export function mapWindow(run: Run): Promise<number | 'cave' | null> {
         const { name, boss } = REGIONS[id];
         const done = beaten(run, id);
         const level = adviseOf(run, id);
-        const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done'), told(id) && icon('ui_tale', 'map-tale')], () => close(firstFloor(id)), 'btn den');
+        const b = button([el('span', '', name), el('small', '', `${level}레벨, ${MOBS[boss].name}`), done && icon('ui_check', 'map-done'), told(id) && icon('ui_tale', 'map-tale'), id === lair && icon('ui_star', 'map-tale')], () => close(firstFloor(id)), 'btn den');
         b.classList.toggle('main', id === bound);
-        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `${ringOf(id) ? '신' : '왕'} ${MOBS[boss].name}`}${told(id) ? ', 곁 이야기가 있다' : ''}`);
+        b.setAttribute('aria-label', `${name}, 권장 ${level}레벨, ${done ? `${josa(MOBS[boss].name, '을', '를')} 이겼다` : `${ringOf(id) ? '신' : '왕'} ${MOBS[boss].name}`}${told(id) ? ', 곁 이야기가 있다' : ''}${id === lair ? `, ${josa(matName(wish!), '이', '가')} 나온다` : ''}`);
         b.dataset.sound = 'gate';
         return b;
       };

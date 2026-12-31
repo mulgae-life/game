@@ -5,6 +5,7 @@ import { enterCave, kingsFor, realign } from '../src/core/cave';
 import { accept, carve, finish, fulfilled, posted } from '../src/core/deeds';
 import { adviseOf, rankUp, rise, takeWay } from '../src/core/market';
 import { artsOf, heroUnit, lastArt, makeHero, rankOf, spiritFlag, wayFlag, type Way } from '../src/core/party';
+import { WALL } from '../src/core/craft';
 import { caveOf, closeBattle, count, densAt, enter, flagged, floorOf, goTown, joinMate, knownRegions, leader, lowerFlag, madeRegions, newRun, nextLoop, openBattle, openDens, raiseFlag, ringAt, spiritFrom, takeBuild, tally, type Run } from '../src/core/run';
 import { errandOf, goalOf, markSeen, sceneFor } from '../src/core/story';
 import type { ClassId, DenId, KingId, MobId, Rank, SpiritId } from '../src/core/types';
@@ -174,9 +175,10 @@ describe('열두 띠의 문', () => {
     });
 
     it('할 일은 아직 이기지 못한 신의 마당을 차례로 가리키고, 모두 이기면 이야기의 길로 돌아온다', () => {
-      // 승급할 사람이 있으면 서당이 먼저다
+      // 승급할 사람이 있으면 서당이, 벽을 아직 보지 않았으면 대장간이 먼저다
       const run = outfit(dawned(), 6);
       rise(run, leader(run));
+      raiseFlag(run, WALL);
       const usual = goalOf(run);
       beat(run, 'testroom');
       for (const id of COURTS) {

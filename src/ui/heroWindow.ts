@@ -1,9 +1,10 @@
 import { EXP_PER_LEVEL } from '../core/battle';
 import { canFill, fillCharms, putOn, takeOff, wornIn } from '../core/cave';
+import { closetOf } from '../core/craft';
 import { artsOf, awaited, dressOf, heededOf, linksOf, skillsOf, slotSkill, slotsOf, spiritsOf, statsOf, titleOf, wornBuild } from '../core/party';
 import { canRise, forgeTop } from '../core/market';
 import { befriending, buddyOf, caveOf, heed, helps, leader, lowerFlag, takeBuild, useOnField, wearCharm, type Run } from '../core/run';
-import type { CharmId, Gear, Hero, ItemId, SkillId } from '../core/types';
+import type { CharmId, Gear, Hero, ItemId, SkillId, SlotId } from '../core/types';
 import { ARTS, BUILDS, CLASSES, RANK_LEVELS, SLOTS } from '../data/classes';
 import { charmsAt } from '../data/cave';
 import { CHARMS, STAT, type StatId } from '../data/gear';
@@ -13,13 +14,17 @@ import { buddyWindow } from './buddyWindow';
 import { about, button, el, icon, keepFocus, tab, uiSound } from './dom';
 import { skillLines } from './skillText';
 import { SEAT, face, heroSprite, portrait } from './sprite';
-import { BARE, GEAR_ICON, gearStats, josa, statText } from './words';
+import { closetWindow } from './wallWindow';
+import { BARE, GEAR_ICON, gearIcon, gearName, gearStats, habitLine, josa, statText } from './words';
 import { openWindow } from './window';
 
-function gearLine(run: Run, h: Hero, slot: 'weapon' | 'armor'): HTMLElement {
+function gearLine(run: Run, h: Hero, slot: SlotId, changed: () => void): HTMLElement {
   const g: Gear | null = h[slot];
   const lv = h.forge[slot];
-  return el('div', 'gear', icon(GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? `gear-name r${g.rarity}` : 'gear-name', g ? g.name : BARE[slot], lv > 0 && el('span', 'forged', ` ${lv >= forgeTop(run, slot) ? '끝까지 벼림' : `${lv}단`}`)), g && el('p', 'gear-sub', gearStats(g))));
+  const swap = closetOf(run, h, slot).length > 0 && about(slot === 'weapon' ? '무기' : '옷', button('바꾼다', async () => {
+    if (await closetWindow(run, h, slot)) changed();
+  }));
+  return el('div', `gear ${swap ? 'swaps' : ''}`, icon(g ? gearIcon(g) : GEAR_ICON[h.cls][slot]), el('div', '', el('p', g ? gearName(g) : 'gear-name', g ? g.name : BARE[slot], lv > 0 && el('span', 'forged', ` ${lv >= forgeTop(run, slot) ? '끝까지 벼림' : `${lv}단`}`)), habitLine(g) && el('p', '', habitLine(g)), g && el('p', 'gear-sub', gearStats(g))), swap);
 }
 
 /** 굴에서 단 노리개와 빈자리 */
@@ -91,7 +96,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
         const names = next && ((last: [string, string]): string => `${josa(next[0].name, '이나', '나')} ${josa(next[1].name, ...last)}`);
         return [[el('div', 'window-foot', ...FIELD_ITEMS.map(feed))], [
           el('ul', 'stats', stat('hp', `${h.hp}/${s.maxHp}`), stat('mp', `${h.mp}/${s.maxMp}`), ...(['atk', 'def', 'spd', 'crit'] as const).map((k) => stat(k, statText(k, s[k]))), s.leech > 0 && stat('leech', statText('leech', s.leech)), s.power > 0 && stat('power', `+${statText('power', s.power)}`)),
-          gearLine(run, h, 'weapon'), gearLine(run, h, 'armor'),
+          gearLine(run, h, 'weapon', changed), gearLine(run, h, 'armor', changed),
           ...artsOf(h, run.flags).map((a) => el('p', 'gear-sub', `${ARTS[a].name}: ${ARTS[a].desc}`)), spiritRow(h),
           canRise(run, h) && el('p', 'gear-sub', `서당에서 ${josa(CLASSES[h.cls].rise.name, '으로', '로')} 승급할 수 있다`),
           names && el('p', 'gear-sub', h.level >= RANK_LEVELS[h.rank as 0 | 1] ? `서당에서 ${names(['으로', '로'])} 승급할 수 있다` : `${RANK_LEVELS[h.rank as 0 | 1]}레벨이 되면 서당에서 ${names(['이', '가'])} 된다`),

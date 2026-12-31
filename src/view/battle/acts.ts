@@ -1,5 +1,5 @@
 import { ATLAS } from '../../assets';
-import type { ArtId, ClassId, ComboId, MobId, MobSkillId, SkillId, StatusId, TraitId } from '../../core/types';
+import type { ArtId, ClassId, ComboId, HabitId, MobId, MobSkillId, SkillId, StatusId, TraitId } from '../../core/types';
 import { DEN_SKILLS } from '../../data/dens';
 import { HELP_SKILLS } from '../../data/helps';
 import { MOBS, type Strike } from '../../data/mobs';
@@ -472,6 +472,8 @@ export const STATUS_ACTS: Partial<Record<StatusId, { fx: string; sfx: string; dr
 export const DUES: Partial<Record<StatusId, { fx: string; sfx: string; word: string }>> = { doomed: { fx: 'blackletter', sfx: 'toll', word: '부고의 날!' } };
 /** 몸에 밴 기운이 듣기 시작하는 순간 */
 export const ART_ACTS: Partial<Record<ArtId, { fx: string; sfx: string; word: string }>> = { daybreak: { fx: 'dawnray', sfx: 'spring', word: '새벽!' }, cudchew: { fx: 'mpup', sfx: 'eat', word: '되새김!' } };
+/** 만든 장비에 깃든 버릇이 듣는 순간. 늘 듣는 것은 적지 않는다 */
+export const HABIT_ACTS: Partial<Record<HabitId, { sfx: string; word: string }>> = { halve: { sfx: 'slash', word: '두 토막!' }, husk: { sfx: 'equip', word: '새 껍데기!' } };
 /** 성질이 제 몫을 하는 순간. good은 우리에게 좋은 일이고, alone은 기술에 딸리지 않고 턴이 끝날 때 벌어지는 일이다 */
 export const QUIRKS: Partial<Record<TraitId, { fx?: string; sfx: string; word: string; good?: true; alone?: true }>> = {
   late: { sfx: 'cancel', word: '아야!', good: true, alone: true },

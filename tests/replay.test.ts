@@ -53,6 +53,14 @@ describe('보여 주는 차례', () => {
     expect(kinds(arrange(list))).toEqual(['skill:me', 'damage:a', 'damage:b', 'down:a', 'down:b', 'exp:me', 'burst:a', 'log', 'damage:me']);
   });
 
+  it('다른 적에게 갈라지는 피해는 모두 맞은 뒤에 한 묶음으로 보여 준다', () => {
+    const list: BattleEvent[] = [
+      { t: 'skill', uid: 'me', skill: 'pierce', targets: ['a', 'b'], lv: 1 },
+      hit('a'), { t: 'heal', uid: 'me', amount: 5, hp: 40 }, { t: 'habit', uid: 'me', habit: 'halve' }, hit('c', 0), { t: 'down', uid: 'c' }, hit('b'), { t: 'heal', uid: 'me', amount: 5, hp: 45 },
+    ];
+    expect(kinds(arrange(list))).toEqual(['skill:me', 'damage:a', 'damage:b', 'heal:me', 'habit:me', 'damage:c', 'down:c', 'heal:me']);
+  });
+
   it('터져서 다친 사람이 그 뒤에 되찾은 체력과 오른 레벨은 터진 다음에 보여 준다', () => {
     const list: BattleEvent[] = [
       { t: 'skill', uid: 'me', skill: 'pierce', targets: ['a', 'b'], lv: 1 },

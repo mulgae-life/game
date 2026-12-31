@@ -1,12 +1,14 @@
+import { keptText, madeOf, matKey } from '../core/craft';
 import { risen, slotsOf } from '../core/party';
 import { ALONG, SAVE_VERSION, type Run } from '../core/run';
-import type { Hero, MobId } from '../core/types';
+import type { Gear, Hero, MobId } from '../core/types';
 import { BESTIARY_IDS } from '../data/bestiary';
 import { FIRST, followable } from '../data/buddies';
 import { CLASS_IDS, CLASSES } from '../data/classes';
+import { GRADES, HABITS, HABIT_IDS, habitIn, knownNo } from '../data/craft';
 import { DIFFICULTY_IDS } from '../data/difficulty';
 import { ALL_FLOORS, FLOORS } from '../data/floors';
-import { CHARMS } from '../data/gear';
+import { CHARMS, GEAR_STATS, RARITY } from '../data/gear';
 import { ITEM_IDS } from '../data/items';
 import { BOSS_IDS, KING_IDS, MOBS } from '../data/mobs';
 import { SKILLS } from '../data/skills';
@@ -37,7 +39,27 @@ const texts = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => 
 const within = (x: unknown, list: readonly string[]): boolean => typeof x === 'string' && list.includes(x);
 const allNums = (x: unknown): boolean => obj(x) && Object.values(x).every(num);
 const KNOWN_NOTES = NOTES.map((n) => n.id);
-const gear = (x: unknown): boolean => obj(x) && num(x.price) && num(x.atk) && within(x.cls, CLASS_IDS) && within(x.slot, ['weapon', 'armor']) && typeof x.name === 'string';
+function gear(x: unknown): boolean {
+  if (!obj(x) || !num(x.id) || !knownNo(x.id) || !num(x.price) || !num(x.atk) || !within(x.cls, CLASS_IDS) || !within(x.slot, ['weapon', 'armor']) || typeof x.name !== 'string') return false;
+  const made = habitIn({ id: x.id });
+  return !made || HABITS[made.id].slot === x.slot;
+}
+/** 넣어 둔 장비를 적은 글. 만든 것은 넣어 두지 않고, 글이 조금이라도 다르면 꺼낼 때 지워지지 않아 둘로 는다 */
+function keptGear(text: string): boolean {
+  try {
+    const g = JSON.parse(text) as Gear;
+    return gear(g) && !habitIn(g) && RARITY[g.rarity] !== undefined && GEAR_STATS.every((k) => num(g[k])) && JSON.stringify(g) === text;
+  } catch (e) {
+    if (e instanceof SyntaxError) return false;
+    throw e;
+  }
+}
+/** 만든 장비마다 지나온 날과 세기가 있고, 가진 재료를 셀 수 있는지 */
+const crafts = (tally: Record<string, number>, loop: number): boolean =>
+  HABIT_IDS.every((id) => {
+    const [made, mats] = [madeOf({ tally }, id), tally[matKey(id)] ?? 0];
+    return (!made || (Number.isInteger(made.day) && made.day > 0 && made.day <= loop && GRADES.includes(made.grade))) && Number.isInteger(mats) && mats >= 0;
+  });
 
 function hero(h: unknown): boolean {
   if (!obj(h) || !within(h.cls, CLASS_IDS) || typeof h.uid !== 'string' || typeof h.name !== 'string') return false;
@@ -91,7 +113,8 @@ export function isRun(x: unknown): x is Run {
   if (!texts(x.beaten) || !x.beaten.every((b) => within(b, [...BOSS_IDS, ...KING_IDS])) || !texts(x.charms) || !x.charms.every((c) => within(c, Object.keys(CHARMS)))) return false;
   if (!texts(x.notes) || !texts(x.replied) || ![...x.notes, ...x.replied].every((n) => KNOWN_NOTES.includes(n))) return false;
   if (!texts(x.feats) || !texts(x.flags) || !obj(x.quests) || !allNums(x.tally)) return false;
-  if (!pals(x.tally as Record<string, number>, x.flags)) return false;
+  if (!pals(x.tally as Record<string, number>, x.flags) || !crafts(x.tally as Record<string, number>, x.loop)) return false;
+  if (!x.flags.map(keptText).every((t) => t === null || keptGear(t))) return false;
   if (x.wish !== null && !(obj(x.wish) && within(x.wish.kind, ['atk', 'def', 'exp']) && num(x.wish.left))) return false;
   return field(x.field, x.pos);
 }

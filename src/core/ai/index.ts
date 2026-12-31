@@ -1,10 +1,11 @@
 import { ARTS } from '../../data/classes';
+import { habitOf } from '../../data/craft';
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest, mostOf } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, cleaves, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, otherOf, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest, mostOf } from '../battle';
 import type { Battle, Command, Order, StanceId, Unit } from '../types';
-import { again, biters, comboIdeas, eludes, ideasOf, partners, restIdea, type Idea } from './ideas';
+import { again, biters, comboIdeas, eludes, grazed, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
 import { courtWorth, foiled, forgone, strikes, stung } from './kings';
 import { giftWorth, lullWorth, poseWorth, shoveWorth } from './tricks';
@@ -55,7 +56,8 @@ export function loyalty(v: View, stance: StanceId, cmd: Command, f: Unit): numbe
 }
 /** 이 자세로 칠 때 이 적에게 들어갈 피해. 등딱지에 튕기거나 숫자가 넘치거나 딱지가 뒤집힐지는 한 대의 세기에 달려 있고, 손을 낸 왕에게는 자세가 곧 손이라, 그런 적은 자세마다 다시 셈한다. 턴 끝에 떨어지는 것은 자세와 상관없다 */
 function sent(v: View, i: Idea, h: Idea['hits'][number], stance: StanceId): number {
-  return i.later ? h.n : posed(v, i, h, stance) * loyalty(v, stance, i.cmd, h.to);
+  if (i.later) return h.n;
+  return aside(h) ? 0 : posed(v, i, h, stance) * loyalty(v, stance, i.cmd, h.to);
 }
 function posed(v: View, { cmd }: Idea, h: Idea['hits'][number], stance: StanceId): number {
   const { id } = traitOf(h.to) ?? {};
@@ -66,11 +68,16 @@ function posed(v: View, { cmd }: Idea, h: Idea['hits'][number], stance: StanceId
   return sum(stance) * (plain > 0 ? h.n / plain : critMean(v.me));
 }
 
+/** 직접 치지 않고 갈라져 온 몫만 받는 적인지 */
+const aside = (h: Idea['hits'][number]): boolean => h.n <= 0 && h.split !== undefined;
+/** 다른 적에게서 갈라져 와 이 자세로 들어갈 피해 */
+const shared = (v: View, i: Idea, h: Idea['hits'][number], stance: StanceId): number => (h.split ?? 0) * dealOf(v, stance, i.cmd);
+
 /** 이 적이 움직이기 전에 확실히 쓰러뜨리거나, 기대는 것을 없애거나, 싸움을 끝내는지 */
 function fells(v: View, i: Idea, stance: StanceId, f: Unit): boolean {
   if (i.later || sooner(v, stance, i.cmd, f) < 1) return false;
   // 나보다 늦게 움직이는 사람이 깎을 몫은 아직 남아 있다
-  const down = i.hits.filter((h) => (sent(v, i, h, stance) - (h.last ?? 0) * dealOf(v, stance, i.cmd)) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
+  const down = i.hits.filter((h) => (sent(v, i, h, stance) - (h.last ?? 0) * dealOf(v, stance, i.cmd) + shared(v, i, h, stance)) * SURE + (h.burst ?? 0) >= v.onTurn.get(h.to.uid)!).map((h) => h.to);
   return down.some((x) => x.uid === f.uid || x.mob === v.b.boss || leans(f, x) || trails(f, x));
 }
 
@@ -116,12 +123,13 @@ function score(v: View, idea: Idea, stance: StanceId): number {
   }
   for (const h of i.hits) {
     const hit = sent(v, i, h, stance);
-    const amount = hit + (h.burst ?? 0);
+    const amount = hit + shared(v, i, h, stance) + (h.burst ?? 0);
     const last = (h.last ?? 0) * deal;
-    const odds = open(h.to);
+    // 겨눈 적에게 닿아야 갈라진다
+    const odds = aside(h) ? (mark ? open(mark) : 1) : open(h.to);
     dealt += Math.min(h.to.hp, hit) * odds;
     if (h.to.mob === v.b.boss) struck += amount * odds;
-    const how = { burns: h.burns, near: i.near, later: i.later, last, top: (h.top ?? 0) * deal };
+    const how = { burns: h.burns, near: i.near && !aside(h), later: i.later, last, top: (h.top ?? 0) * deal };
     n += blowWorth(v, h.to, amount, how) * odds;
     toll += tollOf(v, h.to, amount, how) * odds;
     if (!i.later && topples(h.to, amount, h.burns === true)) n += menace(v, h.to) * sooner(v, stance, i.cmd, h.to);
@@ -188,7 +196,7 @@ function score(v: View, idea: Idea, stance: StanceId): number {
 
 /** 나보다 먼저 움직인 조랑말을 가까이서 치고 걷어차일 피해. 이 한 번에 쓰러질 것은 차지 못한다 */
 const bucked = (v: View, i: Idea, stance: StanceId): number =>
-  !i.near || i.later ? 0 : i.hits.reduce((n, h) => (traitOf(h.to)?.id === 'kickback' && canAct(h.to) && h.n > 0 && h.n * SURE < h.to.hp ? n + plainDamage(v.turn, h.to, v.me, h.to.atk * TRAITS.kickback.by, { kind: 'hit' }) * (1 - sooner(v, stance, i.cmd, h.to)) : n), 0);
+  !i.near || i.later ? 0 : i.hits.reduce((n, h) => (traitOf(h.to)?.id === 'kickback' && canAct(h.to) && h.n > 0 && h.n * SURE < h.to.hp ? n + plainDamage(v.turn, h.to, v.me, h.to.atk * TRAITS.kickback.by, { kind: 'hit' }) * grazed(v.me) * (1 - sooner(v, stance, i.cmd, h.to)) : n), 0);
 /** 내가 막아서서 곁의 사람들이 덜 다치는 값어치 */
 const snug = (v: View): number =>
   v.mates.reduce((n, m) => (m.uid === v.me.uid ? n : n + hpWorth(v, m, m.hp - incoming(v, m.uid), m.hp - incoming(v, m.uid) * (1 - ARTS.fleece.by))), 0);
@@ -211,12 +219,15 @@ function riposte(v: View, { cmd, pulls, hides }: Idea): { n: number; toll: numbe
     // 노릴 사람이 여럿이면 나에게 올 몫만 친다
     const odds = Math.min(1, left, t.odds);
     left -= odds;
-    for (const x of struckBack(v.b, me, f)) {
+    const back = struckBack(v.b, me, f);
+    for (const x of back) {
       const amount = ducks(v.b, me, x) || foretold(me, x, moveNo(cmd, 'counter')) || spurns(v.b, me, x) ? 0 : counterBlows(me).reduce((sum, power) => sum + plainDamage(v.b, me, x, power, { kind: 'hit' }, 'counter'), 0);
       const how = { near: true, last: lasts(v.b, x) ? amount : 0 };
       n += blowWorth(v, x, amount, how) * odds;
       toll += tollOf(v, x, amount, how) * odds;
       if (x.mob === v.b.boss) struck += amount * odds;
+      const beside = amount > 0 && cleaves(me, { swath: back.length > 1 }) ? otherOf(v.b, me, x) : null;
+      if (beside) n += blowWorth(v, beside, amount * habitOf(me, 'halve'), { near: false, last: 0 }) * odds;
     }
   }
   return { n, toll, struck };
@@ -240,7 +251,7 @@ interface Weighed {
   line?: string;
 }
 /** 왕에게 주는 피해. 함께 막아 낼 수 있는지를 볼 때 쓴다 */
-const struckBy = (v: View, i: Idea, stance: StanceId): number => i.hits.reduce((n, h) => n + (h.to.mob === v.b.boss ? sent(v, i, h, stance) + (h.burst ?? 0) : 0), 0);
+const struckBy = (v: View, i: Idea, stance: StanceId): number => i.hits.reduce((n, h) => n + (h.to.mob === v.b.boss ? sent(v, i, h, stance) + shared(v, i, h, stance) + (h.burst ?? 0) : 0), 0);
 /** 내 차례나 자세에 따라 맞을 사람이 달라지는 적인지. 줄의 끝을 노리거나, 보통 자세인 사람만 문다 */
 const sways = (f: Unit): boolean => queues(f) || traitOf(f)?.id === 'probe';
 /** 이 전망에서 할 만한 일과 자세마다의 값어치 */

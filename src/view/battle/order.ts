@@ -7,7 +7,7 @@ import { QUIRKS } from './acts';
 /** 맞는 순간에 함께 터져야 하는 사건 */
 export const isHit = (e: BattleEvent | undefined): boolean => e !== undefined && (e.t === 'block' || e.t === 'miss' || (e.t === 'damage' && (e.kind === 'hit' || e.kind === 'skill')));
 
-/** 기술에 딸린 사건의 차례. 연계가 터지고, 맞고, 낫고, 상태가 걸리고, 쓰러지고, 자라고, 쓰러진 것이 터지거나 때린 적에게 벼락이 떨어진다. 딸린 사건이 아니면 null */
+/** 기술에 딸린 사건의 차례. 연계가 터지고, 맞고, 낫고, 상태가 걸리고, 쓰러지고, 자라고, 쓰러진 것이 터지거나 피해가 갈라지거나 때린 적에게 벼락이 떨어진다. 딸린 사건이 아니면 null */
 export function partOf(e: BattleEvent): number | null {
   if (isHit(e)) return 0;
   switch (e.t) {
@@ -32,6 +32,9 @@ export function partOf(e: BattleEvent): number | null {
     case 'level':
     case 'learn':
       return 4;
+    case 'habit':
+      // 다른 적에게 갈라지는 것만 기술에 딸린다. 나머지는 턴이 시작되거나 끝날 때의 일이다
+      return e.habit === 'halve' ? 5 : null;
     case 'burst':
     // 여럿을 덮친 적에게 떨어지는 벼락은 모두 맞은 뒤에 보여 준다
     case 'smite':
@@ -67,7 +70,7 @@ export function arrange(events: readonly BattleEvent[]): BattleEvent[] {
       const e = events[i]!;
       const own = e.t === 'log' || (popped && isHit(e)) ? part : partOf(e);
       if (own === null) break;
-      popped = e.t === 'burst' || e.t === 'smite' || (popped && e.t === 'log');
+      popped = e.t === 'burst' || e.t === 'smite' || e.t === 'habit' || (popped && e.t === 'log');
       part = own;
       if ('uid' in e) since.set(e.uid, (part = Math.max(own, since.get(e.uid) ?? own)));
       run.push({ e, part });

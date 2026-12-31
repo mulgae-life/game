@@ -1,4 +1,5 @@
 import { enterCave, gatesOf, nextFloor, putOn } from '../core/cave';
+import { WALL, costOf, crafting, growable, madeOf, matsOf, oddIn, ready, type Haul } from '../core/craft';
 import { fulfilled, underway } from '../core/deeds';
 import { endOf, type Field, type MobGroup } from '../core/field';
 import { slotSkill } from '../core/party';
@@ -6,7 +7,7 @@ import { leftIn, prizeOf } from '../core/room';
 import {
   PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, heed, honorOf, joinMate, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
-import { apart, dawned, errandOf, foeAhead, headsOf, homeward, lordAhead, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
+import { apart, dawned, emptied, errandOf, foeAhead, gathering, headsOf, homeward, lordAhead, matsHere, prizeFoe, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
 import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
@@ -14,6 +15,7 @@ import type { BossId, Buddy, CharmId, MobId, Pt, RegionId } from '../core/types'
 import { bondStage } from '../data/buddies';
 import { PRIZES, TIGER_SAYS, charmsAt, hallOf, tigerAt } from '../data/cave';
 import { CLASSES, SPIRITS, SPIRIT_IDS } from '../data/classes';
+import { HABITS, craftName, matName, oddName } from '../data/craft';
 import { REGIONS, ringOf } from '../data/floors';
 import { TALES, settlerOf } from '../data/tales';
 import { CHARMS } from '../data/gear';
@@ -26,7 +28,7 @@ import { SKILLS } from '../data/skills';
 import { guestOf } from '../data/story/guests';
 import { GM_NOTE, NOTES, noteOf } from '../data/story/notes';
 import type { Faced } from '../data/story/step';
-import { GM_TALK, LORD_TALK, NPC_TALK } from '../data/story/village';
+import { GM_TALK, LORD_TALK, NPC_TALK, SMITH_WALL } from '../data/story/village';
 import { PLACES, TOWN_CUSHION, type NpcId, type Place } from '../data/town';
 import { boardWindow } from '../ui/boardWindow';
 import { buddyWindow, growth, newBuddyWindow } from '../ui/buddyWindow';
@@ -40,7 +42,7 @@ import { innWindow, peddlerWindow, smithyWindow } from '../ui/shopWindows';
 import { learnedWindow, skillWindow } from '../ui/skillWindow';
 import { warmBust } from '../ui/sprite';
 import { taleWindow } from '../ui/taleWindow';
-import { cairnWindow, mateWindow, shrineWindow, steleWindow, wellWindow } from '../ui/spotWindows';
+import { cairnWindow, mateWindow, roundWindow, shrineWindow, steleWindow, wellWindow, type Onward } from '../ui/spotWindows';
 import { confirmWindow } from '../ui/window';
 import { yardWindow, type Past } from '../ui/yardWindow';
 import { jeon, josa, subject } from '../ui/words';
@@ -192,6 +194,14 @@ export class Walk implements FieldHooks {
     const { run, shell } = this.h;
     shell.log.add(`${josa(this.h.shell.placeName, '으로', '로')} 들어섰다`);
     if (floorOf(run).last && !beaten(run, regionOf(run).id)) shell.log.add('안쪽에서 큰 숨소리가 난다', 'bad');
+    const odd = run.field.groups.flatMap((g) => g.mobs[oddIn(run, g)] ?? []);
+    for (const mob of odd) shell.log.add(`${josa(oddName(mob), '이', '가')} 섞여 있다. 귀한 것이라 재료를 많이 준다.`, 'gold');
+  }
+
+  /** 그 자리에서 고른 대로 간다 */
+  private async onward(to: Onward): Promise<void> {
+    if (to === 'town') await this.home();
+    else if (to === 'again') await this.descend(this.h.run.depth);
   }
 
   /** 호랑이굴의 층으로 내려간다 */
@@ -254,6 +264,9 @@ export class Walk implements FieldHooks {
     const { run, stage } = this.h;
     if (caveOf(run) > 0) return this.lead();
     if (run.place === 'field') {
+      const prize = prizeFoe(run);
+      if (prize) return stage.field.hunt(prize);
+      if (gathering(run)) return this.h.during(() => this.onward('again'));
       const done = homeward(run);
       const shrine = run.field.props.find((p) => p.kind === 'shrine0');
       if (done && shrine) return stage.field.head(shrine, true);
@@ -349,6 +362,8 @@ export class Walk implements FieldHooks {
     if (!g.boss) await story.play({ at: 'won' });
     this.settle();
     this.remind();
+    const here = matsHere(run);
+    if (!boss && here.some((id) => growable(run, id)) && emptied(run)) await this.onward(await roundWindow(run, here));
     // 이긴 자리에 들을 이야기가 남았으면 돌아가자고 하지 않는다
     if (boss && !run.field.spots.some((s) => s.kind === 'tale') && (await confirmWindow('마을로 돌아갈까', isLord(boss) ? this.news(regionOf(run).id) : this.crowned(boss), '돌아간다', '더 둘러본다'))) await this.home();
     return true;
@@ -557,12 +572,23 @@ export class Walk implements FieldHooks {
     const { shell, run } = this.h;
     const parts = [got.coins > 0 && `돈 ${jeon(got.coins)}`, got.acorn > 0 && `도토리 ${got.acorn}개`, ...ITEM_IDS.map((id) => got.items[id] && `${ITEMS[id].name} ${got.items[id]}개`)].filter(Boolean);
     shell.log.add(parts.length > 0 ? `${what}. ${parts.join(', ')}` : what, 'gold');
+    for (const m of got.mats ?? []) this.hauled(m);
     // 도토리는 여러 번 주워 모으는 것이라 처음에만 쓸 데를 알려 준다
     if (got.acorn > 0 && !flagged(run, 'acorn')) {
       raiseFlag(run, 'acorn');
       shell.log.add('도토리는 주막에서 사 준다. 게시판에도 찾는 사람이 있다.');
     }
     this.h.refresh();
+  }
+
+  /** 얻은 재료를 알린다. 만들거나 키울 만큼 막 찼으면 크게 알린다 */
+  private hauled({ id, n }: Haul): void {
+    const { run, shell, sound } = this.h;
+    const [has, cost] = [matsOf(run, id), costOf(run, id)];
+    shell.log.add(`${matName(id)} ${n}개 (${has}/${cost})`, 'good');
+    if (!ready(run, id) || has - n >= cost) return;
+    shell.toasts.add({ icon: HABITS[id].icon, title: `${josa(matName(id), '을', '를')} 다 모았다`, text: `대장간에서 ${josa(craftName(id, leader(run).cls), '을', '를')} ${madeOf(run, id) ? '키운다' : '만든다'}` });
+    sound.play('mastery');
   }
 
   /** 다 들어준 부탁이 있으면 한 번 알린다 */
@@ -639,7 +665,8 @@ export class Walk implements FieldHooks {
       const rested = pray(run);
       if (rested) stage.field.bless('heal');
       this.h.refresh();
-      if ((await shrineWindow(rested, caveOf(run) === 0 && homeward(run))) === 'town') await this.home();
+      const cave = caveOf(run) > 0;
+      await this.onward(await shrineWindow(rested, !cave && homeward(run), !cave && crafting(run)));
     });
   }
 
@@ -719,7 +746,7 @@ export class Walk implements FieldHooks {
         case 'inn':
           return this.inn();
         case 'smithy':
-          return smithyWindow(run, this.greeting('smith'), this.trade);
+          return this.smithy();
         case 'school':
           return this.school();
         case 'board':
@@ -791,6 +818,13 @@ export class Walk implements FieldHooks {
   private greeting(id: Exclude<NpcId, 'guard'>): string {
     const t = NPC_TALK[id];
     return anyOf(lastNight(this.h.run) ? t.last : t.usual);
+  }
+
+  /** 결말 뒤에 처음 들르면 벽에 걸린 그림부터 이야기한다 */
+  private async smithy(): Promise<void> {
+    const { run, shell } = this.h;
+    if (crafting(run) && !flagged(run, WALL)) await shell.talk.chat('대장장이', SMITH_WALL, 'smith');
+    return smithyWindow(run, this.greeting('smith'), this.trade);
   }
 
   private async gate(): Promise<void> {

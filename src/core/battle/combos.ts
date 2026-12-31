@@ -2,7 +2,7 @@ import { charmOf } from '../../data/gear';
 import { COMBOS } from '../../data/skills';
 import { pick } from '../rng';
 import type { Battle, BattleEvent, ClassId, ComboId, Unit } from '../types';
-import { airyFirst, burning, hurt, mark, mend, raise } from './damage';
+import { airyFirst, burning, hurt, mark, mend, raise, steadily } from './damage';
 import { pall } from './foes';
 import { aim, interrupt, wash } from './heroes';
 import { comboForce, comboRate, emberTick, healPower } from './skills';
@@ -25,7 +25,7 @@ export function castCombo(b: Battle, ev: BattleEvent[], u: Unit, mate: Unit, id:
   if (targets.length === 0) return false;
   b.momentum = leftover(u, mate);
   ev.push({ t: 'momentum', value: b.momentum }, { t: 'combo', uids: [u.uid, mate.uid], combo: id, targets: targets.map((x) => x.uid) });
-  strike(b, ev, u, mate, id, targets);
+  steadily(u, () => strike(b, ev, u, mate, id, targets));
   return true;
 }
 
