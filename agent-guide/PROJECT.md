@@ -86,6 +86,7 @@ game/
 - 귀띔과 동료의 판단과 왕의 규칙은 같은 함수로 앞일을 셈한다. 정해 둔 명령의 차례는 `core/battle/turn.ts`의 `marchOf`, 지휘를 껐을 때 동료가 스스로 할 일은 `core/ai/index.ts`의 `followOrders`, 자동 전투의 명령은 같은 파일의 `autoOrders`(화면, `npm run sim`, 시험이 함께 쓴다), 직접 치러 나선 사람과 턴 끝에 왕이 굳는지는 `core/battle/deeds.ts`, 지휘를 꺼 두어도 물어볼 사람은 `core/battle/asked.ts`에 있다
 - 띠의 신이 주는 기운은 `run.flags`의 `spirit:<기운>`에, 직업마다 고른 하나는 `heed:<기운>`에 적는다. 싸움을 열 때 고른 것만 승급의 재주와 함께 `Unit.arts`에 들어가고, 수치는 `data/classes.ts`의 `SPIRITS`에 있다
 - 주인공이 결말 뒤에 하는 승급은 `data/classes.ts`의 `rise`(직업마다의 이름과 기술)와 `RISE`(느는 능력치와 자리)에 적는다. `Hero.rank`는 늘지 않고, `core/party.ts`의 `risen`이 새 기술의 숙련이 있는지로 가린다. 배운 기술은 `skillsOf`, 자리의 수는 `slotsOf`, 옷은 `dressOf`로 묻는다. 새 기술과 옷의 그림은 결말 뒤에만 받는다(`assets.ts`의 `RISE_SHEETS`)
+- 그림을 새로 만들면 `python3 tools/art/pack.py`로 좌표를 `src/atlas.json`에 묶고, `python3 tools/art/squeeze.py`로 용량을 줄인다. 빠뜨리면 파일이 두 배쯤 커진다
 - 곁 사냥터의 그림은 들어설 때 받는다. `Game.settleIn`이 다 받을 때까지 기다린다. 마을의 방석에 앉기만 하는 몹(`sittersHere`)은 몸 그림 한 장만 받는다
 - 호랑이굴의 층은 `run.depth`가 아니라 `run.tally`의 `cave`에 적는다. `run.depth`는 그 층이 빌린 사냥터이고, 바닥과 배경과 음악과 소품이 거기서 나온다. 적의 레벨과 세기는 층이 정해 `Battle.deep`으로 넘긴다
 - 굴에만 있는 사냥터는 자료에 `deep`(나오기 시작하는 층)을 적는다. 지도와 게시판에는 나오지 않는다
