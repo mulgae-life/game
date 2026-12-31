@@ -36,31 +36,33 @@ export interface HabitDef {
 
 /** 말벌의 버릇이 다 오르는 체력의 몫. 설명의 '절반'이 이것이다 */
 export const STING_FULL = 0.5;
+/** 미꾸라지의 버릇이 적의 기술에도 듣는 몫. 설명의 '절반'이 이것이다 */
+export const SLICK_SKILL = 0.5;
 
 type Raw = Omit<HabitDef, 'id' | 'icon'>;
 const H: Record<HabitId, Raw> = {
   sting: {
-    no: 1, mob: 'wasp', den: 'beehill', slot: 'weapon', mat: '침', cost: [8, 8, 12], renew: 6, by: [0.4, 0.5, 0.6],
+    no: 1, mob: 'wasp', den: 'beehill', slot: 'weapon', mat: '침', cost: [8, 8, 12], renew: 3, by: [0.4, 0.5, 0.6],
     lore: '말벌은 다칠수록 사나워진다', desc: '체력이 줄수록 더 아프게 때린다. 절반이면 {by%} 세진다.', dose: '{by%}',
   },
   steal: {
-    no: 2, mob: 'magpie', den: 'ricefield', slot: 'weapon', mat: '깃', cost: [6, 6, 9], renew: 4, sheds: true, by: [1, 2, 3],
+    no: 2, mob: 'magpie', den: 'ricefield', slot: 'weapon', mat: '깃', cost: [6, 6, 9], renew: 2, sheds: true, by: [1, 2, 3],
     lore: '까치는 반짝이는 것을 두고 가지 못한다', desc: '이 무기로 쓰러뜨린 몹은 재료를 {by}개 더 준다.', dose: '{by}개',
   },
   halve: {
-    no: 3, mob: 'worm', den: 'molehill', slot: 'weapon', mat: '토막', cost: [8, 8, 12], renew: 6, by: [0.3, 0.4, 0.5],
+    no: 3, mob: 'worm', den: 'molehill', slot: 'weapon', mat: '토막', cost: [8, 8, 12], renew: 3, by: [0.3, 0.4, 0.5],
     lore: '지렁이는 끊어져도 둘이 되어 꿈틀댄다', desc: '하나만 친 피해의 {by%}가 가장 약해진 다른 적에게도 간다.', dose: '{by%}',
   },
   slick: {
-    no: 4, mob: 'mudfish', den: 'ricefield', slot: 'armor', mat: '수염', cost: [8, 8, 12], renew: 6, by: [0.3, 0.4, 0.5],
-    lore: '미꾸라지는 잡았다 싶을 때 빠져나간다', desc: '적의 기본 공격이 {by%} 더 자주 미끄러진다.', dose: '{by%}',
+    no: 4, mob: 'mudfish', den: 'ricefield', slot: 'armor', mat: '수염', cost: [8, 8, 12], renew: 3, by: [0.3, 0.4, 0.5],
+    lore: '미꾸라지는 잡았다 싶을 때 빠져나간다', desc: '적의 기본 공격이 {by%} 더 자주 미끄러진다. 기술도 그 절반만큼 미끄러진다.', dose: '{by%}',
   },
   mend: {
-    no: 5, mob: 'leech', den: 'ricefield', slot: 'armor', mat: '빨판', cost: [8, 8, 12], renew: 6, by: [0.05, 0.06, 0.08],
+    no: 5, mob: 'leech', den: 'ricefield', slot: 'armor', mat: '빨판', cost: [8, 8, 12], renew: 3, by: [0.05, 0.06, 0.1],
     lore: '거머리는 다쳐도 금세 아문다', desc: '턴이 끝날 때마다 체력 {by%}가 아문다.', dose: '{by%}',
   },
   husk: {
-    no: 6, mob: 'beetle', den: 'molehill', slot: 'armor', mat: '겉날개', cost: [8, 8, 12], renew: 6, by: [5, 4, 3],
+    no: 6, mob: 'beetle', den: 'molehill', slot: 'armor', mat: '겉날개', cost: [8, 8, 12], renew: 3, by: [5, 4, 3],
     lore: '풍뎅이는 껍데기부터 내민다', desc: '껍데기를 두르고 싸움을 시작한다. {by}턴마다 새로 돋는다.', dose: '{by}턴',
   },
 };

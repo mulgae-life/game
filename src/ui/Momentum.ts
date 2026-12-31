@@ -29,8 +29,12 @@ export class Momentum {
   /** 길동무가 몇 턴 뒤에 뛰어드는지 곁에 적는다. 길동무가 없으면 치운다 */
   escort(mob: MobId | null, due: number): void {
     this.mate.hidden = mob === null;
-    this.root.classList.toggle('escorted', mob !== null);
     if (mob) this.mate.replaceChildren(portrait(mob, true, NOOK), el('small', '', el('span', 'aloud', `${MOBS[mob].name}, `), due === 0 ? '이번 턴' : due === 1 ? '다음 턴' : `${due}턴 뒤`));
+  }
+
+  /** 오른쪽에 떠 있는 단추의 수. 그 앞까지만 자리를 쓴다 */
+  beside(tiles: number): void {
+    this.root.style.setProperty('--tiles', String(tiles));
   }
 
   /** 새로 가득 찼으면 true */

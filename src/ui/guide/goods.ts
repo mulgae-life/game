@@ -51,6 +51,7 @@ const gear = ({ run }: Reader): Block[] => [
 function crafts({ run }: Reader): Block[] | null {
   if (!run || !crafting(run)) return null;
   const { cls, name } = leader(run);
+  const renews = HABIT_IDS.map((id) => HABITS[id].renew);
   return [
     say(`대장간 벽에 그려진 몹은 저마다 버릇이 하나씩 있다. 그 몹의 재료를 모아 대장간에 가져가면, 버릇이 깃든 장비를 만들어 준다. ${josa(name, '이', '가')} 입는다.`),
     { kind: 'terms', of: [
@@ -58,6 +59,7 @@ function crafts({ run }: Reader): Block[] | null {
       ['재료', `재료를 주는 몹은 이길 때마다 하나씩 꼭 준다. ${josa(HABIT_IDS.filter((id) => HABITS[id].sheds).map((id) => MOBS[HABITS[id].mob].name).join(', '), '은', '는')} 달아나도 하나를 떨어뜨린다. 지금 드는 만큼만 모인다.`],
       ['흰 몹', `가끔 흰 것이 섞여 있다. 이기면 ${ODD.more}개를 더 준다.`],
       ['키우기', '재료를 다시 모으면 버릇이 한 단 짙어진다. 하루가 지나면 숫자도 오늘 것으로 오른다.'],
+      ['새날', `다 키운 것은 재료 ${Math.min(...renews)}~${Math.max(...renews)}개로 숫자만 오늘 것에 맞춘다. 찜한 것이 없으면, 입고 있는 것 가운데 어제 것이 저절로 찜된다.`],
       ['갈아입기', '만든 것은 팔리지 않는다. 벗으면 넣어 두고, 인물 창에서 언제든 꺼내 입는다.'],
     ] },
     head('벽에 걸린 그림'),

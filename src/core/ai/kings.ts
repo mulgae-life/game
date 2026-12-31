@@ -359,7 +359,7 @@ function peakOf(v: View, boss: Unit, x: Unit): number {
   return n;
 }
 /** 물리지 않으면 이 기술이 왕에게 줄 피해 */
-const forced = (v: View, boss: Unit, x: Unit, skill: SkillId, stance: StanceId): number => forecast(sated(v.turn, boss), x, { stance, cmd: { kind: 'skill', skill, target: boss.uid } }) ?? 0;
+const forced = (v: View, boss: Unit, x: Unit, skill: SkillId, stance: StanceId): number => forecast(sated(v.turn, boss), x, { stance, cmd: { kind: 'skill', skill, target: boss.uid } }, true) ?? 0;
 /** 공을 물어 오는 왕. 턴마다 가벼운 것을 하나 던져 주고, 물고 돌아온 턴에는 가장 세게 칠 사람이 먼저 친다 */
 function fetch(v: View, boss: Unit, d: Fetch, order: Order): number {
   if (boss.mem.down) return 0;

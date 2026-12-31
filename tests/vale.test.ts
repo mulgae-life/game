@@ -10,7 +10,7 @@ import { MOBS, planted } from '../src/data/mobs';
 import { MOB_SKILLS, SKILLS } from '../src/data/skills';
 import { TRAITS } from '../src/data/traits';
 import type { Battle, BattleEvent, CharmId, ClassId, DenMob, MobId, MobSkillId, StanceId, Unit } from '../src/core/types';
-import { all, blow, cast, court, damage, does, foe, foes, hero, hit, near, pit, plan, prey, rule, said, stage, still, sum, tough, traitIn, turn, until } from './kit';
+import { all, blow, cast, court, damage, does, foe, foes, hero, hit, near, pit, plan, prey, rule, said, stage, still, sum, tough, traitIn, turn, until, will } from './kit';
 
 // 여우굴 둘레의 사냥터에서 처음 나오는 성질과 왕과 노리개. 수치는 자료(data/traits, data/kings, data/gear)에서 읽는다
 
@@ -872,6 +872,18 @@ describe('피해를 알리는 수', () => {
 });
 
 describe('붙드는 왕', () => {
+  it('붙드는 기술은 잘 피하는 사람도 피하지 못하고, 동료도 그렇게 내다본다', () => {
+    for (const [king, skill] of [['weaver', rule('weaver', 'web').bind], ['flytrap', rule('flytrap', 'swallow').gulp]] as const) {
+      const b = court(king, ['warrior', 'mage']);
+      const u = hero(b, 'warrior');
+      const f = Object.assign(will(foe(b), skill, u.uid), { tell: { text: '신호', tone: 'warn', target: u.uid } });
+      for (const [evade, lands] of [[0, 1], [0.9, 1]] as const) {
+        u.evade = evade;
+        expect(look(b, hero(b, 'mage'), {}).threats.filter((t) => t.from === f.uid && t.to === u.uid).map((t) => t.lands), `${king} ${evade}`).toEqual([lands]);
+      }
+    }
+  });
+
   it('살아 있는 사람이 모두 갇히는 때가 없다', () => {
     for (const king of ['weaver', 'flytrap'] as const) {
       const b = court(king, ['warrior', 'mage']);

@@ -1,7 +1,7 @@
 import { DIFFICULTIES } from '../../data/difficulty';
 import { curveAt } from '../../data/curve';
 import { charmOf, wears } from '../../data/gear';
-import { LOOP_EASE, LOOP_LEVELS, LOOP_LORD, MOBS, isBoss, numbTo } from '../../data/mobs';
+import { LOOP_LEVELS, MOBS, isBoss, loopLord, numbTo } from '../../data/mobs';
 import { MOB_SKILLS, SKILL_IDS } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { MIRROR, TRAITS, type Trait } from '../../data/traits';
@@ -337,7 +337,8 @@ export function mobUnit(b: Battle, mob: MobId, row: 0 | 1, lane: number, same?: 
   const [now, then] = [curveAt(m.level), curveAt(level)];
   const hard = DIFFICULTIES[b.difficulty];
   // 여의주는 정해진 턴 안에 깨야 하는 것이라 더 단단하게 하지 않는다
-  const lord = b.loop > 0 && isBoss(mob) ? { hp: LOOP_LORD.hp, atk: LOOP_LORD.atk * (LOOP_EASE[mob] ?? 1) } : { hp: 1, atk: 1 };
+  // 굴에서는 굴이 정한 세기만 붙고, 둔갑한 몸은 제 레벨의 값만 빌린다
+  const lord = b.deep || same !== undefined ? { hp: 1, atk: 1 } : loopLord(mob, b.loop);
   const fresh = isBoss(mob) ? 1 - b.tired : 1;
   const might = b.deep?.might[isBoss(mob) ? 'boss' : 'pack'] ?? { hp: 1, atk: 1 };
   const hp = Math.max(1, Math.round(m.hp * (then.hp / now.hp) * hard.hp * lord.hp * fresh * might.hp * (b.yard?.tough ?? 1)));

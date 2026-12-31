@@ -1,7 +1,7 @@
 import { CAVE, hallOf } from '../data/cave';
 import { DEN_IDS, RING_IDS, denOf, denWith, ringDens } from '../data/dens';
 import { FEATS } from '../data/feats';
-import { REGIONS, REGION_IDS, isDen, landOf, type RegionDef } from '../data/floors';
+import { REGIONS, REGION_IDS, isDen, landOf } from '../data/floors';
 import { HABITS, HABIT_IDS, craftName, matName } from '../data/craft';
 import { MOBS, isLord } from '../data/mobs';
 import { FIRST, SECOND, THIRD } from '../data/story/mates';
@@ -21,11 +21,11 @@ import { WALL, costOf, crafting, hunting, madeOf, matsOf, pinned, ready } from '
 import { caveOpen } from './cave';
 import { dist, pathTo, type MobGroup } from './field';
 import { josa } from './korean';
-import { canRank, canRise, lordAdvise, promotable } from './market';
+import { adviseOf, canRank, canRise, flush, lordAdvise, matchLevel, promotable } from './market';
 import { leftIn, slides } from './room';
-import { beaten, befriend, caveOf, cleared, count, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
+import { beaten, befriend, caveOf, cleared, count, densAt, flagged, floorOf, honorOf, leader, lordsDown, raiseFlag, regionOf, returned, ringAt, type Run } from './run';
 import { closeStage } from './tales';
-import type { BossId, ClassId, DenId, HabitId, LordId } from './types';
+import type { BossId, ClassId, DenId, HabitId, LordId, RegionId } from './types';
 
 // 언제 어떤 장면을 트는지 정하고, 그 자리에 있는 사람에 맞게 대본을 추린다
 
@@ -286,19 +286,39 @@ export function songOf(run: Run): string {
   return dawned(run) || returned(run).length >= 6 || lordsDown(run) >= 5 ? 'town_full' : 'town';
 }
 
-/** 이야기가 기다리는 큰 사냥터 */
-const nextLand = (run: Run): RegionDef | undefined => REGION_IDS.map((id) => REGIONS[id]).find((r) => !beaten(run, r.id));
-
-/** 결말 뒤에 이기면 새로운 곳이 생기는 왕 가운데, 아직 이기지 못한 첫째가 있는 사냥터 */
+/** 결말 뒤에 이기면 새로운 곳이 생기는 왕. 이끄는 차례대로다 */
+const KEYS: readonly BossId[] = [CAVE.key, ...RING_IDS.flatMap((ring) => denOf(ringDens(ring)[0]!).after ?? [])];
+/** 이 왕을 처음 이기면 새로운 곳의 소식이 마을에 와 있는지 */
+export const opensNew = (boss: BossId): boolean => KEYS.includes(boss);
+/** 그런 왕 가운데, 아직 이기지 못한 첫째가 있는 사냥터 */
 export function gatekeeper(run: Run): DenId | undefined {
   if (run.loop === 0) return undefined;
-  const keys = [CAVE.key, ...RING_IDS.flatMap((ring) => denOf(ringDens(ring)[0]!).after ?? [])];
-  const next = keys.find((king) => count(run, `kill:${king}`) === 0);
+  const next = KEYS.find((king) => count(run, `kill:${king}`) === 0);
   return DEN_IDS.find((id) => denOf(id).king === next);
 }
 
+/** 이 바퀴부터 한 번도 이기지 못한 둘레의 왕에게도 이끈다 */
+const KINGS_FROM = 2;
+/** 다음에 갈 곳. 마을의 할 일과 성문의 지도가 함께 쓴다. 갈 곳이 없으면 null */
+export function nextStop(run: Run): RegionId | 'cave' | null {
+  const lands = cleared(run) ? [] : REGION_IDS.filter((id) => !beaten(run, id));
+  if (run.loop === 0) return lands[0] ?? null;
+  const prey = hunting(run);
+  if (prey) return HABITS[prey].den;
+  if (caveOpen(run) && count(run, 'cave:best') === 0) return 'cave';
+  const keeper = gatekeeper(run);
+  if (keeper) return keeper;
+  const unmet = (id: DenId): boolean => count(run, `kill:${denOf(id).king}`) === 0;
+  const courts = RING_IDS.flatMap((ring) => ringAt(run, ring).find(unmet) ?? []);
+  // 둘레의 왕은 땅마다 하루에 하나씩만 권한다
+  const kings = run.loop < KINGS_FROM ? [] : REGION_IDS.map((id) => densAt(run, id)).filter((dens) => !dens.some((id) => beaten(run, id))).flatMap((dens) => dens.filter(unmet));
+  // 하늘문은 이기면 하루가 가므로 맨 뒤에 둔다
+  const last = (id: RegionId): number => Number(id === REGION_IDS.at(-1));
+  return [...courts, ...lands, ...kings].sort((a, c) => last(a) - last(c) || adviseOf(run, a) - adviseOf(run, c))[0] ?? null;
+}
+
 /** 마을에서 먼저 들를 곳과 거기서 할 일. 답장은 사람을 불러오므로 맨 앞에 둔다 */
-export function errandOf(run: Run): { at: PlaceId; text: string } | null {
+export function errandOf(run: Run): { at: PlaceId; text: string; what?: 'forge' } | null {
   // 자정을 기다리는 동안에는 할 일이 없다
   if (cleared(run) && run.loop === 0) return null;
   if (run.notes.some((id) => !run.replied.includes(id))) return { at: 'willow', text: '버드나무에 답장을 매단다' };
@@ -307,33 +327,30 @@ export function errandOf(run: Run): { at: PlaceId; text: string } | null {
   if (crafting(run) && !flagged(run, WALL)) return { at: 'smithy', text: '대장간 벽에 새로 걸린 그림을 본다' };
   const wish = pinned(run);
   if (wish && ready(run, wish)) return { at: 'smithy', text: `대장간에서 ${josa(craftName(wish, leader(run).cls), '을', '를')} ${madeOf(run, wish) ? '키운다' : '만든다'}` };
-  const prey = hunting(run);
-  if (prey) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[HABITS[prey].den].name, '으로', '로')} 간다` };
-  if (caveOpen(run) && count(run, 'cave:best') === 0) return { at: 'gate', text: `성문을 나가 ${josa(CAVE.name, '을', '를')} 찾아간다` };
-  // 아직 겨뤄 보지 못한 띠의 신이 기다린다
-  const court = ringAt(run, 'zodiac').find((id) => count(run, `kill:${denOf(id).king}`) === 0);
-  if (court) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[court].name, '으로', '로')} 간다` };
-  const keeper = gatekeeper(run);
-  if (keeper) return { at: 'gate', text: `성문을 나가 ${josa(REGIONS[keeper].name, '으로', '로')} 간다` };
-  const next = nextLand(run);
-  return next && !cleared(run) ? { at: 'gate', text: `성문을 나가 ${josa(next.name, '으로', '로')} 간다` } : null;
+  if (flush(run)) return { at: 'smithy', text: '대장간에서 장비를 벼린다', what: 'forge' };
+  const to = nextStop(run);
+  if (!to) return null;
+  return { at: 'gate', text: to === 'cave' ? `성문을 나가 ${josa(CAVE.name, '을', '를')} 찾아간다` : `성문을 나가 ${josa(REGIONS[to].name, '으로', '로')} 간다` };
 }
 
+/** 결말 뒤에는 맞설 만한 레벨보다 이만큼 낮아도 주인이나 왕에게 곧장 이끈다 */
+const SLACK = 3;
 /** 이 층에서 이만큼은 자라고 지나가는 편이 좋다 */
 function ripeAt(run: Run): number {
   const land = regionOf(run);
+  if (run.loop > 0) return matchLevel(run, land.id) - SLACK;
   return floorOf(run).last ? lordAdvise(run, land.id) : land.advise + (learning(run) ? 1 : 2);
 }
 
 /** 처음 하는 사람이 싸움을 익히는 곳인지. 여기서는 동료가 싸움을 먼저 끝내 버리지 않는다 */
 export const learning = (run: Run): boolean => run.loop === 0 && regionOf(run).id === REGION_IDS[0];
 
-/** 아직 덜 자란 사람에게 권하는 가장 가까운 무리. 할 일만 따라가도 맨몸으로 주인 앞에 서지 않게 한다 */
+/** 아직 덜 자란 사람에게 권하는 가장 가까운 무리. 할 일만 따라가도 맨몸으로 주인 앞에 서지 않게 한다. 무리를 다 잡았으면 덜 자랐어도 없다 */
 export function quarryOf(run: Run): MobGroup | null {
-  if (run.place !== 'field' || run.loop > 0 || beaten(run, regionOf(run).id)) return null;
+  if (run.place !== 'field' || caveOf(run) > 0 || beaten(run, regionOf(run).id)) return null;
   const wild = run.field.groups.filter((g) => !g.boss);
   // 맨 첫 층에서는 두 번만 싸워 보고 지나간다
-  if (run.depth === 0 ? floorOf(run).count - wild.length >= 2 : leader(run).level >= ripeAt(run)) return null;
+  if (run.loop === 0 && run.depth === 0 ? floorOf(run).count - wild.length >= 2 : leader(run).level >= ripeAt(run)) return null;
   const steps = new Map(wild.map((g) => [g, pathTo(run.field, run.pos, g).length]));
   // 방금 도망친 무리로 다시 이끌지 않는다
   return wild.sort((a, c) => Number(a.calm > 0) - Number(c.calm > 0) || steps.get(a)! - steps.get(c)!)[0] ?? null;

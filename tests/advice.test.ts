@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { chooseOrders } from '../src/core/ai';
 import { look } from '../src/core/ai/view';
 import { LEANS, ORB_FULL, blockedBy, has, lineOf, living, posture, reachable, readyLinks, resolveRound, skillTargets, unitOf } from '../src/core/battle';
-import { SEALED, advice, breaks, chain, choosing, dueFoe, foreseen, hindsight, lures, outcome, poseRole, poseSays, primed, readNature, readStance, revival, shatter, tastes, urge } from '../src/ui/advice';
+import { SEALED, advice, bolt, breaks, carried, chain, choosing, dueFoe, foreseen, hindsight, hushed, lures, outcome, poseRole, poseSays, primed, readNature, readStance, revival, shatter, tastes, toppled, urge } from '../src/ui/advice';
 import { followable, helpsOf } from '../src/data/buddies';
 import { DEEP_DENS, DEN_IDS, denOf } from '../src/data/dens';
 import { REGIONS } from '../src/data/floors';
 import { LINKS } from '../src/data/links';
-import type { Battle, ClassId, DenId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
+import type { Battle, BossId, ClassId, DenId, DenMob, KingId, MobId, MobSkillId, Order, SkillId, StanceId, Unit } from '../src/core/types';
 import { ITEMS } from '../src/data/items';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { COMBOS, ELEMS, MOB_SKILLS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
-import { calm, cast, does, foe, foes, hero, hit, rule, stage, turn } from './kit';
+import { PARTY, all, calm, cast, does, foe, foes, hero, hit, rule, stage, turn, will } from './kit';
 
 it('도사가 먼저 채워 줄 마력으로 쓸 수 있는 기술을 가린다. 누구보다 먼저 나가는 기술에는 닿지 않고, 켜진 기술은 실제로도 나간다', () => {
   for (const [cls, ids] of [['rogue', ['dance', 'hide', 'smoke', 'backstab']], ['warrior', ['roar', 'quake', 'double']]] as [ClassId, SkillId[]][]) for (const stance of ['normal', 'first'] as const) for (const id of ids) {
@@ -76,6 +76,227 @@ describe('쓰러진 사람을 일으키는 법', () => {
     expect(revival(b)).toContain(ITEMS.ginseng.name);
     b.bag.ginseng = 0;
     expect(revival(b)).toBeNull();
+  });
+});
+
+describe('모두에게 올 큰 한 방', () => {
+  const against = (id: BossId, skill: MobSkillId, tone: 'warn' | 'info' = 'warn'): { b: Battle; f: Unit } => {
+    const b = stage({ heroes: PARTY, mobs: [id], boss: id });
+    if (id === 'bulgasari') foe(b).mem.fixed = 1;
+    return { b, f: Object.assign(will(foe(b), skill), { tell: { text: MOB_SKILLS[skill].name, tone } }) };
+  };
+
+  it.each([['bulgasari', 'needles'], ['dokkaebi', 'gold']] as const)('주인의 주황 예고면 다른 말보다 먼저 수비로 받으라고 한다: %s', (id, skill) => {
+    for (const cls of PARTY) {
+      const { b } = against(id, skill);
+      expect(advice(b, hero(b, cls), false)).toMatch(new RegExp(`^${MOB_SKILLS[skill].name}[이가] 모두에게 온다. 수비로 받는다$`));
+    }
+    const { b } = against(id, skill, 'info');
+    expect(advice(b, hero(b, 'warrior'), false) ?? '').not.toContain('모두에게 온다');
+  });
+
+  it('제 말이 있는 기술은 그 말을 그대로 한다', () => {
+    const { b } = against('imugi', 'tidal');
+    expect(advice(b, hero(b, 'warrior'), false)).toContain('여의주를 깨거나');
+  });
+
+  it('위험한 사람도 있으면 자세는 수비, 명령은 회복이라고 한 줄로 말한다', () => {
+    const { b } = against('bulgasari', 'needles');
+    const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+    t.slots = ['heal'];
+    w.hp = w.maxHp * 0.2;
+    expect(advice(b, t, true)).toBe(`${w.name}이 위험하다. 쇠바늘 비에 대비해 수비 자세로 축원을 쓴다`);
+    // 고칠 수 없는 사람은 막기만 한다
+    expect(advice(b, hero(b, 'mage'), true)).toContain('모두에게 온다. 수비로 받는다');
+    Object.assign(foe(b), { plan: { kind: 'attack' }, tell: null });
+    expect(advice(b, t, true)).toBe(`${w.name}이 위험하다. 축원으로 살린다`);
+  });
+
+  /** 왕이 이 기술을 준비했고, 도사 앞에 다친 전사가 있다 */
+  const hurt = (id: KingId, skill: MobSkillId, text = '신호'): string | null => {
+    const b = stage({ heroes: PARTY, mobs: [id], boss: id });
+    const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+    t.slots = ['heal'];
+    w.hp = w.maxHp * 0.2;
+    Object.assign(will(foe(b), skill), { tell: { text, tone: 'warn' } });
+    return advice(b, t, true);
+  };
+
+  it('띠의 신이 벼르는 큰 기술도 그렇다. 수비보다 나은 답이 있는 왕이면 그 답을 말한다', () => {
+    for (const [id, skill] of [['kitedragon', 'linedrop'], ['yuthorse', 'matstomp'], ['rpsmonkey', 'sangmospin'], ['deafox', 'hornsweep']] as const) expect(hurt(id, skill), id).toMatch(/위험하다. .*에 대비해 수비 자세로 축원을 쓴다$/);
+    // 용이 되어 모두를 치는 기술은 규칙의 자료 안쪽에 있다
+    expect(hurt('carpking', 'dragonroar')).toMatch(/위험하다. .*에 대비해 수비 자세로 축원을/);
+    expect(hurt('balldog', 'boredbite')).toMatch(/가벼운 기술을 하나 던지면 그만둔다$/);
+    expect(hurt('dashrat', 'laprush')).toMatch(/제쳐도 헛돈다$/);
+  });
+
+  it('정말 덮치는 턴인지, 규칙의 말 뒤에 무엇을 숨겼는지는 드러내지 않는다', () => {
+    for (const [id, skill] of [['papertiger', 'paperroar'], ['tyrant', 'countstomp'], ['sandwhale', 'sandspray'], ['cicadaking', 'highnote'], ['kitedragon', 'longwind']] as const) expect(hurt(id, skill), id).toMatch(/위험하다. 축원으로 살린다$/);
+  });
+});
+
+describe('머리 위의 말이 덮은 기술', () => {
+  const RINGS = DEN_IDS.filter((id) => denOf(id).ring !== undefined).map((id) => denOf(id).king);
+
+  it('띠의 신은 모두, 준비한 기술의 이름과 미치는 곳을 알 수 있다', () => {
+    for (const id of RINGS) {
+      const d = MOBS[id].rule!;
+      const skills = d.kind === 'hands' ? d.hands.map((h) => h.skill) : 'moves' in d ? (Object.keys(d.moves) as MobSkillId[]) : [];
+      expect(skills.length, id).toBeGreaterThan(1);
+      for (const skill of skills) {
+        const b = stage({ heroes: PARTY, mobs: [id], boss: id });
+        const f = Object.assign(will(foe(b), skill), { tell: { text: '신호', tone: 'info' } });
+        const { name, reach } = MOB_SKILLS[skill];
+        // 모두 쉬면 떡을 찾는 신도 준비한 기술을 쓴다
+        const idle = Object.fromEntries(PARTY.map((c): [ClassId, Order] => [c, { stance: 'normal', cmd: { kind: 'rest' } }]));
+        expect(hushed(b, b, idle), `${id} ${skill}`).toEqual({ name, to: reach === 'all' ? '모두' : reach === 'front' ? '앞줄 모두' : '한 사람', hot: false });
+        f.status.stun = 1;
+        expect(hushed(b)).toBeNull();
+      }
+    }
+  });
+
+  it('알린 기술은 실제로 그대로 나온다', () => {
+    const told = new Set<string>();
+    for (const id of RINGS) for (let seed = 1; seed <= 3; seed++) {
+      const b = stage({ heroes: PARTY, mobs: [id], boss: id, seed });
+      for (let i = 0; i < 5; i++) {
+        for (const u of living(b, 'ally')) Object.assign(u, { hp: 99_999, maxHp: 99_999 });
+        const h = hushed(b);
+        const names = all(turn(b), 'mobskill').filter((e) => e.uid === foe(b).uid).map((e) => MOB_SKILLS[e.skill].name);
+        if (h) expect(names, `${id} ${seed}`).toContain(h.name);
+        if (h) told.add(id);
+      }
+    }
+    expect(told.size).toBeGreaterThan(RINGS.length / 2);
+  });
+
+  it('떡이 모자라면 준비한 기술 대신 덮치므로, 떡이 다 찼을 때만 알린다', () => {
+    const seen = { full: 0, short: 0 };
+    for (let seed = 1; seed <= 12; seed++) for (const n of [0, 1, 2, 3, 4]) {
+      const b = stage({ heroes: PARTY, mobs: ['tolltiger'], boss: 'tolltiger', seed });
+      for (const u of living(b, 'ally')) Object.assign(u, { hp: 99_999, maxHp: 99_999 });
+      const f = foe(b);
+      if (f.plan?.kind !== 'skill') continue;
+      const { name } = MOB_SKILLS[f.plan.skill];
+      const given = Object.fromEntries(PARTY.map((c, i): [ClassId, Order] => [c, i < n ? hit(f) : { stance: 'normal', cmd: { kind: 'rest' } }]));
+      const h = hushed(b, b, given);
+      const names = all(turn(b, given), 'mobskill').map((e) => MOB_SKILLS[e.skill].name);
+      expect(names.includes(name), `${seed} ${n}`).toBe(h !== null);
+      seen[h ? 'full' : 'short']++;
+    }
+    expect(Math.min(seen.full, seen.short)).toBeGreaterThan(5);
+  });
+
+  it('일부러 숨기는 왕의 것은 알 수 없고, 때리지 않는 턴에는 적을 것이 없다', () => {
+    for (const id of KING_IDS.filter((x) => !RINGS.includes(x))) {
+      const b = stage({ heroes: PARTY, mobs: [id, ...escortOf(id)], boss: id });
+      Object.assign(will(foe(b), 'paperroar'), { tell: { text: '신호', tone: 'warn' } });
+      expect(hushed(b), id).toBeNull();
+    }
+    const b = stage({ heroes: PARTY, mobs: ['yuthorse'], boss: 'yuthorse' });
+    foe(b).plan = { kind: 'attack' };
+    expect(hushed(b)).toBeNull();
+  });
+});
+
+describe('사람을 일으키는 기술', () => {
+  const scene = (hp = 1): { b: Battle; t: Unit; w: Unit } => {
+    const b = stage({ heroes: PARTY, mobs: ['rat'] });
+    const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+    t.slots = ['heal', 'revive', 'judge'];
+    t.hp = t.maxHp * hp;
+    w.hp = 0;
+    return { b, t, w };
+  };
+
+  it('쓰러진 동료가 있으면 권하고 말한다. 다른 사람이 위험해도 먼저다', () => {
+    const { b, t, w } = scene();
+    hero(b, 'mage').hp = 1;
+    expect(urge(b, t)).toBe('revive');
+    expect(advice(b, t, true)).toBe(`${w.name}이 쓰러졌다. 소생으로 일으킨다`);
+  });
+
+  it('내가 위험하면 회복이 먼저고, 고칠 수 없으면 일으킨다', () => {
+    const { b, t } = scene(0.2);
+    expect(urge(b, t)).toBe('heal');
+    expect(advice(b, t, true)).toContain('내가 위험하다. 축원으로 살린다');
+    t.slots = ['revive'];
+    expect(urge(b, t)).toBe('revive');
+  });
+
+  it('쓸 수 없거나 앞사람이 일으키기로 했으면 권하지 않는다', () => {
+    const { b, t, w } = scene();
+    b.bag.ginseng = 1;
+    const soon = look(b, t, { rogue: does({ kind: 'item', item: 'ginseng', target: w.uid }) });
+    expect(urge(soon.b, t)).toBeNull();
+    t.cooldown.revive = 2;
+    expect(urge(b, t)).toBeNull();
+  });
+});
+
+describe('주술사가 처음부터 골라 두는 술법', () => {
+  const scene = (slots: SkillId[], mp = 1): { b: Battle; m: Unit } => {
+    const b = stage({ heroes: ['mage'], mobs: ['rat'] });
+    const m = hero(b, 'mage');
+    m.slots = slots;
+    m.mp = m.maxMp * mp;
+    return { b, m };
+  };
+
+  it('곧바로 때리는 것, 나중에 떨어지는 것, 마력을 채우는 것의 차례다', () => {
+    const pick = (...x: Parameters<typeof scene>): SkillId | null => (({ b, m }) => bolt(b, m))(scene(...x));
+    expect(pick(['hell', 'meteor', 'mana', 'fire'])).toBe('fire');
+    expect(pick(['hell', 'meteor', 'mana', 'shock'])).toBe('meteor');
+    expect(pick(['hell', 'meteor', 'mana', 'shock'], 0)).toBe('mana');
+  });
+
+  it('반 넘게 남은 마력은 채우지 않고, 모두 거는 필살기는 직접 고르게 둔다', () => {
+    const { b, m } = scene(['hell', 'meteor', 'mana', 'shock'], 0.8);
+    m.cooldown.meteor = 3;
+    expect(blockedBy(b, m, 'hell')).toBeNull();
+    expect(bolt(b, m)).toBeNull();
+    m.mp = m.maxMp * 0.4;
+    expect(bolt(b, m)).toBe('mana');
+  });
+});
+
+describe('무너졌던 왕이 일어선 다음', () => {
+  it('맹공만 보통으로 되돌리고, 무너져 있는 동안과 여느 때에는 그대로 이어 받는다', () => {
+    const b = stage({ heroes: PARTY, mobs: ['tusk'], boss: 'tusk' });
+    expect(toppled(b)).toBe(false);
+    foe(b).status.broken = 1;
+    expect(toppled(b)).toBe(true);
+    for (const pose of STANCE_IDS) {
+      expect(carried(pose, true, false)).toBe(pose === 'assault' ? 'normal' : pose);
+      for (const [was, now] of [[true, true], [false, false], [false, true]] as const) expect(carried(pose, was, now)).toBe(pose);
+    }
+  });
+});
+
+describe('공을 물어 오는 왕 앞에서', () => {
+  const scene = (slots: SkillId[]): { b: Battle; m: Unit; f: Unit } => {
+    const b = stage({ heroes: PARTY, mobs: ['balldog'], boss: 'balldog' });
+    const m = hero(b, 'mage');
+    m.slots = slots;
+    return { b, m, f: foe(b) };
+  };
+
+  it('던질 만한 가벼운 기술을 권하고, 그것으로 왕을 겨눈다', () => {
+    const { b, m, f } = scene(['hell', 'thunder', 'frost', 'fire']);
+    expect(urge(b, m)).toBe('fire');
+    expect(dueFoe(b, m, 'fire', [], [f])).toBe(f);
+    expect(all(turn(b, { mage: cast(m, 'fire', f) }), 'mobskill').map((e) => e.skill)).toContain(rule('balldog', 'fetch').catches);
+  });
+
+  it('누가 이미 던졌거나, 물고 돌아온 턴이거나, 던질 것이 필살기뿐이면 권하지 않는다', () => {
+    const { b, m, f } = scene(['fire']);
+    expect(urge(look(b, m, { rogue: cast(hero(b, 'rogue'), 'backstab', f, 1, 'first') }).b, m)).toBeNull();
+    turn(b, { mage: cast(m, 'fire', f) });
+    expect(f.mem.back).toBe(b.round);
+    expect(urge(b, m)).toBeNull();
+    const only = scene(['hell']);
+    expect(urge(only.b, only.m)).toBeNull();
   });
 });
 

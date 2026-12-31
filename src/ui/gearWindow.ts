@@ -126,7 +126,7 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
   const c = CHARMS[id];
   return openWindow<string | null>({
     title: '노리개',
-    cls: 'sides',
+    cls: 'sides charm-gift',
     sound: null,
     escape: { value: null },
     fill: (close) => {
@@ -134,10 +134,11 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
       const most = floor > 0 ? charmsAt(floor) : 1;
       const worn = (h: Hero): CharmId[] => (floor > 0 ? wornIn(run, h.uid, floor) : h.charm ? [h.charm] : []);
       const first = run.party.find((h) => worn(h).length < most) ?? run.party[0]!;
-      /** 달면 무엇과 바뀌는지, 빈자리가 있는지 */
-      const room = (h: Hero): string | null => (worn(h).length >= most ? `${josa(CHARMS[worn(h).at(-1)!].name, '과', '와')} 바꾼다` : most > 1 ? `${most - worn(h).length}자리가 비었다` : null);
+      /** 달면 이것과 바뀐다 */
+      const loses = (h: Hero) => (worn(h).length >= most ? CHARMS[worn(h).at(-1)!] : null);
       const who = run.party.map((h) => {
-        const b = button([face(h.cls, dressOf(h)), el('span', '', el('span', '', h.name), el('small', '', room(h) ?? ''))], () => close(h.uid), 'btn wearer');
+        const old = loses(h);
+        const b = button([face(h.cls, dressOf(h)), el('span', '', el('span', '', h.name), el('small', '', old?.name ?? (most > 1 ? `${most - worn(h).length}자리가 비었다` : '노리개가 없다'))), old && el('small', 'wearer-has', old.desc)], () => close(h.uid), 'btn wearer');
         b.dataset.sound = 'equip';
         b.autofocus = h === first;
         return b;
@@ -148,7 +149,7 @@ export function charmWindow(run: Run, id: CharmId): Promise<string | null> {
         el(
           'div', 'stack',
           el('div', 'gear', icon(c.icon, 'big'), el('div', '', el('p', 'gear-name r3', c.name), el('p', 'gear-sub', c.desc))),
-          el('p', 'gear-sub', `${floor > 0 ? `${floor}층에서는 한 사람에 ${most}개까지` : '한 사람에 하나씩'} 단다. 인물 창에서 언제든 바꾼다.`),
+          el('p', 'gear-sub', `${floor > 0 ? `${floor}층에서는 한 사람에 ${most}개까지` : '한 사람에 하나씩'} 단다.${run.party.some(loses) ? ` 이미 ${most > 1 ? '다 달았으면 맨 뒤의 것과' : '단 것이 있으면 그것과'} 바꾼다.` : ''} 인물 창에서 언제든 바꾼다.`),
         ),
         el('div', 'wearers', ...who),
         el('div', 'window-foot', later),

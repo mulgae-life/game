@@ -299,7 +299,7 @@ export class Fight {
       }
       const lord = bossUnit(b);
       shell.boss.hide();
-      shell.showBanner(lord ? `${josa(MOBS[lord.mob!].name, '을', '를')} 이겼다!` : '이겼다!', this.reward(spoils!), lord ? 3000 : 1500, lord !== null);
+      shell.showBanner(lord ? `${josa(MOBS[lord.mob!].name, '을', '를')} 이겼다!` : '이겼다!', rewardText(spoils!, this.gained), lord ? 3000 : 1500, lord !== null);
       await pause(lord ? (this.h.settings.fast ? 1200 : 2100) : this.h.settings.fast ? 350 : 700);
     } else if (result === 'lose') {
       sound.music(null);
@@ -341,18 +341,12 @@ export class Fight {
     this.h.save();
   }
 
-  /** 쓰러져 있어 배운 것이 없으면 돈만 적는다 */
-  private reward(spoils: Spoils): string {
-    const mats = (spoils.mats ?? []).map((m) => `, ${matName(m.id)} ${m.n}개`).join('');
-    return `돈 ${jeon(spoils.coins)}${this.gained > 0 ? `, 경험 ${this.gained}` : ''}${mats}`;
-  }
-
   /** 마지막 껍질을 벗긴 순간. 곧바로 떠들썩해지지 않고 한참 조용하다 */
   private async triumph(spoils: Spoils): Promise<void> {
     const { shell, stage, sound, story } = this.h;
     sound.music(null, 0.3);
     shell.boss.hide();
-    shell.log.add(`불가살이를 이겼다. ${this.reward(spoils)}`, 'gold');
+    shell.log.add(`불가살이를 이겼다. ${rewardText(spoils, this.gained)}`, 'gold');
     await pause(1900);
     if (!(await story.play({ at: 'battle', id: 'void-won' }))) {
       sound.jingle('win');
@@ -532,6 +526,10 @@ export class Fight {
 const regionAt = (floor: FloorId): RegionId => ALL_FLOORS.find((f) => f.id === floor)!.region;
 /** 이 주인이나 왕이 사는 곳. 굴에서는 다른 곳에서 만난다 */
 const lairOf = (boss: BossId): RegionDef => Object.values(REGIONS).find((r) => r.boss === boss)!;
+
+/** 이긴 싸움에서 얻은 것. 얻지 못한 것은 적지 않는다 */
+export const rewardText = ({ coins, mats = [] }: Spoils, exp: number): string =>
+  [coins > 0 && `돈 ${jeon(coins)}`, exp > 0 && `경험 ${exp}`, ...mats.map((m) => `${matName(m.id)} ${m.n}개`)].filter(Boolean).join(', ');
 
 const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 

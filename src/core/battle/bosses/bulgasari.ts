@@ -57,11 +57,11 @@ function voices(b: Battle, ev: BattleEvent[], u: Unit, n: number): void {
   }
 }
 
-/** 돌아온 이웃들이 뒤에서 거든다. 많이 모았을수록 든든하다 */
+/** 돌아온 이웃들이 뒤에서 거든다. 많이 모았을수록 든든하다. 결말 뒤에는 쓰러진 사람까지 거저 일으키지 않는다 */
 function help(b: Battle, ev: BattleEvent[], u: Unit, heal: number, momentum: number): void {
   const more = 1 + Math.min(1, b.helpers / NOTES.length);
   voices(b, ev, u, 2);
-  for (const x of fallen(b, 'ally')) raise(ev, x, 0.5);
+  if (b.loop === 0) for (const x of fallen(b, 'ally')) raise(ev, x, 0.5);
   for (const x of living(b, 'ally')) {
     mend(ev, x, x.maxHp * heal * more);
     if (x.mp < x.maxMp) refill(ev, x, x.maxMp * heal * 0.6 * more);

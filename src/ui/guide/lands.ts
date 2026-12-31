@@ -56,7 +56,7 @@ const road = ({ run }: Reader): Block[] => {
     { pic: { thing: 'chest0' }, name: '상자', notes: [{ text: `장비 하나와 돈이 들어 있다. 떡이나 식혜, 부적이 나오기도 한다.${snappy.length > 0 ? ` ${snappy.join(', ')}의 상자는 가끔 덤벼든다.` : ''}` }] },
     { pic: { thing: 'spring0' }, name: '옹달샘', notes: [{ text: '한 번 마시면 모두의 체력과 마력이 가득 찬다.' }] },
     { pic: { thing: 'cairn0' }, name: '돌탑', notes: [{ text: `돌을 얹고 소원을 하나 빈다. ${WISH.fights}번 싸우는 동안 공격이 ${percent(WISH.by)} 오르거나, 받는 피해가 ${percent(WISH.by)} 줄거나, 경험치를 ${percent(WISH.by)} 더 얻는다.` }] },
-    { pic: { npc: 'peddler' }, name: '떠돌이 장수', notes: [{ text: `먹을 것과 부적, 산삼을 판다. 주막의 ${PEDDLER_MARKUP}배를 받는다.` }] },
+    { pic: { npc: 'peddler' }, name: '떠돌이 장수', notes: [{ text: `먹을 것과 부적, 산삼을 판다. 주막의 ${PEDDLER_MARKUP}배를 받는다.${run && run.loop > 0 ? ` ${RARITY[2].name} 장비가 든 보따리도 하나 판다.` : ''}` }] },
     { pic: { thing: 'note0' }, name: '쪽지', notes: [{ text: `길에 묶인 이웃이 남긴 글이다. 사냥터마다 ${each}장씩 있다. 한 층에 한 장씩 놓이고, 다시 들어가면 다른 쪽지가 있다. 마을 버드나무 아래에서 답장하면 그 사람이 돌아온다. 둘레의 사냥터에는 없다.` }] },
   ];
   return [

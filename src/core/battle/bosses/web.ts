@@ -37,7 +37,7 @@ export const web = (d: Web): BossRule => ({
       return;
     }
     ev.push({ t: 'act', uid: u.uid });
-    const got = pounce(b, ev, u, d.bind, { want: plan.target, sure: true });
+    const got = pounce(b, ev, u, d.bind, { want: plan.target });
     if (!got || u.hp <= 0) return;
     const { to, braced, dealt, hit } = got;
     if (braced) {

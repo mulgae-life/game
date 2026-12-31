@@ -3,24 +3,31 @@ import music from '../public/assets/audio/music.json';
 import sfx from '../public/assets/audio/sfx.json';
 import atlas from '../src/atlas.json';
 import { pathTo, type MobGroup } from '../src/core/field';
-import { WALL } from '../src/core/craft';
-import { enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, returned, type Run } from '../src/core/run';
+import { WALL, hunting, pin, pinned } from '../src/core/craft';
+import { caveOpen, enterCave } from '../src/core/cave';
+import { beaten, count, densAt, enter, folkOf, goTown, joinMate, leader, newRun, nextLoop, raiseFlag, returned, ringAt, type Run } from '../src/core/run';
 import { josa } from '../src/core/korean';
-import { lordAdvise, rankUp, rise } from '../src/core/market';
-import { blackout, dayOf, errandOf, gatekeeper, goalOf, headsOf, homeward, learning, lordAhead, markSeen, nightOf, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
-import type { ClassId, DenId } from '../src/core/types';
+import { bench as later, adviseOf, cheapestForge, forge, forgeLimit, lordAdvise, matchLevel, rankUp, rise } from '../src/core/market';
+import { blackout, dayOf, errandOf, gatekeeper, goalOf, headsOf, homeward, learning, lordAhead, markSeen, nextStop, nightOf, opensNew, prizeFoe, quarryOf, sceneFor, unheard, WAVES, type Moment } from '../src/core/story';
+import type { ClassId, DenId, RegionId, SlotId } from '../src/core/types';
 import { CLASS_IDS, CLASSES, RANK_LEVELS } from '../src/data/classes';
 import { DENS, DEN_IDS, denOf, ringDens } from '../src/data/dens';
-import { FLOORS, REGIONS, REGION_IDS, firstFloor } from '../src/data/floors';
-import { BOSS_IDS } from '../src/data/mobs';
+import { CAVE } from '../src/data/cave';
+import { HABITS, HABIT_IDS } from '../src/data/craft';
+import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, firstFloor, isDen, landOf, ringOf } from '../src/data/floors';
+import { BOSS_IDS, MOBS } from '../src/data/mobs';
 import { nickProblem } from '../src/data/nicks';
 import { questOf } from '../src/data/quests';
 import { GM_NOTE, LATE, NOTES } from '../src/data/story/notes';
 import { STARS, type Speaker, type Step } from '../src/data/story/step';
 import * as village from '../src/data/story/village';
 import { TALES, stageKey } from '../src/data/tales';
+import { rewardText } from '../src/app/Fight';
+import { isRun } from '../src/app/storage';
+import { firstSpot, steep } from '../src/ui/mapWindow';
+import { shortOf } from '../src/ui/spotWindows';
 import { flat, isUser, playthrough, wordsOf, type Beat, type Choice } from './playthrough';
-import { squad } from './play';
+import { copy, squad } from './play';
 
 const MUSIC = Object.keys(music);
 const SFX = Object.keys(sfx);
@@ -465,12 +472,30 @@ describe('다음 할 일', () => {
     expect(playthrough(cls, CHOICES[0]!).goals).toEqual([...want, '', '대장간 벽에 새로 걸린 그림을 본다']);
   });
 
-  it('결말 뒤에는 대장간의 벽, 새로운 곳을 여는 왕, 새로 열린 곳, 남은 주인의 차례로 이끈다', () => {
-    const run = squad('warrior', 25);
+  /** 결말 뒤의 판. 승급을 마쳤고 벽은 아직 보지 않았다 */
+  function after(loops = 1, level = 25): Run {
+    const run = squad('warrior', level);
     for (const h of run.party) h.rank = 2;
-    expect(gatekeeper(run)).toBeUndefined();
-    nextLoop(run);
+    for (let i = 0; i < loops; i++) nextLoop(run);
     rise(run, leader(run));
+    return run;
+  }
+  /** 새로운 곳을 모두 열고 띠의 신까지 다 이긴 판 */
+  function settled(loops: number, level = 25): Run {
+    const run = after(loops, level);
+    raiseFlag(run, WALL);
+    run.tally['cave:best'] = 1;
+    for (const id of ['scrapyard', 'testroom', ...ringDens('zodiac')] as DenId[]) run.tally[`kill:${denOf(id).king}`] = 1;
+    return run;
+  }
+  const won = (run: Run, id: RegionId): void => {
+    run.beaten.push(REGIONS[id].boss);
+    run.tally[`kill:${REGIONS[id].boss}`] = 1;
+  };
+
+  it('결말 뒤에는 대장간의 벽, 새로운 곳을 여는 왕, 새로 열린 굴, 권장 레벨이 낮은 곳의 차례로 이끌고 하늘문은 맨 뒤에 둔다', () => {
+    expect(gatekeeper(squad('warrior', 25))).toBeUndefined();
+    const run = after();
     expect(goalOf(run)).toBe('대장간 벽에 새로 걸린 그림을 본다');
     raiseFlag(run, WALL);
     const goes = (to: string): void => expect(goalOf(run)).toBe(`성문을 나가 ${to} 간다`);
@@ -483,11 +508,221 @@ describe('다음 할 일', () => {
     goes('서기의 그림방으로');
     beat('testroom');
     expect(gatekeeper(run)).toBeUndefined();
-    for (const id of ringDens('zodiac')) {
+    // 레벨이 같으면 띠의 신이 먼저다
+    const way: RegionId[] = ['meadow', 'ratden', 'foxden', 'kitehill', 'longporch', 'yutfield', 'goblin', 'yarnyard', 'trickfair', 'roostyard', 'haunt', 'ballalley', 'fortuneyard', 'dashlane', 'lake', 'bellhill', 'ricepass', 'moonmill', 'void'];
+    for (const id of way) {
       goes(josa(REGIONS[id].name, '으로', '로'));
-      beat(id);
+      won(run, id);
     }
-    goes('성 밖 풀밭으로');
+  });
+
+  it('사흘째부터는 한 번도 이기지 못한 둘레의 왕을 땅마다 하루에 하나씩 끼운다', () => {
+    /** 하루 동안 할 일만 따라간 곳 */
+    const day = (run: Run): RegionId[] => {
+      const went: RegionId[] = [];
+      for (let to = nextStop(run); to && to !== 'cave' && went.length < 40; to = nextStop(run)) {
+        went.push(to);
+        won(run, to);
+      }
+      return went;
+    };
+    expect(day(settled(1))).toEqual(REGION_IDS);
+    const run = settled(2);
+    const met = new Set<RegionId>(['scrapyard', 'testroom']);
+    for (let loop = 2; loop <= 8; loop++) {
+      const left = REGION_IDS.filter((land) => densIn(land).some((id) => !met.has(id)));
+      const went = day(run);
+      const kings = went.filter(isDen);
+      expect(kings.map(landOf).sort(), `${loop + 1}일째`).toEqual([...left].sort());
+      expect(kings.filter((id) => met.has(id))).toEqual([]);
+      expect(went.at(-1)).toBe('void');
+      const levels = went.slice(0, -1).map((id) => adviseOf(run, id));
+      expect(levels).toEqual([...levels].sort((a, b) => a - b));
+      kings.forEach((id) => met.add(id));
+      nextLoop(run);
+    }
+    // 땅마다 가장 많은 일곱 곳까지 다 돌면 더는 끼우지 않는다
+    expect(DEN_IDS.filter((id) => !denOf(id).ring && !met.has(id))).toEqual([]);
+  });
+
+  it('둘레에서 오늘 다른 왕을 이겼으면 그 땅의 왕은 다음 날로 미룬다', () => {
+    const run = settled(2);
+    const [first, second] = densIn('meadow');
+    won(run, 'meadow');
+    expect(nextStop(run)).toBe(first);
+    won(run, second!);
+    expect(landOf(nextStop(run) as RegionId)).not.toBe('meadow');
+  });
+
+  it('권장 레벨이 같으면 큰 땅의 주인이 둘레의 왕보다 먼저다', () => {
+    const run = settled(2);
+    won(run, 'meadow');
+    for (const id of DEN_IDS) if (adviseOf(run, id) < adviseOf(run, 'ratden')) run.tally[`kill:${denOf(id).king}`] = 1;
+    const kings = densIn('meadow').filter((id) => count(run, `kill:${denOf(id).king}`) === 0);
+    expect(kings.map((id) => adviseOf(run, id))).toContain(adviseOf(run, 'ratden'));
+    expect(nextStop(run)).toBe('ratden');
+    won(run, 'ratden');
+    expect(nextStop(run)).toBe(kings[0]);
+  });
+
+  it('권장 레벨이 주인공보다 다섯 넘게 높으면 지도에 붉게 적는다', () => {
+    const run = after(1, 30);
+    expect([30, 35, 36].map((level) => steep(run, level))).toEqual([false, false, true]);
+  });
+
+  describe('할 일의 글과 지도가 펴는 곳', () => {
+    /** 지도가 처음 펴는 곳에 할 일이 말한 사냥터의 단추가 있는지 */
+    function agree(run: Run, label: string): void {
+      const errand = errandOf(run);
+      if (errand?.at !== 'gate') return;
+      const [to, at] = [nextStop(run)!, firstSpot(run)];
+      if (to === 'cave') return expect([errand.text, at, caveOpen(run)], label).toEqual([`성문을 나가 ${CAVE.name}을 찾아간다`, 'cave', true]);
+      expect(errand.text, label).toBe(`성문을 나가 ${josa(REGIONS[to].name, '으로', '로')} 간다`);
+      const ring = ringOf(to);
+      expect(at, label).toBe(ring ?? landOf(to));
+      if (isDen(to)) expect(ring ? ringAt(run, ring) : densAt(run, landOf(to)), label).toContain(to);
+      // 재료를 모으러는 왕을 이긴 곳에도 다시 간다
+      if (!hunting(run)) expect(beaten(run, to), label).toBe(false);
+    }
+
+    it.each([1, 2, 3, 4, 5, 6])('바퀴 %i: 어디까지 했든, 마지막에 굴에 갔든 늘 같은 곳을 가리킨다', (loops) => {
+      const kings = DEN_IDS.map((id) => denOf(id).king);
+      const spots = new Set<string>();
+      for (let seed = 0; seed < 240; seed++) {
+        const run = after(loops);
+        // 씨앗마다 이긴 주인과 왕, 찜, 가진 돈이 다르다
+        const roll = (n: number, salt: number): number => (((seed + 1) * 7919 + salt * 104729) >>> 3) % n;
+        if (seed % 5 > 0) raiseFlag(run, WALL);
+        BOSS_IDS.forEach((id, i) => id !== 'bulgasari' && roll(4, i) < seed % 4 && run.beaten.push(id));
+        kings.forEach((id, i) => roll(6, i + 20) < seed % 7 && (run.tally[`kill:${id}`] = 1) && roll(3, i + 90) === 0 && run.beaten.push(id));
+        if (seed % 3 > 0 && caveOpen(run)) goTown(enterCave(run, 1));
+        if (seed % 4 === 0) pin(run, HABIT_IDS[seed % HABIT_IDS.length]!);
+        run.coins = seed % 6 === 5 ? 5000 : 0;
+        agree(run, `씨앗 ${seed}`);
+        spots.add(String(firstSpot(run)));
+      }
+      // 굴과 띠와 큰 땅이 고루 나와야 견준 것이다
+      expect([...spots]).toEqual(expect.arrayContaining(['cave', 'zodiac', 'void', 'meadow']));
+    });
+
+    it('찜한 재료가 있으면 그 사냥터를 펴고, 이야기에서는 차례가 된 땅을 편다', () => {
+      const run = settled(2);
+      pin(run, 'sting');
+      expect([nextStop(run), firstSpot(run)]).toEqual([HABITS.sting.den, landOf(HABITS.sting.den)]);
+      expect(pinned(run)).toBe('sting');
+      const story = newRun('mage', 3);
+      for (const [i, id] of REGION_IDS.entries()) {
+        story.reached = firstFloor(id);
+        story.beaten = BOSS_IDS.slice(0, i);
+        expect([nextStop(story), firstSpot(story)]).toEqual([id, id]);
+        agree(story, id);
+      }
+    });
+  });
+
+  it.each(BOSS_IDS.filter((id) => id !== 'bulgasari').map((id) => REGION_IDS[BOSS_IDS.indexOf(id)]!))('결말 뒤 %s: 주인에게 맞설 만한 레벨보다 셋 넘게 낮으면 무리로 이끌고, 다 잡았으면 주인에게 이끈다', (land) => {
+    const run = enter(after(2), ALL_FLOORS.findIndex((f) => f.region === land && f.last));
+    const hunt = '무리를 잡아 힘을 기른다';
+    const need = lordAdvise(run, land);
+    leader(run).level = need - 4;
+    expect([quarryOf(run) !== null, goalOf(run)]).toEqual([true, hunt]);
+    leader(run).level = need - 3;
+    expect([quarryOf(run), goalOf(run)]).toEqual([null, `${josa(MOBS[REGIONS[land].boss].name, '을', '를')} 찾는다`]);
+    leader(run).level = 1;
+    expect(goalOf(run)).toBe(hunt);
+    run.field.groups = run.field.groups.filter((g) => g.boss);
+    expect([quarryOf(run), goalOf(run)]).toEqual([null, `${josa(MOBS[REGIONS[land].boss].name, '을', '를')} 찾는다`]);
+    run.beaten.push(REGIONS[land].boss);
+    expect(goalOf(run)).toBe('서낭당에서 마을로 돌아간다');
+  });
+
+  it('결말 뒤의 곁 사냥터와 띠의 마당은 지도에 적힌 레벨로 보고, 찜한 재료가 있으면 그것부터 모은다', () => {
+    const run = settled(2);
+    for (const id of ['beehill', 'kitehill', 'cloudsea'] as DenId[]) {
+      enter(run, firstFloor(id));
+      expect(matchLevel(run, id)).toBe(adviseOf(run, id));
+      leader(run).level = adviseOf(run, id) - 4;
+      expect(quarryOf(run), id).not.toBeNull();
+      leader(run).level = adviseOf(run, id) - 3;
+      expect(quarryOf(run), id).toBeNull();
+    }
+    leader(run).level = 1;
+    pin(run, 'sting');
+    enter(run, firstFloor(HABITS.sting.den));
+    expect([prizeFoe(run) !== null, goalOf(run).includes('모은다')]).toEqual([true, true]);
+  });
+
+  it('호랑이굴에서는 덜 자랐어도 무리로 이끌지 않는다', () => {
+    const run = settled(2);
+    leader(run).level = 1;
+    expect(quarryOf(enterCave(run, 1))).toBeNull();
+  });
+
+  it('결말 뒤에 지면 맞설 만한 레벨과 지금 레벨을 함께 말하고, 넉넉히 자랐거나 이야기에서는 말하지 않는다', () => {
+    const run = enter(after(1, 34), ALL_FLOORS.findIndex((f) => f.region === 'lake' && f.last));
+    const need = lordAdvise(run, 'lake');
+    expect(shortOf(run, '이무기')).toBe(`이무기는 ${need}레벨에 맞설 만하다. 아직 34레벨이다.`);
+    leader(run).level = need;
+    expect(shortOf(run, '이무기')).toBeNull();
+    enter(run, firstFloor('kitehill'));
+    leader(run).level = 20;
+    expect(shortOf(run, '연 날리는 용')).toBe(`연 날리는 용은 ${adviseOf(run, 'kitehill')}레벨에 맞설 만하다. 아직 20레벨이다.`);
+    Object.assign(run, { loop: 0 });
+    expect(shortOf(run, '연 날리는 용')).toBeNull();
+  });
+
+  it('결말 뒤에 가장 싼 벼림이 가진 돈의 여덟째 몫보다 싸면 떠나기 전에 벼리라고 한다', () => {
+    const run = settled(1);
+    const bench = { at: 'smithy', text: '대장간에서 장비를 벼린다', what: 'forge' };
+    const price = cheapestForge(run)!;
+    run.coins = price * 8;
+    expect(errandOf(run)?.at).toBe('gate');
+    run.coins += 1;
+    expect(errandOf(run)).toEqual(bench);
+    // 다녀왔으면 사냥터에 갔다 와도 그날은 더 말하지 않는다
+    later(run);
+    expect(errandOf(run)?.at).toBe('gate');
+    expect(isRun(copy(run))).toBe(true);
+    enter(run, 0);
+    goTown(run);
+    expect(errandOf(run)?.at).toBe('gate');
+    // 날이 바뀌면 다시 말한다
+    nextLoop(run);
+    expect(errandOf(run)).toEqual(bench);
+    // 벽의 그림이 먼저다
+    run.flags = run.flags.filter((f) => f !== WALL);
+    expect([errandOf(run)?.at, errandOf(run)?.what]).toEqual(['smithy', undefined]);
+    raiseFlag(run, WALL);
+    run.loop = 0;
+    expect(errandOf(run)?.what).toBeUndefined();
+    run.loop = 1;
+    // 모두 끝까지 벼렸으면 돈이 아무리 많아도 말하지 않는다
+    run.coins = 1e6;
+    for (const h of run.party) for (const slot of ['weapon', 'armor'] as SlotId[]) while (h.forge[slot] < forgeLimit(run, slot)) forge(run, h, slot);
+    expect([cheapestForge(run), errandOf(run)?.at]).toEqual([null, 'gate']);
+  });
+
+  it('새로운 곳을 여는 왕을 처음 이기면 마을에 그 소식이 와 있다', () => {
+    const keys = DEN_IDS.filter((id) => opensNew(denOf(id).king));
+    expect(keys).toEqual(['scrapyard', 'testroom']);
+    const run = after();
+    for (const id of ['day2', 'update', 'rise']) raiseFlag(run, `scene:${id}`);
+    for (const id of keys) {
+      expect(sceneFor(run, { at: 'town' }), id).toBeNull();
+      won(run, id);
+      const news = sceneFor(run, { at: 'town' })!;
+      expect(news.id).toBe(id === 'scrapyard' ? 'cave' : 'zodiac');
+      markSeen(run, news);
+    }
+    expect(count(run, 'kill:clocktiger')).toBe(1);
+  });
+
+  it('이긴 띠에는 얻은 것만 적는다', () => {
+    const got = (coins: number, more = {}) => ({ coins, acorn: 0, items: {}, ...more });
+    expect(rewardText(got(12), 30)).toBe('돈 12전, 경험 30');
+    expect(rewardText(got(0), 30)).toBe('경험 30');
+    expect(rewardText(got(0, { mats: [{ id: 'sting', n: 2 }] }), 0)).toMatch(/^\S+ .*2개$/);
+    expect(rewardText(got(0), 0)).toBe('');
   });
 
   it('덜 자랐으면 가까운 무리로 이끌고, 충분히 자랐으면 바로 주인을 찾게 한다', () => {

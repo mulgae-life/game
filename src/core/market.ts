@@ -1,10 +1,10 @@
 import { CLASSES, RANK_LEVELS, SLOTS, isLate } from '../data/classes';
 import { FORGE_MAX } from '../data/gear';
 import { ITEMS } from '../data/items';
-import { REGIONS, REGION_IDS } from '../data/floors';
+import { REGIONS, REGION_IDS, isDen } from '../data/floors';
 import { LOOP_LEVELS, MOBS } from '../data/mobs';
 import { questOf } from '../data/quests';
-import { flagged, healAll, honorOf, lastNight, leader, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
+import { count, flagged, healAll, honorOf, lastNight, leader, loopIn, lowerFlag, openRegions, raiseFlag, tally, type Run } from './run';
 import { keepShare, knownSkills, risen, slotsOf, wayFlag, wornBuild, type Step, type Way } from './party';
 import type { Hero, ItemId, RegionId, SlotId } from './types';
 
@@ -48,6 +48,8 @@ export function restAtInn(run: Run): number {
 
 // ───────── 벼리기 ─────────
 
+const GEAR_SLOTS: SlotId[] = ['weapon', 'armor'];
+
 /** 대장장이가 이름을 새겨 준 자리라는 깃발. 모두가 그 자리를 한 단 더 벼린다 */
 export const forgeFlag = (slot: SlotId): string => `forge:${slot}`;
 const named = (run: Run, slot?: SlotId): number => (slot && flagged(run, forgeFlag(slot)) ? 1 : 0);
@@ -69,6 +71,19 @@ export function forge(run: Run, h: Hero, slot: SlotId): boolean {
   tally(run, 'forge');
   return true;
 }
+
+/** 지금 벼릴 수 있는 것 가운데 가장 싼 값. 모두 벼렸으면 null */
+export function cheapestForge(run: Run): number | null {
+  const open = run.party.flatMap((h) => GEAR_SLOTS.filter((s) => h.forge[s] < forgeLimit(run, s)).flatMap((s) => forgePrice(h, s, forgeTop(run, s)) ?? []));
+  return open.length > 0 ? Math.min(...open) : null;
+}
+/** 가장 싼 벼림이 가진 돈의 이만큼 아래면 대장간에 들르라고 권한다 */
+const FORGE_SPARE = 1 / 8;
+/** 그 말을 듣고 대장간에 다녀온 날을 적는 칸. 돈을 남겨 두려는 사람에게 하루에 한 번만 말한다 */
+const BENCHED = 'forge-later';
+export const bench = (run: Run): void => void (run.tally[BENCHED] = run.loop);
+/** 결말 뒤에 벼릴 돈이 넉넉한지 */
+export const flush = (run: Run): boolean => run.loop > 0 && count(run, BENCHED) !== run.loop && (cheapestForge(run) ?? Infinity) < run.coins * FORGE_SPARE;
 
 // ───────── 승급 ─────────
 
@@ -106,7 +121,6 @@ export function takeWay(run: Run, h: Hero, step: Step, way: Way): void {
 // ───────── 준비 ─────────
 
 export type Chore = 'skill' | 'charm' | 'rank' | 'forge';
-const GEAR_SLOTS: SlotId[] = ['weapon', 'armor'];
 
 /** 배운 것이 더 있는데 처음 배운 기술만 그대로 끼우고 있는지. 그 가운데에서 짠 짜임이면 고른 것으로 본다 */
 const untouched = (h: Hero): boolean =>
@@ -116,10 +130,9 @@ const untouched = (h: Hero): boolean =>
 /** 해 두면 세지는데 아직 하지 않은 일. 더 세지는 것부터 */
 export function choresOf(run: Run): Chore[] {
   const spare = run.charms.some((c) => run.party.every((h) => h.charm !== c));
-  const canForge = (h: Hero, slot: SlotId): boolean => h.forge[slot] < forgeLimit(run, slot) && (forgePrice(h, slot, forgeTop(run, slot)) ?? Infinity) <= run.coins;
   const left: Record<Chore, boolean> = {
     rank: run.party.some((h) => promotable(run, h)),
-    forge: run.party.some((h) => GEAR_SLOTS.some((s) => canForge(h, s))),
+    forge: (cheapestForge(run) ?? Infinity) <= run.coins,
     charm: spare && run.party.some((h) => !h.charm),
     skill: run.party.some(untouched),
   };
@@ -132,3 +145,6 @@ export const lordAdvise = (run: Run, land: RegionId): number =>
 
 /** 사냥터를 고르는 화면에 적는 권장 레벨. 바퀴가 돌면 함께 오른다 */
 export const adviseOf = (run: Run, region: keyof typeof REGIONS): number => REGIONS[region].advise + loopIn(run, region) * LOOP_LEVELS;
+
+/** 이 땅의 주인이나 왕에게 맞설 만한 레벨. 지도에 적는 것과 같다 */
+export const matchLevel = (run: Run, region: RegionId): number => (isDen(region) ? adviseOf(run, region) : lordAdvise(run, region));

@@ -1,19 +1,20 @@
 import { gatesOf } from '../core/cave';
-import { choresOf, type Chore } from '../core/market';
+import { choresOf, matchLevel, type Chore } from '../core/market';
 import { costOf, growable, madeOf, matsOf, pinned, ready } from '../core/craft';
 import { dressOf } from '../core/party';
-import { count, leader, tally, wishFor, type Run } from '../core/run';
+import { count, leader, regionOf, tally, wishFor, type Run } from '../core/run';
 import type { HabitId, Hero, WishKind } from '../core/types';
 import { CLASSES } from '../data/classes';
 import { HABITS, craftName, matName } from '../data/craft';
 import { FEATS, type FeatDef } from '../data/feats';
+import { MOBS } from '../data/mobs';
 import { SKILLS, comboOf } from '../data/skills';
 import { FORTUNES } from '../data/story/well';
 import { WISHES, wishDef } from '../data/wishes';
 import { button, el, icon, keepFocus, uiSound } from './dom';
 import { heroSprite } from './sprite';
 import { closeFoot, openWindow } from './window';
-import { jeon } from './words';
+import { jeon, josa } from './words';
 
 // 길에서 들르는 곳과 마을의 작은 볼거리
 
@@ -184,18 +185,24 @@ export interface Fall {
   cave: number;
 }
 
+/** 결말 뒤에 이 땅의 주인이나 왕에게 졌을 때, 맞설 만한 레벨에 얼마나 모자란지. 넉넉히 자랐으면 null */
+export function shortOf(run: Run, name: string): string | null {
+  const [now, need] = [leader(run).level, matchLevel(run, regionOf(run).id)];
+  return run.loop > 0 && now < need ? `${josa(name, '은', '는')} ${need}레벨에 맞설 만하다. 아직 ${now}레벨이다.` : null;
+}
+
 /** 모두가 와 준 마지막 싸움에서 졌을 때. 그 자리에서 일어나 바로 다시 붙을 수 있다 */
 export function onceMoreWindow(run: Run, times: number): Promise<'again' | 'ease' | 'later'> {
-  const worn = run.difficulty !== 'spicy';
+  const lines = [shortOf(run, MOBS.bulgasari.name), run.difficulty !== 'spicy' ? '불가살이도 조금 지쳤다. 다음에는 체력이 줄어 있다.' : null].filter((x) => x !== null);
   return openWindow({
     title: run.loop === 0 ? '아직 자정 전이다' : '아직 끝나지 않았다',
-    cls: worn ? 'sides' : '',
+    cls: lines.length > 0 ? 'sides' : '',
     sound: null,
     fill: (close) => [
       el('div', 'stack',
         el('p', '', '누가 손을 잡아 일으킨다. 뒤에 선 사람들은 아무도 가지 않았다.'),
         el('p', '', el('b', '', '돌주먹'), ': 야, 일어나. 한 판 더 하자.')),
-      worn && el('div', 'stack', el('div', 'gear-sub tip', el('p', '', '불가살이도 조금 지쳤다. 다음에는 체력이 줄어 있다.'))),
+      lines.length > 0 && el('div', 'stack', el('div', 'gear-sub tip', ...lines.map((x) => el('p', '', x)))),
       el('div', 'window-foot',
         button('채비를 하고 온다', () => close('later')),
         times >= STUCK && run.difficulty !== 'story' && button('이야기 난이도로 붙는다', () => close('ease')),
@@ -211,7 +218,7 @@ export function fallWindow(run: Run, { lost, tips, young, lord, cave }: Fall): P
   const chore = choresOf(run)[0];
   const stuck = lord !== null && lord.times >= STUCK && run.difficulty !== 'story';
   // 준비를 다 했는데도 쓰러졌으면 난이도를 바꿀 수 있다는 것을 알린다
-  const grow = young && lord ? `아직 ${leader(run).level}레벨이다. 둘레의 무리를 잡고 오면 훨씬 수월하다.` : null;
+  const grow = lord && run.loop > 0 ? (cave === 0 ? shortOf(run, lord.name) : null) : young && lord ? `아직 ${leader(run).level}레벨이다. 둘레의 무리를 잡고 오면 훨씬 수월하다.` : null;
   const hint = chore ? CHORE_TEXT[chore] : grow || stuck || run.difficulty === 'story' ? null : cave > 0 ? '얕은 층부터 내려가며 자라면 수월하다. 이야기 난이도에서는 쓰러진 층에서 바로 다시 한다.' : '‘설정’에서 난이도를 바꿔도 이야기는 그대로다.';
   const worn = lord && run.difficulty !== 'spicy' ? `${lord.name}도 조금 지쳤다. 다음에는 체력이 줄어 있다.` : null;
   const lines = [grow, ...tips, worn, hint].filter((x) => x !== null);

@@ -11,7 +11,7 @@ import type { Battle, ClassId, Command, Difficulty, MobId, Order, SkillId, Unit 
 import { CLASS_IDS } from '../src/data/classes';
 import { isBoss } from '../src/data/mobs';
 import { comboOf, MOB_SKILLS, SKILLS } from '../src/data/skills';
-import { foreseen, urge } from '../src/ui/advice';
+import { foreseen, packed, urge } from '../src/ui/advice';
 
 // 여러 테스트가 함께 쓰는 놀이꾼. 화면 대신 규칙을 차례로 부른다
 
@@ -110,7 +110,7 @@ function backing(b: Battle, now: Battle, u: Unit, usable: readonly SkillId[], gi
 }
 /** 화면의 귀띔과 예고를 따르는 사람의 명령. 반짝이는 기술을 쓰고, 큰 한 방은 수비로 받고, 필살기는 틈이 났을 때 쓴다 */
 function heed(b: Battle, u: Unit, given: Orders, duo: boolean): Order {
-  if (called(b, u)) return { stance: 'normal', cmd: { kind: 'rest' } };
+  if (called(b, u) || packed(b, u, given)) return { stance: 'normal', cmd: { kind: 'rest' } };
   const { soon: { b: now }, links } = foreseen(b, u, given, 'normal');
   const heavy = heavyOn(b, u);
   const lord = living(now, 'enemy').find((f) => f.mob === b.boss && has(f, 'broken'));
@@ -123,7 +123,7 @@ function heed(b: Battle, u: Unit, given: Orders, duo: boolean): Order {
     if (raise) return { stance, cmd: { kind: 'skill', skill: raise, target: down.uid } };
     if (b.boss && b.bag.ginseng > Object.values(given).filter((o) => o.cmd.kind === 'item' && o.cmd.item === 'ginseng').length) return { stance, cmd: { kind: 'item', item: 'ginseng', target: down.uid } };
   }
-  const tip = urge(now, u);
+  const tip = urge(now, u, given);
   if (tip && usable.includes(tip)) {
     const s = SKILLS[tip];
     const pool = skillTargets(b, u, tip);

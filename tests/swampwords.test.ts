@@ -220,6 +220,18 @@ describe('하지 말라는 것을 말하는 왕의 글', () => {
   };
   const pose = (f: Unit, ...list: StanceId[]): Orders => Object.fromEntries(PARTY.map((c, i) => [c, hit(f, list[i] ?? 'normal')]));
 
+  it('기술을 쓰지 말라는 턴에는 위험하거나 쓰러진 사람이 있어도 기술로 살리라고 하지 않는다', () => {
+    for (const hp of [0, 0.2]) for (const ban of ['craft', 'rash'] as const) {
+      const { b } = under(ban);
+      const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+      t.slots = ['heal', 'revive'];
+      w.hp = w.maxHp * hp;
+      const free = ban !== 'craft';
+      expect(urge(b, t), `${ban} ${hp}`).toBe(!free ? null : hp === 0 ? 'revive' : 'heal');
+      expect(/살린다|일으킨다/.test(advice(b, t, true) ?? ''), `${ban} ${hp}`).toBe(free);
+    }
+  });
+
   it('턴마다 하지 말라는 것을 머리 위에 띄우고, 같은 것을 귀띔한다', () => {
     const b = hardy(court('inkmaster', PARTY));
     const f = foe(b);

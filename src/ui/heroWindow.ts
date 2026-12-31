@@ -185,9 +185,9 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
             else putOn(run, h.uid, id, floor);
             uiSound('equip');
             changed();
-          }, mine ? 'btn main' : 'btn'));
+          }));
           b.dataset.sound = 'none';
-          return el('div', 'goods', icon(c.icon), el('div', '', el('p', '', c.name, who && !mine && el('span', 'info-note', ` ${who.name}`)), el('p', 'gear-sub', c.desc)), b);
+          return el('div', `goods ${mine ? 'mine' : ''}`, icon(c.icon), el('div', '', el('p', '', c.name, who && !mine && el('span', 'info-note', ` ${who.name}`)), el('p', 'gear-sub', c.desc)), b);
         };
         if (!deep) return [el('p', 'gear-sub', '한 사람에 하나씩 단다. 다른 사람 것을 고르면 서로 바꾼다.'), ...run.charms.map(row)];
         const fill = button('알아서 단다', () => {
@@ -195,7 +195,7 @@ export function heroWindow(run: Run, first: string, onChange: () => void, page: 
           order = [];
           uiSound('equip');
           changed();
-        });
+        }, canFill(run, floor) ? 'btn main' : 'btn');
         fill.dataset.sound = 'none';
         fill.disabled = !canFill(run, floor);
         if (order.length === 0) order = [...worn(h), ...run.charms.filter((id) => !worn(h).includes(id))];

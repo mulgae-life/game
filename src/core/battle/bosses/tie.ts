@@ -63,7 +63,7 @@ export const tie = (d: Tie): BossRule => {
       }
       ev.push({ t: 'act', uid: u.uid });
       u.mem.clock = 0;
-      const got = pounce(b, ev, u, d.knot, { want: plan?.kind === 'skill' ? plan.target : undefined, sure: true });
+      const got = pounce(b, ev, u, d.knot, { want: plan?.kind === 'skill' ? plan.target : undefined });
       if (!got || got.erased) return;
       const { to } = got;
       const others = around(b, 'ally').filter((x) => x.uid !== to.uid);

@@ -5,16 +5,17 @@ import { makeHero, spiritFlag } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
 import { knownRegions, newRun, openBattle, raiseFlag, tally, enter, type Run } from '../src/core/run';
 import { openYard, rivalsOf } from '../src/core/yard';
-import type { MobId, StanceId, StatusId } from '../src/core/types';
+import type { MobId, MobSkillId, StanceId, StatusId } from '../src/core/types';
 import { BESTIARY_IDS } from '../src/data/bestiary';
 import { ARTS, BUILDS, CLASSES, CLASS_IDS, SPIRIT_IDS, type ArtDef } from '../src/data/classes';
+import { HABITS, HABIT_IDS } from '../src/data/craft';
 import { ALL_DENS } from '../src/data/dens';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { AFFIX, CHARMS, RARITY } from '../src/data/gear';
 import { ITEMS } from '../src/data/items';
 import { LINKS } from '../src/data/links';
-import { MOBS, isBoss } from '../src/data/mobs';
+import { KING_IDS, MOBS, isBoss } from '../src/data/mobs';
 import { COMBOS, MOB_SKILLS, SKILLS, STANCES, thrift } from '../src/data/skills';
 import { STATUSES, statusOf } from '../src/data/status';
 import { PLACES } from '../src/data/town';
@@ -256,6 +257,13 @@ describe('아직 모르는 것', () => {
     expect(den().map((e) => e.name)).toContain(MOBS.tusk.name);
   });
 
+  it('새날에 다시 맞추는 재료와 굴 밖의 보따리는 결말을 본 사람에게만 적는다', () => {
+    const renews = HABIT_IDS.map((id) => HABITS[id].renew);
+    expect(leaf('goods/craft', reader(veteran()))).toContain(`재료 ${Math.min(...renews)}~${Math.max(...renews)}개로 숫자만 오늘 것에 맞춘다`);
+    const road = (loop: number): string => leaf('land/road', reader({ ...veteran(), loop }));
+    expect([0, 1].map((n) => road(n).includes('보따리'))).toEqual([false, true]);
+  });
+
   it('바퀴 이야기는 결말을 본 사람에게만 나온다', () => {
     const falling = (r: Reader): string => said(CHAPTERS[0]!.leaves.find((l) => l.id === 'falling')!.fill(r)!).join('\n');
     expect(falling(reader(newRun('mage', 3)))).not.toContain('새해');
@@ -291,6 +299,25 @@ describe('싸우는 동안의 정보', () => {
     expect(about()).toContain('처음 맞서는 주인');
     tally(run, 'lose:tusk');
     expect(about()).not.toContain('처음 맞서는 주인');
+  });
+
+  it('싸워 본 왕의 기술은 규칙의 어느 칸에 들었든 빠짐없이 나온다', () => {
+    /** 자료를 통째로 훑어 찾은 기술과, 기술의 이름을 쓰지만 기술이 아닌 것 */
+    const found = (x: unknown, key = ''): string[] => (typeof x === 'string' ? (x in MOB_SKILLS && key !== 'kind' ? [x] : []) : typeof x === 'object' && x !== null ? Object.entries(x).flatMap(([k, v]) => [...(typeof v === 'number' && k in MOB_SKILLS ? [k] : []), ...found(v, k)]) : []);
+    const line = (id: MobId, fighting: boolean): string => beastEntry(id, 1, { fighting }).notes.map((n) => n.text).find((t) => t.startsWith('기술: ')) ?? '';
+    for (const id of KING_IDS) {
+      const skills = found(MOBS[id].rule).filter((x) => !(id === 'flytrap' && x === 'charm'));
+      expect(skills.length, id).toBeGreaterThan(1);
+      const names = line(id, true).slice(4).replace(/\([^)]*\)/g, '').split(', ');
+      expect([...names].sort(), id).toEqual([...new Set(skills.map((x) => MOB_SKILLS[x as MobSkillId].name))].sort());
+      expect(line(id, false), id).toBe('');
+    }
+  });
+
+  it('처음 맞서는 왕의 기술은 적지 않는다', () => {
+    const run = newRun('warrior', 3);
+    const b = stage({ heroes: ['warrior'], mobs: ['yuthorse'], boss: 'yuthorse' });
+    expect(said(infoBlocks(b, run)).join('\n')).not.toContain('기술: ');
   });
 
   it('연습장에서는 허수아비를 적지 않고, 주인의 레벨은 나에게 맞춘 것을 적는다', () => {

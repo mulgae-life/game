@@ -8,7 +8,7 @@ import type { LinkDef } from '../../data/links';
 import { COMBOS, MOB_SKILLS, SKILLS, masteryBoost, raisedAt } from '../../data/skills';
 import { statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aftermath, aimable, answer, borrowed, cleaves, otherOf, brighten, catches, envenom, fangOf, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, inksOn, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, routeOf, roves, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, steadily, sting, stockOf, strays, talisman, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
+import { aftermath, aimable, answer, borrowed, cleaves, otherOf, brighten, catches, envenom, fangOnce, around, avengers, backOf, buckers, bearer, besides, bestow, blockedBy, blowAway, blotted, blowsOf, bossUnit, bruise, burning, burstBy, canAct, casts, clad, clearStatus, clearUp, coat, comboHeal, coolOf, crack, dazesOn, dive, duck, ducks, elemOf, endure, evades, felt, lunges, pounces, ruleOf, seatOf, tooSoon, trapFor, untie, expose, extrasOf, face, fallen, favored, feasted, flinch, flips, flit, flowOf, foil, fold, force, grant, has, healPower, hitBy, holdsOn, hpSpend, inksOn, interrupt, itemTargets, karmaTo, lasting, leave, leftover, lend, letBe, lineOf, lineUp, linksOn, living, mark, masteryLv, mended, moveNo, mpSpend, nextInLine, pall, pierced, plainDamage, plummet, poised, pop, poured, pressed, quell, rackets, raise, reachable, react, readerOf, recoil, refill, relay, relish, ogle, portions, rebut, resent, ripple, routeOf, roves, rung, seen, seethe, setStatus, sift, sizzle, skillTargets, smear, snatch, spares, spend, spill, sprawl, sprawls, spread, sprung, stands, startled, steadily, sting, stockOf, strays, talisman, tally, thaw, traitOf, transform, tumble, turnOf, unearth, unhook, unitOf, wager, wash, watched, weakest, wooed, REST_GAIN, SURE, SWING_GAIN, feedable, munch, sniff, tinge, weep, wafts, waitOf } from '../battle';
 import type { Battle, BattleEvent, Command, Elem, Order, StanceId, Unit } from '../types';
 
 // 앞사람이 정한 일이 벌어진 뒤를 그려 본다. 규칙의 함수를 규칙과 같은 차례로 불러, 그린 것이 실제와 어긋나지 않게 한다
@@ -503,14 +503,13 @@ function swing(d: Deed, cmd: Doing<'attack' | 'skill'>, to: Unit): void {
   /** 도적이 흉내 낸 속성 */
   const elem = cmd.kind === 'attack' ? borrowed(b, u) : undefined;
   if (ahead) brighten(b, ev, u, elem);
-  // 뱀의 기운은 기본 공격에서 처음 맞은 한 대에만 실린다
-  const first = cmd.kind === 'attack' ? blows.findIndex((n) => n > 0) : -1;
+  // 뱀의 기운은 처음 맞은 한 대에만 실린다
+  const first = blows.findIndex((n) => n > 0);
   blows.forEach((n, i) => {
-    // 이미 중독된 적에게는 독이 한 번 더 듣고, 아니면 새로 걸린다
-    const stung = i === first && has(bearer(b, to), 'poison');
-    cleave(d, to, land(d, to, n, { near: true, own: true, elem, burst: stung ? fangOf(b, u, to, stance) : 0 }));
+    // 묻어 있던 독이 한 번 더 듣는 것은 함께 터지는 것으로 친다
+    cleave(d, to, land(d, to, n, { near: true, own: true, elem, burst: i === first ? fangOnce(b, u, to, stance) : 0 }));
     if (!ahead || n <= 0 || to.hp <= 0) return;
-    if (i === first && !stung) envenom(b, ev, u, to);
+    if (i === first) envenom(b, ev, u, to, false);
     coat(ev, u, bearer(b, to));
   });
   refill(ev, u, u.maxMp * SWING_GAIN * blows.filter((n) => n > 0).length);
@@ -623,13 +622,17 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
   }
   let longer = 0;
   const inks = new Map(hits.map((h) => [h.to.uid, inksOn(h.to, id)]));
+  /** 이 기술에 이미 맞은 적 */
+  const struck = new Set<string>();
   for (const h of hits) {
     const links = missed.includes(h.to) ? [] : linksOn(b, u, id, h.to);
     const burst = burstBy(links, h.to);
     h.blows.forEach((n, i) => {
       // 분신은 한 번 더 따라 치지만, 이미 쓰러진 적에게서는 되찾을 것이 없다
       const back = h.to.hp > 0;
-      const took = land(d, h.to, n, { burst: i === 0 ? burst : 0, back, finisher: s.finisher, near: s.reach === 'near', own: true, wide: h.wide, elem });
+      const fang = n > 0 && !struck.has(h.to.uid) ? fangOnce(b, u, h.to, stance) : 0;
+      if (n > 0) struck.add(h.to.uid);
+      const took = land(d, h.to, n, { burst: (i === 0 ? burst : 0) + fang, back, finisher: s.finisher, near: s.reach === 'near', own: true, wide: h.wide, elem });
       cleave(d, h.to, took, h.wide);
       if (n > 0 && elem === 'fire') blast(d, h.to);
       if (!ahead) return;
@@ -637,6 +640,7 @@ function cast(d: Deed, cmd: Doing<'skill'>): void {
       release(d, h.to, n > 0 ? links : links.filter((l) => l.burst), back ? took : 0);
       if (n <= 0) return;
       if (h.to.hp > 0) for (const st of inks.get(h.to.uid)!) clearStatus(b, ev, h.to, st);
+      envenom(b, ev, u, h.to, false);
       if (h.to.hp > 0) smear(ev, u, id, bearer(b, h.to));
       const dazes = s.blow?.crit && h.to.hp > 0 ? dazesOn(u, h.to) : undefined;
       if (!dazes) return;

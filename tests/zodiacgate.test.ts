@@ -17,7 +17,7 @@ import { DEEP_DENS, DEN_IDS, RINGS, denOf, ringDens } from '../src/data/dens';
 import { FEATS } from '../src/data/feats';
 import { ALL_FLOORS, FLOORS, REGIONS, REGION_IDS, densIn, dwellers, firstFloor } from '../src/data/floors';
 import { ITEM_IDS } from '../src/data/items';
-import { LOOP_LEVELS, MOBS, escortOf } from '../src/data/mobs';
+import { BOSS_IDS, LOOP_LEVELS, MOBS, escortOf } from '../src/data/mobs';
 import { QUESTS, questOf } from '../src/data/quests';
 import { CHAPTERS } from '../src/ui/guide';
 import { folkOf } from '../src/ui/guide/beasts';
@@ -174,22 +174,26 @@ describe('열두 띠의 문', () => {
       }
     });
 
-    it('할 일은 아직 이기지 못한 신의 마당을 차례로 가리키고, 모두 이기면 이야기의 길로 돌아온다', () => {
+    it('하늘문만 남았으면 할 일은 아직 이기지 못한 신의 마당을 차례로 가리키고, 모두 이기면 하늘문으로 돌아온다', () => {
       // 승급할 사람이 있으면 서당이, 벽을 아직 보지 않았으면 대장간이 먼저다
       const run = outfit(dawned(), 6);
       rise(run, leader(run));
       raiseFlag(run, WALL);
-      const usual = goalOf(run);
-      beat(run, 'testroom');
+      run.tally['cave:best'] = 1;
+      for (const id of ['scrapyard', 'testroom'] as DenId[]) beat(run, id);
+      const lords = BOSS_IDS.filter((id) => id !== 'bulgasari');
+      run.beaten.push(...lords);
+      const usual = `성문을 나가 ${REGIONS.void.name}으로 간다`;
       for (const id of COURTS) {
-        goTown(run);
+        goTown(run).coins = 0;
         expect(errandOf(run)!.at, id).toBe('gate');
         expect(goalOf(run), id).toContain(REGIONS[id].name);
         beat(run, id);
       }
-      expect(goalOf(goTown(run))).toBe(usual);
-      nextLoop(run);
+      goTown(run).coins = 0;
       expect(goalOf(run)).toBe(usual);
+      nextLoop(run);
+      expect(goalOf(run)).toBe(`성문을 나가 ${REGIONS.meadow.name}으로 간다`);
     });
   });
 

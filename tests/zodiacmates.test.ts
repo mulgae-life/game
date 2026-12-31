@@ -9,6 +9,7 @@ import type { Bag, Battle, BattleEvent, CharmId, ClassId, Command, DenMob, KingI
 import { SPIRITS } from '../src/data/classes';
 import { ZODIAC2 } from '../src/data/dens/zodiac2';
 import { ITEMS } from '../src/data/items';
+import { loopLord } from '../src/data/mobs';
 import { SKILLS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
@@ -401,6 +402,8 @@ describe('점 보는 돼지 앞에서 동료의 판단', () => {
     const [pig, rogue] = [foe(b), who(b, 'rogue')];
     Object.assign(pig, { stance: 'normal', plan: { kind: 'attack', target: rogue.uid }, tell: { text: '', tone: 'warn', target: rogue.uid } });
     Object.assign(rogue, { hp: Math.round(rogue.maxHp * 0.1), status: {} });
+    // 살려 두면 버틸 만큼만 때린다
+    pig.atk = Math.round(pig.atk / loopLord('lotpig', 0).atk);
     b.bag = { ...EMPTY };
     for (const u of team(b)) u.evade = 0;
     // 다른 사람은 막아 줄 수 없게 이미 치기로 했다

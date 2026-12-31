@@ -6,12 +6,12 @@ import { adviseOf, canRise } from '../src/core/market';
 import { densAt, enter, flagged, goTown, knownRegions, leader, loopIn, madeRegions, newRun, nextLoop, openBattle, openDens, raiseFlag, tally, type Run } from '../src/core/run';
 import { markSeen, sceneFor } from '../src/core/story';
 import { openYard, rivalsOf } from '../src/core/yard';
-import type { BossId } from '../src/core/types';
+import type { Battle, BossId } from '../src/core/types';
 import { CLASS_IDS } from '../src/data/classes';
 import { DEN_IDS, denOf } from '../src/data/dens';
 import { DIFFICULTIES } from '../src/data/difficulty';
 import { densIn, dwellers, firstFloor, FLOORS, REGION_IDS, REGIONS } from '../src/data/floors';
-import { BOSS_IDS, LOOP_LEVELS, MOBS } from '../src/data/mobs';
+import { BOSS_IDS, KING_IDS, LOOP_LEVELS, MOBS, loopLord } from '../src/data/mobs';
 import { GM_NOTE } from '../src/data/story/notes';
 import { DAY2, UPDATE } from '../src/data/story/village';
 import { CHAPTERS } from '../src/ui/guide';
@@ -98,7 +98,7 @@ describe('이틀째부터 생기는 곳', () => {
     }
   });
 
-  it('둘째 바퀴의 체력과 공격력은 자료에 적힌 대로고, 셋째 바퀴에는 다른 왕이 한 바퀴 돈 만큼 세진다', () => {
+  it('둘째 바퀴의 왕은 자료에 적힌 값에 그날의 배수만 붙고, 셋째 바퀴에는 다른 왕이 한 바퀴 돈 만큼 세진다', () => {
     const might = (loops: number): number[] => {
       const run = day(loops);
       enter(run, firstFloor('testroom'));
@@ -111,8 +111,36 @@ describe('이틀째부터 생기는 곳', () => {
     };
     const { hp, atk, def, spd } = MOBS.finalking;
     const hard = DIFFICULTIES.normal;
-    expect(might(1)).toEqual([Math.round(hp * hard.hp), Math.round(atk * hard.atk), def, spd]);
+    const day2 = loopLord('finalking', 0);
+    expect(might(1)).toEqual([Math.round(hp * hard.hp * day2.hp), Math.round(atk * hard.atk * day2.atk), def, spd]);
     expect([might(2), might(3)]).toEqual([alone(1), alone(2)]);
+  });
+
+  it('결말 뒤의 배수는 주인과 왕에게만 붙고, 바퀴가 더 돌아도 쌓이지 않는다', () => {
+    const none = { hp: 1, atk: 1 };
+    // 이야기에서 만나는 주인과 왕은 첫 바퀴에 그대로다
+    for (const id of ['tusk', 'bulgasari', 'beequeen'] as const) {
+      expect(loopLord(id, 0), id).toEqual(none);
+      expect(loopLord(id, 1).atk, id).toBeGreaterThan(1);
+    }
+    for (const id of KING_IDS) {
+      expect(loopLord(id, 5), id).toEqual(loopLord(id, 1));
+      expect(loopLord(id, 1).atk, id).toBeGreaterThanOrEqual(1);
+    }
+    // 결말 뒤에 생기는 왕은 처음 만나는 날부터 붙되, 다음 날보다는 덜 붙는다
+    for (const id of [...NEW.map((d) => denOf(d).king), 'moonhare'] as const) {
+      expect(loopLord(id, 0).hp, id).toBeGreaterThan(1);
+      expect(loopLord(id, 0).atk, id).toBeGreaterThanOrEqual(1);
+      expect(loopLord(id, 0).atk, id).toBeLessThanOrEqual(loopLord(id, 1).atk);
+    }
+    for (const id of ['rat', 'clawdino'] as const) expect(loopLord(id, 3), id).toEqual(none);
+  });
+
+  it('호랑이굴의 왕에게는 굴이 정한 세기만 붙는다', () => {
+    const at = (deep?: Battle['deep']): number => foe(stage({ heroes: ['warrior'], mobs: ['finalking'], boss: 'finalking', more: deep ? { deep } : {} })).maxHp;
+    const { level, hp } = MOBS.finalking;
+    expect(at({ level, might: { pack: { hp: 1, atk: 1 }, boss: { hp: 1, atk: 1 } } })).toBe(Math.round(hp * DIFFICULTIES.normal.hp));
+    expect(at()).toBeGreaterThan(Math.round(hp * DIFFICULTIES.normal.hp));
   });
 
   it('연습장과 설명서도 둘째 바퀴를 첫 바퀴로 센다', () => {

@@ -1,5 +1,5 @@
 import { HURT_LINES } from '../../data/lines';
-import { STING_FULL, habitOf } from '../../data/craft';
+import { SLICK_SKILL, STING_FULL, habitOf } from '../../data/craft';
 import { CHARMS, charmOf, drivesOf, wears, type CharmDef } from '../../data/gear';
 import { ITEMS, ITEM_IDS } from '../../data/items';
 import type { Hands, RuleDef } from '../../data/kings';
@@ -137,11 +137,11 @@ export const honorOf = (b: Battle, from: Unit, to: Unit, h: Hit): number => (h.b
 /** 맞지 않고 피할 확률 */
 export const evadeOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : u.evade + (has(u, 'dodge') ? STATUSES.dodge.by : 0));
 
-/** 미꾸라지의 버릇이 기본 공격을 흘려 낼 확률. 굳거나 느려지면 흘리지 못한다 */
-export const slickOf = (u: Unit): number => (has(u, 'stun') || has(u, 'frost') ? 0 : habitOf(u, 'slick'));
-/** 이 사람이 치는 공격이 빗나갈 확률. 눈에 재가 들어가면 자주 빗나가고, 빗나가지 않게 하는 노리개도 있다. 미꾸라지의 버릇은 기본 공격만 흘린다 */
+/** 미꾸라지의 버릇이 적의 공격을 흘려 낼 확률. 기술은 덜 흘린다. 굳거나 느려지면 흘리지 못한다 */
+export const slickOf = (u: Unit, kind: Hit['kind'] = 'hit'): number => (has(u, 'stun') || has(u, 'frost') ? 0 : habitOf(u, 'slick') * (kind === 'hit' ? 1 : SLICK_SKILL));
+/** 이 사람이 치는 공격이 빗나갈 확률. 눈에 재가 들어가면 자주 빗나가고, 빗나가지 않게 하는 노리개도 있다 */
 export const missOf = (from: Unit, to: Unit, kind: Hit['kind'] = 'skill'): number =>
-  charmOf(from)?.trues ? 0 : Math.min(1, evadeOf(to) + (kind === 'hit' && from.side !== to.side ? slickOf(to) : 0) + (has(from, 'sooty') ? STATUSES.sooty.by : 0));
+  charmOf(from)?.trues ? 0 : Math.min(1, evadeOf(to) + (from.side !== to.side ? slickOf(to, kind) : 0) + (has(from, 'sooty') ? STATUSES.sooty.by : 0));
 
 /** 이 자세로 맞을 때의 배율. 몸에 밴 재주가 더 막아 준다 */
 export const braceOf = (to: Unit, pose: StanceId): number => {
@@ -488,6 +488,7 @@ export function plainDamage(b: Battle, from: Unit, to: Unit, base: number, h: Hi
   if (h.kind === 'skill' && !h.bonus && !h.duo) amount *= gusted(from, h.elem);
   // 달려온 기세는 나서서 친 그 한 번에만 실린다
   if (from.arts.includes('gallop') && pose === 'first' && from.mem.ran && !h.bonus && !h.duo) amount *= 1 + ARTS.gallop.by;
+  if (from.arts.includes('skipthree') && pose === 'first' && !h.bonus && !h.duo) amount *= 1 + ARTS.skipthree.firsts;
   if (from.arts.includes('loyal') && !h.bonus && !h.duo && bullied(b, from, to)) amount *= 1 + ARTS.loyal.by;
   if (h.kind === 'skill' && !h.bonus && !h.duo) amount *= dawned(from);
   if (from.arts.includes('longeye') && !h.bonus && !h.duo && wronged(b, from, to)) amount *= 1 + ARTS.longeye.by;

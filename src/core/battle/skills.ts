@@ -251,6 +251,8 @@ export function searOf(u: Unit, id: SkillId, to: Unit): { tick: number; all: num
 /** 화상과 독이 턴마다 주는 피해 */
 export const emberTick = (u: Unit): number => lasting(u, force(u, SKILLS.ember.sting!.blow));
 export const poisonTick = (u: Unit): number => lasting(u, force(u, SKILLS.venom.coat!.blow));
+/** 뱀의 기운이 묻히는 독이 턴마다 주는 피해 */
+export const fangTick = (u: Unit): number => lasting(u, u.atk * ARTS.snakebite.by);
 
 /** 적이 foes명일 때 하나에게 들어가는 배율. 하나뿐이면 두 배가 된다 */
 export const comboRate = (blow: ComboBlow, foes: number): number => blow.rate * (blow.gather ? 1 + 1 / foes : 1);
@@ -456,26 +458,37 @@ export function blowsOf(b: Battle, u: Unit, cmd: Aimed, stance: StanceId): numbe
   return flurry(b, u, to, has(u, 'echo') ? [first, once * STATUSES.echo.by] : [first], how, pose, cmd, inks);
 }
 
-/** 명령을 고르는 화면에 보여 줄 예상치. 피해나 회복이 없는 명령은 null */
-export function forecast(b: Battle, u: Unit, { cmd, stance }: Order): number | null {
+/** 명령을 고르는 화면에 보여 줄 예상치. 피해나 회복이 없는 명령은 null. 견주거나 쓰러질지를 볼 때는 bare를 켜, 뱀의 기운이 남길 독을 뺀다 */
+export function forecast(b: Battle, u: Unit, { cmd, stance }: Order, bare = false): number | null {
   if (cmd.kind !== 'attack' && cmd.kind !== 'skill' && cmd.kind !== 'combo') return null;
   if (cmd.kind === 'skill' && SKILLS[cmd.skill].mend) return Math.round(mended(cmd.target ? unitOf(b, cmd.target) : u, healPower(u, cmd.skill) * masteryBoost(masteryLv(u, cmd.skill))));
   const blows = blowsOf(b, u, cmd, stance);
   const total = blows.reduce((n, x) => n + x, 0);
-  if (cmd.kind === 'attack' && total > 0) return Math.round(total + fangOf(b, u, seen(unitOf(b, cmd.target)), poised(u) ? stance : 'normal'));
-  if (cmd.kind !== 'skill' || !cmd.target || SKILLS[cmd.skill].follows) return blows.length > 0 ? Math.round(total) : null;
+  const waits = cmd.kind === 'attack' && stance === 'counter' && poised(u);
+  /** 뱀의 기운이 독으로 더 주는 것. 되받아치는 것과 합격기에는 실리지 않는다 */
+  const fang = total > 0 && cmd.target && cmd.kind !== 'combo' && !waits ? (bare ? fangOnce : fangOf)(b, u, seen(unitOf(b, cmd.target)), poised(u) ? stance : 'normal') : 0;
+  if (cmd.kind !== 'skill' || !cmd.target || SKILLS[cmd.skill].follows) return blows.length > 0 ? Math.round(total + fang) : null;
   const to = seen(unitOf(b, cmd.target));
   const pose = poised(u) ? stance : 'normal';
   const sear = evades(b, u, cmd.skill, to, pose) || bearer(b, to).uid !== to.uid ? 0 : searOf(u, cmd.skill, to).all;
   if (blows.length === 0) return sear ? Math.round(sear) : null;
-  return Math.round(total + (SKILLS[cmd.skill].later ? 0 : burstBy(sparked(b, u, cmd.skill, to, pose), to)) + sear);
+  return Math.round(total + (SKILLS[cmd.skill].later ? 0 : burstBy(sparked(b, u, cmd.skill, to, pose), to)) + sear + fang);
 }
 
-/** 뱀의 기운을 받은 맹공이 독으로 더 주는 피해. 이미 중독된 적이면 그 독이 한 번 더 듣고, 아니면 새로 걸린 독이 꺼질 때까지다 */
-export function fangOf(b: Battle, u: Unit, to: Unit, pose: StanceId): number {
-  if (!u.arts.includes('snakebite') || pose !== 'assault') return 0;
+/** 뱀의 기운을 받은 맹공에, 묻어 있던 독이 그 자리에서 한 번 더 주는 피해 */
+export function fangOnce(b: Battle, u: Unit, to: Unit, pose: StanceId): number {
   const host = bearer(b, to);
-  return has(host, 'poison') ? tickOf(host, 'poison') : smart(host, 'poison', poisonTick(u)) * (ARTS.snakebite.turns + 1);
+  return u.arts.includes('snakebite') && pose === 'assault' && has(host, 'poison') ? tickOf(host, 'poison') : 0;
+}
+/** 뱀의 기운을 받은 사람이 칠 때 독이 더 주는 피해. 한 번 더 듣는 것에, 새로 묻거나 이어진 독이 꺼질 때까지의 몫을 더한다. 앞으로 long턴까지만 센다 */
+export function fangOf(b: Battle, u: Unit, to: Unit, pose: StanceId, long = Infinity): number {
+  if (!u.arts.includes('snakebite')) return 0;
+  const host = bearer(b, to);
+  // 도로 꽂는 적에게 묻힌 독은 곧바로 나에게 돌아온다
+  if (traitOf(host)?.id === 'refute') return fangOnce(b, u, to, pose);
+  const [old, left] = has(host, 'poison') ? [host.sting.poison ?? 0, host.status.poison!] : [0, 0];
+  const all = Math.max(old, fangTick(u)) * Math.min(long, Math.max(left, ARTS.snakebite.turns + 1));
+  return fangOnce(b, u, to, pose) + smart(host, 'poison', all - old * Math.min(long, left));
 }
 
 /** 묻어 있는 독이 한꺼번에 터질 때의 피해 */

@@ -81,6 +81,12 @@ export function pin(run: Bench, id: HabitId | null): void {
   if (id) run.tally.pin = HABITS[id].no;
   else delete run.tally.pin;
 }
+/** 입고 있는 만든 장비 가운데 어제까지의 것 하나를 찜한다. 따로 찜해 둔 것이 있으면 건드리지 않는다 */
+export function pinStale(run: Bench): void {
+  const me = run.party[0]!;
+  const stale = [me.weapon, me.armor].flatMap((g) => habitIn(g)?.id ?? []).find((id) => (madeOf(run, id)?.day ?? run.loop) < run.loop);
+  if (stale && !pinned(run)) pin(run, stale);
+}
 /** 찜한 것의 재료가 아직 모자라는지 */
 export const hunting = (run: Bench): HabitId | null => {
   const id = pinned(run);
@@ -161,7 +167,7 @@ export function don(run: Bench, h: Hero, g: Gear): Gear | null {
   return sold;
 }
 
-/** 재료를 내고 만들거나 한 번 키운다. 키우면 숫자가 오늘 것이 되고 버릇이 한 단계 짙어진다. 입고 있으면 그대로 갈아입힌다. 찜은 풀려, 다음에 무엇을 할지 다시 고른다 */
+/** 재료를 내고 만들거나 한 번 키운다. 키우면 숫자가 오늘 것이 되고 버릇이 한 단계 짙어진다. 입고 있으면 그대로 갈아입힌다. 찜은 풀려 다음에 무엇을 할지 다시 고르되, 어제의 것을 맞춘 참이면 입고 있는 다른 어제의 것을 이어서 찜한다 */
 export function craft(run: Bench, id: HabitId): Gear {
   if (!ready(run, id)) throw new Error(`아직 만들 수 없습니다: ${matName(id)}`);
   const me = run.party[0]!;
@@ -169,8 +175,10 @@ export function craft(run: Bench, id: HabitId): Gear {
   const made = madeOf(run, id);
   run.tally[matKey(id)] = matsOf(run, id) - costOf(run, id);
   run.tally[madeKey(id)] = run.loop * 10 + (made ? Math.min(TOP, made.grade + 1) : GRADES[0]!);
-  if (pinned(run) === id) pin(run, null);
+  const mine = pinned(run) === id;
+  if (mine) pin(run, null);
   const g = craftedOf(run, id)!;
   if (habitIn(me[slot])?.id === id) equip(me, g);
+  if (mine && made && made.day < run.loop) pinStale(run);
   return g;
 }

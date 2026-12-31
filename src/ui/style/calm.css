@@ -1,6 +1,7 @@
 /* 움직임을 줄인 화면. 고른 적이 없으면 기기의 설정을 따라 Game.settle이 켠다 */
 .calm .act.nudge::after,
 .calm .loot .gear::before,
+.calm .pips .lit,
 .calm :is(.pick .hero-sprite, .rays, .combo-call, .momentum.full .fill, .talk-next.on, .caret) {
   animation: none;
 }

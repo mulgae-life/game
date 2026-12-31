@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { answerers, blockedBy, consulted, forecast, FULL, has, living, questioned, riddleOf } from '../src/core/battle';
+import { foresee } from '../src/core/ai/foresee';
+import { fangWorth, ideasOf } from '../src/core/ai/ideas';
+import { look, output } from '../src/core/ai/view';
+import { answerers, blockedBy, consulted, fangTick, forecast, FULL, has, living, questioned, riddleOf } from '../src/core/battle';
 import { spiritFlag } from '../src/core/party';
 import { makeRng } from '../src/core/rng';
 import type { Battle, BattleEvent, ClassId, ComboId, MobId, Order, SkillId, StanceId, Unit } from '../src/core/types';
@@ -10,7 +13,7 @@ import { COMBOS, SKILLS, STANCE_IDS } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
 import { advice } from '../src/ui/advice';
-import { all, blow, cast, court, damage, does, fell, foe, forms, frail, freeze, hardy, hero, hit, marks, near, PARTY, prey, quick, REST, rule, said, stage, still, sum, tough, turn, used, will } from './kit';
+import { all, blow, cast, court, damage, does, fell, foe, foes, forms, frail, freeze, hardy, hero, hit, marks, near, PARTY, prey, quick, REST, rule, said, stage, still, sum, tough, turn, used, will } from './kit';
 
 describe('문제 내는 뱀', () => {
   const d = rule('riddlesnake', 'riddle');
@@ -543,12 +546,21 @@ describe('덧나는 이빨', () => {
     return b;
   };
 
-  it('맹공 자세의 기본 공격만 중독시킨다', () => {
+  it('되받아치려고 기다릴 때가 아니면 어느 자세의 기본 공격이든 중독시킨다', () => {
     for (const s of STANCE_IDS) {
       const b = open();
       still(b, { rogue: hit(foe(b), s) });
-      expect(has(foe(b), 'poison'), s).toBe(s === 'assault');
+      expect(has(foe(b), 'poison'), s).toBe(s !== 'counter');
     }
+  });
+
+  it('두 번 치다가 첫 적이 쓰러져 다른 적을 치면, 그 적도 중독시킨다', () => {
+    const b = open([DUMMY, DUMMY]);
+    const [one, two] = foes(b) as [Unit, Unit];
+    hero(b, 'rogue').status.double = 2;
+    one.hp = 1;
+    still(b, { rogue: hit(one) });
+    expect([one.hp, two.hp < two.maxHp, has(two, 'poison')]).toEqual([0, true, true]);
   });
 
   it('기운을 받지 않았거나 도적이 아니면 중독시키지 않는다', () => {
@@ -559,15 +571,18 @@ describe('덧나는 이빨', () => {
     expect([has(foe(plain), 'poison'), has(foe(others), 'poison')]).toEqual([false, false]);
   });
 
-  it('맹공 자세로 써도 기술과 합격기는 중독시키지 않고, 걸린 독을 더 듣게 하지도 않는다', () => {
-    for (const id of ['backstab', 'hide', 'dance', 'vital'] as const) {
-      for (const sick of [false, true]) {
+  it('때리는 기술도 중독시키고, 맹공이면 전부터 걸려 있던 독을 한 번 더 듣게 한다', () => {
+    for (const id of ['backstab', 'hide', 'dance', 'vital', 'venom', 'phantom'] as const) {
+      for (const sick of [false, true]) for (const s of ['normal', 'assault'] as const) {
         const b = open();
         if (sick) poisoned(foe(b));
-        const ev = still(b, { rogue: cast(hero(b, 'rogue'), id, foe(b), 1, 'assault') });
-        expect(damage(ev, foe(b), 'poison').length, `${id}, ${sick}`).toBe(sick ? 1 : 0);
+        const ev = still(b, { rogue: cast(hero(b, 'rogue'), id, foe(b), 1, s) });
+        expect(damage(ev, foe(b), 'poison').length, `${id}, ${sick}, ${s}`).toBe(sick && s === 'assault' ? 2 : 1);
       }
     }
+  });
+
+  it('합격기는 중독시키지 않는다', () => {
     const b = open([DUMMY], ['warrior', 'rogue']);
     b.momentum = FULL;
     still(b, { rogue: does({ kind: 'combo', combo: 'cross', mate: 'warrior', target: foe(b).uid }, 'assault'), warrior: hit(foe(b), 'assault') });
@@ -608,6 +623,28 @@ describe('덧나는 이빨', () => {
     const b = thirsty(open());
     const { now, late } = doses(still(b, { rogue: hit(foe(b), 'assault') }), foe(b));
     expect([now, late.length]).toEqual([[], 1]);
+  });
+
+  it('독은 턴마다 공격력의 정해진 몫이다', () => {
+    const b = open();
+    const [r, u] = [hero(b, 'rogue'), foe(b)];
+    r.power = 0;
+    still(b, { rogue: hit(u) });
+    expect(u.sting.poison).toBe(Math.round(r.atk * ARTS.snakebite.by));
+  });
+
+  it('더 센 독이 묻어 있으면 그 독이 남아 턴만 이어지고, 약한 독은 덮는다', () => {
+    for (const order of [(b: Battle) => hit(foe(b)), (b: Battle) => cast(hero(b, 'rogue'), 'vital', foe(b))]) {
+      const b = thirsty(open());
+      hero(b, 'rogue').mp = 99;
+      const u = poisoned(foe(b), 50_000, 2);
+      const ev = still(b, { rogue: order(b) });
+      expect([u.sting.poison, u.status.poison, damage(ev, u, 'poison')]).toEqual([50_000, turns, [50_000]]);
+      const weak = open();
+      const x = poisoned(foe(weak), 1, 9);
+      still(weak, { rogue: order(weak) });
+      expect([x.sting.poison! > 1, x.status.poison]).toEqual([true, 8]);
+    }
   });
 
   it('이미 중독된 적이면 턴이 끝날 때와 같은 만큼 한 번 더 듣고, 남은 턴과 세기는 그대로다', () => {
@@ -725,24 +762,71 @@ describe('덧나는 이빨', () => {
     expect([fell(ev, u), marks(ev, 'poison'), next.sting.poison]).toEqual([true, [next.uid], 90_000]);
   });
 
-  it('맹공이 아니면 예상 피해에 독을 넣지 않는다', () => {
+  it('기다렸다가 되받아칠 때만 예상 피해에 독을 넣지 않는다', () => {
     const [b, plain] = [open(), open([DUMMY], ['rogue'], [])];
     for (const s of STANCE_IDS) {
       const [mine, bare] = [b, plain].map((x) => forecast(x, hero(x, 'rogue'), hit(foe(x), s))!) as [number, number];
-      expect(mine > bare, s).toBe(s === 'assault');
+      expect(mine > bare, s).toBe(s !== 'counter');
     }
   });
 
-  it('예상 피해에 새로 걸 독과 더 들을 독을 넣는다', () => {
-    for (const sick of [false, true]) {
-      const b = thirsty(open());
-      const [r, u] = [hero(b, 'rogue'), foe(b)];
-      if (sick) poisoned(u, 40_000);
-      const told = forecast(b, r, hit(u, 'assault'))!;
-      const ev = still(b, { rogue: hit(u, 'assault') });
-      let dealt = sick ? sum(damage(ev, u)) - damage(ev, u, 'poison').at(-1)! : sum(damage(ev, u));
-      if (!sick) for (let i = 0; i < turns + 2; i++) dealt += sum(damage(still(b), u));
-      expect(near(dealt, told, 0.08), String(sick)).toBe(true);
+  it('예상 피해에 새로 걸 독과 더 들을 독과 이어질 독을 넣고, 뺀 값에는 그 자리에서 들어갈 것만 남긴다', () => {
+    const skill = (id: SkillId) => (b: Battle, u: Unit, s: StanceId): Order => cast(hero(b, 'rogue'), id, u, 1, s);
+    for (const [name, order] of [['공격', (_: Battle, u: Unit, s: StanceId) => hit(u, s)], ['월영보', skill('backstab')], ['급소베기', skill('vital')], ['신출귀몰', skill('phantom')]] as const) {
+      for (const left of [0, 2, 9]) for (const s of ['normal', 'assault'] as const) {
+        const b = open();
+        const [r, u] = [hero(b, 'rogue'), foe(b)];
+        if (left > 0) poisoned(u, 40_000, left);
+        const o = order(b, u, s);
+        const [told, now] = [forecast(b, r, o)!, forecast(b, r, o, true)!];
+        let ev = still(b, { rogue: o });
+        const close = ev.findLastIndex((e) => e.t === 'damage' && e.uid === u.uid && e.kind === 'poison');
+        const at = sum(damage(ev.slice(0, close), u));
+        let dealt = sum(damage(ev, u));
+        for (let i = 0; i < 12; i++) dealt += sum(damage((ev = still(b)), u));
+        // 치지 않았어도 마저 들었을 독은 뺀다
+        expect(near(dealt - 40_000 * left, told, 0.08), `${name}, ${left}, ${s}`).toBe(true);
+        expect(near(at, now, 0.08), `${name}, ${left}, ${s}`).toBe(true);
+      }
     }
+  });
+
+  it('동료가 그려 보는 턴에도 같은 독이 묻고, 늦게 치는 사람의 몫까지 같다', () => {
+    const orders: [string, (b: Battle, s: StanceId) => Order][] = [['공격', (b, s) => hit(foe(b), s)], ...(['vital', 'phantom'] as const).map((id): [string, (b: Battle, s: StanceId) => Order] => [id, (b, s) => cast(hero(b, 'rogue'), id, foe(b), 1, s)])];
+    for (const [name, order] of orders) for (const s of ['normal', 'assault'] as const) for (const left of [0, 3]) for (const spd of [9_000, 1]) {
+      const b = open([DUMMY], ['rogue', 'mage']);
+      const [r, m, u] = [hero(b, 'rogue'), hero(b, 'mage'), foe(b)];
+      Object.assign(r, { spd });
+      Object.assign(m, { spd: 500 });
+      if (left > 0) poisoned(u, 40_000, left);
+      freeze(b);
+      const mine = order(b, s);
+      const { b: soon } = foresee(b, m, { rogue: mine }, REST);
+      const ev = still(b, { rogue: mine });
+      const told = foe(soon);
+      const dealt = sum(damage(ev, u)) - damage(ev, u, 'poison').at(-1)!;
+      const at = `${name}, ${s}, ${left}, ${spd}`;
+      expect(near(told.maxHp - told.hp, dealt, 0.08), at).toBe(true);
+      if (spd > 500) expect([told.sting.poison, told.status.poison! - 1], at).toEqual([u.sting.poison, u.status.poison]);
+    }
+  });
+
+  it('동료는 턴마다 주는 피해에 이 독을 한 번만 더하고, 칼에 바른 독과 두 번 세지 않는다', () => {
+    const rates = [FLAGS, []].map((flags) => {
+      const b = open([DUMMY], ['rogue'], flags);
+      return output(b, hero(b, 'rogue'));
+    });
+    const b = open();
+    const [r, u] = [hero(b, 'rogue'), foe(b)];
+    expect(rates[0]! - rates[1]!).toBeCloseTo(fangTick(r));
+    const worth = (s: StanceId): number => {
+      const v = look(b, r, {});
+      return fangWorth(v, ideasOf(v, false).find((i) => i.cmd.kind === 'attack')!, s);
+    };
+    expect(worth('normal')).toBeGreaterThan(0);
+    r.status.venom = 3;
+    expect(worth('normal')).toBe(0);
+    poisoned(u);
+    expect([worth('normal'), worth('assault') > 0]).toEqual([0, true]);
   });
 });

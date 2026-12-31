@@ -72,7 +72,7 @@ export const dokkaebi: BossRule = {
       setStatus(ev, u, 'broken', 1);
       return;
     }
-    const dealt = smite(b, ev, u, to, 'wrestle', { sure: true });
+    const dealt = smite(b, ev, u, to, 'wrestle');
     if (dealt > 0 && to.hp > 0) setStatus(ev, to, 'stun', 0);
   },
 };

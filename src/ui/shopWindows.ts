@@ -7,7 +7,7 @@ import { ITEMS, ITEM_IDS } from '../data/items';
 import { questOf } from '../data/quests';
 import { about, button, el, icon, keepFocus, tab, uiSound } from './dom';
 import { face } from './sprite';
-import { wallPage } from './wallWindow';
+import { wallFirst, wallPage } from './wallWindow';
 import { BARE, GEAR_ICON, gearIcon, jeon } from './words';
 import { openWindow } from './window';
 
@@ -116,8 +116,8 @@ export function peddlerWindow(run: Run, at: number, t: Trade): Promise<void> {
   });
 }
 
-/** 대장간. 사람마다 무기와 옷 자리를 한 단계씩 벼린다. 장비를 바꿔도 벼린 단계는 남는다. 결말 뒤에는 벽에 만들 장비의 그림이 걸린다 */
-export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void> {
+/** 대장간. 사람마다 무기와 옷 자리를 한 단계씩 벼린다. 장비를 바꿔도 벼린 단계는 남는다. 결말 뒤에는 벽에 만들 장비의 그림이 걸린다. first는 먼저 펼 쪽이다 */
+export function smithyWindow(run: Run, greeting: string, t: Trade, first?: 'forge'): Promise<void> {
   return openWindow<void>({
     title: '대장간',
     cls: 'smithy broad paged',
@@ -126,9 +126,8 @@ export function smithyWindow(run: Run, greeting: string, t: Trade): Promise<void
       const say = el('p', 'npc-say', `“${greeting}”`);
       const pages = el('div', { class: 'tabs text', attrs: { role: 'tablist', 'aria-label': '쪽' } });
       const body = el('div');
-      /** 결말 뒤에는 벽에 걸린 그림부터 보인다 */
-      let onWall = crafting(run);
-      const wall = onWall ? wallPage(run, () => (t.onChange(), draw())) : null;
+      let onWall = wallFirst(run, first);
+      const wall = crafting(run) ? wallPage(run, () => (t.onChange(), draw()), t.jingle) : null;
       const row = (h: Hero, slot: SlotId): HTMLElement => {
         const lv = h.forge[slot];
         const limit = forgeLimit(run, slot);

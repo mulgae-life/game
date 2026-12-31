@@ -8,7 +8,7 @@ import { josa } from '../src/core/korean';
 import { crafted, gearGain, gearStep, heirloom, isHeirloom, priceOf, rollGear } from '../src/core/loot';
 import { heroUnit, makeHero, statsOf } from '../src/core/party';
 import { chance, int, makeRng, pick, type Rng } from '../src/core/rng';
-import { PICK, closeBattle, enter, floorOf, goTown, leader, openBattle, pickLoot, raiseFlag, regionOf, takeLoot, wearGear, wearer, type Run, type Spoils } from '../src/core/run';
+import { PICK, closeBattle, enter, floorOf, goTown, leader, nextLoop, openBattle, pickLoot, raiseFlag, regionOf, takeLoot, wearGear, wearer, type Run, type Spoils } from '../src/core/run';
 import { errandOf, gathering, goalOf, homeward, matsHere, prizeFoe } from '../src/core/story';
 import type { Battle, ClassId, DenId, Gear, HabitId, MobId, SlotId, Unit } from '../src/core/types';
 import { openYard, rivalsOf } from '../src/core/yard';
@@ -18,7 +18,9 @@ import { CRAFT_TIER, GRADES, HABITS, HABIT_IDS, ODD, craftName, craftNo, habitIn
 import { ALL_FLOORS, REGIONS, REGION_IDS } from '../src/data/floors';
 import { MOBS } from '../src/data/mobs';
 import { questOf } from '../src/data/quests';
+import { FORGE_MAX, GEAR_STATS, STAT } from '../src/data/gear';
 import { HEIRLOOMS } from '../src/data/tales/goods';
+import { changeText, wallFirst } from '../src/ui/wallWindow';
 import { does } from './kit';
 import { copy, outfit, place, squad, win } from './play';
 import saves25 from './saves/2026-12-25.json';
@@ -378,6 +380,50 @@ describe('만들기와 키우기', () => {
       forgeOne(run, 'mend');
       expect(pinned(run)).toBeNull();
     }
+  });
+
+  it('어제의 것을 오늘 것으로 맞추는 데는 한 단계 키우는 것의 절반도 들지 않는다', () => {
+    for (const id of HABIT_IDS) for (const step of HABITS[id].cost) expect(HABITS[id].renew * 2, id).toBeLessThan(step);
+  });
+
+  it('새날이 되면 입고 있는 어제의 것이 찜되고, 하나를 맞추면 다음 것이 찜된다', () => {
+    const run = late();
+    const me = leader(run);
+    const wear = (id: HabitId): void => wearGear(run, me, craftedOf(run, id)!);
+    for (const id of ['sting', 'mend', 'husk'] as const) for (let i = 0; i < 3; i++) forgeOne(run, id);
+    nextLoop(run);
+    // 입지 않은 것은 찜하지 않는다
+    expect(pinned(run)).toBeNull();
+    wear('sting');
+    wear('mend');
+    nextLoop(run);
+    expect(pinned(run)).toBe('sting');
+    expect(isRun(copy(run))).toBe(true);
+    forgeOne(run, 'sting');
+    expect(pinned(run)).toBe('mend');
+    // 벽에만 걸린 것이 남아도 더 찜하지 않는다
+    forgeOne(run, 'mend');
+    expect(pinned(run)).toBeNull();
+  });
+
+  it('새날에도 따로 찜해 둔 것은 그대로고, 오늘 만들거나 키운 뒤에는 찜이 풀리기만 한다', () => {
+    const run = late();
+    for (let i = 0; i < 3; i++) forgeOne(run, 'sting');
+    wearGear(run, leader(run), craftedOf(run, 'sting')!);
+    pin(run, 'slick');
+    nextLoop(run);
+    expect(pinned(run)).toBe('slick');
+    forgeOne(run, 'slick');
+    expect(pinned(run)).toBeNull();
+    pin(run, 'slick');
+    forgeOne(run, 'slick');
+    expect(pinned(run)).toBeNull();
+    // 찜하지 않고 맞춘 것도 다른 것을 찜하지 않는다
+    wearGear(run, leader(run), craftedOf(run, 'slick')!);
+    nextLoop(run);
+    pin(run, null);
+    forgeOne(run, 'sting');
+    expect(pinned(run)).toBeNull();
   });
 
   it.each(HABIT_IDS)('%s: 재료가 하나라도 모자라면 만들지도 키우지도 못하고 판이 그대로다', (id) => {
@@ -769,6 +815,79 @@ describe('할 일', () => {
     enterCave(run, 1);
     run.depth = DEPTH('beehill');
     expect([gathering(run), prizeFoe(run), matsHere(run)]).toEqual([null, null, []]);
+  });
+});
+
+// ───────── 대장간의 벽 ─────────
+
+describe('대장간의 벽', () => {
+  /** 이 일을 하고 나면 실제로 달라지는 능력을 화면의 글로 적은 것 */
+  const moved = (run: Run, act: (r: Run) => void): string => {
+    const [a, after] = [statsOf(leader(run)), copy(run)];
+    act(after);
+    const b = statsOf(leader(after));
+    const diff = { ...b, hp: b.maxHp - a.maxHp, mp: b.maxMp - a.maxMp, atk: b.atk - a.atk, def: b.def - a.def, crit: b.crit - a.crit, leech: b.leech - a.leech, power: b.power - a.power };
+    return GEAR_STATS.filter((k) => diff[k] !== 0).map((k) => `${STAT[k].label}\u00a0${diff[k] > 0 ? '+' : ''}${diff[k]}${STAT[k].unit}`).join(', ');
+  };
+  const put = (run: Run, id: HabitId): void => wearGear(run, leader(run), craftedOf(run, id)!);
+
+  it.each(HABIT_BY_CLASS)('$cls $id: 적힌 차이가 벼린 힘까지 셈한 실제 차이와 같다', ({ cls, id }) => {
+    const run = late(cls);
+    leader(run).forge = { weapon: 5, armor: 4 };
+    const when = HABITS[id].slot === 'weapon' ? '들면' : '입으면';
+    expect(changeText(run, id)).toBe(`만들어 ${when} ${moved(run, (r) => (forgeOne(r, id), put(r, id)))}`);
+
+    forgeOne(run, id);
+    expect(changeText(run, id)).toBe(`${when} ${moved(run, (r) => put(r, id))}`);
+    setMats(run, id, costOf(run, id));
+    run.loop = 2;
+    expect(changeText(run, id)).toBe(`키워 ${when} ${moved(run, (r) => (forgeOne(r, id), put(r, id)))}`);
+
+    put(run, id);
+    expect(changeText(run, id)).toBe(`키우면 ${moved(run, (r) => void forgeOne(r, id))}`);
+  });
+
+  it('입고 있는데 숫자가 달라질 것이 없으면 적지 않고, 줄어드는 능력은 적는다', () => {
+    const run = late('rogue');
+    forgeOne(run, 'sting');
+    put(run, 'sting');
+    expect(changeText(run, 'sting')).toBeNull();
+    for (let i = 0; i < 2; i++) forgeOne(run, 'sting');
+    expect([growable(run, 'sting'), changeText(run, 'sting')]).toEqual([false, null]);
+    leader(run).weapon!.hp = 9999;
+    expect(changeText(run, 'halve')).toContain('체력\u00a0-');
+  });
+
+  it('할 일이 있을 때만 벽부터 펴고, 벼리러 왔거나 벼릴 것만 남았으면 벼리기부터 편다', () => {
+    const run = late();
+    expect([wallFirst(run), wallFirst(run, 'forge')]).toEqual([true, false]);
+    // 찜한 것의 재료를 모으는 동안
+    pin(run, 'sting');
+    expect(wallFirst(run)).toBe(false);
+    setMats(run, 'sting', costOf(run, 'sting'));
+    expect([wallFirst(run), wallFirst(run, 'forge')]).toEqual([true, false]);
+    setMats(run, 'sting', 0);
+    setMats(run, 'mend', costOf(run, 'mend'));
+    expect(wallFirst(run)).toBe(true);
+    // 벽의 것을 모두 키운 날
+    for (const id of HABIT_IDS) for (let i = 0; i < 3; i++) forgeOne(run, id);
+    for (const id of [null, 'sting'] as const) {
+      pin(run, id);
+      expect(wallFirst(run)).toBe(false);
+    }
+    for (const h of run.party) h.forge = { weapon: FORGE_MAX, armor: FORGE_MAX };
+    expect(wallFirst(run)).toBe(true);
+    raiseFlag(run, 'forge:armor');
+    expect(wallFirst(run)).toBe(false);
+  });
+
+  it('벽을 처음 볼 때는 언제나 벽이고, 결말 전에는 벽이 없다', () => {
+    const run = late();
+    run.flags = run.flags.filter((f) => f !== WALL);
+    pin(run, 'sting');
+    expect([wallFirst(run), wallFirst(run, 'forge')]).toEqual([true, true]);
+    run.loop = 0;
+    expect(wallFirst(run)).toBe(false);
   });
 });
 

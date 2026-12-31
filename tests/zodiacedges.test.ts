@@ -272,6 +272,23 @@ describe('명령판의 글', () => {
     expect(why(does({ kind: 'combo', combo: 'stormcall', mate: 'taoist', target: foe(b).uid }), 'mage', foe(b), b)).toContain('쇠약');
   });
 
+  it('뱀의 기운을 받은 도적에게는 점괘통을 다른 사람에게 맡기라고 알리고, 돌아올 독은 예상 피해에 넣지 않는다', () => {
+    const b = ring(['lotjar']);
+    foe(b).row = 0;
+    const r = hero(b, 'rogue');
+    const orders = [hit(foe(b)), cast(r, 'vital', foe(b))];
+    const bare = orders.map((o) => forecast(b, r, o));
+    r.arts.push('snakebite');
+    expect(orders.map((o) => forecast(b, r, o))).toEqual(bare);
+    for (const o of orders) {
+      expect(why(o, 'rogue', foe(b), b)).toContain('다른 사람이 친다');
+      const twin = structuredClone(b);
+      turn(twin, { rogue: o });
+      expect([has(hero(twin, 'rogue'), 'poison'), has(foe(twin), 'poison')]).toEqual([true, false]);
+    }
+    expect(why(hit(foe(b), 'counter'), 'rogue', foe(b), b)).toBe('');
+  });
+
   it('개가 마지막 공을 물 때는 다음 턴의 첫 공격을 말하지 않는다', () => {
     const d = rule('balldog', 'fetch');
     const b = hardy(tough(stage({ heroes: PARTY, mobs: ['balldog'], boss: 'balldog' })));

@@ -35,7 +35,7 @@ export { adjoins, threaded } from './bosses/yarn';
 export { beater, echoed, takes } from './bosses/hands';
 export { beneath, braced, canPush, heaves, hopOf, nudge, pushes, settled, shifted, strides, type Footing } from './bosses/tilt';
 export { cursed } from './bosses/oracle';
-export { casts } from './bosses/rule';
+export { casts, clings } from './bosses/rule';
 export { assailants, benumbed } from './deeds';
 export { aftermath, gluttons, hungBy, keptIn, lunges, pends, pounces, roused, sleepy, stoutest, trapFor, tugged } from './quirks';
 export { strideOf } from './bosses/race';
@@ -50,5 +50,5 @@ export { COUNTERS, REST_GAIN, SWING_GAIN, bestow, coat, envenom, countersOf, int
 export { linksOn } from './links';
 export { SEEP, resolveRound, startBattle, type BattleSetup } from './round';
 export { hitched, lineOf, lineup, marchOf, paceOf, taskOf, turnOf } from './turn';
-export { assails, backWith, behind, borrowed, catches, portions, spentOn, counterBlows, counterPower, blockedBy, blowsOf, burstBy, burstOf, dodges, fangOf, elemOf, evades, waitOf, extrasOf, feasted, force, forecast, swings, healPower, poured, hpSpend, inkCost, inksOn, itemTargets, karmaTo, stake, masteryLv, mpCost, mpNeed, felt, mpSpend, pierced, poisonTick, rackets, readerOf, tinge, tooSoon, readyLinks, robbed, routeOf, roves, rovesTo, searOf, skillTargets, strays, tainted, talisman, undrained, wastesHide } from './skills';
+export { assails, backWith, behind, borrowed, catches, portions, spentOn, counterBlows, counterPower, blockedBy, blowsOf, burstBy, burstOf, dodges, fangOf, fangOnce, fangTick, elemOf, evades, waitOf, extrasOf, feasted, force, forecast, swings, healPower, poured, hpSpend, inkCost, inksOn, itemTargets, karmaTo, stake, masteryLv, mpCost, mpNeed, felt, mpSpend, pierced, poisonTick, rackets, readerOf, tinge, tooSoon, readyLinks, robbed, routeOf, roves, rovesTo, searOf, skillTargets, strays, tainted, talisman, undrained, wastesHide } from './skills';
 export { BAD, MAX_FOES, aimable, around, bearer, besides, biterOf, bossUnit, canAct, caught, clearStatus, delves, dozes, dueling, fallen, flit, foretold, hangs, has, hitBy, hitters, letBe, living, loaded, moveNo, nested, placed, poised, posture, proof, quarry, queues, ratio, reachable, readAs, remains, seated, seatOf, seen, setStatus, sings, skillNo, spares, spend, sting, stockOf, summon, traitOf, unearth, unitOf, veiled, weakest, warns } from './state';

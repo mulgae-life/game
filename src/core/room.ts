@@ -129,14 +129,25 @@ export function prizeOf(f: Field, g: MobGroup): PrizeId {
   return f.props.some((p) => p.kind === SLIDE && p.x === g.x) ? 'slide' : spot ? (spot.kind as PrizeId) : 'chest';
 }
 
+/** 누른 칸으로 고른 길을 지키는 무리. 무리 너머를 누르면 그 길이고, 길과 길 사이의 벽을 누르면 가까운 길이다 */
+export function roadAt(f: Field, p: Pt): MobGroup | undefined {
+  const beyond = f.groups.filter((g) => p.y <= g.y);
+  const off = (g: MobGroup): number => Math.abs(g.x - p.x);
+  return beyond.find((g) => off(g) <= 1) ?? (beyond.length > 1 ? beyond.reduce((a, g) => (off(g) < off(a) ? g : a)) : undefined);
+}
+
 /** 문이 미끄럼틀인지 */
 export const slides = (f: Field): boolean => f.props.some((p) => p.kind === SLIDE && p.x === f.exit?.x);
 /** 다음 층까지 내려가는 층수 */
 export const dropOf = (f: Field): number => (slides(f) ? CAVE.slide : 1);
 
+/** 그냥 지나가겠다고 한 것. 층을 옮기면 자리째 사라지므로 저장하지 않는다 */
+const passed = new WeakSet<Pt>();
+export const passBy = (p: Pt): void => void passed.add(p);
+
 /** 열린 길에 남은 것 가운데 아직 챙기지 않은 것 */
 export function leftIn(f: Field): Pt | null {
   const { exit } = f;
   if (!exit) return null;
-  return [...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used && s.kind !== 'peddler')].find((p) => Math.abs(p.x - exit.x) <= 1) ?? null;
+  return [...f.chests.filter((c) => !c.open), ...f.spots.filter((s) => !s.used && s.kind !== 'peddler' && !passed.has(s))].find((p) => Math.abs(p.x - exit.x) <= 1) ?? null;
 }

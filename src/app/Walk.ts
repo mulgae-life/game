@@ -2,12 +2,13 @@ import { enterCave, gatesOf, nextFloor, putOn } from '../core/cave';
 import { WALL, costOf, crafting, growable, madeOf, matsOf, oddIn, ready, type Haul } from '../core/craft';
 import { fulfilled, underway } from '../core/deeds';
 import { endOf, type Field, type MobGroup } from '../core/field';
+import { bench } from '../core/market';
 import { slotSkill } from '../core/party';
-import { leftIn, prizeOf } from '../core/room';
+import { leftIn, passBy, prizeOf } from '../core/room';
 import {
   PICK, beaten, bondOf, buddiesOf, buddyOf, caveOf, chestGuard, cleared, companion, count, densAt, drinkSpring, enter, flagged, floorOf, folkOf, freshSkills, goTown, heed, honorOf, joinMate, lastNight, leader, lowerFlag, native, openChest, pickLoot, pickNote, pray, raiseFlag, regionOf, ringAt, resettle, stackCairn, tally, wearCharm, type Run, type Spoils, wearer, takeAlong,
 } from '../core/run';
-import { apart, dawned, emptied, errandOf, foeAhead, gathering, headsOf, homeward, lordAhead, matsHere, prizeFoe, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
+import { apart, dawned, emptied, errandOf, foeAhead, gathering, headsOf, homeward, lordAhead, matsHere, opensNew, prizeFoe, quarryOf, sceneFor, songOf, thirteenth } from '../core/story';
 import { finished, giftOf, leadsOf, settleTales, taleBy, taleWith, talesAt, type Lead } from '../core/tales';
 import type { Folk } from '../core/town';
 import type { Drill, Rival } from '../core/yard';
@@ -443,14 +444,15 @@ export class Walk implements FieldHooks {
     return `${won} 버들골에 소식이 와 있을 것이다.${dens > 0 ? ` 성문의 지도에 둘레의 사냥터 ${dens}곳도 열렸다.` : ''}`;
   }
 
-  /** 왕을 이긴 뒤에 달라진 것. 띠의 신을 이기면 다음 마당이 열린다 */
+  /** 왕을 이긴 뒤에 달라진 것. 띠의 신을 이기면 다음 마당이 열린다. 새로 생긴 곳의 이름은 마을의 장면이 먼저 말한다 */
   private crowned(boss: BossId): string {
     const { run } = this.h;
     const { id, name } = regionOf(run);
     const ring = ringOf(id);
-    if (!ring) return `${name}의 왕을 잡았다.`;
-    // 다시 이긴 것이면 다음 마당은 이미 열려 있다
-    const next = count(run, `kill:${boss}`) === 1 && ringAt(run, ring).find((d) => REGIONS[d].after === boss);
+    // 다시 이긴 것이면 새로운 곳은 이미 열려 있다
+    const first = count(run, `kill:${boss}`) === 1;
+    if (!ring) return `${name}의 왕을 잡았다.${first && opensNew(boss) ? ' 버들골에 소식이 와 있을 것이다.' : ''}`;
+    const next = first && ringAt(run, ring).find((d) => REGIONS[d].after === boss);
     return `${name}의 신에게 도장을 받았다.${next ? ` 성문의 지도에 ${josa(REGIONS[next].name, '이', '가')} 열렸다.` : ''}`;
   }
 
@@ -690,7 +692,7 @@ export class Walk implements FieldHooks {
         shell.log.add('옹달샘 물을 마셨다. 모두 기운이 돌아왔다.', 'good');
       } else if (s.kind === 'cairn') {
         const wish = await cairnWindow(run);
-        if (!wish) return;
+        if (!wish) return passBy(s);
         stackCairn(run, i, wish);
         stage.field.bless('might');
         shell.log.add('돌 하나를 얹고 소원을 빌었다', 'good');
@@ -825,7 +827,9 @@ export class Walk implements FieldHooks {
   private async smithy(): Promise<void> {
     const { run, shell } = this.h;
     if (crafting(run) && !flagged(run, WALL)) await shell.talk.chat('대장장이', SMITH_WALL, 'smith');
-    return smithyWindow(run, this.greeting('smith'), this.trade);
+    const first = errandOf(run)?.what;
+    await smithyWindow(run, this.greeting('smith'), this.trade, first);
+    if (first === 'forge') bench(run);
   }
 
   private async gate(): Promise<void> {

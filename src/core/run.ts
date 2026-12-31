@@ -17,7 +17,7 @@ import { SETTLERS } from '../data/tales';
 import type { FeatId } from '../data/feats';
 import { WISH } from '../data/wishes';
 import { startBattle } from './battle';
-import { don, gather, oddIn, stockFloor, stow, type Haul } from './craft';
+import { don, gather, oddIn, pinStale, stockFloor, stow, type Haul } from './craft';
 import { makeField, walkable, type Field, type MobGroup } from './field';
 import { gearGain, gearStep, isHeirloom, priceOf, rollGear, stepAt, stepOf, type GearSource } from './loot';
 import { buildFlag, heedFlag, keepShare, knownSkills, makeHero, outfit, spiritFlag, spiritsOf, statsOf, suggest, writeBack } from './party';
@@ -82,7 +82,7 @@ export const regionOf = (run: Run): RegionDef => REGIONS[floorOf(run).region];
 export const leader = (run: Run): Hero => run.party[0]!;
 /** 지금 있는 호랑이굴의 층. 굴 밖이면 0이다. 굴 안에서 depth는 이 층이 빌린 사냥터의 층이다 */
 export const caveOf = (run: Run): number => count(run, 'cave');
-/** 마지막으로 나선 곳이 굴이라는 깃발. 거듭 드나드는 사람이 지도에서 굴을 매번 다시 고르지 않게 한다 */
+/** 마지막으로 나선 곳이 굴이라는 깃발. 더 이끌 곳이 없을 때 지도가 굴부터 편다 */
 export const LAST_CAVE = 'cave:last';
 /** 지금 있는 곳의 이름. 한 층뿐인 사냥터에는 층을 적지 않는다 */
 export function placeOf(run: Run): string {
@@ -578,13 +578,17 @@ function finest(run: Run, from: GearSource): Gear {
   return Array.from({ length: TRIES }, () => roll(run, from)).reduce((a, b) => (gain(b) > gain(a) ? b : a));
 }
 
-/** 떠돌이 장수가 굴에서만 파는 보따리의 값. 그 깊이의 귀한 장비를 파는 값의 몇 배인지 */
+/** 떠돌이 장수가 파는 보따리의 값. 그 땅이나 굴의 그 깊이에서 나오는 귀한 장비를 파는 값의 몇 배인지 */
 const BUNDLE = 2.5;
 export function bundlePrice(run: Run): number {
   const { tier, loop } = gradeOf(run);
   return Math.round(priceOf(gearStep(tier, loop), 2) * BUNDLE);
 }
-export const bundleLeft = (run: Run, i: number): boolean => caveOf(run) > 0 && run.field.spots[i]?.used === false;
+/** 이 장수에게 보따리가 남았는지. 결말 뒤에만 팔고, 한 장수가 하나씩 판다 */
+export function bundleLeft(run: Run, i: number): boolean {
+  const s = run.field.spots[i];
+  return run.loop > 0 && s?.kind === 'peddler' && !s.used;
+}
 export function buyBundle(run: Run, i: number): boolean {
   if (!bundleLeft(run, i) || run.coins < bundlePrice(run)) return false;
   run.coins -= bundlePrice(run);
@@ -755,6 +759,7 @@ export function nextLoop(run: Run): void {
   run.reached = 0;
   run.beaten = [];
   run.wish = null;
+  pinStale(run);
   healAll(run);
   goTown(run);
 }

@@ -15,7 +15,7 @@ import { COMBO_IDS, COMBOS, MOB_SKILLS, SKILL_IDS, SKILLS, STANCE_IDS, STANCES }
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
 import { dialOf } from '../src/ui/BossBar';
-import { advice, belated, boon, breaks, poseSays, readNature, readStance, startles, stunSays, thwarted } from '../src/ui/advice';
+import { advice, belated, boon, breaks, packed, poseSays, readNature, readStance, startles, stunSays, thwarted, urge } from '../src/ui/advice';
 import { beastEntry } from '../src/ui/guide/beasts';
 import { arrange } from '../src/view/battle/order';
 import { all, at, blow, cast, court, damage, does, fell, foe, foes, hardy, hero, hit, near, PARTY, pit, plan, prey, quick, REST, rule, stage, still, sum, turn, until, used, will } from './kit';
@@ -209,6 +209,19 @@ describe('술래가 된 왕의 글', () => {
     const c = structuredClone(b);
     return all(still(c, orders), 'mobskill').filter((e) => e.skill === d.bite).flatMap((e) => e.targets);
   };
+
+  it('움직일 사람이 다 찼으면 다친 사람이 있어도 나서라고 권하지 않는다', () => {
+    const { b, f } = counting(1);
+    const [t, w] = [hero(b, 'taoist'), hero(b, 'warrior')];
+    t.slots = ['heal'];
+    w.hp = w.maxHp * 0.2;
+    expect([packed(b, t, {}), urge(b, t, {})]).toEqual([false, 'heal']);
+    const given = movers(f, 1);
+    expect([packed(b, t, given), urge(b, t, given)]).toEqual([true, null]);
+    expect(advice(b, t, true, given)).toContain('나까지 움직이면 늦은 쪽이 물린다');
+    // 쉬거나 반격으로 기다리는 사람은 세지 않는다
+    expect(packed(b, t, { warrior: REST, rogue: hit(f, 'counter') })).toBe(false);
+  });
 
   it.each([1, 2, 3])('%i명까지 움직여도 된다고 하면 그만큼은 들키지 않고, 하나 더 움직이면 그 사람이 물린다', (quota) => {
     const { b, f } = counting(quota);

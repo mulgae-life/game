@@ -71,10 +71,17 @@ export interface MobDef {
 
 /** 한 바퀴마다 오르는 몹의 레벨. 사냥터 일곱 곳 x 3 */
 export const LOOP_LEVELS = 21;
-/** 다음 바퀴부터 주인에게 더 붙는 배수. 일행이 합격기와 노리개를 모두 갖추고 있어 조금 더 세야 맞붙는다 */
-export const LOOP_LORD = { hp: 1.25, atk: 1.25 };
-/** 다음 바퀴부터 공격을 덜 올리는 주인. 한 턴에 두 번 움직이거나 모두를 덮쳐 같은 배수라도 훨씬 아프다 */
-export const LOOP_EASE: Partial<Record<MobId, number>> = { gumiho: 0.84, imugi: 0.93 };
+/** 다음 바퀴부터 주인과 왕에게 더 붙는 배수. 일행이 합격기와 노리개를 모두 갖추고 있어 더 세야 맞붙는다. first는 결말 이튿날에 생긴 왕에게 그날 붙는 공격의 몫 */
+const LOOP_LORD = { hp: 1.25, atk: 1.6, first: 0.8 };
+/** 같은 배수라도 왕마다 아픈 정도가 다르다. 경고 없는 한 대에 가득 찬 사람이 쓰러지는 일이 이야기 때보다 잦아지지 않는 데까지만 올린다. [LOOP_LORD.atk에 곱하는 몫, 누구] */
+const SHARES: readonly [number, readonly MobId[]][] = [
+  [2, ['tusk', 'moleking']],
+  [1.6, ['stork', 'snailking', 'xtusk']],
+  [1.25, ['antqueen', 'flytrap', 'oldginseng', 'balldog', 'nutbros', 'beequeen', 'riddlesnake', 'tolltiger']],
+  [0.8, ['imugi', 'dokkaebi', 'gumiho', 'bulgasari', 'oneeye', 'yarnsheep', 'stargazer', 'cursetiger', 'yuthorse', 'silklady', 'flowerstag', 'eagle', 'finalking', 'dawncock', 'kitedragon', 'dashrat', 'centking', 'beamtoad', 'weepcroc', 'sandwhale', 'flametiger']],
+  [0.6, ['tyrant', 'inkmaster', 'cranescholar', 'millotter', 'bloodrich', 'mantisking', 'housesnake', 'lotpig', 'rpsmonkey', 'batlord', 'mammoth']],
+];
+const LOOP_SHARE: Partial<Record<MobId, number>> = Object.fromEntries(SHARES.flatMap(([by, ids]) => ids.map((id) => [id, by])));
 
 const M = (id: MobId, d: Omit<MobDef, 'id'>): MobDef => ({ id, ...d });
 
@@ -141,6 +148,12 @@ const among = <T extends MobId>(list: readonly T[]) => (m: MobId | undefined): m
 export const isLord = among(BOSS_IDS);
 /** 주인이거나 왕. 이겨야 사냥터가 끝난다 */
 export const isBoss = among<BossId>([...BOSS_IDS, ...KING_IDS]);
+/** 바퀴마다 주인과 왕에게 더 붙는 배수. 결말 뒤에 생기는 왕은 처음 만나는 날부터 붙는다. 자료에 적힌 공격보다 약해지지는 않는다 */
+export function loopLord(mob: MobId, loop: number): { hp: number; atk: number } {
+  const late = isBoss(mob) && !isLord(mob) && denWith(mob).since !== undefined;
+  if (!isBoss(mob) || (loop === 0 && !late)) return { hp: 1, atk: 1 };
+  return { hp: LOOP_LORD.hp, atk: Math.max(1, LOOP_LORD.atk * (LOOP_SHARE[mob] ?? 1) * (loop === 0 ? LOOP_LORD.first : 1)) };
+}
 /** 제자리를 떠나지 못하는 것. 알, 꽃봉오리, 실뭉치 같은 것이다 */
 export const planted = (id: MobId): boolean => MOBS[id].still === true || MOBS[id].trait?.id === 'bloom';
 /** 기계에게 듣지 않는 상태 */

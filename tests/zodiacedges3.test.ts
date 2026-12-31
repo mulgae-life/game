@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseOrders, followOrders } from '../src/core/ai';
+import { chooseOrders, dealOf, followOrders } from '../src/core/ai';
 import { ideasOf } from '../src/core/ai/ideas';
 import { courtWorth } from '../src/core/ai/kings';
 import { look } from '../src/core/ai/view';
@@ -293,6 +293,35 @@ describe('마지막 네 신이 준 기운', () => {
       return r.cooldown.smoke!;
     };
     expect([left((u) => hit(u, 'first')), left((u) => hit(u)), left(() => rest('first'))]).toEqual([3 - ARTS.skipthree.by, 3, 3]);
+  });
+  it('빼먹은 셋은 선공으로 칠 때만 더 아프게 하고, 합격기와 다른 자세에는 실리지 않는다', () => {
+    const lift = (order: (b: Battle, u: Unit) => Order): number => {
+      const [mine, bare] = ['skipthree', 'mimicry'].map((id) => {
+        const b = gifted(id, ['calf'], ['rogue', 'warrior']);
+        b.momentum = 100;
+        const o = order(b, foe(b));
+        const told = forecast(b, hero(b, 'rogue'), o)!;
+        const dealt = damage(still(b, { rogue: o }), foe(b))[0]!;
+        expect(near(told, dealt, 0.08)).toBe(true);
+        return dealt;
+      });
+      return mine! / bare!;
+    };
+    for (const s of STANCE_IDS.filter((x) => x !== 'counter')) {
+      const want = s === 'first' ? 1 + ARTS.skipthree.firsts : 1;
+      expect(lift((_, u) => hit(u, s)), s).toBeCloseTo(want, 2);
+      expect(lift((b, u) => cast(hero(b, 'rogue'), 'vital', u, 1, s)), s).toBeCloseTo(want, 2);
+    }
+    expect(lift((_, u) => does({ kind: 'combo', combo: 'cross', mate: 'warrior', target: u.uid }, 'first'))).toBeCloseTo(1, 2);
+  });
+  it('동료도 빼먹은 셋을 받으면 선공을 그만큼 더 세게 셈한다', () => {
+    const rate = (id: string, s: StanceId, cmd?: Command): number => {
+      const b = gifted(id, ['calf'], ['rogue', 'warrior']);
+      return dealOf(look(b, hero(b, 'rogue'), {}), s, cmd ?? hit(foe(b)).cmd);
+    };
+    const both = (s: StanceId, cmd?: Command): number => rate('skipthree', s, cmd) / rate('mimicry', s, cmd);
+    for (const s of STANCE_IDS) expect(both(s), s).toBeCloseTo(s === 'first' ? 1 + ARTS.skipthree.firsts : 1);
+    expect(both('first', { kind: 'combo', combo: 'cross', mate: 'warrior', target: 'e1' })).toBeCloseTo(1);
   });
   it('되새김은 바로 다음 턴에 쉴 때만 듣고, 별똥별은 되새기지 않는다', () => {
     /** 때린 뒤 late턴을 딴 일로 보내고 쉴 때 더 들어가는 몫 */

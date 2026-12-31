@@ -5,7 +5,7 @@ import { oddIn } from '../core/craft';
 import { dressOf } from '../core/party';
 import { befriending, buddyOf, caveOf, cleared, folkOf, honorOf, lastNight, regionOf, stepRegen, type Run } from '../core/run';
 import { taleBy, taleWith, talesAt } from '../core/tales';
-import { SIGHT } from '../core/room';
+import { SIGHT, roadAt } from '../core/room';
 import { gathering, nightOf } from '../core/story';
 import { placeAt, type Folk } from '../core/town';
 import type { BossId, Dir, MobId, Pt } from '../core/types';
@@ -1184,9 +1184,9 @@ export class FieldScene extends Phaser.Scene {
     this.goal = this.aimed = null;
     // 굴에서는 문이나 길 끝의 것처럼 무리 너머를 누르면 그 길을 고른 것이다
     const spot = thing ?? to;
-    const road = this.cave ? (foe ?? this.run.field.groups.find((g) => Math.abs(g.x - spot.x) <= 1 && spot.y <= g.y)) : undefined;
-    // 고르면 나머지 길이 무너지므로 먼저 그 앞에 가서 살핀다. 고른 길을 또 누르면 덤빈다
-    if (road && !(fresh && (dist(road, this.run.pos) <= 1 || same(before?.to ?? null, road)))) return this.head(road, false);
+    const road = this.cave ? (foe ?? roadAt(this.run.field, spot)) : undefined;
+    // 고르면 나머지 길이 무너지므로 먼저 그 앞에 가서 살핀다. 고른 길을 또 누르면 덤빈다. 길과 길 사이를 누른 것으로는 덤비지 않는다
+    if (road && !(fresh && (foe || Math.abs(road.x - spot.x) <= 1) && (dist(road, this.run.pos) <= 1 || same(before?.to ?? null, road)))) return this.head(road, false);
     const hit = fresh ? (road ?? foe) : undefined;
     if (hit) {
       this.chase = hit;

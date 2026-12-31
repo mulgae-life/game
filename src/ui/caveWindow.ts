@@ -39,7 +39,7 @@ export function caveWindow(run: Run, onChange: () => void): Promise<number | nul
         ], () => {
           void heroWindow(run, h.uid, onChange, 'charm', floor).then(() => {
             redraw();
-            if (!(document.activeElement instanceof HTMLButtonElement)) go.focus({ preventScroll: true });
+            if (!(document.activeElement instanceof HTMLButtonElement)) (fill.disabled ? go : fill).focus({ preventScroll: true });
           });
         }, 'btn wearer');
         b.dataset.sound = 'open';
@@ -48,14 +48,10 @@ export function caveWindow(run: Run, onChange: () => void): Promise<number | nul
 
       const draw = (): void => {
         const best = count(run, 'cave:best');
-        const fill = button('알아서 단다', () => {
-          fillCharms(run, floor);
-          uiSound('equip');
-          onChange();
-          redraw();
-        });
-        fill.dataset.sound = 'none';
-        fill.disabled = !canFill(run, floor);
+        const lacks = canFill(run, floor);
+        fill.disabled = !lacks;
+        fill.classList.toggle('main', lacks);
+        go.classList.toggle('main', !lacks);
         body.replaceChildren(
           el('div', 'stack',
             best > 0 && el('p', '', `${best}층까지 내려가 보았다.`),
@@ -75,17 +71,24 @@ export function caveWindow(run: Run, onChange: () => void): Promise<number | nul
               ...(best > 0 ? [] : [
                 el('p', '', `길 셋 가운데 하나를 골라 내려간다. ${CAVE.stretch}층마다 호랑이가 지킨다.`),
                 el('p', '', '굴에서는 걸어도 기운이 돌아오지 않는다. 동아줄을 잡으면 언제든 올라온다.'),
-              ])),
-            fill),
+              ]))),
           el('div', 'racks', ...run.party.map(who)),
         );
       };
-      draw();
       const stay = button('그만둔다', () => close(null));
       stay.dataset.sound = 'close';
-      const go = button('내려간다', () => close(floor), 'btn main');
+      const go = button('내려간다', () => close(floor));
       go.dataset.sound = 'gate';
-      return [body, el('div', 'window-foot', stay, go)];
+      const fill = button('알아서 단다', () => {
+        fillCharms(run, floor);
+        uiSound('equip');
+        onChange();
+        redraw();
+        go.focus({ preventScroll: true });
+      });
+      fill.dataset.sound = 'none';
+      draw();
+      return [body, el('div', 'window-foot', stay, fill, go)];
     },
   });
 }

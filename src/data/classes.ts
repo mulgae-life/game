@@ -164,6 +164,8 @@ export interface ArtDef {
   eases?: { stance: StanceId; by: number };
   /** 함께 거는 상태. 이 기술에 맞은 적이나, 불을 쓰는 기술에 맞은 적(flame), 적을 쓰러뜨린 나(kill)에게 건다 */
   adds?: { to: SkillId | 'flame' | 'kill'; gives: Give; /** 그 기술의 상태가 이미 걸려 있던 적에게는 덧붙지 않는다 */ fresh?: true };
+  /** 선공 자세로 칠 때 더 아프게 때리는 몫 */
+  firsts?: number;
   desc: string;
 }
 
@@ -177,15 +179,15 @@ export interface SpiritDef extends ArtDef {
 }
 export const SPIRITS = {
   gallop: A({ cls: 'warrior', icon: 'spirit_gallop', name: '내달린 발굽', by: 0.5, desc: '맹공 자세로 적을 때린 다음 턴에 선공 자세로 때리면 {by%} 더 아프게 때린다. 합격기에는 실리지 않는다.' }),
-  snakebite: A({ cls: 'rogue', icon: 'spirit_snakebite', name: '덧나는 이빨', turns: 3, desc: '맹공 자세의 기본 공격이 {ticks}턴 동안 중독시킨다. 이미 중독된 적이면 독이 그 자리에서 한 번 더 듣는다.' }),
+  snakebite: A({ cls: 'rogue', icon: 'spirit_snakebite', name: '덧나는 이빨', by: 0.9, turns: 3, desc: '기본 공격이나 기술로 때리면 {ticks}턴 동안 중독시킨다. 이미 중독된 적을 맹공 자세로 때리면 독이 그 자리에서 한 번 더 듣는다. 합격기에는 실리지 않는다.' }),
   gustcall: A({ cls: 'mage', icon: 'spirit_gustcall', name: '번갈아 부는 바람', by: 0.2, desc: '앞서 때린 기술과 속성이 다른 기술로 때리면 {by%} 더 아프게 때린다. 속성이 없는 것도 한 속성으로 센다.' }),
   fleece: A({ cls: 'taoist', icon: 'spirit_fleece', name: '포근한 털', by: 0.12, desc: '수비 자세로 있는 동안 곁의 사람들도 {by%} 덜 다친다' }),
-  loyal: A({ cls: 'warrior', icon: 'spirit_loyal', name: '의리', by: 0.5, desc: '이번 턴에 동료를 먼저 때린 적을 치면 {by%} 더 아프게 때린다. 합격기에는 실리지 않는다.' }),
+  loyal: A({ cls: 'warrior', icon: 'spirit_loyal', name: '의리', by: 0.8, desc: '이번 턴에 동료를 먼저 때린 적을 치면 {by%} 더 아프게 때린다. 합격기에는 실리지 않는다.' }),
   mimicry: A({ cls: 'rogue', icon: 'spirit_mimicry', name: '손버릇 흉내', by: 0.6, desc: '기본 공격이 동료가 마지막으로 쓴 속성을 띠고 {by%} 더 아프다. 아무도 속성을 쓰지 않았으면 그대로다.' }),
   daybreak: A({ cls: 'mage', icon: 'spirit_daybreak', name: '새벽', by: 0.3, turns: 4, desc: '{turns}턴마다 새벽이 온다. 그 턴의 기술은 {by%} 더 아프고 마력이 들지 않는다. 마력을 모두 태우는 기술은 그대로 태우고, 합격기에는 실리지 않는다.' }),
-  bighand: A({ cls: 'taoist', icon: 'spirit_bighand', name: '큰손', by: 0.6, desc: '싸울 때 떡과 식혜를 꺼내면 모두에게 돌아간다. 한 사람 몫은 {by%}이고, 혼자면 온전히 듣는다.' }),
+  bighand: A({ cls: 'taoist', icon: 'spirit_bighand', name: '큰손', by: 0.8, desc: '싸울 때 떡과 식혜를 꺼내면 모두에게 돌아간다. 한 사람 몫은 {by%}이고, 혼자면 온전히 듣는다.' }),
   longeye: A({ cls: 'warrior', icon: 'spirit_longeye', name: '잊지 않는 눈', by: 0.25, desc: '지난 턴에 나를 때린 적을 치면 {by%} 더 아프게 때린다. 합격기에는 실리지 않는다.' }),
-  skipthree: A({ cls: 'rogue', icon: 'spirit_skipthree', name: '빼먹은 셋', by: 1, desc: '선공 자세로 적을 때린 턴이 끝나면, 기다리던 기술이 모두 {by}턴 더 빨리 돌아온다' }),
+  skipthree: A({ cls: 'rogue', icon: 'spirit_skipthree', name: '빼먹은 셋', by: 1, firsts: 0.4, desc: '선공 자세로 치면 {firsts%} 더 아프게 때린다. 합격기에는 실리지 않는다. 그 턴이 끝나면 기다리던 기술이 모두 {by}턴 더 빨리 돌아온다.' }),
   cudchew: A({ cls: 'mage', icon: 'spirit_cudchew', name: '되새김', by: 0.8, desc: '기술로 적을 때린 다음 턴에 쉬면, 맞았던 적이 그 피해의 {by%}를 한 번 더 입는다. 별똥별과 합격기는 되새기지 않는다.' }),
   offbeat: A({ cls: 'taoist', icon: 'spirit_offbeat', name: '한 박자 먼저', by: 0.2, desc: '치지 않는 일을 하면, 바로 다음에 나선 동료의 공격이 {by%} 더 아프다. 합격기에는 실리지 않는다.' }),
 } satisfies Record<SpiritId, SpiritDef>;

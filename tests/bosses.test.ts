@@ -714,6 +714,23 @@ describe('불가살이', () => {
       expect(b.over).toBeNull();
     });
 
+    it('결말 뒤에는 세 턴마다 고치고 화살을 쏘지만, 쓰러진 사람을 거저 일으키지는 않는다', () => {
+      const third = (loop: number): { ev: BattleEvent[]; b: Battle } => {
+        const b = joined({ helpers: 7, loop }, ['warrior', 'mage']);
+        while (b.round < 3) {
+          Object.assign(foe(b), { plan: { kind: 'idle' }, tell: null, charging: null });
+          turn(b);
+        }
+        Object.assign(foe(b), { plan: { kind: 'idle' }, tell: null, charging: null });
+        hero(b, 'mage').hp = 0;
+        hero(b, 'warrior').hp = 1;
+        return { ev: turn(b), b };
+      };
+      const [story, after] = [third(0), third(1)];
+      expect([story, after].map(({ ev }) => all(ev, 'revive').map((e) => e.uid))).toEqual([['mage'], []]);
+      for (const { ev, b } of [story, after]) expect([aids(ev), hero(b, 'warrior').hp > 1]).toEqual([['arrows'], true]);
+    });
+
     it('열넷이 넘으면 모두 쓰러졌을 때 한 번만 일으킨다', () => {
       const b = joined({ helpers: 14 }, ['warrior', 'mage']);
       const fell = (): BattleEvent[] => {

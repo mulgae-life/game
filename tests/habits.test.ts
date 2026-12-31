@@ -3,6 +3,7 @@ import { foresee } from '../src/core/ai/foresee';
 import { biters, grazed, ideasOf, type Idea } from '../src/core/ai/ideas';
 import { PLAIN, look } from '../src/core/ai/view';
 import { aimable, blockedBy, blowsOf, forecast, living, missOf, munch, resolveRound, routeOf, skillTargets, startBattle, unitOf } from '../src/core/battle';
+import { smite } from '../src/core/battle/bosses/rule';
 import { castCombo } from '../src/core/battle/combos';
 import { enwrap, hurt, mend } from '../src/core/battle/damage';
 import { charmed, heroAct } from '../src/core/battle/heroes';
@@ -11,9 +12,9 @@ import { gather } from '../src/core/craft';
 import { crafted } from '../src/core/loot';
 import { equip, heroUnit, makeHero } from '../src/core/party';
 import { makeRng, next } from '../src/core/rng';
-import type { ArtId, Battle, BattleEvent, BossId, ClassId, HabitId, MobId, Order, SkillId, StanceId, StatusId, Unit } from '../src/core/types';
+import type { ArtId, Battle, BattleEvent, BossId, ClassId, HabitId, MobId, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../src/core/types';
 import { ARTS, CLASSES, CLASS_IDS } from '../src/data/classes';
-import { GRADES, HABITS, HABIT_IDS, strengthOf, type Grade } from '../src/data/craft';
+import { GRADES, HABITS, HABIT_IDS, SLICK_SKILL, strengthOf, type Grade } from '../src/data/craft';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { COMBOS, SKILLS, STANCE_IDS, comboOf, type SkillDef } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
@@ -421,23 +422,23 @@ describe('반짝이는 것을 두고 가지 못하는 무기', () => {
 });
 
 describe('빠져나가는 옷', () => {
-  it('적의 기본 공격에만 듣고, 묶이면 빠져나가지 못하고, 확률은 1을 넘지 않는다', () => {
+  it('적의 기본 공격에 다 듣고 기술에는 절반만 듣고, 묶이면 빠져나가지 못하고, 확률은 1을 넘지 않는다', () => {
     for (const grade of GRADES) {
       const b = scene(undefined, ['rogue']);
       const [u, f] = [hero(b, 'rogue'), foe(b)];
       u.evade = 0.12;
       const by = wear(u, 'slick', grade);
       expect(missOf(f, u, 'hit')).toBeCloseTo(0.12 + by);
-      expect(missOf(f, u, 'skill')).toBeCloseTo(0.12);
-      for (const s of ['stun', 'frost'] as StatusId[]) expect(missOf(f, { ...u, status: { [s]: 2 } }, 'hit'), s).toBe(0);
+      expect(missOf(f, u, 'skill')).toBeCloseTo(0.12 + by * SLICK_SKILL);
+      for (const s of ['stun', 'frost'] as StatusId[]) for (const kind of ['hit', 'skill'] as const) expect(missOf(f, { ...u, status: { [s]: 2 } }, kind), `${s} ${kind}`).toBe(0);
       expect(missOf(f, { ...u, evade: 0.9, status: { dodge: 3 } }, 'hit')).toBe(1);
     }
   });
 
-  it('그만큼 자주 빗나가고, 기술은 그대로 맞는다', () => {
+  it('그만큼 자주 빗나가고, 기술은 그 절반만큼 빗나가고, 반드시 맞는 기술은 그대로 맞는다', () => {
     const N = 3000;
     const by = strengthOf('slick', 3);
-    const count = (kind: 'hit' | 'skill'): number => {
+    const count = (kind: 'hit' | 'skill', sure = false): number => {
       const b = scene(undefined, ['rogue']);
       const u = hero(b, 'rogue');
       wear(u, 'slick');
@@ -445,14 +446,14 @@ describe('빠져나가는 옷', () => {
       for (let i = 0; i < N; i++) {
         const ev: BattleEvent[] = [];
         u.hp = u.maxHp;
-        hurt(b, ev, foe(b), u, 1, { kind });
+        hurt(b, ev, foe(b), u, 1, { kind, sure });
         missed += all(ev, 'miss').length;
       }
       return missed / N;
     };
     // 표준 편차의 네 배
-    expect(Math.abs(count('hit') - by)).toBeLessThan(4 * Math.sqrt((by * (1 - by)) / N));
-    expect(count('skill')).toBe(0);
+    for (const [kind, want] of [['hit', by], ['skill', by * SLICK_SKILL]] as const) expect(Math.abs(count(kind) - want), kind).toBeLessThan(4 * Math.sqrt((want * (1 - want)) / N));
+    expect(count('skill', true)).toBe(0);
   });
 
   it('무적이면 막은 것으로 치고, 흘린 공격은 껍데기를 깎지 않는다', () => {
@@ -471,7 +472,7 @@ describe('빠져나가는 옷', () => {
     expect(u.mem.shell).toBe(1);
   });
 
-  it('동료가 그리는 싸움에서도 기본 공격이 그만큼 덜 닿는다', () => {
+  it('동료가 그리는 싸움에서도 기본 공격이 그만큼, 기술은 그 절반만큼 덜 닿는다', () => {
     const b = scene(['wasp'], ['rogue']);
     const u = hero(b, 'rogue');
     foe(b).atk = 50;
@@ -481,7 +482,29 @@ describe('빠져나가는 옷', () => {
     const by = wear(u, 'slick');
     expect(lands()).toBeCloseTo(1 - by);
     Object.assign(foe(b), { plan: { kind: 'skill', skill: 'waspdive', target: u.uid } });
-    expect(lands()).toBe(1);
+    expect(lands()).toBeCloseTo(1 - by * SLICK_SKILL);
+  });
+
+  it('삼키거나 감거나 묶거나 씨름하는 기술은 미끄러지지 않고, 동료도 그렇게 그린다', () => {
+    const grips = KING_IDS.flatMap((id): [BossId, MobSkillId][] => {
+      const r = MOBS[id].rule;
+      return r?.kind === 'swallow' ? [[id, r.gulp]] : r?.kind === 'web' ? [[id, r.bind]] : r?.kind === 'tie' ? [[id, r.knot]] : [];
+    });
+    expect(grips.length).toBeGreaterThan(2);
+    for (const [boss, skill] of [...grips, ['dokkaebi', 'wrestle'] as [BossId, MobSkillId]]) {
+      const b = stage({ heroes: ['warrior'], mobs: [boss], boss });
+      const [f, u] = [foe(b), hero(b, 'warrior')];
+      u.evade = 0;
+      u.habits = { slick: 2 };
+      Object.assign(f, { atk: 1, stance: 'normal', plan: { kind: 'skill', skill, target: u.uid }, tell: { text: '', tone: 'warn', target: u.uid } });
+      expect(look(b, u, {}).threats.find((t) => t.from === f.uid && t.to === u.uid)?.lands, skill).toBe(1);
+      const slips = (id: MobSkillId): number => {
+        const ev: BattleEvent[] = [];
+        smite(b, ev, f, u, id);
+        return all(ev, 'miss').length;
+      };
+      expect([slips(skill), slips('waspdive')], skill).toEqual([0, 1]);
+    }
   });
 
   it('홀린 동료가 친 것은 적의 공격이 아니라 흘리지 않는다', () => {
@@ -495,7 +518,7 @@ describe('빠져나가는 옷', () => {
     const b = scene(['lostwarrior'], ['warrior']);
     const u = hero(b, 'warrior');
     const by = wear(u, 'slick');
-    expect([missOf(foe(b), u, 'hit') - missOf(foe(b), u), grazed(u)]).toEqual([by, 1 - by]);
+    expect([missOf(foe(b), u, 'hit') - missOf(foe(b), u), grazed(u)]).toEqual([by * (1 - SLICK_SKILL), 1 - by]);
     for (const s of ['stun', 'frost'] as const) {
       u.status = { [s]: 2 };
       expect([missOf(foe(b), u, 'hit') - missOf(foe(b), u), grazed(u)], s).toEqual([0, 1]);

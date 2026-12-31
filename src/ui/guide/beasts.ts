@@ -64,9 +64,20 @@ function drops(id: MobId, owned: Owned): string | null {
   return list.length > 0 ? `떨어뜨리는 것: ${list.join(', ')}` : null;
 }
 
-function tricks(id: MobId): string | null {
-  const { windup, skills } = MOBS[id];
-  const list = [...(windup ? [trick(windup.skill, true)] : []), ...(Object.keys(skills) as MobSkillId[]).map((s) => trick(s))];
+/** 규칙의 자료에서 기술이 아닌데 기술과 이름이 같을 수 있는 칸 */
+const ASIDE = ['kind', 'lures'];
+/** 왕의 규칙에 든 기술 모두. 칸의 값이거나, 쓸 확률을 적은 표의 이름이다 */
+const ruled = (part: object): MobSkillId[] => Object.entries(part).flatMap(([key, x]: [string, unknown]) => {
+  if (ASIDE.includes(key)) return [];
+  if (typeof x === 'object' && x !== null) return ruled(x);
+  const id = typeof x === 'number' ? key : x;
+  return typeof id === 'string' && id in MOB_SKILLS ? [id as MobSkillId] : [];
+});
+
+/** 왕의 규칙에 든 것은 싸우는 중에만 적는다 */
+function tricks(id: MobId, fighting: boolean): string | null {
+  const { windup, skills, rule } = MOBS[id];
+  const list = [...new Set([...(windup ? [trick(windup.skill, true)] : []), ...(Object.keys(skills) as MobSkillId[]).map((s) => trick(s)), ...(fighting && rule ? ruled(rule) : []).map((s) => trick(s))])];
   return list.length > 0 ? `기술: ${list.join(', ')}` : null;
 }
 
@@ -105,7 +116,7 @@ const told = (id: MobId): boolean => {
 export function beastEntry(id: MobId, level: number, { fighting = false, owned = [] }: { fighting?: boolean; owned?: Owned }): Entry {
   const m = MOBS[id];
   const [looks, tip] = BESTIARY[id]!;
-  const facts = [nature(id, fighting), weakness(id), m.numb ? DEAF : null, habits(id), tricks(id), fighting ? null : drops(id, owned)].filter((x) => x !== null);
+  const facts = [nature(id, fighting), weakness(id), m.numb ? DEAF : null, habits(id), tricks(id, fighting), fighting ? null : drops(id, owned)].filter((x) => x !== null);
   return {
     pic: { mob: id, known: true },
     name: m.name,

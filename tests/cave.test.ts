@@ -6,10 +6,10 @@ import { canFill, caveOpen, enterCave, fillCharms, gatesOf, holderOf, kingsFor, 
 import { carve } from '../src/core/deeds';
 import { at, flood, type Field, type MobGroup } from '../src/core/field';
 import { WALL } from '../src/core/craft';
-import { gearGain, stepOf } from '../src/core/loot';
+import { gearGain, gearStep, stepOf } from '../src/core/loot';
 import { rise } from '../src/core/market';
 import { makeRng } from '../src/core/rng';
-import { dropOf, forkRoom, leftIn, prizeOf as ahead, restRoom, shutRoads, slides, tigerRoom, type Road } from '../src/core/room';
+import { dropOf, forkRoom, leftIn, passBy, prizeOf as ahead, restRoom, roadAt, shutRoads, slides, tigerRoom, type Road } from '../src/core/room';
 import {
   beaten, bundleLeft, bundlePrice, buyBundle, caveOf, closeBattle, count, enter, flagged, floorOf, goTown, landsHere, LAST_CAVE, leader, lossesTo, nextLoop, openBattle, openChest, PICK, pickLoot, placeOf, raiseFlag, regionOf, revive, stackCairn, stepRegen, strungFlag, strungOf, tiredOf, wearCharm, wearer, type Run,
 } from '../src/core/run';
@@ -284,6 +284,31 @@ describe('굴의 방', () => {
       const king = f.groups.find((g) => g.boss)!;
       for (const g of f.groups.filter((x) => x !== king)) expect(Math.abs(mine(f, g)!.x - king.x), roads.join()).toBeGreaterThan(3);
     }
+  });
+
+  it('길과 길 사이의 벽을 눌러도 가까운 길을 고른 것으로 알고, 길목의 앞은 그냥 걷는다', () => {
+    const f = forkOf(['chest', 'cairn', 'spring']);
+    const [left, , right] = f.groups;
+    for (let y = 0; y <= left!.y; y++) for (let x = 0; x < f.w; x++) {
+      const road = roadAt(f, { x, y })!;
+      expect(Math.abs(road.x - x), `${x},${y}`).toBe(Math.min(...f.groups.map((g) => Math.abs(g.x - x))));
+    }
+    expect([roadAt(f, { x: 0, y: 0 }), roadAt(f, { x: f.w - 1, y: 3 })]).toEqual([left, right]);
+    for (let x = 0; x < f.w; x++) expect(roadAt(f, { x, y: left!.y + 1 })).toBeUndefined();
+    // 호랑이의 방은 넓게 트여 있어 옆을 지나 걸을 수 있다
+    const lair = tigerRoom(makeRng(3), REGIONS.meadow, ['flametiger']);
+    expect([roadAt(lair, { x: 6, y: 2 }), roadAt(lair, { x: 3, y: 3 })]).toEqual([lair.groups[0], undefined]);
+  });
+
+  it('돌탑을 지나가겠다고 하면 할 일이 문으로 이끌고, 그 말은 저장되지 않는다', () => {
+    const run = enterCave(digger(), 2);
+    run.field = forkOf(['cairn', 'chest', 'spring']);
+    win(run, run.field.groups[0]!);
+    expect(goalOf(run)).toBe('길 끝의 것을 챙긴다');
+    const before = JSON.stringify(run);
+    passBy(run.field.spots.find((s) => s.kind === 'cairn')!);
+    expect([leftIn(run.field), goalOf(run), JSON.stringify(run) === before]).toEqual([null, '문으로 내려간다', true]);
+    expect(goalOf(copy(run))).toBe('길 끝의 것을 챙긴다');
   });
 
   it('동아줄은 언제나 잡을 수 있다', () => {
@@ -789,7 +814,7 @@ describe('드나들기', () => {
 describe('떠돌이 장수의 보따리', () => {
   const shop = (run: Run): number => run.field.spots.findIndex((s) => s.kind === 'peddler');
 
-  it('굴의 장수마다 하나씩 있고, 돈이 모자라면 사지 못한다', () => {
+  it('장수마다 하나씩 있고, 돈이 모자라면 사지 못한다', () => {
     const run = enterCave(digger(), CAVE.rest);
     const price = bundlePrice(run);
     run.coins = price - 1;
@@ -804,10 +829,27 @@ describe('떠돌이 장수의 보따리', () => {
     expect([run.coins, run.loot.length]).toEqual([price, 1]);
     enterCave(run, CAVE.rest);
     expect(bundleLeft(run, shop(run))).toBe(true);
-    // 밖의 장수에게는 없다
-    enter(run, firstFloor('beehill')).field = forkOf(['peddler', 'chest', 'spring']);
-    expect(bundleLeft(run, shop(run))).toBe(false);
-    expect(buyBundle(run, shop(run))).toBe(false);
+  });
+
+  it('결말 뒤에는 밖의 장수도 하나씩 팔고, 이야기에서는 팔지 않는다', () => {
+    const outside = (loop: number, land: RegionId = 'lake'): Run => {
+      const run = Object.assign(digger(), { loop, coins: 99_999 });
+      enter(run, firstFloor(land)).field = forkOf(['peddler', 'chest', 'spring']);
+      return run;
+    };
+    const run = outside(1);
+    const price = bundlePrice(run);
+    expect(bundleLeft(run, shop(run))).toBe(true);
+    // 옹달샘은 장수가 아니다
+    expect(bundleLeft(run, run.field.spots.findIndex((s) => s.kind === 'spring'))).toBe(false);
+    expect(buyBundle(run, shop(run))).toBe(true);
+    expect([run.coins, run.loot.length, bundleLeft(run, shop(run)), buyBundle(run, shop(run))]).toEqual([99_999 - price, 1, false, false]);
+    // 그날 그 땅에서 나오는 귀한 것이고, 되팔아 남기지는 못한다
+    expect([stepOf(run.loot[0]!), run.loot[0]!.rarity >= 2]).toEqual([gearStep(REGIONS.lake.tier, 1), true]);
+    expect(run.loot[0]!.price).toBeLessThan(price);
+    expect([bundlePrice(outside(1, 'meadow')) < price, bundlePrice(outside(2)) > price]).toEqual([true, true]);
+    const story = outside(0);
+    expect([bundleLeft(story, shop(story)), buyBundle(story, shop(story))]).toEqual([false, false]);
   });
 
   it('상자보다 쓸모 있는 것이 들어 있고, 되팔아 남기지는 못한다. 깊을수록 비싸다', () => {

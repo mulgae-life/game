@@ -8,11 +8,11 @@ import { MOB_SKILLS, SKILLS, comboOf, givenTurns, masteryBoost, raisedAt, type C
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
 import {
-  BAD, aimable, around, assails, otherOf, avengers, backOf, backWith, bearer, blockedBy, blowsOf, brimming, burning, burstBy, burstOf, called, callersOf, canAct, casts, comboHeal, comboSear, counterPower, critMean, dazesOn, delves, dive, dodges, ducks, elemOf, evades, extrasOf, fallen, feasted, forecast, has, healPower, hpSpend, itemTargets, karmaTo, lasts, leftover, linksOn, living, loaded, masteryLv, mended, missOf, mpNeed, mpSpend, pierced, plainDamage, poisonTick, portions, poured, pressed, proof, rackets, ratio, reachable,
+  BAD, aimable, around, assails, otherOf, avengers, backOf, backWith, bearer, blockedBy, blowsOf, brimming, burning, burstBy, burstOf, called, callersOf, canAct, casts, comboHeal, comboSear, counterPower, critMean, dazesOn, delves, dive, dodges, ducks, elemOf, evades, extrasOf, fallen, fangOf, fangOnce, feasted, forecast, has, healPower, hpSpend, itemTargets, karmaTo, lasts, leftover, linksOn, living, loaded, masteryLv, mended, missOf, mpNeed, mpSpend, pierced, plainDamage, poisonTick, portions, poured, pressed, proof, rackets, ratio, reachable,
   readerOf, ready, rinses, scorches, searOf, seen, sings, skillTargets, slips, smart, soaks, spares, spentOn, springy, rung, stake, startled, stockOf, swings, tainted, tickOf, tiedTo, traitOf, unitOf, wastesHide, watched, weakest,
   FULL, REST_GAIN, SCORCH, SMITE, SURE, SWING_GAIN, force, slickOf, routeOf, roves,
 } from '../battle';
-import type { Battle, Command, Order, SkillId, StatusId, Unit } from '../types';
+import type { Battle, Command, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { karma } from './foresee';
 import { addTricks } from './tricks';
 import { W, ails, ambush, atTurn, awaits, bite, bloom, danger, fillWorth, hazy, wiped, wishWorth, finds, halted, harmWorth, hpWorth, hush, incoming, isCaster, lifeWorth, loosed, menace, mpWorth, output, peril, rateOf, type View } from './view';
@@ -176,7 +176,7 @@ function shaded(v: View, m: Unit, { stance, cmd }: Order, dark: readonly Unit[])
   const me = unitOf(v.now, m.uid);
   const aimed = cmd.kind === 'skill' && SKILLS[cmd.skill].target === 'foes' ? skillTargets(v.now, me, cmd.skill) : [unitOf(v.now, cmd.target ?? m.uid)];
   return aimed.filter((f) => dark.some((x) => x.uid === f.uid)).reduce((n, f) => {
-    const dealt = forecast(v.now, me, { stance, cmd: { ...cmd, target: f.uid } }) ?? 0;
+    const dealt = forecast(v.now, me, { stance, cmd: { ...cmd, target: f.uid } }, true) ?? 0;
     return n + Math.max(0, Math.min(f.hp, dealt / TRAITS.dusky.by) - dealt);
   }, 0);
 }
@@ -293,8 +293,10 @@ function longer(v: View, to: Unit, s: StatusId, turns: number): number {
   return Math.max(0, Math.min(turns, v.long) - Math.min(now, v.long));
 }
 
+/** 주인이나 왕과 싸울 때 곁에 선 적은 덜 친다 */
+const minor = (v: View, f: Unit): number => (v.b.boss && f.mob !== v.b.boss ? 0.3 : 1);
 /** 앞으로 이만큼의 턴 동안 그 적이 맞을 피해 */
-const doom = (v: View, f: Unit, turns: number): number => (v.b.boss && f.mob !== v.b.boss ? 0.3 : 1) * Math.min(f.hp, v.pace * turns);
+const doom = (v: View, f: Unit, turns: number): number => minor(v, f) * Math.min(f.hp, v.pace * turns);
 
 /** 실로 이어져, 이것에게 건 나쁜 상태가 옮아 갈 다른 적들 */
 const wiredTo = (v: View, to: Unit): Unit[] => (traitOf(to)?.id === 'wired' ? v.foes.filter((x) => x.uid !== to.uid && !has(x, 'under')) : []);
@@ -442,7 +444,7 @@ function linkWorth(v: View, l: LinkDef, by: Unit, id: SkillId, to: Unit): number
   if (l.longer) return harmWorth(v, doom(v, to, l.longer) * (STATUSES.broken.takes - 1));
   // 터지는 피해는 예상치에 이미 들어 있다. 터진 독은 사라지므로 두었으면 마저 입혔을 만큼을 뺀다
   if (l.burst) return -harmWorth(v, Math.min(to.hp, burstOf(to, Math.min(1, v.long / Math.max(1, to.status.poison ?? 0)))));
-  const n = forecast(v.b, by, { stance: 'normal', cmd: { kind: 'skill', skill: id, target: to.uid } }) ?? 0;
+  const n = forecast(v.b, by, { stance: 'normal', cmd: { kind: 'skill', skill: id, target: to.uid } }, true) ?? 0;
   if (l.rate) return harmWorth(v, Math.min(to.hp, n) * (l.rate - 1));
   if (l.share) {
     const low = weakest(v.mates.filter((m) => m.uid !== by.uid));
@@ -566,7 +568,7 @@ function skillIdeas(v: View, id: SkillId): Idea[] {
     i.hides = s.swift === true && s.gives?.status === 'hide';
     for (const x of targets) {
       const now = atTurn(v, x);
-      const blow = s.blow || s.follows ? (forecast(v.turn, me, { stance: 'normal', cmd: { kind: 'skill', skill: id, target: x.uid } }) ?? 0) : 0;
+      const blow = s.blow || s.follows ? (forecast(v.turn, me, { stance: 'normal', cmd: { kind: 'skill', skill: id, target: x.uid } }, true) ?? 0) : 0;
       // 액막이가 서 있으면 불씨와 독은 그것이 받는다
       const host = bearer(b, x);
       const sear = searOf(me, id, host);
@@ -682,6 +684,20 @@ function reprisal(v: View, foe: Unit, times: number): number {
 /** 칼에 바른 독이 묻는 값어치. given은 막 바르려는 것이다 */
 const coatWorth = (v: View, f: Unit, given?: StatusId): number =>
   traitOf(f)?.id === 'refute' ? (has(v.me, 'venom') || given === 'venom' ? -backfire(v, 'poison', SKILLS.venom.coat!.turns) : 0) : has(v.me, 'venom') || given === 'venom' ? [f, ...wiredTo(v, f)].reduce((n, x) => n + harmWorth(v, Math.min(x.hp, smart(x, 'poison', poisonTick(v.me)) * longer(v, x, 'poison', SKILLS.venom.coat!.turns + 1))), 0) : 0;
+/** 뱀의 기운이 이 일로 맞은 적에게 독으로 더 주는 값어치. 칼에 바른 독이 함께 묻으면 그쪽에서 이미 세므로, 한 번 더 듣는 것만 본다 */
+export function fangWorth(v: View, i: Idea, stance: StanceId): number {
+  if (i.later || (i.cmd.kind !== 'attack' && i.cmd.kind !== 'skill') || !v.me.arts.includes('snakebite')) return 0;
+  const s = i.cmd.kind === 'skill' ? SKILLS[i.cmd.skill] : null;
+  const coated = s?.coat !== undefined || (has(v.me, 'venom') && (!s || s.coats === true));
+  return i.hits.reduce((n, h) => {
+    const f = atTurn(v, h.to);
+    const left = f.hp - h.n;
+    if (h.n <= 0 || left <= 0) return n;
+    if (traitOf(f)?.id === 'refute') return coated ? n : n - backfire(v, 'poison', ARTS.snakebite.turns);
+    const more = coated ? fangOnce(v.turn, v.me, f, stance) : fangOf(v.turn, v.me, f, stance, v.long);
+    return n + minor(v, f) * harmWorth(v, Math.min(left, more));
+  }, 0);
+}
 /** 기본 공격이 맞을 때마다 얻는 것의 값어치. 되찾는 마력과 칼에서 묻는 독이다. 날쌘 적은 첫 대를 피한다 */
 function swingWorth(v: View, f: Unit, given?: StatusId): number {
   const n = swings(v.me, given).length - (ducks(v.turn, v.me, atTurn(v, f)) ? 1 : 0);
@@ -695,7 +711,7 @@ function attackIdeas(v: View): Idea[] {
     const i = idea({ kind: 'attack', target: f.uid });
     // 읽힌 수로는 한 대도 맞히지 못한다
     if (readerOf(v.turn, me, { stance: 'normal', cmd: i.cmd })) return i;
-    const n = ((forecast(v.turn, me, { stance: 'normal', cmd: i.cmd }) ?? 0) + extraOf(v, f)) * sharp(me) * lands(me, now);
+    const n = ((forecast(v.turn, me, { stance: 'normal', cmd: i.cmd }, true) ?? 0) + extraOf(v, f)) * sharp(me) * lands(me, now);
     i.hits.push({ to: f, n, last: lastOf(v, i.cmd, f, n), top: topOf(v, i.cmd, f) });
     i.back = backOf(me);
     if (ducks(v.turn, me, now)) addFeint(v, i, f);

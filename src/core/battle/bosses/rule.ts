@@ -1,4 +1,6 @@
 import type { Moves } from '../../../data/kings';
+import { MOBS } from '../../../data/mobs';
+import { MOB_SKILLS } from '../../../data/skills';
 import { next } from '../../rng';
 import { josa } from '../../korean';
 import type { Battle, BattleEvent, Command, MobId, MobSkillId, Order, Tell, Unit } from '../../types';
@@ -69,12 +71,19 @@ export function brew(u: Unit, skill: MobSkillId, target: string | undefined, tex
   u.tell = { text, tone: 'info', target };
 }
 
+/** 한 사람을 붙들거나 씨름하는 것이라 빗나가지 않는 기술인지 */
+export function clings(u: Unit, skill: MobSkillId): boolean {
+  const { rule } = MOBS[u.mob!];
+  const grip = rule?.kind === 'swallow' ? rule.gulp : rule?.kind === 'web' ? rule.bind : rule?.kind === 'tie' ? rule.knot : undefined;
+  return grip === skill || MOB_SKILLS[skill].duel === true;
+}
+
 /** 왕의 규칙이 한 사람을 기술로 직접 때린다. 먹물로 지웠거나, 앞사람을 때리다가 왕이 쓰러졌으면 다치지 않는다 */
 export const smite = (b: Battle, ev: BattleEvent[], u: Unit, to: Unit, skill: MobSkillId, how: Partial<Hit> = {}): number =>
-  u.hp <= 0 || blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * powerOf(u, skill), { kind: 'skill', ...how });
+  u.hp <= 0 || blotted(ev, u, to, skill) ? 0 : hurt(b, ev, u, to, u.atk * powerOf(u, skill), { kind: 'skill', sure: clings(u, skill), ...how });
 
 /** 모은 기를 한 사람에게 터뜨린다. braced는 수비하거나 무적이라 받아 냈는지, erased는 먹물로 지웠는지다. 겨눌 사람이 없으면 null */
-export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want, sure }: { want?: string; sure?: boolean }): { to: Unit; braced: boolean; erased: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {
+export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId, { want }: { want?: string }): { to: Unit; braced: boolean; erased: boolean; dealt: number; hit: Extract<BattleEvent, { t: 'mobskill' }> } | null {
   const to = foeTarget(b, u, 'any', want);
   if (!to) {
     lost(b, ev, u);
@@ -85,7 +94,7 @@ export function pounce(b: Battle, ev: BattleEvent[], u: Unit, skill: MobSkillId,
   const hit: Extract<BattleEvent, { t: 'mobskill' }> = { t: 'mobskill', uid: u.uid, skill, targets: [to.uid] };
   ev.push(hit);
   const erased = blotted(ev, u, to, skill);
-  return { to, braced, erased, hit, dealt: erased ? 0 : smite(b, ev, u, to, skill, { sure }) };
+  return { to, braced, erased, hit, dealt: erased ? 0 : smite(b, ev, u, to, skill) };
 }
 
 /** 지난번에 본 뒤로 왕을 새로 때린 사람들. 한 사람이 움직일 때마다 보므로, 이번에 움직인 사람의 일이 없으면 모두 되받아친 것이다. 늦게 떨어진 별처럼 나서서 친 것이 아닌 것은 뺀다 */

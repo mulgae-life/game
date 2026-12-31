@@ -3,9 +3,9 @@ import { habitOf } from '../../data/craft';
 import { charmOf } from '../../data/gear';
 import { MOB_SKILLS, SKILLS, STANCES, STANCE_IDS, comboOf } from '../../data/skills';
 import { TRAITS } from '../../data/traits';
-import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, cleaves, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, fangOf, foretold, handOf, has, inStep, lasts, living, moveNo, otherOf, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest, mostOf } from '../battle';
+import { LEANS, NAMED_MAX, SILENT, SURE, aimable, blockedBy, blowsOf, braceOf, bullied, called, canAct, cleaves, counterBlows, countersOf, critMean, departs, dozes, ducks, dueling, foretold, handOf, has, inStep, lasts, living, moveNo, otherOf, paced, plainDamage, poised, powerOf, queues, ratio, readAs, seatOf, skillTargets, skims, spurns, struckBack, topples, trails, traitOf, turnOf, unitOf, weakest, mostOf } from '../battle';
 import type { Battle, Command, Order, StanceId, Unit } from '../types';
-import { again, biters, comboIdeas, eludes, grazed, ideasOf, partners, restIdea, type Idea } from './ideas';
+import { again, biters, comboIdeas, eludes, fangWorth, grazed, ideasOf, partners, restIdea, type Idea } from './ideas';
 import { leads, partnerIn, without, type Orders } from './foresee';
 import { courtWorth, foiled, forgone, strikes, stung } from './kings';
 import { giftWorth, lullWorth, poseWorth, shoveWorth } from './tricks';
@@ -39,13 +39,14 @@ const heavies = (v: View): Unit[] =>
     return (reach === 'all' && powerOf(f, f.plan.skill) >= HEAVY) || (brace === true && markOf(v.b, f)?.uid === v.me.uid);
   });
 
-/** 이 자세로 이 일을 하면 보통 자세의 몇 배로 때리는지. 선공으로 치거나, 모두가 같은 자세를 잡거나, 지난 턴과 다른 자세를 잡으면 더 아픈 노리개가 있다. 지난 턴에 맹공으로 달려온 기세는 선공에 실린다 */
-function dealOf(v: View, stance: StanceId, cmd: Command): number {
+/** 이 자세로 이 일을 하면 보통 자세의 몇 배로 때리는지. 선공으로 치거나, 모두가 같은 자세를 잡거나, 지난 턴과 다른 자세를 잡으면 더 아픈 노리개가 있다. 지난 턴에 맹공으로 달려온 기세와 빼먹은 셋은 선공에 실린다 */
+export function dealOf(v: View, stance: StanceId, cmd: Command): number {
   const { firsts = 0, packs = 0, shifts = 0 } = charmOf(v.me) ?? {};
   const { pose } = v.me.mem;
   const lift = (s: StanceId): number => (packs > 0 && inStep(v.b, v.me, s) ? 1 + packs : 1) * (pose !== undefined && STANCE_IDS[pose] !== s ? 1 + shifts : 1);
   const gallop = stance === 'first' && cmd.kind !== 'combo' && v.me.arts.includes('gallop') && v.me.mem.ran ? 1 + ARTS.gallop.by : 1;
-  return (STANCES[readAs(v.b, stance)].deal * gallop * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
+  const skip = stance === 'first' && cmd.kind !== 'combo' && v.me.arts.includes('skipthree') ? 1 + ARTS.skipthree.firsts : 1;
+  return (STANCES[readAs(v.b, stance)].deal * gallop * skip * (stance === 'first' ? 1 + firsts : 1) * lift(stance)) / lift('normal');
 }
 
 /** 의리가 듣는 몫. 나보다 먼저 움직여 다른 사람을 때릴 적이면 그만큼 더 아프게 친다 */
@@ -153,8 +154,8 @@ function score(v: View, idea: Idea, stance: StanceId): number {
     swell += (foil.swells - 1) * (first - odds);
   }
   n += courtWorth(v, order, struck) - dozeCost(v, order) + lullWorth(v, i, stance) + shoveWorth(v, i, stance) + poseWorth(v, stance) + giftWorth(v, i, order);
-  // 뱀의 기운은 맹공으로 칠 때 독을 남기거나, 남아 있던 독을 한 번 더 듣게 한다
-  if (i.cmd.kind === 'attack' && mark && i.hits.some((h) => h.n > 0)) n += harmWorth(v, Math.min(mark.hp, fangOf(v.turn, v.me, atTurn(v, mark), stance)));
+  // 반격 자세로 기다리는 것은 앞에서 맞힐 적을 비워 두었다
+  n += fangWorth(v, i, stance);
   for (const h of i.haste) {
     const odds = sooner(v, stance, i.cmd, h.than, h.plan);
     n += h.worth * odds;

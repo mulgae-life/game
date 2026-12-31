@@ -21,6 +21,11 @@
 .hero-window .goods {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
+/* 달고 있는 노리개 */
+.goods.mine {
+  background: var(--hanji-light);
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--hanji-light);
+}
 .goods-count {
   color: var(--ink-soft);
   font-family: var(--ff-s);
@@ -53,6 +58,19 @@
 }
 .pips .on {
   background: linear-gradient(#f08848 40%, var(--hp) 40%);
+}
+/* 막 키운 칸에 불이 들어온다 */
+.pips .lit {
+  animation: kindle 0.9s steps(9);
+}
+@keyframes kindle {
+  0% {
+    filter: grayscale(1) brightness(1.6);
+  }
+  35% {
+    filter: brightness(2);
+    box-shadow: 0 0 0 calc(3 * var(--u)) var(--brass);
+  }
 }
 
 /* ───────── 서당 ───────── */
@@ -181,6 +199,10 @@
 }
 .promote-hero .hero-sprite {
   --p: calc(1.5 * var(--u));
+  position: relative;
+}
+.promote-hero .icon.big {
+  --s: calc(3 * var(--u));
   position: relative;
 }
 .rays {
@@ -433,6 +455,14 @@
   font-family: var(--ff-s);
   font-size: var(--fs-s);
 }
+/* 권장 레벨이 주인공보다 훨씬 높은 곳 */
+.map-window .steep {
+  color: var(--warn);
+}
+/* 단추는 바탕이 어둡다 */
+.den .steep {
+  color: #ff9c80;
+}
 /* 큰 사냥터에 딸린 곳 */
 .dens {
   display: grid;
@@ -644,13 +674,29 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
-/* 아주 낮은 화면에서는 그림을 제 크기로 두고 줄 사이를 좁혀, 재료와 단추까지 한눈에 든다 */
+/* 낮은 화면에서는 줄 사이를 좁혀 재료와 단추까지 한눈에 든다 */
+@media (min-width: 540px) and (max-height: 360px) {
+  .wall .stack {
+    gap: calc(4 * var(--u));
+  }
+}
+/* 아주 낮은 화면에서는 그림을 제 크기로 두고, 왼쪽에 걸린 것과 같은 그림과 덧붙인 말은 뺀다 */
 @media (min-width: 540px) and (max-height: 300px) {
   .wall .icon.big {
     --s: var(--pic);
   }
+  .wall .gear :is(.icon, .gear-sub) {
+    display: none;
+  }
   .wall .stack {
-    gap: calc(4 * var(--u));
+    gap: calc(2 * var(--u));
+  }
+  .wall .stack > p {
+    font-family: var(--ff-s);
+    font-size: var(--fs-s);
+  }
+  .promote .stack {
+    gap: calc(2 * var(--u));
   }
   .wall .frame {
     padding: calc(5 * var(--u)) calc(2 * var(--u));

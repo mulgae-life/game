@@ -408,7 +408,7 @@ input[type='range']::-moz-range-thumb {
     --gap: 0.4em;
   }
   /* 내용이 긴 창은 더 벌려 굴리는 일을 줄인다 */
-  .window:is(.twofold, .broad, .school, .picks) {
+  .window:is(.twofold, .broad, .school, .picks, .charm-gift) {
     --wide: min(calc(52 * var(--fs)), calc(var(--safe-w) - 16px));
   }
   .tabs.text .tab {

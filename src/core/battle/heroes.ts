@@ -9,9 +9,9 @@ import { MOBS, isBoss } from '../../data/mobs';
 import { josa } from '../korean';
 import { chance, pick } from '../rng';
 import type { Battle, BattleEvent, Command, ItemId, SkillId, Unit } from '../types';
-import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, tickOf, wager, whiff, gustNo, airyFirst, steadily } from './damage';
+import { burning, cudOf, dawned, glimmers, gusted, hurt, lasting, lose, mend, novelty, raise, refill, rouse, wager, whiff, gustNo, airyFirst, steadily } from './damage';
 import { linksOn, timesOf } from './links';
-import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, feasted, force, healPower, inkCost, inksOn, itemTargets, karmaTo, lent, laden, mpCost, mpSpend, nextPrey, poisonTick, portions, poured, roves, skillTargets, stake, talisman, swings, waitOf } from './skills';
+import { behind, blockedBy, borrowed, burstOf, catches, counterBlows, elemOf, emberTick, evades, extrasOf, fangOnce, fangTick, feasted, force, healPower, inkCost, inksOn, itemTargets, karmaTo, lent, laden, mpCost, mpSpend, nextPrey, poisonTick, portions, poured, roves, skillTargets, stake, talisman, swings, waitOf } from './skills';
 import { aimable, around, bearer, besides, bossUnit, buried, canAct, clearStatus, cleanse, has, letBe, living, moveNo, ratio, reachable, seatOf, setStatus, spares, spend, sting, stockOf, traitOf, unearth, weakest } from './state';
 
 // 아군이 하는 일
@@ -126,6 +126,7 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, f
   // 흉내 낸 속성은 기본 공격에만 실린다
   const copied = follows ? undefined : borrowed(b, u);
   let landed = 0;
+  const bitten = new Set<string>();
   const { extra = 0 } = charmOf(u) ?? {};
   // 짚신을 단 사람은 가끔 한 발 더 나간다. 달지 않은 사람은 운을 쓰지 않는다
   const more = extra > 0 && chance(b.rng, extra) ? [1] : [];
@@ -136,7 +137,8 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, f
     const dealt = hurt(b, ev, u, to, u.atk * share * lent(copied), { kind: 'hit', follows, elem: copied });
     if (dealt > 0) {
       landed += 1;
-      if (landed === 1 && !follows) envenom(b, ev, u, to);
+      if (!bitten.has(to.uid)) envenom(b, ev, u, to);
+      bitten.add(to.uid);
       if (to.hp > 0) coat(ev, u, bearer(b, to));
     }
     if (hidden && i === 0) clearStatus(b, ev, u, 'hide');
@@ -145,12 +147,13 @@ export function attack(b: Battle, ev: BattleEvent[], u: Unit, target?: string, f
   if (landed > 0 && u.hp > 0 && u.mp < u.maxMp) refill(ev, u, u.maxMp * SWING_GAIN * landed);
 }
 
-/** 뱀의 기운을 받은 사람이 맹공으로 치면 중독된다. 치기 전부터 중독되어 있던 적이면 그 독이 한 번 더 듣는다 */
-export function envenom(b: Battle, ev: BattleEvent[], u: Unit, to: Unit): void {
-  if (!u.arts.includes('snakebite') || u.stance !== 'assault' || to.hp <= 0) return;
+/** 뱀의 기운을 받은 사람이 치면 중독된다. 더 센 독이 묻어 있으면 그 독이 이어진다. first면 이 명령으로 처음 맞힌 것이라, 맹공 자세일 때 전부터 묻어 있던 독이 한 번 더 듣는다 */
+export function envenom(b: Battle, ev: BattleEvent[], u: Unit, to: Unit, first = true): void {
+  if (!u.arts.includes('snakebite') || to.hp <= 0) return;
   const host = bearer(b, to);
-  if (has(host, 'poison')) lose(b, ev, host, tickOf(host, 'poison'), 'poison', true, u);
-  else sting(ev, host, 'poison', ARTS.snakebite.turns, poisonTick(u));
+  const again = first ? fangOnce(b, u, to, u.stance) : 0;
+  if (again > 0) lose(b, ev, host, again, 'poison', true, u);
+  sting(ev, host, 'poison', ARTS.snakebite.turns, fangTick(u));
 }
 
 /** 독을 바른 칼에 맞으면 중독된다. 번지는 독을 익혔으면 겹겹이 쌓인다 */
@@ -232,6 +235,8 @@ interface Cast {
   longer: number;
   /** 이 한 대를 피하거나 흘려 내, 묻는 것도 걸리는 것도 없는 적들 */
   dodged: Unit[];
+  /** 이미 한 대 맞힌 적들 */
+  struck: Set<string>;
 }
 
 /** 공을 기다리던 왕이 던진 기술을 받아 문다. 하려던 일은 잊는다 */
@@ -260,7 +265,7 @@ function cast(b: Battle, ev: BattleEvent[], u: Unit, id: SkillId, target?: strin
   if (!to) return spare(b, ev, u);
   const targets = wide ? pool : [to];
   const { lv, up } = practice(b, ev, u, id);
-  const c: Cast = { b, ev, u, id, s, to, targets, lv, boost: masteryBoost(lv), hp: u.hp, base: s.blow ? force(u, s.blow) : 0, longer: 0, dodged: targets.filter((x) => evades(b, u, id, x) || (s.target === 'enemy' && glimmers(u, x))) };
+  const c: Cast = { b, ev, u, id, s, to, targets, lv, boost: masteryBoost(lv), hp: u.hp, base: s.blow ? force(u, s.blow) : 0, longer: 0, struck: new Set(), dodged: targets.filter((x) => evades(b, u, id, x) || (s.target === 'enemy' && glimmers(u, x))) };
   const eased = pay(c, up);
   const wait = waitOf(u, id);
   if (wait > 0) u.cooldown[id] = wait + 1;
@@ -342,6 +347,8 @@ function strike(c: Cast, share = 1): Unit[] {
     for (const { l, extra } of lit) release(c, l, x, dealt, extra);
     if (dealt === 0 || x.hp <= 0) return;
     for (const st of ink) clearStatus(b, ev, x, st);
+    envenom(b, ev, u, x, !c.struck.has(x.uid));
+    c.struck.add(x.uid);
     smear(ev, u, id, bearer(b, x));
   };
   // 겨눈 적이 갈라지며 새로 나온 것까지 베지는 않는다
