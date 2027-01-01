@@ -1,7 +1,7 @@
 ---
 name: project
 description: 금수강산 프로젝트 핵심 요약. 프로젝트 구조와 기술 스택 파악용.
-last-updated: 2026-12-30
+last-updated: 2027-01-01
 ---
 
 # 프로젝트 개요
