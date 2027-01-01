@@ -199,7 +199,7 @@ const ballalley: DenDef<'ballalley'> = {
     ballcatch: { name: '받아 물기', fx: 'ballcatch', reach: 'self', power: 0 },
     pawpounce: { name: '앞발로 덮치기', fx: 'slam', reach: 'near', power: 1.5 },
     frontsweep: { name: '꼬리로 쓸기', fx: 'gust', reach: 'front', power: 0.9 },
-    boredbite: { name: '모두 살살 물기', fx: 'packbite', reach: 'all', power: 1.2 },
+    boredbite: { name: '살살 물기', fx: 'packbite', reach: 'all', power: 1.2 },
   },
   spirit: 'loyal',
   plea: { title: '숙제가 지워졌습니다', who: '받아쓰기빵점', day: '새해 2일째', text: '숙제를 다 했는데 지우개가 지나갔습니다. 정말입니다. 지우개 다섯만 잡아 주세요.', mob: 'rubber', n: 5, reward: { coins: 1450, items: { talisman: 2 } }, thanks: '훈장님이 안 믿으십니다. 숙제한 것이 처음이라 그렇답니다.' },

@@ -3,6 +3,7 @@ import { ideasOf } from '../src/core/ai/ideas';
 import { look } from '../src/core/ai/view';
 import { aimable, around, forecast, has, living, reachable, slips, volley } from '../src/core/battle';
 import { MAX_FOES, summon } from '../src/core/battle/state';
+import { smite } from '../src/core/battle/bosses/rule';
 import { lose } from '../src/core/battle/damage';
 import { CHARMS } from '../src/data/gear';
 import type { Brood, Pack, Shuffle, Sky, Swallow, Trio, Web } from '../src/data/kings';
@@ -877,9 +878,12 @@ describe('붙드는 왕', () => {
       const b = court(king, ['warrior', 'mage']);
       const u = hero(b, 'warrior');
       const f = Object.assign(will(foe(b), skill, u.uid), { tell: { text: '신호', tone: 'warn', target: u.uid } });
-      for (const [evade, lands] of [[0, 1], [0.9, 1]] as const) {
+      for (const evade of [0, 1]) {
         u.evade = evade;
-        expect(look(b, hero(b, 'mage'), {}).threats.filter((t) => t.from === f.uid && t.to === u.uid).map((t) => t.lands), `${king} ${evade}`).toEqual([lands]);
+        expect(look(b, hero(b, 'mage'), {}).threats.filter((t) => t.from === f.uid && t.to === u.uid).map((t) => t.lands), `${king} ${evade}`).toEqual([1]);
+        const ev: BattleEvent[] = [];
+        smite(structuredClone(b), ev, f, structuredClone(u), skill);
+        expect([all(ev, 'miss').length, damage(ev, u).length], `${king} ${evade}`).toEqual([0, 1]);
       }
     }
   });

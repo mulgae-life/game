@@ -11,7 +11,7 @@ import { rise } from '../src/core/market';
 import { makeRng } from '../src/core/rng';
 import { dropOf, forkRoom, leftIn, passBy, prizeOf as ahead, restRoom, roadAt, shutRoads, slides, tigerRoom, type Road } from '../src/core/room';
 import {
-  beaten, bundleLeft, bundlePrice, buyBundle, caveOf, closeBattle, count, enter, flagged, floorOf, goTown, landsHere, LAST_CAVE, leader, lossesTo, nextLoop, openBattle, openChest, PICK, pickLoot, placeOf, raiseFlag, regionOf, revive, stackCairn, stepRegen, strungFlag, strungOf, tiredOf, wearCharm, wearer, type Run,
+  beaten, bundleLeft, bundlePrice, buyBundle, caveOf, closeBattle, count, enter, flagged, floorOf, goTown, landsHere, leader, lossesTo, nextLoop, openBattle, openChest, PICK, pickLoot, placeOf, raiseFlag, regionOf, revive, stackCairn, stepRegen, strungFlag, strungOf, tiredOf, wearCharm, wearer, type Run,
 } from '../src/core/run';
 import { errandOf, foeAhead, goalOf, markSeen, sceneFor } from '../src/core/story';
 import { rivalsOf } from '../src/core/yard';
@@ -760,12 +760,6 @@ describe('드나들기', () => {
     const run = enterCave(digger(), 3);
     goTown(run);
     expect(caveOf(run)).toBe(0);
-    enterCave(run, 3);
-    expect(flagged(run, LAST_CAVE)).toBe(true);
-    goTown(run);
-    expect(flagged(run, LAST_CAVE)).toBe(true);
-    enter(run, firstFloor('beehill'));
-    expect(flagged(run, LAST_CAVE)).toBe(false);
     enterCave(run, 3);
     enter(run, firstFloor('beehill'));
     expect(caveOf(run)).toBe(0);

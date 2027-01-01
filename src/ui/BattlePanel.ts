@@ -10,7 +10,7 @@ import { LINKS_FROM, type LinkDef } from '../data/links';
 import { COMBOS, ELEMS, comboOf, MASTERY_NAMES, SKILLS, STANCE_IDS, STANCES } from '../data/skills';
 import { STATUSES, statusOf } from '../data/status';
 import type { Battle, ComboId, Command, ItemId, MobId, Order, SkillId, StanceId, Unit } from '../core/types';
-import { advice, belated, bolt, boon, breaks, carried, chain, choosing, chorus, COWED, dueFoe, feedsOn, foreseen, hushed, lures, outcome, packed, pickedOff, poseRole, poseSays, primed, readNature, readStance, rebuff, revival, rolesOf, SKIMMED, startles, stunSays, thwarted, toppled, urge, wishes } from './advice';
+import { advice, belated, bolt, boon, breaks, carried, chain, choosing, chorus, COWED, dueFoe, feedsOn, foreseen, hushed, lures, outcome, packed, pickedOff, poseRole, poseSays, primed, readNature, readStance, rebuff, revival, rolesOf, SKIMMED, spurned, startles, stunSays, thwarted, toppled, urge, wishes } from './advice';
 import { button, el, icon, keycap, keyOf, type Child } from './dom';
 import type { LogView } from './LogView';
 import type { Momentum } from './Momentum';
@@ -171,11 +171,11 @@ export class BattlePanel {
   private usual(): Action {
     const { b, u, given, soon, links, undo } = this.turn!;
     // 이름이 불렸거나 술래가 돌아볼 때는 가만히 있어야 한다. 자세만 바꾸고 그대로 실행해도 나선 것이 되지 않게 한다
-    if (called(b, u) || packed(soon.b, u, given)) return { kind: 'rest' };
+    if (called(b, u) || packed(soon.turn, u, given)) return { kind: 'rest' };
     // 도사는 위험하거나 쓰러진 동료부터 살리고, 주술사는 몸으로 때려서는 이길 수 없으므로 술법을 먼저 권한다
-    const best = urge(soon.b, u, given);
+    const best = urge(soon.b, u, given, soon.turn);
     if (best && (SKILLS[best].mend || SKILLS[best].raise)) return { kind: 'skill', skill: best };
-    if (this.lured(u)) return { kind: 'rest' };
+    if (this.lured(u) || spurned(soon.b, u, soon.turn)) return { kind: 'rest' };
     // 동료 차례에는 권하는 기술을 골라 두어 그대로 넘겨도 되게 한다. 모두 거는 필살기는 직접 고르게 둔다
     const tip = undo ? [best, ...links.map((l) => l.skill)].find((id) => id && !SKILLS[id].finisher && this.blocked({ kind: 'skill', skill: id }) === null) : null;
     if (tip) return { kind: 'skill', skill: tip };
@@ -461,7 +461,7 @@ export class BattlePanel {
     if (a.kind === 'skill' && SKILLS[a.skill].target === 'ally') {
       const { gives } = SKILLS[a.skill];
       // 힘을 실어 주는 기술은 받아서 연계를 터뜨릴 동료에게, 없으면 가장 세게 때리는 동료에게 먼저 권한다. 위험한 사람을 살리라고 권한 것이면 그 사람이 먼저다
-      if (gives && statusOf(gives.status).deals && a.skill !== urge(soon.b, u, given)) {
+      if (gives && statusOf(gives.status).deals && a.skill !== urge(soon.b, u, given, soon.turn)) {
         const mates = list.filter((x) => x.uid !== u.uid);
         const taker = mates.find((x) => LINKS_FROM[a.skill]?.some((l) => l.on === 'taker' && l.by.some((id) => x.slots.includes(id))));
         return (taker ?? mates.reduce((p, c) => (c.atk > p.atk ? c : p), mates[0] ?? u)).uid;
@@ -641,7 +641,7 @@ export class BattlePanel {
     const dim = this.blocked(o.a) !== null;
     const { u, given, soon, links } = this.turn!;
     const skill = !dim && o.a.kind === 'skill' ? o.a.skill : null;
-    const nudge = skill !== null && skill === urge(soon.b, u, given);
+    const nudge = skill !== null && skill === urge(soon.b, u, given, soon.turn);
     const linked = links.some((l) => l.skill === skill);
     const lord = dim ? undefined : bossUnit(soon.turn)?.uid;
     const read = this.rebuffed(o.a, lord)?.tag;
@@ -768,10 +768,10 @@ export class BattlePanel {
     return barred ?? feedsOn(soon.turn, soon.me, own) ?? (hitch?.sum ? hitch.why : null) ?? startles(soon.turn, soon.me, this.stance, own) ?? wishes(soon.turn, soon.me, this.stance, own) ?? hitch?.why ?? COMBOS[a.combo].desc;
   }
 
-  /** 머리 위의 말이 덮은, 신이 준비한 기술 */
+  /** 머리 위의 말이 덮은, 신이 준비한 기술. 지금 고른 명령으로 떡이 차거나 쥐를 제치는 것까지 본다 */
   private omen(): HTMLElement | null {
-    const { b, given, soon } = this.turn!;
-    const h = hushed(soon.turn, b, given);
+    const { b, u, soon } = this.turn!;
+    const h = hushed(soon.turn, b, { ...this.crew(), [u.uid]: this.orderFor(this.aimed ?? '') });
     return h && el('span', `info-omen${h.hot ? ' hot' : ''}`, el('span', 'aloud', '예고. '), `${h.to}에게 ${h.name}`);
   }
 

@@ -82,8 +82,6 @@ export const regionOf = (run: Run): RegionDef => REGIONS[floorOf(run).region];
 export const leader = (run: Run): Hero => run.party[0]!;
 /** 지금 있는 호랑이굴의 층. 굴 밖이면 0이다. 굴 안에서 depth는 이 층이 빌린 사냥터의 층이다 */
 export const caveOf = (run: Run): number => count(run, 'cave');
-/** 마지막으로 나선 곳이 굴이라는 깃발. 더 이끌 곳이 없을 때 지도가 굴부터 편다 */
-export const LAST_CAVE = 'cave:last';
 /** 지금 있는 곳의 이름. 한 층뿐인 사냥터에는 층을 적지 않는다 */
 export function placeOf(run: Run): string {
   if (run.place === 'town') return '버들골';
@@ -230,7 +228,6 @@ export function enter(run: Run, depth: number): Run {
   const { boss } = REGIONS[d.region];
   run.place = 'field';
   delete run.tally.cave;
-  lowerFlag(run, LAST_CAVE);
   run.depth = depth;
   if (!isDen(d.region)) run.reached = Math.max(run.reached, depth);
   run.field = makeField(run.rng, d, {

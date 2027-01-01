@@ -260,6 +260,7 @@ describe('아직 모르는 것', () => {
   it('새날에 다시 맞추는 재료와 굴 밖의 보따리는 결말을 본 사람에게만 적는다', () => {
     const renews = HABIT_IDS.map((id) => HABITS[id].renew);
     expect(leaf('goods/craft', reader(veteran()))).toContain(`재료 ${Math.min(...renews)}~${Math.max(...renews)}개로 숫자만 오늘 것에 맞춘다`);
+    expect(pages(reader({ ...veteran(), loop: 0 })).find((p) => p.at === 'goods/craft')?.blocks ?? null).toBeNull();
     const road = (loop: number): string => leaf('land/road', reader({ ...veteran(), loop }));
     expect([0, 1].map((n) => road(n).includes('보따리'))).toEqual([false, true]);
   });

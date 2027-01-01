@@ -131,7 +131,9 @@ describe('이틀째부터 생기는 곳', () => {
     for (const id of [...NEW.map((d) => denOf(d).king), 'moonhare'] as const) {
       expect(loopLord(id, 0).hp, id).toBeGreaterThan(1);
       expect(loopLord(id, 0).atk, id).toBeGreaterThanOrEqual(1);
-      expect(loopLord(id, 0).atk, id).toBeLessThanOrEqual(loopLord(id, 1).atk);
+      const next = loopLord(id, 1).atk;
+      if (next > 1) expect(loopLord(id, 0).atk, id).toBeLessThan(next);
+      else expect(loopLord(id, 0).atk, id).toBe(next);
     }
     for (const id of ['rat', 'clawdino'] as const) expect(loopLord(id, 3), id).toEqual(none);
   });

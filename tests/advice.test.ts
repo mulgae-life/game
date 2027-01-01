@@ -11,7 +11,7 @@ import type { Battle, BossId, ClassId, DenId, DenMob, KingId, MobId, MobSkillId,
 import { ITEMS } from '../src/data/items';
 import { BOSS_IDS, KING_IDS, MOBS, escortOf } from '../src/data/mobs';
 import { COMBOS, ELEMS, MOB_SKILLS, SKILLS, STANCES, STANCE_IDS } from '../src/data/skills';
-import { PARTY, all, calm, cast, does, foe, foes, hero, hit, rule, stage, turn, will } from './kit';
+import { PARTY, all, calm, cast, does, foe, foes, hardy, hero, hit, rule, stage, turn, will } from './kit';
 
 it('도사가 먼저 채워 줄 마력으로 쓸 수 있는 기술을 가린다. 누구보다 먼저 나가는 기술에는 닿지 않고, 켜진 기술은 실제로도 나간다', () => {
   for (const [cls, ids] of [['rogue', ['dance', 'hide', 'smoke', 'backstab']], ['warrior', ['roar', 'quake', 'double']]] as [ClassId, SkillId[]][]) for (const stance of ['normal', 'first'] as const) for (const id of ids) {
@@ -186,6 +186,27 @@ describe('머리 위의 말이 덮은 기술', () => {
       seen[h ? 'full' : 'short']++;
     }
     expect(Math.min(seen.full, seen.short)).toBeGreaterThan(5);
+  });
+
+  it('쥐를 한 사람이라도 제치기로 했으면 한 바퀴 도는 것을 알리지 않고, 위험한 사람을 살리라고 한다', () => {
+    const d = rule('dashrat', 'race');
+    const scene = (): { b: Battle; f: Unit } => {
+      const b = hardy(stage({ heroes: PARTY, mobs: ['dashrat'], boss: 'dashrat' }));
+      const f = Object.assign(will(foe(b), d.laps), { stance: 'normal', tell: { text: d.says.laps, tone: 'warn' } });
+      for (const c of PARTY) hero(b, c).spd = c === 'rogue' ? f.spd + 50 : 1;
+      hero(b, 'taoist').slots = ['heal'];
+      hero(b, 'warrior').hp = hero(b, 'warrior').maxHp * 0.2;
+      return { b, f };
+    };
+    for (const [pose, past] of [['first', true], ['guard', false]] as const) {
+      const { b, f } = scene();
+      const given = { rogue: hit(f, pose) };
+      const [t, v] = [hero(b, 'taoist'), look(b, hero(b, 'taoist'), given)];
+      expect(hushed(v.turn, b, given), pose).toEqual(past ? null : { name: MOB_SKILLS[d.laps].name, to: '모두', hot: true });
+      expect(advice(v.b, t, true, given, v.turn, 'normal', b), pose).toMatch(past ? /위험하다. 축원으로 살린다$/ : /제쳐도 헛돈다$/);
+      if (past) expect(advice(v.b, hero(b, 'mage'), true, given, v.turn, 'normal', b)).toContain('제치기로 했다');
+      expect(all(turn(b, given), 'mobskill').some((e) => e.skill === d.laps), pose).toBe(!past);
+    }
   });
 
   it('일부러 숨기는 왕의 것은 알 수 없고, 때리지 않는 턴에는 적을 것이 없다', () => {

@@ -4,7 +4,7 @@ import { MOBS } from '../../data/mobs';
 import { MOB_SKILLS, SKILLS, masteryBoost, type MobSkillDef } from '../../data/skills';
 import { STATUSES, statusOf } from '../../data/status';
 import { TRAITS } from '../../data/traits';
-import { aimable, around, assails, backing, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, clings, critMean, debtors, departs, dozes, drawn, ducks, encore, fangTick, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, routeOf, roves, scented, seatOf, seen, sings, skillTargets, smart, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest, mostOf, warns } from '../battle';
+import { aimable, around, assails, backing, bearer, belled, blockedBy, boltAim, bossUnit, bringsOf, callOf, canAct, casts, caught, choirOf, clings, critMean, debtors, departs, dozes, drawn, ducks, encore, fangTick, forecast, givenTo, glimmers, has, healPower, hitters, lingers, living, marchOf, masteryLv, missOf, ousted, paceOf, pierces, placed, plainDamage, poised, powerOf, pricks, prizeOf, quarry, reachable, routeOf, roves, scented, seatOf, seen, sings, skillTargets, smart, snaggedTo, soundest, splits, summon, takesBy, taskOf, topples, trails, traitOf, turnOf, unitOf, veiled, volley, waitOf, weakest, mostOf, warns } from '../battle';
 import type { Battle, Command, Deed, MobSkillId, Order, SkillId, StanceId, StatusId, Unit } from '../types';
 import { foresee, leads, type Orders, type Sketch } from './foresee';
 
@@ -232,8 +232,8 @@ export function output(b: Battle, u: Unit): number {
   // 날쌘 적만 남았으면 숨이 찼을 때로, 신기루는 걷힌 것으로, 수를 읽거나 사람을 가리거나 새겨 두거나 곧 둔갑하거나 공을 기다리는 적이면 그 규칙을 빼고 셈한다. 한 대가 빗나가는 것은 그 턴의 일일 뿐이다
   const eased = (x: Unit): Unit => ({ ...x, form: traitOf(x)?.id === 'mirage' ? 0 : x.form, mem: { ...x.mem, slipped: b.round, called: b.round, reads: 0, knew: 0, calm: 1, brink: 0, waits: 0, petted: b.round } });
   const calm = { ...b, units: b.units.map((x) => (x.uid === to.uid || traitOf(x)?.id === 'lookout' ? eased(x) : x)) };
-  // 뱀의 기운이 남기는 독은 겹치지 않으므로 턴마다 한 번만 센다
-  const seeps = u.arts.includes('snakebite') ? smart(to, 'poison', fangTick(u)) : 0;
+  // 뱀의 기운이 남기는 독은 겹치지 않으므로 턴마다 한 번만 센다. 도로 꽂는 적에게는 듣지 않는다
+  const seeps = u.arts.includes('snakebite') && traitOf(bearer(b, to))?.id !== 'refute' ? smart(to, 'poison', fangTick(u)) : 0;
   const hit = (cmd: Command): number => forecast(calm, u, { stance: 'normal', cmd }, true) ?? 0;
   const basic = hit({ kind: 'attack', target: to.uid });
   const blows = u.slots.flatMap((skill): { n: number; every: number }[] => {

@@ -4,7 +4,7 @@ import { ALL_FLOORS, REGIONS, REGION_IDS, densIn, dwellers, floorsOf } from '../
 import { KING_IDS, escortOf } from '../data/mobs';
 import { dropOf, forkRoom, restRoom, tigerRoom, type Road } from './room';
 import { int, makeRng, pick, shuffle, weighted, type Rng } from './rng';
-import { LAST_CAVE, caveOf, count, flagged, floorOf, lowerFlag, raiseFlag, strungFlag, strungOf, wearCharm, type Run } from './run';
+import { caveOf, count, flagged, floorOf, lowerFlag, raiseFlag, strungFlag, strungOf, wearCharm, type Run } from './run';
 import type { CharmId, KingId, MobId, RegionId } from './types';
 
 // 호랑이굴에 드나들고 내려가는 일
@@ -97,7 +97,6 @@ export function enterCave(run: Run, floor: number): Run {
   run.place = 'field';
   run.depth = ALL_FLOORS.indexOf(floorsOf(home).at(-1)!);
   run.tally.cave = floor;
-  raiseFlag(run, LAST_CAVE);
   run.tally['cave:best'] = Math.max(count(run, 'cave:best'), floor);
   run.pos = { ...run.field.start };
   run.facing = 'up';

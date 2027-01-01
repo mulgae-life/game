@@ -219,6 +219,10 @@ describe('술래가 된 왕의 글', () => {
     const given = movers(f, 1);
     expect([packed(b, t, given), urge(b, t, given)]).toEqual([true, null]);
     expect(advice(b, t, true, given)).toContain('나까지 움직이면 늦은 쪽이 물린다');
+    // 나보다 늦게 굳힐 사람이 있어도 내 차례에는 아직 돌아본다
+    t.spd = 950;
+    const late = look(b, t, { mage: cast(hero(b, 'mage'), 'shock', f) });
+    expect([has(foe(late.b), 'stun'), packed(late.turn, t, late.given), urge(late.b, t, late.given, late.turn)]).toEqual([true, true, null]);
     // 쉬거나 반격으로 기다리는 사람은 세지 않는다
     expect(packed(b, t, { warrior: REST, rogue: hit(f, 'counter') })).toBe(false);
   });

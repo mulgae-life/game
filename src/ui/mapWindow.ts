@@ -1,6 +1,6 @@
 import { caveOpen, gatesOf } from '../core/cave';
 import { adviseOf, lordAdvise } from '../core/market';
-import { LAST_CAVE, beaten, count, densAt, flagged, leader, openDens, openRegions, ringAt, unlocked, type Run } from '../core/run';
+import { beaten, count, densAt, leader, openDens, openRegions, ringAt, unlocked, type Run } from '../core/run';
 import { hunting } from '../core/craft';
 import { nextStop } from '../core/story';
 import { talesOn } from '../core/tales';
@@ -36,7 +36,7 @@ function roomFor({ innerWidth: w, innerHeight: h }: Window): { wide: boolean; ro
 /** 지도를 펴면 처음에 고르는 곳. 할 일이 이끄는 곳이 있는 땅이나 묶음이다 */
 export function firstSpot(run: Run): RegionId | RingId | 'cave' {
   const to = nextStop(run);
-  if (to === null) return flagged(run, LAST_CAVE) ? 'cave' : openRegions(run).at(-1)!;
+  if (to === null) return openRegions(run).at(-1)!;
   return to === 'cave' ? to : (ringOf(to) ?? landOf(to));
 }
 

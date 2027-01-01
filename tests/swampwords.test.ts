@@ -12,7 +12,7 @@ import { SKILLS, STANCES } from '../src/data/skills';
 import { STATUSES } from '../src/data/status';
 import { TRAITS } from '../src/data/traits';
 import { dialOf } from '../src/ui/BossBar';
-import { advice, bolt, breaks, DIZZY, DROWSY, feedsOn, readNature, readStance, rebuff, SKIMMED, urge } from '../src/ui/advice';
+import { advice, bolt, breaks, DIZZY, DROWSY, feedsOn, foreseen, readNature, readStance, rebuff, SKIMMED, spurned, urge } from '../src/ui/advice';
 import { all, blow, cast, court, damage, does, fell, foe, foes, freeze, hardy, hero, hit, marks, near, PARTY, pit, plan, prey, quick, REST, rule, said, stage, still, sum, turn, until, used, will } from './kit';
 
 // 이무기 늪 둘레의 귀띔과 예고와 막대가 말하는 대로 되는지, 말한 대로 싸워 보고 확인한다
@@ -232,6 +232,17 @@ describe('하지 말라는 것을 말하는 왕의 글', () => {
     }
   });
 
+  it('기술을 쓰지 말라는 턴에는 터뜨릴 연계도 권하지 않는다', () => {
+    const links = (ban: Ban): number => {
+      const { b, f } = under(ban);
+      f.status.burn = 3;
+      const t = hero(b, 'taoist');
+      t.slots = ['judge'];
+      return foreseen(b, t, {}, 'normal').links.length;
+    };
+    expect([links('craft'), links('rash')]).toEqual([0, 1]);
+  });
+
   it('턴마다 하지 말라는 것을 머리 위에 띄우고, 같은 것을 귀띔한다', () => {
     const b = hardy(court('inkmaster', PARTY));
     const f = foe(b);
@@ -428,6 +439,11 @@ describe('한 사람하고만 겨루는 왕의 글', () => {
     const [w, m] = [quick(hero(b, 'warrior')), hero(b, 'mage')];
     const given = { warrior: hit(f) };
     const order = cast(m, 'fire', f);
+    // 처음부터 공격을 골라 두지 않는다
+    expect([spurned(b, w), spurned(b, m), spurned(look(b, m, given).b, m)]).toEqual([false, false, true]);
+    // 나보다 늦게 나설 사람과 겨루기로 했어도 그렇다
+    const late = look(b, w, { mage: order });
+    expect(spurned(late.b, w, late.turn)).toBe(true);
     expect(advice(look(b, m, given).b, m, false, given)).toBe(`이번 턴은 ${subject(w.name)} 겨룬다. 나까지 때리면 늦은 쪽이 되갚음을 당한다. 고치거나 쉰다`);
     expect(refused(b, m, order, given)).toBe(`이번 턴은 ${subject(w.name)} 겨룬다. 끼어들면 때리지 못하고 되갚음을 당한다`);
     const ev = still(b, { ...given, mage: order });
@@ -441,6 +457,7 @@ describe('한 사람하고만 겨루는 왕의 글', () => {
     const [w, m] = [hero(b, 'warrior'), hero(b, 'mage')];
     still(b, { warrior: hit(f) });
     expect(f.tell?.text).toBe(`${w.name} 말고 한 분`);
+    expect([spurned(b, w), spurned(b, m)]).toEqual([true, false]);
     expect(advice(b, w, false)).toContain('방금 겨룬 나는 받아 주지 않는다');
     expect(refused(b, w, hit(f))).toBe('방금 겨룬 사람은 받아 주지 않는다. 치면 때리지 못하고 되갚음을 당한다');
     expect(refused(b, m, cast(m, 'fire', f))).toBeUndefined();
